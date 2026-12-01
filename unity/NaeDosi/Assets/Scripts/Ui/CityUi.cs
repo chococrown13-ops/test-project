@@ -55,6 +55,7 @@ namespace NaeDosi.Ui
         void Start()
         {
             I = this;
+            Application.logMessageReceived += OnLog;
             preview = new PreviewView(Shader.Find("NaeDosi/Ghost"));
             var ps = panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
             ps.themeStyleSheet = Resources.Load<ThemeStyleSheet>("UI/Runtime");
@@ -672,7 +673,7 @@ namespace NaeDosi.Ui
             running = true;
             SetSpeed(1);
             G.view.Zoom((Screen.width < 640 ? 380 : 260) / G.view.dist);
-            saveDay = sim.w.day;
+            saveDay = sim.w.day; autoAt = Time.unscaledTime;
         }
 
         void GoTo(int at, string overlay)
@@ -1320,6 +1321,38 @@ namespace NaeDosi.Ui
 
         float hudTimer;
         int saveDay;
+        float autoAt, uploadAt;
+        bool autoSaving;
+
+        /// <summary>
+        /// Every two real minutes, and only if the city moved on: packing happens off the game's thread so play doesn't hitch,
+        /// and the account copy goes up at most every five minutes (the save button and leaving the page always save now).
+        /// </summary>
+        void AutoSave(World w)
+        {
+            if (!running || visiting != null || autoSaving || w.day == saveDay) return;
+            float now = Time.unscaledTime;
+            if (now - autoAt < 120f) return;
+            autoAt = now; saveDay = w.day; autoSaving = true;
+            bool upload = now - uploadAt >= 300f;
+            if (upload) uploadAt = now;
+            Slots.SaveAsync(w, upload, ok =>
+            {
+                autoSaving = false;
+                if (!ok) Toast("자동 저장을 못 했어요. 저장 공간이 모자라요. 불러오기에서 안 쓰는 도시를 지워 주세요.", "warn");
+            });
+        }
+
+        /// <summary>A bug somewhere shouldn't end the game: note it once in a while, keep playing.</summary>
+        float bugAt = -999f;
+        bool inBug;
+        void OnLog(string msg, string trace, LogType type)
+        {
+            if (type != LogType.Exception || inBug || Time.unscaledTime - bugAt < 60f) return;
+            bugAt = Time.unscaledTime; inBug = true;
+            try { Toast("작은 오류가 있었지만 계속 플레이할 수 있어요. 문제가 계속되면 저장 후 새로고침해 주세요.", "warn"); } catch { }
+            inBug = false;
+        }
         bool firstGesture;
 
         /// <summary>Phones close a hidden browser tab without warning: save the city whenever the page loses focus.</summary>
@@ -1353,7 +1386,7 @@ namespace NaeDosi.Ui
             if (infoCell != null) FillSheet(info, Hud.infoHtml(w, infoCell.Value.x, infoCell.Value.y));
             if (draft != null && draft.Value.stops.Count >= 2) RenderDraft();
             RenderPanel();
-            if (running && visiting == null && w.day >= saveDay + 30) { saveDay = w.day; if (!Slots.Save(w)) Toast("자동 저장을 못 했어요. 저장 공간이 모자라요. 불러오기에서 안 쓰는 도시를 지워 주세요.", "warn"); }
+            AutoSave(w);
             Visit.Tick(w, this);
         }
 
