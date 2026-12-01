@@ -32,6 +32,18 @@ public static class BuildAndroid
         PlayerSettings.Android.startInFullscreen = true;
         PlayerSettings.runInBackground = false;
         EditorUserBuildSettings.buildAppBundle = false;
+        // The release key is not in the repository: its owner keeps it. Point NAEDOSI_KEYSTORE at the .keystore file and
+        // NAEDOSI_KEYSTORE_PASS at its password to sign with it (needed for updates and for Google sign-in); otherwise
+        // Unity's debug key is used.
+        var ks = System.Environment.GetEnvironmentVariable("NAEDOSI_KEYSTORE");
+        var pw = System.Environment.GetEnvironmentVariable("NAEDOSI_KEYSTORE_PASS");
+        PlayerSettings.Android.useCustomKeystore = !string.IsNullOrEmpty(ks) && File.Exists(ks) && !string.IsNullOrEmpty(pw);
+        if (PlayerSettings.Android.useCustomKeystore)
+        {
+            PlayerSettings.Android.keystoreName = ks; PlayerSettings.Android.keystorePass = pw;
+            PlayerSettings.Android.keyaliasName = "naedosi"; PlayerSettings.Android.keyaliasPass = pw;
+        }
+        Debug.Log("ANDROID SIGNING " + (PlayerSettings.Android.useCustomKeystore ? "release key" : "debug key"));
         var outPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", OUT));
         Directory.CreateDirectory(Path.GetDirectoryName(outPath));
         var opts = new BuildPlayerOptions

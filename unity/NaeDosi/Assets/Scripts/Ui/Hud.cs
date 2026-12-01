@@ -296,10 +296,13 @@ namespace NaeDosi.Ui
             return $"{about}<span class=\"draft-msg\">{msg}</span>{warn}{upgrade}<button class=\"btn small\" data-draft=\"undo\"{(stops.Count > 0 ? "" : " disabled")}>되돌리기</button><button class=\"btn small\" data-draft=\"cancel\">취소</button><button class=\"btn primary small\" data-draft=\"done\"{(stops.Count >= 2 && cost <= w.money && problem == null && upgrade == "" ? "" : " disabled")}>노선 완성</button>";
         }
 
-        public static string menuHtml(World w, bool high, bool musicOn, float volume, bool dayLock, bool effects, bool hazards, int artStyle = 0, bool tilt = false)
+        public static string menuHtml(World w, bool high, bool musicOn, float volume, bool dayLock, bool effects, bool hazards, int artStyle = 0, bool tilt = false, string account = null)
         {
             var h = head("메뉴");
             h += $"<p class=\"hint\">{esc(w.name)}, {dateText(w.day)}</p><div class=\"menu\">";
+            h += account != null
+                ? $"<p class=\"hint\">구글 계정 {esc(account)}(으)로 로그인했어요. 저장하면 계정에도 올라가서 다른 기기에서 불러올 수 있어요.</p><button class=\"btn\" data-act=\"cloudOut\">로그아웃</button>"
+                : "<button class=\"btn primary\" data-act=\"cloudIn\">구글로 로그인 (컴퓨터·휴대폰에서 이어 하기)</button>";
             h += "<button class=\"btn\" data-act=\"save\">저장하기</button><button class=\"btn\" data-act=\"slots\">불러오기 (저장한 도시들)</button><button class=\"btn\" data-act=\"visit\">도시 구경 (친구 도시 보기·내 도시 보여주기)</button><button class=\"btn\" data-act=\"new\">새 도시</button><button class=\"btn\" data-act=\"help\">조작법</button>";
             h += $"<button class=\"btn\" data-act=\"quality\">그래픽 품질: {(high ? "높음" : "보통")}</button>";
             h += $"<button class=\"btn\" data-act=\"style\">그림체: {(artStyle == 2 ? "실사" : artStyle == 1 ? "툰" : "로우폴리")}</button>";

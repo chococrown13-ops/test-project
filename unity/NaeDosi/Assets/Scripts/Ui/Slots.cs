@@ -102,10 +102,15 @@ namespace NaeDosi.Ui
             try
             {
                 w.slot ??= "c" + Convert.ToString(Now, 16);
-                if (!Set(SlotKey(w.slot), NaeDosi.Save.pack(w))) return false;
+                string packed = NaeDosi.Save.pack(w);
+                if (!Set(SlotKey(w.slot), packed)) return false;
                 var list = List().Where(x => x.id != w.slot).ToList();
-                list.Add(new Slot { id = w.slot, name = w.name, pop = w.stats.pop, day = w.day, money = Math.Round(w.money), at = Now });
-                return WriteIndex(list);
+                var meta = new Slot { id = w.slot, name = w.name, pop = w.stats.pop, day = w.day, money = Math.Round(w.money), at = Now };
+                list.Add(meta);
+                bool ok = WriteIndex(list);
+                // Signed in with Google: the same save goes to the account too.
+                if (ok) Cloud.I?.Upload(meta, packed);
+                return ok;
             }
             catch { return false; }
         }
@@ -123,8 +128,18 @@ namespace NaeDosi.Ui
             catch { return null; }
         }
 
+        /// <summary>A city fetched from the account: stored here like any save (keeping its id and when it was saved).</summary>
+        public static bool Store(Slot meta, string packed)
+        {
+            if (!Set(SlotKey(meta.id), packed)) return false;
+            var list = List().Where(x => x.id != meta.id).ToList();
+            list.Add(meta);
+            return WriteIndex(list);
+        }
+
         public static void Delete(string id)
         {
+            Cloud.I?.Delete(id);
             Remove(SlotKey(id));
             PlayerPrefs.DeleteKey("city.slot." + id);
             WriteIndex(List().Where(x => x.id != id).ToList());
