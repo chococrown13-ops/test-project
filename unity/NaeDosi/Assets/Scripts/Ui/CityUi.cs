@@ -60,7 +60,7 @@ namespace NaeDosi.Ui
             ps.themeStyleSheet = Resources.Load<ThemeStyleSheet>("UI/Runtime");
             // CSS pixels: 96 dpi, so the browser's zoom and a phone's pixel ratio size it like the web page.
             ps.scaleMode = PanelScaleMode.ConstantPhysicalSize;
-            ps.referenceDpi = 96; ps.fallbackDpi = 96;
+            ps.referenceDpi = Css.Dpi; ps.fallbackDpi = Css.Dpi;
             ps.sortingOrder = 10;
             doc = gameObject.AddComponent<UIDocument>();
             doc.panelSettings = ps;
@@ -155,8 +155,8 @@ namespace NaeDosi.Ui
         /// </summary>
         void Responsive()
         {
-            float dpi = Screen.dpi > 0 ? Screen.dpi : 96;
-            float w = Screen.width * 96f / dpi, h = Screen.height * 96f / dpi;
+            float dpi = Screen.dpi > 0 ? Screen.dpi : Css.Dpi;
+            float w = Screen.width * Css.Dpi / dpi, h = Screen.height * Css.Dpi / dpi;
             bool compact = Mathf.Min(w, h) < 560, portrait = h > w * 1.05f;
             if (!layoutKnown || compact != layoutCompact || portrait != layoutPortrait)
             {
