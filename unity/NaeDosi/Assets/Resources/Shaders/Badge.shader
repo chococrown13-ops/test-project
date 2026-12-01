@@ -22,7 +22,10 @@ Shader "NaeDosi/Badge"
                 // Billboard: the instance's centre and scale, the quad laid out in view space.
                 float3 c = TransformObjectToWorld(float3(0, 0, 0));
                 float s = length(float3(UNITY_MATRIX_M[0].x, UNITY_MATRIX_M[1].x, UNITY_MATRIX_M[2].x));
-                float3 vc = TransformWorldToView(c) + float3(i.pos.xy * s, 0);
+                float3 vcen = TransformWorldToView(c);
+                // Close up, a badge keeps the size on screen it has from 150 m away instead of growing over the buildings.
+                s *= clamp(-vcen.z / 150.0, 0.15, 1.0);
+                float3 vc = vcen + float3(i.pos.xy * s, 0);
                 o.cs = TransformWViewToHClip(vc);
                 o.uv = i.uv;
                 return o;

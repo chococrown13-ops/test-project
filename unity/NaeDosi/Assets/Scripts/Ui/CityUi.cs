@@ -60,7 +60,7 @@ namespace NaeDosi.Ui
             ps.themeStyleSheet = Resources.Load<ThemeStyleSheet>("UI/Runtime");
             // CSS pixels: 96 dpi, so the browser's zoom and a phone's pixel ratio size it like the web page.
             ps.scaleMode = PanelScaleMode.ConstantPhysicalSize;
-            ps.referenceDpi = 96; ps.fallbackDpi = 96;
+            ps.referenceDpi = Css.Dpi; ps.fallbackDpi = Css.Dpi;
             ps.sortingOrder = 10;
             doc = gameObject.AddComponent<UIDocument>();
             doc.panelSettings = ps;
@@ -77,6 +77,7 @@ namespace NaeDosi.Ui
             root.Q<TextField>("nameInput")?.RegisterValueChangedCallback(_ => nameTouched = true);
             ShowStart(true);
             FocusStart();
+            Cloud.Boot().Changed += OnCloudChanged;
         }
 
         // ---------------------------------------------------------------- layout
@@ -130,6 +131,7 @@ namespace NaeDosi.Ui
       <div id='fakeBox' hidden><div id='mapChips' class='chips'></div><p id='mapDesc' class='map-desc'></p></div>
     </div>
     <div class='row'><button id='newBtn' class='btn primary' data-act='newCity'>새 도시 시작</button><button id='loadBtn' class='btn' data-act='slots' hidden>불러오기</button><button id='visitBtn' class='btn' data-act='visit'>친구 도시 구경</button></div>
+    <button id='cloudBtn' class='btn ghost cloud-btn' data-act='cloudIn'>구글로 로그인하면 다른 기기에서 저장한 도시도 불러와요</button>
     <dl class='howto'>
       <div><dt>PC</dt><dd>좌클릭으로 건설, 우클릭 드래그로 회전, 휠로 확대, WASD로 이동</dd></div>
       <div><dt>모바일</dt><dd>한 손가락으로 건설(선택 중일 땐 이동), 두 손가락으로 이동·확대·회전, 함께 위아래로 밀면 기울이기</dd></div>
@@ -155,8 +157,8 @@ namespace NaeDosi.Ui
         /// </summary>
         void Responsive()
         {
-            float dpi = Screen.dpi > 0 ? Screen.dpi : 96;
-            float w = Screen.width * 96f / dpi, h = Screen.height * 96f / dpi;
+            float dpi = Screen.dpi > 0 ? Screen.dpi : Css.Dpi;
+            float w = Screen.width * Css.Dpi / dpi, h = Screen.height * Css.Dpi / dpi;
             bool compact = Mathf.Min(w, h) < 560, portrait = h > w * 1.05f;
             if (!layoutKnown || compact != layoutCompact || portrait != layoutPortrait)
             {
@@ -385,7 +387,7 @@ namespace NaeDosi.Ui
             string stamp = panel == "budget" ? $"{w.reports.Count}:{w.taxR}{w.taxC}{w.taxI}:{w.loans.Count}" : panel == "stats" ? $"{w.day}:{G.overlay}" : panel == "lines" ? $"{w.ver.transit}:{w.reports.Count}:{confirmLine}" : panel == "notices" ? $"{w.notices.Count}:{(w.notices.Count > 0 ? w.notices[0].text : "")}" : panel;
             if (!force && stamp == panelStamp) return;
             panelStamp = stamp;
-            FillSheet(panelEl, panel == "budget" ? Hud.budgetHtml(w) : panel == "stats" ? Hud.statsHtml(w, G.overlay) : panel == "menu" ? Hud.menuHtml(w, G.quality, Bgm.On, Bgm.Volume, G.dayLock, Sfx.On, !w.noHazards, G.artStyle, G.tiltShift) : panel == "lines" ? Hud.linesHtml(w, confirmLine) : panel == "notices" ? Hud.noticesHtml(w) : Hud.HELP);
+            FillSheet(panelEl, panel == "budget" ? Hud.budgetHtml(w) : panel == "stats" ? Hud.statsHtml(w, G.overlay) : panel == "menu" ? Hud.menuHtml(w, G.quality, Bgm.On, Bgm.Volume, G.dayLock, Sfx.On, !w.noHazards, G.artStyle, G.tiltShift, Cloud.I != null && Cloud.I.SignedIn ? (Cloud.I.email ?? "") : null) : panel == "lines" ? Hud.linesHtml(w, confirmLine) : panel == "notices" ? Hud.noticesHtml(w) : Hud.HELP);
         }
 
         void OpenInfo(int x, int y) { infoCell = (x, y); ClosePanel(); Show(info, true); FillSheet(info, Hud.infoHtml(sim.w, x, y)); }
@@ -489,11 +491,12 @@ namespace NaeDosi.Ui
                 if (t != null && !nameTouched) { var tf = root.Q<TextField>("nameInput"); if (tf != null) { tf.SetValueWithoutNotify(t.name.Length > 10 ? t.name.Substring(0, 10) : t.name); } }
                 RenderDraw(); return;
             }
+            if (A("data-cloud") != null) { OpenFromCloud(A("data-cloud")); return; }
             if (A("data-open") != null) { var lw = Slots.Load(A("data-open")); if (lw != null) { UseWorld(lw); Show(slots, false); Begin(); Toast($"{lw.name}을(를) 불러왔어요.", "good"); } else Toast("이 저장은 열 수 없어요.", "warn"); return; }
             if (A("data-del") != null)
             {
                 if (!n.Has("data-sure")) { n.attr["data-sure"] = ""; if (e is Button b) b.text = "정말 지우기"; return; }
-                Slots.Delete(A("data-del")); OpenSlots(); Show(E("loadBtn"), Slots.List().Count > 0); return;
+                Slots.Delete(A("data-del")); cloudList?.RemoveAll(x => x.id == A("data-del")); OpenSlots(); Show(E("loadBtn"), Slots.List().Count > 0); return;
             }
             if (n.Has("data-close-slots")) { Show(slots, false); return; }
             if (A("data-visit") != null) { VisitAct(A("data-visit"), e); return; }
@@ -514,7 +517,9 @@ namespace NaeDosi.Ui
                     if (visiting != null) Toast("구경 중인 도시는 저장하지 않아요.");
                     else { bool ok = Slots.Save(w); Toast(ok ? $"{w.name}을(를) 저장했어요. 불러오기에서 다른 도시와 골라 열 수 있어요." : "저장하지 못했어요.", ok ? "good" : "warn"); }
                     break;
-                case "slots": ClosePanel(); OpenSlots(); break;
+                case "slots": ClosePanel(); cloudList = null; OpenSlots(); break;
+                case "cloudIn": if (Cloud.I != null && Cloud.I.SignedIn) Toast("이미 구글 계정으로 로그인했어요. 메뉴에서 로그아웃할 수 있어요.", "info"); else Cloud.I?.SignIn(); break;
+                case "cloudOut": Cloud.I?.SignOut(); break;
                 case "new": ClosePanel(); running = false; SetSpeed(0); ShowStart(true); break;
                 case "help": OpenPanel("help"); break;
                 case "music2": break;
@@ -625,7 +630,7 @@ namespace NaeDosi.Ui
         void ShowStart(bool on)
         {
             Show(start, on);
-            Show(E("loadBtn"), Slots.List().Count > 0);
+            Show(E("loadBtn"), Slots.List().Count > 0 || (Cloud.I != null && Cloud.I.SignedIn));
         }
 
         void NewCity()
@@ -677,16 +682,78 @@ namespace NaeDosi.Ui
             G.view.Zoom(220 / G.view.dist);
         }
 
+        List<Cloud.Entry> cloudList; string cloudErr; bool cloudLoading;
+
         void OpenSlots()
         {
             var list = Slots.List();
+            var cloud = Cloud.I;
+            bool signed = cloud != null && cloud.SignedIn;
+            if (signed && cloudList == null && !cloudLoading)
+            {
+                cloudLoading = true;
+                cloud.List((l, err) => { cloudLoading = false; cloudList = l ?? new List<Cloud.Entry>(); cloudErr = err; if (Shown(slots)) OpenSlots(); });
+            }
             string when(long t) => t != 0 ? DateTimeOffset.FromUnixTimeMilliseconds(t).ToLocalTime().ToString("M. d. HH:mm", CultureInfo.InvariantCulture) : "예전 저장";
-            string items = list.Count > 0 ? string.Concat(list.Select(x => $"<div class=\"slot\"><div><b>{Hud.esc(x.name)}</b><small>{(x.pop > 0 ? $"인구 {Hud.num(x.pop)} · {x.day / 360 + 1}년차 · " : "")}{when(x.at)}</small></div><button class=\"btn primary small\" data-open=\"{x.id}\">열기</button><button class=\"btn small\" data-del=\"{x.id}\">지우기</button></div>")) : "<p class=\"hint\">저장한 도시가 없어요.</p>";
-            Html.Fill(slots, $"<div class=\"card hero slots-card\"><h2>저장한 도시</h2><div class=\"slot-list\">{items}</div><div class=\"row\"><button class=\"btn\" data-close-slots>닫기</button></div></div>", OnAct);
+            string about(double pop, int day, long at) => $"{(pop > 0 ? $"인구 {Hud.num(pop)} · {day / 360 + 1}년차 · " : "")}{when(at)}";
+            string items = string.Concat(list.Select(x =>
+            {
+                var c = signed ? cloudList?.FirstOrDefault(e => e.id == x.id) : null;
+                // The account has a later save of this city (made on another device): open that one.
+                bool newer = c != null && c.at > x.at;
+                string open = newer ? $"<button class=\"btn primary small\" data-cloud=\"{x.id}\">열기</button>" : $"<button class=\"btn primary small\" data-open=\"{x.id}\">열기</button>";
+                string tag = newer ? " · 다른 기기에서 더 최근에 저장" : c != null ? " · 계정에도 있음" : "";
+                return $"<div class=\"slot\"><div><b>{Hud.esc(x.name)}</b><small>{about(newer ? c.pop : x.pop, newer ? c.day : x.day, newer ? c.at : x.at)}{tag}</small></div>{open}<button class=\"btn small\" data-del=\"{x.id}\">지우기</button></div>";
+            }));
+            if (signed && cloudList != null)
+                items += string.Concat(cloudList.Where(e => list.All(x => x.id != e.id)).OrderByDescending(e => e.at).Select(e =>
+                    $"<div class=\"slot\"><div><b>{Hud.esc(e.name)}</b><small>{about(e.pop, e.day, e.at)} · 계정에 저장됨</small></div><button class=\"btn primary small\" data-cloud=\"{e.id}\">열기</button><button class=\"btn small\" data-del=\"{e.id}\">지우기</button></div>"));
+            if (items == "") items = "<p class=\"hint\">저장한 도시가 없어요.</p>";
+            string note = !signed ? "<p class=\"hint\">구글로 로그인하면 다른 기기에서 저장한 도시도 여기에 보여요.</p><button class=\"btn\" data-act=\"cloudIn\">구글로 로그인</button>"
+                : cloudLoading ? "<p class=\"hint\">계정에 저장한 도시를 불러오는 중이에요…</p>"
+                : cloudErr != null ? $"<p class=\"hint\">계정의 도시를 불러오지 못했어요. ({Hud.esc(cloudErr)})</p>" : "";
+            Html.Fill(slots, $"<div class=\"card hero slots-card\"><h2>저장한 도시</h2><div class=\"slot-list\">{items}</div>{note}<div class=\"row\"><button class=\"btn\" data-close-slots>닫기</button></div></div>", OnAct);
             // The start card comes later in the layout and would cover this list: bring it to the front.
             slots.BringToFront();
             Show(slots, true);
         }
+
+        /// <summary>Fetches a city from the account, keeps it on this device too, and opens it.</summary>
+        void OpenFromCloud(string id)
+        {
+            var e = cloudList?.FirstOrDefault(x => x.id == id);
+            Toast("계정에서 도시를 가져오는 중이에요…", "info");
+            Cloud.I.Download(id, (data, err) =>
+            {
+                var lw = err == null && !string.IsNullOrEmpty(data) ? NaeDosi.Save.unpack(data) : null;
+                if (lw == null) { Toast("계정의 도시를 열지 못했어요." + (err != null ? $" ({err})" : ""), "warn"); return; }
+                lw.slot = id;
+                Slots.Store(new Slots.Slot { id = id, name = e?.name ?? lw.name, pop = e?.pop ?? 0, day = e?.day ?? lw.day, money = e?.money ?? lw.money, at = e?.at ?? 0 }, data);
+                UseWorld(lw); Show(slots, false); Begin(); Toast($"{lw.name}을(를) 계정에서 불러왔어요.", "good");
+            });
+        }
+
+        void OnCloudChanged()
+        {
+            var c = Cloud.I;
+            if (c.lastError != null) { if (c.lastError != "") Toast(c.lastError, "warn"); c.lastError = null; }
+            bool now = c.SignedIn;
+            if (now && !cloudWas)
+            {
+                Toast($"구글 계정{(string.IsNullOrEmpty(c.email) ? "" : $" {c.email}")}(으)로 로그인했어요. 저장하면 계정에도 올라가요.", "good");
+                cloudList = null;
+                // The city being played goes up straight away.
+                if (running && visiting == null) Slots.Save(sim.w);
+            }
+            if (!now && cloudWas) { Toast("로그아웃했어요. 이 기기의 저장은 그대로 남아 있어요.", "info"); cloudList = null; }
+            cloudWas = now;
+            var cb = E("cloudBtn");
+            if (cb is Button btn) btn.text = now ? $"구글 계정으로 로그인했어요{(string.IsNullOrEmpty(c.email) ? "" : $" ({c.email})")}" : "구글로 로그인하면 다른 기기에서 저장한 도시도 불러와요";
+            Show(E("loadBtn"), Slots.List().Count > 0 || now);
+            if (panel == "menu") RenderPanel(true);
+            if (Shown(slots)) OpenSlots();
+        }
+        bool cloudWas;
 
         void OpenVisit()
         {

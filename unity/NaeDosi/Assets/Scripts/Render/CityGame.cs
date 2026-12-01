@@ -65,6 +65,7 @@ namespace NaeDosi.Render
         {
             I = this;
             Application.targetFrameRate = 60;
+            Screen.sleepTimeout = SleepTimeout.NeverSleep; // a phone shouldn't dim while the city grows
             shader = Shader.Find("NaeDosi/City");
             ghost = Shader.Find("NaeDosi/Ghost");
             foreach (var c in FindObjectsByType<Camera>(FindObjectsSortMode.None)) if (c.gameObject != gameObject) Destroy(c.gameObject);
@@ -166,7 +167,7 @@ namespace NaeDosi.Render
                 a.msaaSampleCount = high ? 4 : 1;
                 // The page runs at the screen's full pixel density so the HUD is sharp; on phones the city itself is drawn
                 // at about 1.5 CSS pixels' worth (1.2 on the lighter setting) and scaled up, which a 3x screen hides well.
-                float ratio = Mathf.Max(1f, (Screen.dpi > 0 ? Screen.dpi : 96f) / 96f);
+                float ratio = Mathf.Max(1f, (Screen.dpi > 0 ? Screen.dpi : NaeDosi.Ui.Css.Dpi) / NaeDosi.Ui.Css.Dpi);
                 float phone = Application.isMobilePlatform ? Mathf.Clamp(1.5f / ratio, 0.34f, 1f) : (ratio > 2.01f ? 2f / ratio : 1f);
                 a.renderScale = (high ? 1f : 0.8f) * phone;
             }
