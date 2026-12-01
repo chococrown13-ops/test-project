@@ -97,7 +97,7 @@ namespace NaeDosi.Ui
 
         static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-        public static bool Save(World w)
+        public static bool Save(World w, bool upload = true)
         {
             try
             {
@@ -109,7 +109,7 @@ namespace NaeDosi.Ui
                 list.Add(meta);
                 bool ok = WriteIndex(list);
                 // Signed in with Google: the same save goes to the account too.
-                if (ok) Cloud.I?.Upload(meta, packed);
+                if (ok && upload) Cloud.I?.Upload(meta, packed);
                 return ok;
             }
             catch { return false; }
@@ -126,6 +126,34 @@ namespace NaeDosi.Ui
                 return w;
             }
             catch { return null; }
+        }
+
+        /// <summary>
+        /// Saves without stalling the game: only turning the city into text happens on the game's thread; packing it runs in
+        /// the browser's own compressor (web) or on a worker thread (app), and `done` gets the outcome a few frames later.
+        /// </summary>
+        public static void SaveAsync(World w, bool upload, Action<bool> done)
+        {
+            w.slot ??= "c" + Convert.ToString(Now, 16);
+            var meta = new Slot { id = w.slot, name = w.name, pop = w.stats.pop, day = w.day, money = Math.Round(w.money), at = Now };
+            NaeDosi.Save.Snapshot snap;
+            try { snap = NaeDosi.Save.snapshot(w); } catch { done?.Invoke(false); return; }
+            AsyncSaver.Run(SlotKey(w.slot), snap, (state, packed) =>
+            {
+                if (state == "nojs") { done?.Invoke(Save(w, upload)); return; } // this browser can't: pack it here
+                bool ok = state == "ok";
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
+                if (ok) ok = Set(SlotKey(meta.id), packed);
+#endif
+                if (ok)
+                {
+                    var list = List().Where(x => x.id != meta.id).ToList();
+                    list.Add(meta);
+                    ok = WriteIndex(list);
+                    if (ok && upload) Cloud.I?.Upload(meta, packed);
+                }
+                done?.Invoke(ok);
+            });
         }
 
         /// <summary>A city fetched from the account: stored here like any save (keeping its id and when it was saved).</summary>
