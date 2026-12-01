@@ -16,9 +16,12 @@ namespace NaeDosi
     {
         static readonly string[] ARRAYS = { "ground", "road", "roadAlt", "altLevel", "diag", "oneway", "hwy", "snow", "parked", "parkPress", "trees", "zone", "bld", "land", "traffic", "pollution", "edu", "safety", "fire", "health", "transit" };
 
-        static string B64(byte[] a) => Convert.ToBase64String(a);
-        static string B64(int[] a) { var b = new byte[a.Length * 4]; Buffer.BlockCopy(a, 0, b, 0, b.Length); return Convert.ToBase64String(b); }
-        static string B64(float[] a) { var b = new byte[a.Length * 4]; Buffer.BlockCopy(a, 0, b, 0, b.Length); return Convert.ToBase64String(b); }
+        // Grids are copied as bytes now and turned into base64 when written (Json.Bin), so a snapshot is quick.
+        static List<Json.Bin> made;
+        static Json.Bin Keep(byte[] copy) { var b = new Json.Bin(copy); made?.Add(b); return b; }
+        static Json.Bin B64(byte[] a) => Keep((byte[])a.Clone());
+        static Json.Bin B64(int[] a) { var b = new byte[a.Length * 4]; Buffer.BlockCopy(a, 0, b, 0, b.Length); return Keep(b); }
+        static Json.Bin B64(float[] a) { var b = new byte[a.Length * 4]; Buffer.BlockCopy(a, 0, b, 0, b.Length); return Keep(b); }
         static byte[] U8(string s) => Convert.FromBase64String(s);
         static int[] I32(string s) { var b = U8(s); var a = new int[b.Length / 4]; Buffer.BlockCopy(b, 0, a, 0, a.Length * 4); return a; }
         static float[] F32(string s) { var b = U8(s); var a = new float[b.Length / 4]; Buffer.BlockCopy(b, 0, a, 0, a.Length * 4); return a; }
@@ -44,7 +47,22 @@ namespace NaeDosi
             };
         }
 
-        public static string serialize(World w)
+        public static string serialize(World w) => Json.Write(snapshot(w).tree);
+
+        /// <summary>
+        /// The city copied as it is right now, ready to be written as JSON (Json.Write(tree)) without touching the World again:
+        /// later, on another thread, or with the grids' base64 (bins) worked out a few per frame first.
+        /// </summary>
+        public sealed class Snapshot { public Dictionary<string, object> tree; public List<Json.Bin> bins; }
+
+        public static Snapshot snapshot(World w)
+        {
+            made = new List<Json.Bin>();
+            try { return new Snapshot { tree = Tree(w), bins = made }; }
+            finally { made = null; }
+        }
+
+        static Dictionary<string, object> Tree(World w)
         {
             var o = new Dictionary<string, object>();
             o["name"] = w.name; o["seed"] = w.seed; o["map"] = w.map;
@@ -116,7 +134,7 @@ namespace NaeDosi
             if (w.achieved != null) o["achieved"] = w.achieved.Select(x => (object)x).ToList();
             if (w.everLoan) o["everLoan"] = true;
             if (w.specs != null) o["specs"] = w.specs.Select(x => (object)x).ToList();
-            return Json.Write(o);
+            return o;
         }
 
         static byte[] ByteArray(World w, string k) => k switch

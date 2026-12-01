@@ -136,9 +136,9 @@ namespace NaeDosi.Ui
         {
             w.slot ??= "c" + Convert.ToString(Now, 16);
             var meta = new Slot { id = w.slot, name = w.name, pop = w.stats.pop, day = w.day, money = Math.Round(w.money), at = Now };
-            string json;
-            try { json = NaeDosi.Save.serialize(w); } catch { done?.Invoke(false); return; }
-            AsyncSaver.Run(SlotKey(w.slot), json, (state, packed) =>
+            NaeDosi.Save.Snapshot snap;
+            try { snap = NaeDosi.Save.snapshot(w); } catch { done?.Invoke(false); return; }
+            AsyncSaver.Run(SlotKey(w.slot), snap, (state, packed) =>
             {
                 if (state == "nojs") { done?.Invoke(Save(w, upload)); return; } // this browser can't: pack it here
                 bool ok = state == "ok";

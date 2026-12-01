@@ -23,24 +23,40 @@ namespace NaeDosi.Ui
         [DllImport("__Internal")] static extern void LsDeflateStore(string key, string json, string go, string method, string token);
 #endif
 
-        public static void Run(string key, string json, Action<string, string> then)
+        public static void Run(string key, Save.Snapshot snap, Action<string, string> then)
         {
             if (I == null) { var g = new GameObject("AsyncSaver"); DontDestroyOnLoad(g); I = g.AddComponent<AsyncSaver>(); }
             int t = ++I.next;
             I.waiting[t] = then;
 #if UNITY_WEBGL && !UNITY_EDITOR
-            LsDeflateStore(key, json, I.gameObject.name, nameof(OnStored), t.ToString());
+            I.StartCoroutine(I.Write(key, snap, t)); // no threads in the browser: a few grids per frame, then the rest
 #else
             var q = I.done;
             System.Threading.ThreadPool.QueueUserWorkItem(_ =>
             {
                 string packed = null, state = "ok";
-                try { packed = "Z" + Convert.ToBase64String(Deflate.Compress(Encoding.UTF8.GetBytes(json))); }
+                try { packed = "Z" + Convert.ToBase64String(Deflate.Compress(Encoding.UTF8.GetBytes(NaeDosi.Json.Write(snap.tree)))); }
                 catch { state = "nojs"; }
                 lock (q) q.Enqueue((t, state, packed));
             });
 #endif
         }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        System.Collections.IEnumerator Write(string key, Save.Snapshot snap, int t)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var b in snap.bins)
+            {
+                _ = b.Encoded;
+                if (clock.ElapsedMilliseconds >= 3) { yield return null; clock.Restart(); }
+            }
+            yield return null;
+            string json;
+            try { json = NaeDosi.Json.Write(snap.tree); } catch { Finish(t, "nojs", null); yield break; }
+            LsDeflateStore(key, json, gameObject.name, nameof(OnStored), t.ToString());
+        }
+#endif
 
         /// <summary>From the page: "token|ok|packed", "token|full" or "token|nojs".</summary>
         public void OnStored(string s)

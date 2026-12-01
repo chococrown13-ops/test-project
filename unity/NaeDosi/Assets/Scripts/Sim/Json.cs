@@ -90,6 +90,7 @@ namespace NaeDosi
             {
                 case null: sb.Append("null"); break;
                 case string s: Q(sb, s); break;
+                case Bin bin: sb.Append('"').Append(bin.Encoded).Append('"'); break;
                 case bool b: sb.Append(b ? "true" : "false"); break;
                 case double d: Num(sb, d); break;
                 case float f: Num(sb, f); break;
@@ -118,6 +119,17 @@ namespace NaeDosi
             }
         }
 
+        /// <summary>
+        /// Bytes written as a base64 string. Holds its own copy, so a city can be copied in a moment and turned into text later,
+        /// a piece at a time or on another thread, while play goes on.
+        /// </summary>
+        public sealed class Bin
+        {
+            readonly byte[] data; string enc;
+            public Bin(byte[] copy) { data = copy; }
+            public string Encoded => enc ??= Convert.ToBase64String(data);
+        }
+
         /// <summary>A value that leaves its key out (JSON.stringify drops undefined).</summary>
         public sealed class Skip { public static readonly Skip It = new Skip(); }
 
@@ -131,6 +143,9 @@ namespace NaeDosi
         static void Q(StringBuilder sb, string s)
         {
             sb.Append('"');
+            bool plain = true;
+            foreach (char c in s) if (c < 0x20 || c == '"' || c == '\\') { plain = false; break; }
+            if (plain) { sb.Append(s).Append('"'); return; }
             foreach (char c in s)
             {
                 switch (c)
