@@ -24,7 +24,7 @@ namespace NaeDosi.Ui
         public const string API_KEY = "AIzaSyBW0pOUtq05K0HMm8bi0fXxRy4J5lKXMOw";
         public const string PROJECT = "mycity-bigger";
         /// <summary>The OAuth web client the Android sign-in asks for a token for (Firebase › Authentication › Google › 웹 클라이언트 ID).</summary>
-        public const string WEB_CLIENT_ID = "";
+        public const string WEB_CLIENT_ID = "861326285821-3mbtecdj6h57v1e59t4nvmhb5ck1dl0j.apps.googleusercontent.com";
         const int PIECE = 900_000;
         static string Base => $"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents";
 
