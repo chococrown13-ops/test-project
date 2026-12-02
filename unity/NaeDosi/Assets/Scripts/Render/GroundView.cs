@@ -119,10 +119,11 @@ namespace NaeDosi.Render
                 .Ico(1.4f, new Vector3(-0.9f, 4.6f, 0.7f), MeshKit.Lin("#e6e6e6"), Vector3.one);
             var treeMat = new Material(shader) { name = "trees", enableInstancing = true };
             treeMat.SetFloat("_Mode", 1); treeMat.SetFloat("_Smooth", 0.1f);
-            pines = new Instances(pine.ToMesh("pine"), treeMat);
-            rounds = new Instances(round.ToMesh("round"), treeMat);
-            pineMeshes = new[] { pines.mesh, RealPine(trunkC) };
-            roundMeshes = new[] { rounds.mesh, RealRound(trunkC) };
+            // The trees themselves are Blender models (tools/blender/models/trees.py); the shapes above are the fallback.
+            pines = new Instances(ModelBank.ToMesh("tree_pine") ?? pine.ToMesh("pine"), treeMat);
+            rounds = new Instances(ModelBank.ToMesh("tree_round") ?? round.ToMesh("round"), treeMat);
+            pineMeshes = new[] { pines.mesh, ModelBank.ToMesh("tree_pine_real") ?? RealPine(trunkC) };
+            roundMeshes = new[] { rounds.mesh, ModelBank.ToMesh("tree_round_real") ?? RealRound(trunkC) };
         }
 
         Mesh[] pineMeshes, roundMeshes;

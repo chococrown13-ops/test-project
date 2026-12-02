@@ -1,0 +1,16 @@
+{
+  "name": "naedosi-trailer",
+  "private": true,
+  "scripts": {
+    "clips": "node clips.mjs",
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts Trailer out/trailer.mp4 --browser-executable=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-kr": "5.2.8",
+    "@remotion/cli": "4.0.548",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.548"
+  }
+}

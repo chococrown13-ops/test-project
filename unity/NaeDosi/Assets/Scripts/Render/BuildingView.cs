@@ -127,7 +127,7 @@ namespace NaeDosi.Render
         void Emit(Layer L, Building b, List<Part> ps, double g, World w)
         {
             double bas = b.kind == "tower" ? heightAt(b.x * CELL + CELL / 2.0, b.y * CELL + CELL / 2.0) : 0;
-            if (b.id >= 0) ps = ClampRoof(ps);
+            if (b.id >= 0) ps = SwapRoofProps(b, ClampRoof(ps));
             if (Real && b.id >= 0) ps = WithLedges(WithRoofKit(b, ps));
             foreach (var p in ps)
             {
@@ -176,6 +176,40 @@ namespace NaeDosi.Render
         }
 
         /// <summary>
+        /// The plain stand-ins buildings put on their flat roofs (a cylinder for a tank, a box for a stair hut or an outdoor
+        /// unit) drawn as the detailed Blender models instead, same place, size and colour. Done on copies.
+        /// </summary>
+        static bool BlueIsh(string hex)
+        {
+            if (string.IsNullOrEmpty(hex) || hex.Length < 7) return false;
+            int r = Convert.ToInt32(hex.Substring(1, 2), 16), g = Convert.ToInt32(hex.Substring(3, 2), 16), bl = Convert.ToInt32(hex.Substring(5, 2), 16);
+            return bl > r + 30 && bl > g;
+        }
+
+        static List<Part> SwapRoofProps(Building b, List<Part> ps)
+        {
+            var top = FlatTop(ps);
+            if (top == null) return ps;
+            double ry = top.y + top.sy;
+            List<Part> o = null;
+            for (int k = 0; k < ps.Count; k++)
+            {
+                var p = ps[k];
+                if (p == top || p.y < ry - 0.4 || p.y > ry + 0.6) continue; // some stand a little into a thin roof slab
+                string to = null;
+                if (p.shape == "cyl" && p.sx >= 1.2 && p.sx <= 3.4 && p.sy <= 3.2) to = BlueIsh(p.color) ? "roof_tank" : "roof_drum"; // the blue ones are panel tanks
+                else if (p.shape == "box" && p.sx * p.sz <= 1.3 && p.sy <= 1.2 && p.sy >= 0.4) to = "roof_ac";
+                else if (p.shape == "box" && p.sx * p.sz >= 2.5 && p.sx * p.sz <= 12 && p.sy >= 1.8 && p.sy <= 3.4) to = "roof_hut";
+                if (to == null || ModelBank.Get(to) == null) continue;
+                o ??= new List<Part>(ps);
+                var c = Copy(p); c.shape = to;
+                if (to == "roof_tank") c.sy = Math.Max(c.sy, c.sx * 0.95); // panel tanks are about as tall as wide
+                o[k] = c;
+            }
+            return o ?? ps;
+        }
+
+        /// <summary>
         /// 실사: the tallest flat roof gets what real roofs carry: a low parapet round the edge, air-conditioner units, a stair hut
         /// and a water tank on taller blocks unless it already has them. Nothing new goes where something already stands, nor
         /// over the edge. Placed the same way every time from the building's id.
@@ -197,8 +231,8 @@ namespace NaeDosi.Render
                 double dx = p.x - top.x, dz = p.z - top.z;
                 double e = Math.Max(p.sx, p.sz) / 2;
                 taken.Add((dx * cs - dz * ss, dx * ss + dz * cs, e, e));
-                if (p.shape == "cyl") hasTank = true;
-                if (p.shape == "box" && p.sx * p.sz >= 2.5) hasHut = true;
+                if (p.shape == "cyl" || p.shape == "roof_tank" || p.shape == "roof_drum") hasTank = true;
+                if ((p.shape == "box" && p.sx * p.sz >= 2.5) || p.shape == "roof_hut") hasHut = true;
             }
             bool Free(double lx, double lz, double ex, double ez)
             {
@@ -216,14 +250,20 @@ namespace NaeDosi.Render
             o.Add(new Part { shape = "box", x = top.x - (hz - t / 2) * ss, y = y, z = top.z - (hz - t / 2) * cs, sx = top.sx, sy = 0.5, sz = t, rot = top.rot, color = top.color, style = 5 });
             o.Add(new Part { shape = "box", x = top.x + (hx - t / 2) * cs, y = y, z = top.z - (hx - t / 2) * ss, sx = t, sy = 0.5, sz = top.sz - 2 * t, rot = top.rot, color = top.color, style = 5 });
             o.Add(new Part { shape = "box", x = top.x - (hx - t / 2) * cs, y = y, z = top.z + (hx - t / 2) * ss, sx = t, sy = 0.5, sz = top.sz - 2 * t, rot = top.rot, color = top.color, style = 5 });
-            if (top.sy > 7 && !hasHut && Free(hx - 1.6, -hz + 1.5, 1.1, 1.0)) put("box", hx - 1.6, -hz + 1.5, 2.2, 2.4, 2.0, top.color);
-            if (top.sy > 12 && !hasTank && Free(-hx + 1.6, hz - 1.6, 0.9, 0.9)) put("cyl", -hx + 1.6, hz - 1.6, 1.8, 1.6, 1.8, rng.NextDouble() < 0.5 ? "#4f86c6" : "#d4d7da"); // FRP tanks, often blue
+            // The props are Blender models (tools/blender/models/roof.py); sizes are their real ones in metres.
+            if (top.sy > 7 && !hasHut && Free(hx - 1.6, -hz + 1.5, 1.25, 1.3)) put("roof_hut", hx - 1.6, -hz + 1.5, 2.45, 2.47, 2.58, top.color);
+            if (top.sy > 12 && !hasTank && Free(-hx + 1.6, hz - 1.6, 1.0, 1.0))
+            {
+                if (rng.NextDouble() < 0.6) put("roof_tank", -hx + 1.6, hz - 1.6, 1.9, 1.9, 1.95, "#4f86c6"); // FRP panel tanks, mostly blue
+                else put("roof_drum", -hx + 1.6, hz - 1.6, 1.66, 2.0, 1.66, "#d4d7da");
+            }
+            if (top.sy > 24 && Free(hx - 1.2, hz - 1.2, 0.45, 0.45)) put("roof_antenna", hx - 1.2, hz - 1.2, 0.9, 3.0, 0.9, "#a7adb3");
             int units = Math.Min(6, 1 + (int)(top.sx * top.sz / 40));
             for (int i = 0, tries = 0; i < units && tries < 40; tries++)
             {
                 double lx = (rng.NextDouble() - 0.5) * (top.sx - 2.4), lz = (rng.NextDouble() - 0.5) * (top.sz - 2.4);
                 if (!Free(lx, lz, 0.5, 0.4)) continue;
-                put("box", lx, lz, 1.0, 0.7, 0.75, "#b9bdc1");
+                put("roof_ac", lx, lz, 1.02, 0.73, 0.8, "#c3c7cb");
                 i++;
             }
             return o;
@@ -307,7 +347,15 @@ namespace NaeDosi.Render
                 SH["tree"] = Ico();
                 SH["treeR"] = LumpyTree();
                 SH["hanok"] = Hanok();
+                // Made in Blender (tools/blender/models/roof.py): unit footprint, with their own shading per corner.
+                foreach (var name in new[] { "roof_tank", "roof_drum", "roof_ac", "roof_hut", "roof_antenna" })
+                {
+                    var m = ModelBank.Get(name);
+                    if (m == null) continue;
+                    SH[name] = m.pos; SHADE[name] = m.col;
+                }
             }
+            static readonly Dictionary<string, Color[]> SHADE = new Dictionary<string, Color[]>();
 
             static Vector3[] Flat(float[] a)
             {
@@ -448,6 +496,7 @@ namespace NaeDosi.Render
             {
                 var tri = SH[p.shape == "tree" && Real ? "treeR" : p.shape];
                 SN.TryGetValue(p.shape, out var sn);
+                SHADE.TryGetValue(p.shape, out var shade);
                 float cs = (float)Math.Cos(p.rot), ss = (float)Math.Sin(p.rot);
                 float sx = (float)p.sx, sy = (float)(p.sy * g), sz = (float)p.sz;
                 float px = (float)p.x, py = (float)(p.y * g + bas), pz = (float)p.z;
@@ -476,7 +525,7 @@ namespace NaeDosi.Render
                     {
                         bt.v.Add(pts[j]);
                         bt.n.Add(sn != null ? WN(sn[order[j]]) : fn);
-                        bt.c.Add(col);
+                        bt.c.Add(shade != null ? col * shade[order[j]] : col);
                         if (box)
                         {
                             var lq = tri[order[j]];
