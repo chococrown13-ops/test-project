@@ -46,12 +46,12 @@ namespace NaeDosi.Ui
 
         // ------------------------------------------------------------ goals
 
-        public static (string step, string text, double bar, bool done) goal(World w)
+        public static (string step, string text, double bar, bool done, string how, string prog) goal(World w)
         {
             var st = Goals.advanceGoals(w);
-            if (st.done) return ($"{Goals.GOALS.Length}/{Goals.GOALS.Length}", "모든 목표를 이뤘어요. 이제 마음껏 도시를 키우며 도전과제(현황 창)를 모아 보세요.", 1, true);
+            if (st.done) return ($"{Goals.GOALS.Length}/{Goals.GOALS.Length}", "모든 목표를 이뤘어요. 이제 마음껏 도시를 키우며 도전과제(현황 창)를 모아 보세요.", 1, true, "", null);
             var ch = Goals.CHAPTERS[st.chapter];
-            return ($"{st.chapter + 1}장 {ch.name} · {st.inChapter + 1}/{ch.size}", st.goal.text(w), (double)st.inChapter / ch.size, false);
+            return ($"{st.chapter + 1}장 {ch.name} · {st.inChapter + 1}/{ch.size}", st.goal.text(w), (double)st.inChapter / ch.size, false, Goals.how(st.index, w), Goals.progress(st.index, w));
         }
 
         public static string noticesHtml(World w)

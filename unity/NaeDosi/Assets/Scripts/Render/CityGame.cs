@@ -91,9 +91,10 @@ namespace NaeDosi.Render
             sun.shadowBias = 0.05f; sun.shadowNormalBias = 0.4f;
 
             skyMat = new Material(Shader.Find("NaeDosi/Sky"));
-            sky = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            sky.name = "Sky";
-            Destroy(sky.GetComponent<Collider>());
+            // A plain sphere without CreatePrimitive: that adds a collider, and the web build has no physics to make one.
+            sky = new GameObject("Sky");
+            sky.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
+            sky.AddComponent<MeshRenderer>();
             sky.transform.localScale = Vector3.one * 10000;
             var sr = sky.GetComponent<MeshRenderer>();
             sr.sharedMaterial = skyMat; sr.shadowCastingMode = ShadowCastingMode.Off; sr.receiveShadows = false;

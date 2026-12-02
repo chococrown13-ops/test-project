@@ -105,8 +105,10 @@ namespace NaeDosi.Ui
   <button id='musicBtn' class='music-btn' data-act='music'>♪</button>
 </header>
 <aside id='goal' class='card'>
-  <div class='goal-head'><span class='tag'>목표</span><span id='goalStep'></span><button id='goalFold' class='btn small ghost' data-act='fold'>접기</button></div>
+  <div class='goal-head'><span class='tag'>목표</span><span id='goalStep'></span><button id='goalMore' class='btn small ghost' data-act='goalMore'>방법 보기</button><button id='goalFold' class='btn small ghost' data-act='fold'>접기</button></div>
   <p id='goalText' class='goal-text'></p>
+  <p id='goalProg' class='goal-prog'></p>
+  <p id='goalHow' class='goal-how'></p>
   <div class='goal-bar'><i id='goalBar'></i></div>
 </aside>
 <div id='toasts'></div>
@@ -164,8 +166,30 @@ namespace NaeDosi.Ui
         /// one line each that slides sideways, the top bar wrapping onto two lines when upright, and windows kept to one side
         /// so the city stays in view. The goal card always sits just under the top bar, however tall it has become.
         /// </summary>
+        int seenW, seenH;
+
+        /// <summary>
+        /// The screen turned or changed size. Phones cancel the touches under way when they rotate, but the browser doesn't
+        /// always tell the game, which then keeps a finger "down" for good: every new touch reads as a two-finger gesture and
+        /// nothing responds. So forget all touches and half-done gestures, and lay the HUD out again from scratch.
+        /// </summary>
+        void Resized()
+        {
+            var ts = Touchscreen.current;
+            if (ts != null) UnityEngine.InputSystem.InputSystem.ResetDevice(ts);
+            gesture = false; gHas = false; drag = null; bend = null; camMode = 0; hover = null; touchLift = false;
+            preview.Clear(); HideTip();
+            layoutKnown = false; safeNext = 0;
+        }
+
         void Responsive()
         {
+            if (Screen.width != seenW || Screen.height != seenH)
+            {
+                bool had = seenW != 0;
+                seenW = Screen.width; seenH = Screen.height;
+                if (had) Resized();
+            }
             float dpi = Screen.dpi > 0 ? Screen.dpi : Css.Dpi;
             float w = Screen.width * Css.Dpi / dpi, h = Screen.height * Css.Dpi / dpi;
             bool compact = Mathf.Min(w, h) < 560, portrait = h > w * 1.05f;
@@ -176,8 +200,7 @@ namespace NaeDosi.Ui
                 root.EnableInClassList("portrait", compact && portrait);
                 root.EnableInClassList("landscape", compact && !portrait);
                 if (panelSettings != null) panelSettings.scale = compact ? 0.9f : 1f;
-                Slide(ref toolsScroll, E("tools"), compact);
-                Slide(ref catsScroll, E("cats"), compact);
+                LayDock(compact);
             }
             // Keep the HUD clear of the notch or Dynamic Island, rounded corners and the home bar (checked twice a second: it turns with the phone).
             if (Time.unscaledTime >= safeNext)
@@ -207,29 +230,28 @@ namespace NaeDosi.Ui
             if (top != null && goal != null && top.layout.height > 0) goal.style.top = top.layout.yMax + 8;
         }
 
-        /// <summary>Puts a row into a sideways-scrolling strip on phones, and back into the dock on bigger screens.</summary>
-        void Slide(ref ScrollView sv, VisualElement row, bool on)
+        /// <summary>
+        /// Lays the dock out from scratch: on phones the tools and the categories each go in a sideways-scrolling strip, on
+        /// bigger screens straight in the dock. (Moving them by their current position broke when the phone turned: a row
+        /// it couldn't find took its strip, and the whole bottom menu, off the screen.)
+        /// </summary>
+        void LayDock(bool compact)
         {
-            if (row == null) return;
-            var dock = E("dock");
-            if (sv == null)
+            if (dock == null || toolsEl == null || catsEl == null) return;
+            ScrollView Strip(ref ScrollView sv)
             {
-                sv = new ScrollView(ScrollViewMode.Horizontal) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, verticalScrollerVisibility = ScrollerVisibility.Hidden };
-                sv.AddToClassList("slide");
-                sv.touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped;
+                if (sv == null)
+                {
+                    sv = new ScrollView(ScrollViewMode.Horizontal) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, verticalScrollerVisibility = ScrollerVisibility.Hidden };
+                    sv.AddToClassList("slide");
+                    sv.touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped;
+                }
+                return sv;
             }
-            if (on && row.parent != sv.contentContainer)
-            {
-                int ix = dock.IndexOf(row);
-                dock.Insert(ix, sv);
-                sv.Add(row);
-            }
-            else if (!on && row.parent == sv.contentContainer)
-            {
-                int ix = dock.IndexOf(sv);
-                dock.Insert(ix, row);
-                sv.RemoveFromHierarchy();
-            }
+            var ts = Strip(ref toolsScroll); var cs = Strip(ref catsScroll);
+            toolsEl.RemoveFromHierarchy(); catsEl.RemoveFromHierarchy(); ts.RemoveFromHierarchy(); cs.RemoveFromHierarchy();
+            if (compact) { ts.Add(toolsEl); cs.Add(catsEl); dock.Add(ts); dock.Add(cs); }
+            else { dock.Add(toolsEl); dock.Add(catsEl); }
         }
         Label L(string id) => root.Q<Label>(id);
 
@@ -519,6 +541,14 @@ namespace NaeDosi.Ui
                 case "menu": OpenPanel("menu"); break;
                 case "bell": OpenPanel("notices"); unread = 0; ShowBell(); break;
                 case "music": SetMusic(!Bgm.On); break;
+                case "goalMore":
+                {
+                    bool more = !goalBox.ClassListContains("more");
+                    goalBox.EnableInClassList("more", more);
+                    if (e is Button mb) mb.text = more ? "방법 닫기" : "방법 보기";
+                    PlayerPrefs.SetInt("city.goalHow", more ? 1 : 0);
+                    break;
+                }
                 case "fold":
                 {
                     bool fold = !goalBox.ClassListContains("fold");
@@ -1489,11 +1519,24 @@ namespace NaeDosi.Ui
             }
         }
 
+        bool goalHowSet;
         void UpdateGoal(World w)
         {
             var g = Hud.goal(w);
             L("goalStep").text = g.step;
             L("goalText").text = g.text;
+            L("goalHow").text = g.how;
+            L("goalProg").text = g.prog ?? "";
+            goalBox.EnableInClassList("noprog", string.IsNullOrEmpty(g.prog));
+            goalBox.EnableInClassList("nohow", string.IsNullOrEmpty(g.how));
+            if (!goalHowSet)
+            {
+                // The step-by-step help starts open (on phones too: it can be closed), and stays as the player left it.
+                goalHowSet = true;
+                bool more = PlayerPrefs.GetInt("city.goalHow", 1) == 1;
+                goalBox.EnableInClassList("more", more);
+                if (E("goalMore") is Button mb) mb.text = more ? "방법 닫기" : "방법 보기";
+            }
             E("goalBar").style.scale = new Scale(new Vector3((float)g.bar, 1, 1));
             goalBox.EnableInClassList("done", g.done);
         }
