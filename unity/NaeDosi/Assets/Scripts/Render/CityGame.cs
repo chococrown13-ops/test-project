@@ -324,6 +324,7 @@ namespace NaeDosi.Render
             badges.hidden = transitDraft || overlay == "transit";
             ground.Draw();
             roads.Draw();
+            buildings.Draw();
             vehicles.Draw();
             people.Draw();
             streets.Draw();
