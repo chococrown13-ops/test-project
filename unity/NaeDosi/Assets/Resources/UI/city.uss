@@ -276,3 +276,12 @@ Label, .txt { margin: 0; padding: 0; white-space: normal; -unity-text-align: mid
 .compact .cats, .compact .tools { background-color: rgba(0,0,0,0); border-width: 0; margin: 0 4px; border-radius: 0; }
 .compact .tools { border-bottom-width: 1px; border-color: var(--rule); }
 .cloud-btn { margin-top: 10px; font-size: 13px; min-height: 36px; }
+
+/* Loading a city: an opaque screen (the half-built city stays hidden) with a progress bar. */
+.loading { background-color: rgb(223, 233, 207); }
+.loading-card { width: 360px; max-width: 100%; padding: 28px 28px 24px 28px; align-items: stretch; }
+.loading-title { font-size: 26px; margin-bottom: 4px; }
+.loading-name { margin-bottom: 4px; }
+.load-bar { height: 12px; border-radius: 6px; background-color: var(--rule); margin-top: 14px; margin-bottom: 10px; overflow: hidden; }
+.load-fill { height: 12px; width: 0; border-radius: 6px; background-color: var(--accent); transition-property: width; transition-duration: 0.3s; }
+.loading-step { color: var(--muted); }

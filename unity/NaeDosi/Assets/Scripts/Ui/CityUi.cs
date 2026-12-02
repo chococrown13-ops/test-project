@@ -121,6 +121,14 @@ namespace NaeDosi.Ui
 <div id='tip' class='tip'></div>
 <div id='slots' class='overlay' hidden></div>
 <div id='visit' class='overlay' hidden></div>
+<div id='loading' class='overlay loading' hidden>
+  <div class='card loading-card'>
+    <h2 class='loading-title display'>도시 불러오는 중</h2>
+    <p id='loadName' class='lead loading-name'></p>
+    <div class='load-bar'><div id='loadFill' class='load-fill'></div></div>
+    <p id='loadStep' class='hint loading-step'></p>
+  </div>
+</div>
 <div id='start' class='overlay'>
   <div class='card hero'>
     <h1>내 도시 더 크게</h1>
@@ -493,7 +501,12 @@ namespace NaeDosi.Ui
                 RenderDraw(); return;
             }
             if (A("data-cloud") != null) { OpenFromCloud(A("data-cloud")); return; }
-            if (A("data-open") != null) { var lw = Slots.Load(A("data-open")); if (lw != null) { UseWorld(lw); Show(slots, false); Begin(); Toast($"{lw.name}을(를) 불러왔어요.", "good"); } else Toast("이 저장은 열 수 없어요.", "warn"); return; }
+            if (A("data-open") != null)
+            {
+                string id = A("data-open");
+                StartCoroutine(LoadCity(Slots.List().FirstOrDefault(x => x.id == id)?.name, () => Slots.Load(id), lw => { Begin(); Toast($"{lw.name}을(를) 불러왔어요.", "good"); }));
+                return;
+            }
             if (A("data-del") != null)
             {
                 if (!n.Has("data-sure")) { n.attr["data-sure"] = ""; if (e is Button b) b.text = "정말 지우기"; return; }
@@ -723,14 +736,16 @@ namespace NaeDosi.Ui
         void OpenFromCloud(string id)
         {
             var e = cloudList?.FirstOrDefault(x => x.id == id);
-            Toast("계정에서 도시를 가져오는 중이에요…", "info");
+            if (loading) return;
+            Loading(e?.name, 0.05f, "계정에서 도시를 가져오는 중…");
             Cloud.I.Download(id, (data, err) =>
             {
-                var lw = err == null && !string.IsNullOrEmpty(data) ? NaeDosi.Save.unpack(data) : null;
-                if (lw == null) { Toast("계정의 도시를 열지 못했어요." + (err != null ? $" ({err})" : ""), "warn"); return; }
+                World lw = null;
+                try { lw = err == null && !string.IsNullOrEmpty(data) ? NaeDosi.Save.unpack(data) : null; } catch { }
+                if (lw == null) { Loading(null, -1, null); Toast("계정의 도시를 열지 못했어요." + (err != null ? $" ({err})" : ""), "warn"); return; }
                 lw.slot = id;
                 Slots.Store(new Slots.Slot { id = id, name = e?.name ?? lw.name, pop = e?.pop ?? 0, day = e?.day ?? lw.day, money = e?.money ?? lw.money, at = e?.at ?? 0 }, data);
-                UseWorld(lw); Show(slots, false); Begin(); Toast($"{lw.name}을(를) 계정에서 불러왔어요.", "good");
+                StartCoroutine(LoadCity(lw.name, () => lw, w => { Begin(); Toast($"{w.name}을(를) 계정에서 불러왔어요.", "good"); }, 0.2f));
             });
         }
 
@@ -783,12 +798,19 @@ namespace NaeDosi.Ui
             }
         }
 
-        /// <summary>Swap the visited copy in.</summary>
+        /// <summary>Swap the visited copy in (behind the loading screen, shown once it is all drawn).</summary>
         public bool EnterVisit(string z, string from)
         {
             World w = null;
             try { w = Save.unpack(z); } catch { }
             if (w == null) { Toast("이 도시는 열 수 없어요.", "warn"); return false; }
+            if (loading) return false;
+            StartCoroutine(LoadCity(w.name, () => w, _ => ShowVisited(w, from)));
+            return true;
+        }
+
+        void ShowVisited(World w, string from)
+        {
             bool first = visiting == null;
             if (first) visiting = (running ? sim.w : null, running);
             if (first) { UseWorld(w); if (!running) Begin(); else SetSpeed(1); }
@@ -796,7 +818,54 @@ namespace NaeDosi.Ui
             cat = null; SetTool("select");
             L("visitText").text = $"{w.name} 구경 중{(from != "" ? $" · {from}" : "")} · 인구 {Hud.num(w.stats.pop)}";
             Show(visitBar, true);
-            return true;
+        }
+
+        // ---------------------------------------------------------------- loading screen
+
+        bool loading;
+
+        /// <summary>Shows the loading screen at a step (0-1) with a line of text; a negative step hides it.</summary>
+        void Loading(string name, float at, string step)
+        {
+            var box = E("loading");
+            if (at < 0) { Show(box, false); loading = false; return; }
+            loading = true;
+            if (name != null) L("loadName").text = name;
+            L("loadStep").text = step ?? "";
+            E("loadFill").style.width = Length.Percent(Mathf.Clamp01(at) * 100);
+            box.BringToFront();
+            Show(box, true);
+        }
+
+        /// <summary>
+        /// Opens a city behind the loading screen: read it, set it up, and wait until its land, roads, buildings and trees
+        /// have been built and drawn (the first heavy frames are over) before it shows, so it never appears half made.
+        /// `ready` runs once it is on screen, with the loading screen gone.
+        /// </summary>
+        System.Collections.IEnumerator LoadCity(string name, Func<World> fetch, Action<World> ready, float from = 0)
+        {
+            if (loading && from == 0) yield break;
+            SetSpeed(0);
+            Show(slots, false); Show(visit, false);
+            Loading(name ?? "", Mathf.Max(from, 0.05f), "저장 파일을 읽는 중…");
+            yield return null; yield return null; // let the screen appear before the heavy work
+            World w = null;
+            try { w = fetch(); } catch (Exception e) { Debug.LogException(e); }
+            if (w == null) { Loading(null, -1, null); Toast("이 저장은 열 수 없어요.", "warn"); yield break; }
+            Loading(w.name, 0.3f, "땅과 도로를 만드는 중…");
+            yield return null;
+            UseWorld(w);
+            SetSpeed(0);
+            Loading(null, 0.55f, "건물을 세우는 중…");
+            yield return null; yield return null;
+            Loading(null, 0.8f, "나무를 심고 가로등을 켜는 중…");
+            // Wait for the city to draw smoothly for a few frames in a row (big cities take a while the first time).
+            float t0 = Time.realtimeSinceStartup; int calm = 0;
+            while (calm < 3 && Time.realtimeSinceStartup - t0 < 6f) { yield return null; calm = Time.unscaledDeltaTime < 0.1f ? calm + 1 : 0; }
+            Loading(null, 1f, "다 됐어요!");
+            yield return null;
+            Loading(null, -1, null);
+            ready?.Invoke(w);
         }
 
         public void LeaveVisit(string why = null)
