@@ -72,6 +72,7 @@ namespace NaeDosi.Render
             }
             var mesh = MeshKit.FromTris("path", t);
             line.Clear(); line.SetVertices(mesh.vertices); line.SetTriangles(mesh.triangles, 0); line.RecalculateBounds();
+            Object.Destroy(mesh); // only its shape was wanted; this runs every frame while dragging
             lineMat.SetColor("_Color", new Color(k.r, k.g, k.b, 0.75f));
         }
 

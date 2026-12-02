@@ -73,7 +73,7 @@ namespace NaeDosi.Render
 
         void Highway(World w)
         {
-            if (hwy != null) UnityEngine.Object.Destroy(hwy);
+            if (hwy != null) MeshKit.Discard(hwy);
             hwy = null;
             var t = new Tris();
             double half = Curves.HALF_WIDTH(Road.Highway);

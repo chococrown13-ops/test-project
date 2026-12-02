@@ -19,7 +19,7 @@ public static class BuildWeb
         PlayerSettings.WebGL.dataCaching = true;
         PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.FullWithoutStacktrace; // a stray bug shows a note and play goes on, instead of stopping the whole game
         PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
-        PlayerSettings.WebGL.maximumMemorySize = 2048;
+        PlayerSettings.WebGL.maximumMemorySize = 4096; // headroom on desktop browsers (phones stop earlier anyway)
         PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.WebGL, ManagedStrippingLevel.Low);
         var outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", OUT));
         if (Directory.Exists(outDir)) Directory.Delete(outDir, true);

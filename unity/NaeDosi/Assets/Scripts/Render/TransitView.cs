@@ -49,11 +49,11 @@ namespace NaeDosi.Render
         static Color C(string hex) { ColorUtility.TryParseHtmlString(hex, out var c); return c.linear; }
         static V centre(int i) => new V(i % N * CELL + CELL / 2.0, i / N * CELL + CELL / 2.0);
 
-        void Clear(GameObject g) { foreach (Transform t in g.transform) UnityEngine.Object.Destroy(t.gameObject); }
+        void Clear(GameObject g) { foreach (Transform t in g.transform) MeshKit.Discard(t.gameObject); }
 
         GameObject Flat(GameObject parent, Tris t, string color, double alpha, int queue)
         {
-            var m = new Material(ghostShader);
+            var m = new Material(ghostShader) { name = MeshKit.OWNED };
             var k = C(color); k.a = (float)alpha; m.SetColor("_Color", k); m.renderQueue = 3000 + queue;
             var go = new GameObject("flat"); go.transform.SetParent(parent.transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = MeshKit.FromTris("flat", t);

@@ -10,6 +10,21 @@ namespace NaeDosi.Render
     /// </summary>
     public static class MeshKit
     {
+        /// <summary>Name of a material made for one throwaway object, so Discard frees it with the object.</summary>
+        public const string OWNED = "owned";
+
+        /// <summary>
+        /// Removes a rebuilt object for good: the object and its children, the meshes they own and their OWNED materials.
+        /// Destroying a GameObject alone leaves its mesh behind, which in a browser adds up until the page runs out of memory.
+        /// </summary>
+        public static void Discard(GameObject g)
+        {
+            if (g == null) return;
+            foreach (var mf in g.GetComponentsInChildren<MeshFilter>(true)) if (mf.sharedMesh != null) Object.Destroy(mf.sharedMesh);
+            foreach (var r in g.GetComponentsInChildren<MeshRenderer>(true)) if (r.sharedMaterial != null && r.sharedMaterial.name == OWNED) Object.Destroy(r.sharedMaterial);
+            Object.Destroy(g);
+        }
+
         public static Vector3 P(double x, double y, double z) => new Vector3((float)x, (float)y, (float)-z);
 
         /// <summary>A flat-shaded mesh from a list of (web-space) triangles with one colour per vertex.</summary>

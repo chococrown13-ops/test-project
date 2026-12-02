@@ -65,7 +65,7 @@ namespace NaeDosi.Render
             string v = $"{w.ver.roads}:{busKey}";
             if (v == ver) { if (SeasonOf(month) != season) Trees(month); return; }
             ver = v;
-            foreach (var g in parts) Object.Destroy(g);
+            foreach (var g in parts) MeshKit.Discard(g);
             parts.Clear();
             var d = RoadLayerData.Build(w, busCells);
             Add("road", MeshKit.FromTris("road", d.road.ToArray()), roadMat, true);
@@ -86,7 +86,7 @@ namespace NaeDosi.Render
 
         void Add(string name, Mesh m, Material mat, bool shadows)
         {
-            if (m.vertexCount == 0) return;
+            if (m.vertexCount == 0) { Object.Destroy(m); return; }
             var g = new GameObject(name);
             g.transform.SetParent(root.transform, false);
             g.AddComponent<MeshFilter>().sharedMesh = m;
