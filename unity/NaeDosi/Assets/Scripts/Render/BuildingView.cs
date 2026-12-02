@@ -16,24 +16,33 @@ namespace NaeDosi.Render
         public readonly GameObject root;
         public Func<double, double, float> heightAt = (x, z) => 0;
         readonly Material boxMat, plainMat, coneMat, vaultMat, neonMat;
-        readonly Layer still, rising;
+        readonly Layer rising;
+        // Settled buildings are drawn in square chunks of the map, so a building appearing or finishing rising rebuilds only
+        // its own chunk (a whole-city rebuild took about 0.15 s and made play stutter as the city grew).
+        const int CHUNK = 16;
+        readonly Dictionary<int, Layer> chunks = new Dictionary<int, Layer>();
+        readonly Dictionary<int, (int chunk, long sig)> drawn = new Dictionary<int, (int, long)>();
+        readonly Dictionary<int, long> pocketSig = new Dictionary<int, long>();
+        readonly Dictionary<int, List<Part>> pocketsBy = new Dictionary<int, List<Part>>();
+        static int ChunkOf(double x, double z) => Math.Max(0, Math.Min(N / CHUNK - 1, (int)(z / CELL) / CHUNK)) * (N / CHUNK) + Math.Max(0, Math.Min(N / CHUNK - 1, (int)(x / CELL) / CHUNK));
         readonly Dictionary<int, double> born = new Dictionary<int, double>();
         readonly Dictionary<int, (string key, List<Part> parts)> cache = new Dictionary<int, (string, List<Part>)>();
         bool first = true;
         string ver = "", pocketKey = "", infoKey = "";
         List<Part> pocketParts = new List<Part>();
+        readonly Dictionary<int, List<Part>> pocketCache = new Dictionary<int, List<Part>>(); // a pocket park's parts depend only on its cell
         bool animating;
         public Action<Building> onBorn;
         // 실사 lot and pocket-park trees: one shared crown drawn many times, not copied into the batches (a city's worth of
         // copies took hundreds of megabytes, enough to run a browser page out of memory as a big city loaded).
         Instances lotTrees;
-        readonly List<Matrix4x4> treeM = new List<Matrix4x4>();
-        readonly List<Color> treeC = new List<Color>();
         float treeScaleY = -1;
 
         sealed class Layer
         {
             public readonly Dictionary<string, Batch> batches = new Dictionary<string, Batch>();
+            public readonly List<Matrix4x4> treeM = new List<Matrix4x4>();
+            public readonly List<Color> treeC = new List<Color>();
         }
         sealed class Batch
         {
@@ -59,24 +68,24 @@ namespace NaeDosi.Render
             coneMat = M("cone", 1, 0.1f, 0, 0);
             vaultMat = M("vault", 1, 0.8f, 0.1f, 0);
             neonMat = M("neon", 1, 0.3f);
-            still = new Layer(); rising = new Layer();
+            rising = new Layer();
         }
 
         /// <summary>Draws the 실사 lot trees (after Update).</summary>
         public void Draw()
         {
-            if (treeM.Count == 0) return;
-            lotTrees ??= new Instances(Geo.ToMesh("treeR"), plainMat);
             float sy = root.transform.lossyScale.y;
             if (sy != treeScaleY)
             {
                 treeScaleY = sy;
                 var m = root.transform.localToWorldMatrix;
-                var list = new List<Matrix4x4>(treeM.Count);
-                foreach (var t in treeM) list.Add(m * t);
-                lotTrees.Set(list, treeC);
+                var list = new List<Matrix4x4>(); var cols = new List<Color>();
+                foreach (var L in chunks.Values) { foreach (var t in L.treeM) list.Add(m * t); cols.AddRange(L.treeC); }
+                if (list.Count == 0 && lotTrees == null) return;
+                lotTrees ??= new Instances(Geo.ToMesh("treeR"), plainMat);
+                lotTrees.Set(list, cols);
             }
-            lotTrees.Draw();
+            lotTrees?.Draw();
         }
 
         string MatKey(string shape) => shape == "box" ? "box" : shape == "cone" ? "cone" : shape == "vault" ? "vault" : shape == "neon" ? "neon" : "plain";
@@ -119,7 +128,11 @@ namespace NaeDosi.Render
             {
                 pocketKey = pk;
                 pocketParts = new List<Part>();
-                foreach (int i in Pockets.pockets(w)) pocketParts.AddRange(BuildingParts.pocketParts(i));
+                foreach (int i in Pockets.pockets(w))
+                {
+                    if (!pocketCache.TryGetValue(i, out var pp)) pocketCache[i] = pp = BuildingParts.pocketParts(i);
+                    pocketParts.AddRange(pp);
+                }
             }
             first = false;
 
@@ -127,16 +140,48 @@ namespace NaeDosi.Render
             animating = false;
             bool anySettled = false;
             foreach (var (b, _) in all) { double age = now - born[b.id]; if (age < 1.4) animating = true; else if (age < 1.4 + 0.5 && wasAnimating) anySettled = true; }
-            // The still layer changes with the city, and whenever a building finishes rising.
+            // The still layer changes with the city, and whenever a building finishes rising: only the chunks where something did.
             if (changed || anySettled || (wasAnimating && !animating))
             {
-                foreach (var bt in still.batches.Values) bt.Clear();
-                treeM.Clear(); treeC.Clear();
-                foreach (var (b, ps) in all) if (now - born[b.id] >= 1.4) Emit(still, b, ps, 1, w, Real);
+                var dirty = new HashSet<int>();
+                var byChunk = new Dictionary<int, List<(Building b, List<Part> ps)>>();
+                var seen = new HashSet<int>();
+                foreach (var (b, ps) in all)
+                {
+                    if (now - born[b.id] < 1.4) continue; // still rising: drawn in the rising layer
+                    int c = ChunkOf(b.x * CELL + 1, b.y * CELL + 1);
+                    long sig = ((((long)ps.GetHashCode() * 31 + (b.powered ? 1 : 0)) * 31 + (b.abandoned ? 1 : 0)) * 31 + (Real ? 1 : 0)) * 31 + (long)Math.Round(b.look * 1000);
+                    seen.Add(b.id);
+                    if (!drawn.TryGetValue(b.id, out var d) || d.sig != sig || d.chunk != c) { dirty.Add(c); if (d.sig != 0 || d.chunk != 0) dirty.Add(d.chunk); drawn[b.id] = (c, sig); }
+                    if (!byChunk.TryGetValue(c, out var l)) byChunk[c] = l = new List<(Building, List<Part>)>();
+                    l.Add((b, ps));
+                }
+                var lost = new List<int>();
+                foreach (var kv in drawn) if (!seen.Contains(kv.Key)) { lost.Add(kv.Key); dirty.Add(kv.Value.chunk); }
+                foreach (var id in lost) drawn.Remove(id);
+                // Pocket parks, sorted into chunks; a chunk whose pockets changed is rebuilt too.
+                var pb = new Dictionary<int, List<Part>>();
+                foreach (var p in pocketParts) { int c = ChunkOf(p.x, p.z); if (!pb.TryGetValue(c, out var l)) pb[c] = l = new List<Part>(); l.Add(p); }
+                var keys = new HashSet<int>(pb.Keys); keys.UnionWith(pocketSig.Keys);
+                foreach (int c in keys)
+                {
+                    long sig = 17;
+                    if (pb.TryGetValue(c, out var l)) foreach (var p in l) sig = sig * 31 + (long)(p.x * 7 + p.z * 13 + p.sy * 3) + p.shape.Length;
+                    sig = sig * 31 + (Real ? 1 : 0);
+                    if (!pocketSig.TryGetValue(c, out var old) || old != sig) { dirty.Add(c); pocketSig[c] = sig; }
+                }
+                pocketsBy.Clear(); foreach (var kv in pb) pocketsBy[kv.Key] = kv.Value;
                 var pocket = new Building { id = -1, kind = "park", size = 1, powered = true, watered = true };
-                Emit(still, pocket, pocketParts, 1, w, Real);
-                Flush(still, "still");
-                treeScaleY = -1; // re-send the trees on the next draw
+                foreach (int c in dirty)
+                {
+                    if (!chunks.TryGetValue(c, out var L)) chunks[c] = L = new Layer();
+                    foreach (var bt in L.batches.Values) bt.Clear();
+                    L.treeM.Clear(); L.treeC.Clear();
+                    if (byChunk.TryGetValue(c, out var list)) foreach (var (b, ps) in list) Emit(L, b, ps, 1, w, Real);
+                    if (pocketsBy.TryGetValue(c, out var pp)) Emit(L, pocket, pp, 1, w, Real);
+                    Flush(L, "still-" + c);
+                }
+                if (dirty.Count > 0) treeScaleY = -1; // re-send the trees on the next draw
             }
             foreach (var bt in rising.batches.Values) bt.Clear();
             foreach (var (b, ps) in all)
@@ -159,8 +204,8 @@ namespace NaeDosi.Render
                 if (treesApart && p.shape == "tree")
                 {
                     // Same placement as Geo.Add: three.js turn about +y by rot, then z mirrored (a turn of -rot in Unity).
-                    treeM.Add(Matrix4x4.TRS(new Vector3((float)p.x, (float)(p.y * g + bas), -(float)p.z), Quaternion.Euler(0, -(float)(p.rot * Mathf.Rad2Deg), 0), new Vector3((float)p.sx, (float)(p.sy * g), (float)p.sz)));
-                    treeC.Add(Geo.Colour(p.color));
+                    L.treeM.Add(Matrix4x4.TRS(new Vector3((float)p.x, (float)(p.y * g + bas), -(float)p.z), Quaternion.Euler(0, -(float)(p.rot * Mathf.Rad2Deg), 0), new Vector3((float)p.sx, (float)(p.sy * g), (float)p.sz)));
+                    L.treeC.Add(Geo.Colour(p.color));
                     continue;
                 }
                 string mk = MatKey(p.shape);
@@ -571,18 +616,17 @@ namespace NaeDosi.Render
                     // Mirroring flips the winding: emit a, c, b.
                     Vector3 a = W(tri[k]), c2 = W(tri[k + 1]), d = W(tri[k + 2]);
                     Vector3 fn = Vector3.Cross(d - a, c2 - a).normalized;
-                    int[] order = { k, k + 2, k + 1 };
-                    Vector3[] pts = { a, d, c2 };
+                    Vector3 ln = box ? Vector3.Cross(tri[k + 1] - tri[k], tri[k + 2] - tri[k]).normalized : default;
                     for (int j = 0; j < 3; j++)
                     {
-                        bt.v.Add(pts[j]);
-                        bt.n.Add(sn != null ? WN(sn[order[j]]) : fn);
-                        bt.c.Add(shade != null ? col * shade[order[j]] : col);
+                        int o = j == 0 ? k : j == 1 ? k + 2 : k + 1; // corners a, d, c2 (no arrays: this runs for every triangle)
+                        bt.v.Add(j == 0 ? a : j == 1 ? d : c2);
+                        bt.n.Add(sn != null ? WN(sn[o]) : fn);
+                        bt.c.Add(shade != null ? col * shade[o] : col);
                         if (box)
                         {
-                            var lq = tri[order[j]];
-                            // The local face normal's x: ±1 on the end walls.
-                            Vector3 ln = Vector3.Cross(tri[k + 1] - tri[k], tri[k + 2] - tri[k]).normalized;
+                            var lq = tri[o];
+                            // ln: the local face normal; its x is ±1 on the end walls.
                             bt.u1.Add(u1); bt.u2.Add(new Vector4(u2.x, u2.y, u2.z, Mathf.Abs(ln.x) > 0.5f ? -Mathf.Sign(ln.x) * lq.z * sz : Mathf.Sign(ln.z) * lq.x * sx)); // w: metres across the wall from its middle
                             bt.u3.Add(new Vector4(lq.y, sy, ln.x, top));
                         }

@@ -28,6 +28,13 @@ namespace NaeDosi.Render
         public string showSites;
         readonly Material landMat, farMat, waterMat;
         public readonly Instances pines, rounds;
+        // 실사 level of detail: trees near the camera get the full crowns, the rest the light default-style ones (which also
+        // cast their shadows). All the trees, split again whenever the camera has moved or zoomed enough.
+        Instances pinesFar, roundsFar;
+        readonly List<Matrix4x4> allPM = new List<Matrix4x4>(), allRM = new List<Matrix4x4>();
+        readonly List<Color> allPC = new List<Color>(), allRC = new List<Color>();
+        bool real, split = true;
+        Vector3 splitAt; float splitTime;
 
         public GroundView(World w, Transform parent, Shader shader)
         {
@@ -128,7 +135,7 @@ namespace NaeDosi.Render
 
         Mesh[] pineMeshes, roundMeshes;
         /// <summary>실사 swaps in fuller trees: a branching trunk and a crown of many lumps; layered drooping tiers for pines.</summary>
-        public void SetReal(bool real) { pines.mesh = pineMeshes[real ? 1 : 0]; rounds.mesh = roundMeshes[real ? 1 : 0]; }
+        public void SetReal(bool real) { this.real = real; pines.mesh = pineMeshes[real ? 1 : 0]; rounds.mesh = roundMeshes[real ? 1 : 0]; split = true; }
 
         public static Mesh RealRound(Color trunkC)
         {
@@ -176,7 +183,44 @@ namespace NaeDosi.Render
             return g;
         }
 
-        public void Draw() { pines.Draw(); rounds.Draw(); }
+        public void Draw()
+        {
+            var cam = Camera.main;
+            if (real && cam != null)
+            {
+                // Around the point the camera looks at (on the ground), reaching further the higher the camera is.
+                var t = cam.transform; var f = t.forward;
+                var at = f.y < -0.05f ? t.position + f * (t.position.y / -f.y) : t.position;
+                at.y = t.position.y;
+                if (split || (Time.unscaledTime - splitTime > 0.25f && (at - splitAt).magnitude > Mathf.Max(30f, at.y * 0.15f))) Split(at);
+                pinesFar.Draw(); roundsFar.Draw();
+            }
+            else if (split) Split(Vector3.zero);
+            pines.Draw(); rounds.Draw();
+        }
+
+        void Split(Vector3 at)
+        {
+            split = false; splitAt = at; splitTime = Time.unscaledTime;
+            if (!real) { pines.Set(allPM, allPC); rounds.Set(allRM, allRC); pinesFar?.Set(new List<Matrix4x4>(), null); roundsFar?.Set(new List<Matrix4x4>(), null); return; }
+            pinesFar ??= new Instances(pineMeshes[0], pines.mat);
+            roundsFar ??= new Instances(roundMeshes[0], rounds.mat);
+            // Full detail within a reach that grows with the camera's height, so a close look is always detailed.
+            float reach = Mathf.Clamp(at.y * 2.2f, 220f, 700f), r2 = reach * reach;
+            void part(List<Matrix4x4> m, List<Color> c, Instances near, Instances far)
+            {
+                var nm = new List<Matrix4x4>(); var nc = new List<Color>(); var fm = new List<Matrix4x4>(); var fc = new List<Color>();
+                for (int i = 0; i < m.Count; i++)
+                {
+                    Vector3 p = m[i].GetColumn(3);
+                    float dx = p.x - at.x, dz = p.z - at.z;
+                    if (dx * dx + dz * dz < r2) { nm.Add(m[i]); nc.Add(c[i]); } else { fm.Add(m[i]); fc.Add(c[i]); }
+                }
+                near.Set(nm, nc); far.Set(fm, fc);
+            }
+            part(allPM, allPC, pines, pinesFar);
+            part(allRM, allRC, rounds, roundsFar);
+        }
 
         /// <summary>River bed below, hills from the seeded field, notches where roads and tunnel mouths cut in.</summary>
         public void Shape(World w)
@@ -373,7 +417,14 @@ namespace NaeDosi.Render
         public void PlantTrees(World w)
         {
             string season = SeasonOf(month);
-            string ver = $"{w.ver.roads}:{w.ver.zones}:{w.ver.buildings}:{season}";
+            // Only buildings that carry trees or stand off the zones change where trees go: plain growth on zoned land doesn't.
+            long tk = 17;
+            foreach (var b in w.buildings.Values)
+            {
+                int i0 = WorldOps.idx(b.x, b.y);
+                if (b.kind == "park" || b.kind == "riverpark" || b.kind == "palace" || b.kind == "r3" || w.zone[i0] == 0) tk = tk * 31 + b.id * 7 + b.kind.Length;
+            }
+            string ver = $"{w.ver.roads}:{w.ver.zones}:{tk}:{season}";
             if (ver == treeVer) return;
             treeVer = ver;
             Shape(w);
@@ -426,8 +477,9 @@ namespace NaeDosi.Render
                 bool broad = y < 2 ? Frac(t.seed * 5.37) < 0.65 || t.cherry > 0.5 : Frac(t.seed * 5.37) < 0.15;
                 if (broad) { rm.Add(m); rc.Add(c); } else { pm.Add(m); pc.Add(c); }
             }
-            pines.Set(pm, pc);
-            rounds.Set(rm, rc);
+            allPM.Clear(); allPM.AddRange(pm); allPC.Clear(); allPC.AddRange(pc);
+            allRM.Clear(); allRM.AddRange(rm); allRC.Clear(); allRC.AddRange(rc);
+            split = true;
         }
     }
 }
