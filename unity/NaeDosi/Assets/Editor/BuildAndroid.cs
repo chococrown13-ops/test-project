@@ -17,8 +17,8 @@ public static class BuildAndroid
         PlayerSettings.companyName = "chococrown";
         PlayerSettings.productName = "내 도시 더 크게";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.naedosi.city");
-        PlayerSettings.bundleVersion = "1.4";
-        PlayerSettings.Android.bundleVersionCode = 5;
+        PlayerSettings.bundleVersion = "1.5";
+        PlayerSettings.Android.bundleVersionCode = 6;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
