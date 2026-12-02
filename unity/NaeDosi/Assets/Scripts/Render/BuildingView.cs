@@ -24,6 +24,12 @@ namespace NaeDosi.Render
         List<Part> pocketParts = new List<Part>();
         bool animating;
         public Action<Building> onBorn;
+        // 실사 lot and pocket-park trees: one shared crown drawn many times, not copied into the batches (a city's worth of
+        // copies took hundreds of megabytes, enough to run a browser page out of memory as a big city loaded).
+        Instances lotTrees;
+        readonly List<Matrix4x4> treeM = new List<Matrix4x4>();
+        readonly List<Color> treeC = new List<Color>();
+        float treeScaleY = -1;
 
         sealed class Layer
         {
@@ -49,11 +55,28 @@ namespace NaeDosi.Render
                 return m;
             }
             boxMat = M("walls", 2, 0.15f);
-            plainMat = M("plain", 1, 0.2f);
+            plainMat = M("plain", 1, 0.2f); plainMat.enableInstancing = true;
             coneMat = M("cone", 1, 0.1f, 0, 0);
             vaultMat = M("vault", 1, 0.8f, 0.1f, 0);
             neonMat = M("neon", 1, 0.3f);
             still = new Layer(); rising = new Layer();
+        }
+
+        /// <summary>Draws the 실사 lot trees (after Update).</summary>
+        public void Draw()
+        {
+            if (treeM.Count == 0) return;
+            lotTrees ??= new Instances(Geo.ToMesh("treeR"), plainMat);
+            float sy = root.transform.lossyScale.y;
+            if (sy != treeScaleY)
+            {
+                treeScaleY = sy;
+                var m = root.transform.localToWorldMatrix;
+                var list = new List<Matrix4x4>(treeM.Count);
+                foreach (var t in treeM) list.Add(m * t);
+                lotTrees.Set(list, treeC);
+            }
+            lotTrees.Draw();
         }
 
         string MatKey(string shape) => shape == "box" ? "box" : shape == "cone" ? "cone" : shape == "vault" ? "vault" : shape == "neon" ? "neon" : "plain";
@@ -108,10 +131,12 @@ namespace NaeDosi.Render
             if (changed || anySettled || (wasAnimating && !animating))
             {
                 foreach (var bt in still.batches.Values) bt.Clear();
-                foreach (var (b, ps) in all) if (now - born[b.id] >= 1.4) Emit(still, b, ps, 1, w);
+                treeM.Clear(); treeC.Clear();
+                foreach (var (b, ps) in all) if (now - born[b.id] >= 1.4) Emit(still, b, ps, 1, w, Real);
                 var pocket = new Building { id = -1, kind = "park", size = 1, powered = true, watered = true };
-                Emit(still, pocket, pocketParts, 1, w);
+                Emit(still, pocket, pocketParts, 1, w, Real);
                 Flush(still, "still");
+                treeScaleY = -1; // re-send the trees on the next draw
             }
             foreach (var bt in rising.batches.Values) bt.Clear();
             foreach (var (b, ps) in all)
@@ -124,13 +149,20 @@ namespace NaeDosi.Render
             Flush(rising, "rising");
         }
 
-        void Emit(Layer L, Building b, List<Part> ps, double g, World w)
+        void Emit(Layer L, Building b, List<Part> ps, double g, World w, bool treesApart = false)
         {
             double bas = b.kind == "tower" ? heightAt(b.x * CELL + CELL / 2.0, b.y * CELL + CELL / 2.0) : 0;
             if (b.id >= 0) ps = SwapRoofProps(b, ClampRoof(ps));
             if (Real && b.id >= 0) ps = WithLedges(WithRoofKit(b, ps));
             foreach (var p in ps)
             {
+                if (treesApart && p.shape == "tree")
+                {
+                    // Same placement as Geo.Add: three.js turn about +y by rot, then z mirrored (a turn of -rot in Unity).
+                    treeM.Add(Matrix4x4.TRS(new Vector3((float)p.x, (float)(p.y * g + bas), -(float)p.z), Quaternion.Euler(0, -(float)(p.rot * Mathf.Rad2Deg), 0), new Vector3((float)p.sx, (float)(p.sy * g), (float)p.sz)));
+                    treeC.Add(Geo.Colour(p.color));
+                    continue;
+                }
                 string mk = MatKey(p.shape);
                 if (!L.batches.TryGetValue(mk, out var bt)) { bt = new Batch(); L.batches[mk] = bt; }
                 Geo.Add(bt, p, b, g, bas);
@@ -487,6 +519,26 @@ namespace NaeDosi.Render
                     }
                 }
                 return t;
+            }
+
+            public static Color Colour(string hex) => C(hex);
+
+            /// <summary>A shape as a Unity mesh, white, flat-shaded: for drawing it many times with a tint.</summary>
+            public static Mesh ToMesh(string shape)
+            {
+                var t = SH[shape];
+                var v = new Vector3[t.Length]; var n = new Vector3[t.Length]; var c = new Color[t.Length]; var idx = new int[t.Length];
+                for (int k = 0; k + 2 < t.Length; k += 3)
+                {
+                    // Mirror z, so swap two corners to keep each face looking out.
+                    Vector3 a = M(t[k]), b2 = M(t[k + 2]), d = M(t[k + 1]);
+                    Vector3 fn = Vector3.Cross(b2 - a, d - a).normalized;
+                    v[k] = a; v[k + 1] = b2; v[k + 2] = d;
+                    for (int j = 0; j < 3; j++) { n[k + j] = fn; c[k + j] = Color.white; idx[k + j] = k + j; }
+                }
+                var mesh = new Mesh { name = shape }; mesh.vertices = v; mesh.normals = n; mesh.colors = c; mesh.triangles = idx; mesh.RecalculateBounds();
+                return mesh;
+                static Vector3 M(Vector3 q) => new Vector3(q.x, q.y, -q.z);
             }
 
             static readonly Dictionary<string, Color> colours = new Dictionary<string, Color>();
