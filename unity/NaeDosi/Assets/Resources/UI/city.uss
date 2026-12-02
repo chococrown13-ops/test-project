@@ -83,7 +83,14 @@ Label, .txt { margin: 0; padding: 0; white-space: normal; -unity-text-align: mid
 .goal-text { margin-top: 8px; font-size: 14px; -unity-font-definition: url("project://database/Assets/UI/Fonts/NanumB.asset"); }
 .goal-bar { margin-top: 12px; height: 6px; border-radius: 3px; background-color: var(--paper-3); overflow: hidden; }
 .goal-bar > * { height: 100%; width: 100%; background-color: var(--mint-deep); transform-origin: left center; }
-#goal.fold .goal-text, #goal.fold .goal-bar { display: none; }
+#goal.fold .goal-text, #goal.fold .goal-bar, #goal.fold .goal-prog, #goal.fold .goal-how, #goal.fold #goalMore { display: none; }
+.goal-head #goalMore { margin-left: auto; margin-right: 4px; }
+.goal-head #goalFold { margin-left: 0; }
+#goal.fold #goalFold, #goal.nohow #goalFold { margin-left: auto; }
+#goal.noprog .goal-prog, #goal.nohow #goalMore, #goal.nohow .goal-how { display: none; }
+.goal-prog { margin-top: 6px; font-size: 13px; color: var(--mint-deep); -unity-font-style: bold; }
+.goal-how { display: none; margin-top: 8px; padding: 8px 10px; border-radius: 12px; background-color: var(--paper-3); font-size: 13px; color: var(--ink-2); white-space: normal; }
+#goal.more .goal-how { display: flex; }
 
 /* Toasts */
 #toasts { position: absolute; right: 8px; top: 88px; align-items: flex-end; max-width: 340px; }
@@ -234,6 +241,8 @@ Label, .txt { margin: 0; padding: 0; white-space: normal; -unity-text-align: mid
 .compact .speed .t-button { min-height: 30px; min-width: 38px; padding: 0 6px; font-size: 12px; }
 .compact .music-btn { width: 32px; height: 32px; border-radius: 16px; font-size: 15px; }
 .compact #goal { left: 4px; width: 250px; padding: 8px 12px 10px 12px; border-radius: 18px; }
+.compact #goal.more { width: 300px; max-width: 92%; }
+.compact .goal-how { font-size: 12px; padding: 6px 8px; }
 .compact .goal-text { font-size: 12px; margin-top: 4px; }
 .compact .goal-bar { margin-top: 8px; }
 .compact #toasts { right: 4px; top: 56px; max-width: 280px; }

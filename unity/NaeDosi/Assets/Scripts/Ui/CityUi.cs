@@ -105,8 +105,10 @@ namespace NaeDosi.Ui
   <button id='musicBtn' class='music-btn' data-act='music'>♪</button>
 </header>
 <aside id='goal' class='card'>
-  <div class='goal-head'><span class='tag'>목표</span><span id='goalStep'></span><button id='goalFold' class='btn small ghost' data-act='fold'>접기</button></div>
+  <div class='goal-head'><span class='tag'>목표</span><span id='goalStep'></span><button id='goalMore' class='btn small ghost' data-act='goalMore'>방법 보기</button><button id='goalFold' class='btn small ghost' data-act='fold'>접기</button></div>
   <p id='goalText' class='goal-text'></p>
+  <p id='goalProg' class='goal-prog'></p>
+  <p id='goalHow' class='goal-how'></p>
   <div class='goal-bar'><i id='goalBar'></i></div>
 </aside>
 <div id='toasts'></div>
@@ -164,8 +166,30 @@ namespace NaeDosi.Ui
         /// one line each that slides sideways, the top bar wrapping onto two lines when upright, and windows kept to one side
         /// so the city stays in view. The goal card always sits just under the top bar, however tall it has become.
         /// </summary>
+        int seenW, seenH;
+
+        /// <summary>
+        /// The screen turned or changed size. Phones cancel the touches under way when they rotate, but the browser doesn't
+        /// always tell the game, which then keeps a finger "down" for good: every new touch reads as a two-finger gesture and
+        /// nothing responds. So forget all touches and half-done gestures, and lay the HUD out again from scratch.
+        /// </summary>
+        void Resized()
+        {
+            var ts = Touchscreen.current;
+            if (ts != null) UnityEngine.InputSystem.InputSystem.ResetDevice(ts);
+            gesture = false; gHas = false; drag = null; bend = null; camMode = 0; hover = null; touchLift = false;
+            preview.Clear(); HideTip();
+            layoutKnown = false; safeNext = 0;
+        }
+
         void Responsive()
         {
+            if (Screen.width != seenW || Screen.height != seenH)
+            {
+                bool had = seenW != 0;
+                seenW = Screen.width; seenH = Screen.height;
+                if (had) Resized();
+            }
             float dpi = Screen.dpi > 0 ? Screen.dpi : Css.Dpi;
             float w = Screen.width * Css.Dpi / dpi, h = Screen.height * Css.Dpi / dpi;
             bool compact = Mathf.Min(w, h) < 560, portrait = h > w * 1.05f;
@@ -519,6 +543,14 @@ namespace NaeDosi.Ui
                 case "menu": OpenPanel("menu"); break;
                 case "bell": OpenPanel("notices"); unread = 0; ShowBell(); break;
                 case "music": SetMusic(!Bgm.On); break;
+                case "goalMore":
+                {
+                    bool more = !goalBox.ClassListContains("more");
+                    goalBox.EnableInClassList("more", more);
+                    if (e is Button mb) mb.text = more ? "방법 닫기" : "방법 보기";
+                    PlayerPrefs.SetInt("city.goalHow", more ? 1 : 0);
+                    break;
+                }
                 case "fold":
                 {
                     bool fold = !goalBox.ClassListContains("fold");
@@ -1489,11 +1521,24 @@ namespace NaeDosi.Ui
             }
         }
 
+        bool goalHowSet;
         void UpdateGoal(World w)
         {
             var g = Hud.goal(w);
             L("goalStep").text = g.step;
             L("goalText").text = g.text;
+            L("goalHow").text = g.how;
+            L("goalProg").text = g.prog ?? "";
+            goalBox.EnableInClassList("noprog", string.IsNullOrEmpty(g.prog));
+            goalBox.EnableInClassList("nohow", string.IsNullOrEmpty(g.how));
+            if (!goalHowSet)
+            {
+                // The step-by-step help starts open (on phones too: it can be closed), and stays as the player left it.
+                goalHowSet = true;
+                bool more = PlayerPrefs.GetInt("city.goalHow", 1) == 1;
+                goalBox.EnableInClassList("more", more);
+                if (E("goalMore") is Button mb) mb.text = more ? "방법 닫기" : "방법 보기";
+            }
             E("goalBar").style.scale = new Scale(new Vector3((float)g.bar, 1, 1));
             goalBox.EnableInClassList("done", g.done);
         }
