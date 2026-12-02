@@ -10,6 +10,9 @@ tools/blender/build.sh water_tank   # 하나만
 /opt/blender/blender -b --factory-startup --python tools/blender/preview.py -- <모델.fbx> <미리보기.png>
 ```
 
+- 게임에 들어가는 모델은 `models/roof.py`(옥상 물탱크·실외기·계단실·안테나)와 `models/trees.py`(나무 4종)입니다.
+  FBX가 아니라 `Assets/Resources/Models/<이름>.bytes`로 저장되고, 게임의 `Render/ModelBank.cs`가 읽어서 기존 건물·나무 묶음에 그대로 넣습니다(그리는 횟수는 늘지 않음).
+- 게임 모델 미리보기: `/opt/blender/blender -b --factory-startup --python tools/blender/preview_bank.py -- 미리보기.png roof_tank:#4f86c6 tree_round`
 - 모델 하나 = `models/` 안의 스크립트 하나. 크기는 1 = 1 m, 위쪽은 +Y(Unity 기준)로 내보냅니다.
 - 공통 기능(장면 비우기, 단색 재질, 합치기, 내보내기)은 `models/common.py`에 있습니다.
 - 텍스처나 참고용 모델이 필요하면 Poly Haven(CC0, 무료)만 씁니다. 유료 서비스(Hyper3D Rodin 등)는 쓰지 않습니다.

@@ -170,6 +170,9 @@ namespace NaeDosi.Render
                 float ratio = Mathf.Max(1f, (Screen.dpi > 0 ? Screen.dpi : NaeDosi.Ui.Css.Dpi) / NaeDosi.Ui.Css.Dpi);
                 float phone = Application.isMobilePlatform ? Mathf.Clamp(1.5f / ratio, 0.34f, 1f) : (ratio > 2.01f ? 2f / ratio : 1f);
                 a.renderScale = (high ? 1f : 0.8f) * phone;
+                // Sharper shadows on the high setting: a finer map and a second cascade near the camera.
+                a.mainLightShadowmapResolution = high ? 2048 : 1024;
+                a.shadowCascadeCount = high ? 2 : 1;
             }
             QualitySettings.shadows = UnityEngine.ShadowQuality.All;
             sun.shadowResolution = high ? UnityEngine.Rendering.LightShadowResolution.High : UnityEngine.Rendering.LightShadowResolution.Medium;
@@ -179,6 +182,8 @@ namespace NaeDosi.Render
         static Color Lerp(Color a, Color b, float t) => new Color(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t);
 
         float night;
+        Vector3 sunDir = Vector3.down;
+        float shadowDist;
 
         /// <summary>Daylight from the real sun over Seoul (37.5°N) on the game's date.</summary>
         void Lighting(double clock, int gameDay)
@@ -197,7 +202,9 @@ namespace NaeDosi.Render
             double dx = day > 0.01 ? Math.Sin(azm) * ce : 0.3, dz = day > 0.01 ? -Math.Cos(azm) * ce : 0.4;
             // Towards the sun, in Unity space (web z mirrored).
             var toSun = new Vector3((float)dx, (float)el, (float)-dz).normalized;
-            sun.transform.rotation = Quaternion.LookRotation(-toSun);
+            // The sun steps rather than glides: a shadow map re-aimed every frame makes every shadow edge crawl. Small steps
+            // (half a degree) keep the day's sweep but leave the shadows still in between.
+            if (Vector3.Angle(sunDir, toSun) > 0.5f) { sunDir = toSun; sun.transform.rotation = Quaternion.LookRotation(-toSun); }
             // three.js lights divide by π in the BRDF; Unity's don't.
             sun.intensity = (0.22f + day * 2.4f) / Mathf.PI * (artStyle == 2 ? 1.2f : 1f);
             Color sc = day < 0.1f ? new Color(0.6f, 0.7f, 1f) : new Color(1, 0.9f - dusk * 0.18f, 0.77f - dusk * 0.32f);
@@ -240,7 +247,17 @@ namespace NaeDosi.Render
             Shader.SetGlobalFloat("_TiltShift", tiltShift ? 1 : 0);
             Shader.SetGlobalFloat("_TiltFocus", 0.47f);
             Shader.SetGlobalVector("_SkyTopC", (Vector4)top); Shader.SetGlobalVector("_SkyHorizonC", (Vector4)hor);
-            if (UniversalRenderPipeline.asset != null) UniversalRenderPipeline.asset.shadowDistance = (float)Math.Min(1600, Math.Max(300, view.dist * 2.6));
+            // Shadow reach follows the zoom in steps of 25%, not continuously: every change resizes the shadow map's texels,
+            // which reads as shimmering while zooming.
+            if (UniversalRenderPipeline.asset != null)
+            {
+                float want = (float)Math.Min(1600, Math.Max(300, view.dist * 2.6));
+                if (shadowDist == 0 || want > shadowDist || want < shadowDist / 1.6f)
+                {
+                    shadowDist = Mathf.Min(1600f, 300f * Mathf.Pow(1.25f, Mathf.Ceil(Mathf.Log(want / 300f) / Mathf.Log(1.25f))));
+                    UniversalRenderPipeline.asset.shadowDistance = shadowDist;
+                }
+            }
         }
 
         void Update()
