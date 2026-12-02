@@ -47,7 +47,8 @@ namespace NaeDosi.Render
         Bloom bloom;
         Shader shader;
         Texture2D roadSnow;
-        string paintVer = "", busKey = "";
+        string paintVer = "", paintMajor = "", busKey = "";
+        float paintCool, snowTimer;
         HashSet<int> busCells = new HashSet<int>();
         float snow, paintTimer;
         Transform world;
@@ -146,7 +147,7 @@ namespace NaeDosi.Render
             effects.heightAt = (x, z) => ground.HeightAt(x, z);
             badges ??= new BadgeView(Shader.Find("NaeDosi/Badge"));
             iconTimer = 0; stallTimer = 0;
-            paintVer = ""; busKey = "";
+            paintVer = ""; paintMajor = ""; busKey = "";
             ground.overlay = overlay;
             WaterMap(w);
         }
@@ -156,7 +157,7 @@ namespace NaeDosi.Render
         public string overlay = "none";
         public bool quality = true;
         public void SetOverlay(string o) { overlay = o; ground.overlay = o; roads.trafficOverlay = o == "traffic"; paintVer = ""; }
-        public void ForceRepaint() { paintVer = ""; }
+        public void ForceRepaint() { paintVer = ""; paintMajor = ""; }
         /// <summary>High: sharp shadows and multisampling; normal: lighter for phones.</summary>
         public void SetQuality(bool high)
         {
@@ -289,20 +290,29 @@ namespace NaeDosi.Render
             float want2 = transitDraft || overlay == "transit" ? 0.04f : 1f;
             var bs = buildings.root.transform.localScale;
             if (Mathf.Abs(bs.y - want2) > 0.001f) buildings.root.transform.localScale = new Vector3(1, bs.y + (want2 - bs.y) * Mathf.Min(1, dt * 8), 1);
-            string ver = $"{w.ver.roads}:{w.ver.zones}:{w.ver.buildings}:{month}";
-            paintTimer -= dt;
-            if (ver != paintVer || (overlay != "none" && paintTimer <= 0))
+            // Roads, zones and the season repaint the ground at once; buildings growing on their own are gathered up and
+            // repainted at most once a second (each repaint is a pass over the whole map).
+            string major = $"{w.ver.roads}:{w.ver.zones}:{month}";
+            string ver = $"{major}:{w.ver.buildings}";
+            paintTimer -= dt; paintCool -= dt;
+            bool now = major != paintMajor || (ver != paintVer && paintCool <= 0) || (overlay != "none" && paintTimer <= 0);
+            if (now)
             {
-                paintTimer = 0.5f;
-                paintVer = ver;
+                paintTimer = 0.5f; paintCool = 1f;
+                paintVer = ver; paintMajor = major;
                 ground.Paint(w);
                 ground.PlantTrees(w);
             }
-            // Snow lying on the roads (row 0 is the map's north edge, as the shader reads it).
-            var px = roadSnow.GetPixelData<byte>(0);
-            bool any = false;
-            for (int i = 0; i < N * N; i++) { byte v = (byte)Math.Min(255, w.snow[i] * 2.55); if (px[i] != v) { px[i] = v; any = true; } }
-            if (any) roadSnow.Apply(false);
+            // Snow lying on the roads (row 0 is the map's north edge, as the shader reads it); a pass over the whole map, so
+            // a few times a second is plenty.
+            if ((snowTimer -= dt) <= 0)
+            {
+                snowTimer = 0.25f;
+                var px = roadSnow.GetPixelData<byte>(0);
+                bool any = false;
+                for (int i = 0; i < N * N; i++) { byte v = (byte)Math.Min(255, w.snow[i] * 2.55); if (px[i] != v) { px[i] = v; any = true; } }
+                if (any) roadSnow.Apply(false);
+            }
 
             double pace = speed * SimLoop.GAME_PACE;
             Synth.Night(night);
