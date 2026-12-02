@@ -43,7 +43,7 @@ Label, .txt { margin: 0; padding: 0; white-space: normal; -unity-text-align: mid
 /* Top bar */
 #top { position: absolute; top: 8px; left: 8px; right: 8px; min-height: 56px; flex-direction: row; align-items: center; padding: 4px 12px; }
 #top > * { margin-right: 16px; }
-#top > *:last-child { margin-right: 0; }
+#top > .last-child { margin-right: 0; }
 .burger { width: 16px; height: 12px; justify-content: space-between; }
 .burger > * { height: 2px; border-radius: 1px; background-color: var(--ink); }
 .city { flex-grow: 1; flex-shrink: 1; min-width: 40px; }
@@ -186,7 +186,7 @@ Label, .txt { margin: 0; padding: 0; white-space: normal; -unity-text-align: mid
 .field .unity-text-field > .unity-base-text-field__input { min-height: 48px; padding: 0 12px; border-radius: 14px; border-color: var(--muted); background-color: var(--card); color: var(--ink); font-size: 16px; }
 .row { flex-direction: row; margin-top: 16px; }
 .row .btn { flex-grow: 1; min-height: 48px; font-size: 16px; margin-right: 12px; }
-.row .btn:last-child { margin-right: 0; }
+.row .btn.last-child { margin-right: 0; }
 .map-desc { font-size: 12px; color: var(--ink-2); min-height: 17px; margin-top: 4px; }
 .howto { margin-top: 24px; font-size: 12px; color: var(--ink-2); }
 .howto > * { flex-direction: row; margin-bottom: 8px; }
@@ -199,7 +199,7 @@ Label, .txt { margin: 0; padding: 0; white-space: normal; -unity-text-align: mid
 .visit-row > * { margin-right: 8px; }
 .slot { flex-direction: row; align-items: center; padding: 8px 10px; margin-bottom: 8px; border-radius: 12px; background-color: var(--card); border-width: 1px; border-color: var(--rule); }
 .slot > * { margin-right: 8px; }
-.slot > *:first-child { flex-grow: 1; }
+.slot > .first-child { flex-grow: 1; }
 .slot .t-small { color: var(--muted); font-size: 12px; }
 .draw-cards { flex-direction: row; }
 .draw-card { flex-grow: 1; flex-basis: 0; margin-right: 8px; padding: 4px; border-radius: 14px; border-width: 0; background-color: var(--paper-3); -unity-text-align: upper-left; min-height: 60px; }

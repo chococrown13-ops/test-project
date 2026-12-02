@@ -136,6 +136,20 @@ namespace NaeDosi.Ui
         {
             host.Clear();
             foreach (var e in BuildAll(Parse(html), act)) host.Add(e);
+            MarkEnds(host);
+        }
+
+        /// <summary>USS has no :first-child / :last-child, so the first and last child of everything built get those classes.</summary>
+        public static void MarkEnds(VisualElement e)
+        {
+            int n = e.childCount;
+            for (int i = 0; i < n; i++)
+            {
+                var c = e[i];
+                c.EnableInClassList("first-child", i == 0);
+                c.EnableInClassList("last-child", i == n - 1);
+                MarkEnds(c);
+            }
         }
 
         static bool IsInline(Node n)

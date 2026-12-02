@@ -200,8 +200,7 @@ namespace NaeDosi.Ui
                 root.EnableInClassList("portrait", compact && portrait);
                 root.EnableInClassList("landscape", compact && !portrait);
                 if (panelSettings != null) panelSettings.scale = compact ? 0.9f : 1f;
-                Slide(ref toolsScroll, E("tools"), compact);
-                Slide(ref catsScroll, E("cats"), compact);
+                LayDock(compact);
             }
             // Keep the HUD clear of the notch or Dynamic Island, rounded corners and the home bar (checked twice a second: it turns with the phone).
             if (Time.unscaledTime >= safeNext)
@@ -231,29 +230,28 @@ namespace NaeDosi.Ui
             if (top != null && goal != null && top.layout.height > 0) goal.style.top = top.layout.yMax + 8;
         }
 
-        /// <summary>Puts a row into a sideways-scrolling strip on phones, and back into the dock on bigger screens.</summary>
-        void Slide(ref ScrollView sv, VisualElement row, bool on)
+        /// <summary>
+        /// Lays the dock out from scratch: on phones the tools and the categories each go in a sideways-scrolling strip, on
+        /// bigger screens straight in the dock. (Moving them by their current position broke when the phone turned: a row
+        /// it couldn't find took its strip, and the whole bottom menu, off the screen.)
+        /// </summary>
+        void LayDock(bool compact)
         {
-            if (row == null) return;
-            var dock = E("dock");
-            if (sv == null)
+            if (dock == null || toolsEl == null || catsEl == null) return;
+            ScrollView Strip(ref ScrollView sv)
             {
-                sv = new ScrollView(ScrollViewMode.Horizontal) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, verticalScrollerVisibility = ScrollerVisibility.Hidden };
-                sv.AddToClassList("slide");
-                sv.touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped;
+                if (sv == null)
+                {
+                    sv = new ScrollView(ScrollViewMode.Horizontal) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, verticalScrollerVisibility = ScrollerVisibility.Hidden };
+                    sv.AddToClassList("slide");
+                    sv.touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped;
+                }
+                return sv;
             }
-            if (on && row.parent != sv.contentContainer)
-            {
-                int ix = dock.IndexOf(row);
-                dock.Insert(ix, sv);
-                sv.Add(row);
-            }
-            else if (!on && row.parent == sv.contentContainer)
-            {
-                int ix = dock.IndexOf(sv);
-                dock.Insert(ix, row);
-                sv.RemoveFromHierarchy();
-            }
+            var ts = Strip(ref toolsScroll); var cs = Strip(ref catsScroll);
+            toolsEl.RemoveFromHierarchy(); catsEl.RemoveFromHierarchy(); ts.RemoveFromHierarchy(); cs.RemoveFromHierarchy();
+            if (compact) { ts.Add(toolsEl); cs.Add(catsEl); dock.Add(ts); dock.Add(cs); }
+            else { dock.Add(toolsEl); dock.Add(catsEl); }
         }
         Label L(string id) => root.Q<Label>(id);
 
