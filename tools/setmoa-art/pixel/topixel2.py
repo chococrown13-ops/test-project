@@ -50,6 +50,29 @@ def convert(key):
             nb = [get(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
             nb = [n for n in nb if n and n != INK]
             if len(nb) >= 3 and c not in nb: g[y][x] = Counter(nb).most_common(1)[0][0]
+    # --- line clean-up, to the hand-made standard ---
+    # 1) peel the picture's own outer line (it would double the 1-pixel outline added below)
+    for _ in range(2):
+        peel = [(x, y) for y in range(N) for x in range(N) if g[y][x] == INK and any(get(x + dx, y + dy) is None for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        for x, y in peel:
+            nb = [get(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+            fills = [n for n in nb if n and n != INK]
+            g[y][x] = Counter(fills).most_common(1)[0][0] if len(fills) >= 2 else None
+    # 2) thin inner lines that came out two pixels thick: keep the lower / right pixel of each pair
+    for y in range(N):
+        for x in range(N):
+            if g[y][x] != INK: continue
+            up, dn, dn2 = get(x, y - 1), get(x, y + 1), get(x, y + 2)
+            lf, rt, rt2 = get(x - 1, y), get(x + 1, y), get(x + 2, y)
+            if dn == INK and up not in (None, INK) and dn2 not in (None, INK): g[y][x] = up
+            elif rt == INK and lf not in (None, INK) and rt2 not in (None, INK): g[y][x] = lf
+    # 3) lone ink specks inside a colour area go
+    for y in range(N):
+        for x in range(N):
+            if g[y][x] == INK and not any(get(x + dx, y + dy) == INK for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1))):
+                fills = [get(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+                fills = [f for f in fills if f]
+                if fills: g[y][x] = Counter(fills).most_common(1)[0][0]
     out = [row[:] for row in g]
     edge = lambda n: n is None or n == INK
     for y in range(N):                                  # rule lighting inside each outline
@@ -58,9 +81,16 @@ def convert(key):
             if not c or c == INK: continue
             if edge(get(x, y + 1)) or edge(get(x + 1, y)): out[y][x] = darken(c, 0.16)
             elif edge(get(x, y - 1)) or edge(get(x - 1, y)): out[y][x] = lighten(c, 0.38)
-    for y in range(N):                                  # outline outside the silhouette
+    # 4) a 1-pixel outline outside the silhouette; on the lit (upper-left) side it is a deep shade of the colour inside
+    #    ("selective outline"), elsewhere ink, so the shape stays crisp but softer where the light hits
+    for y in range(N):
         for x in range(N):
-            if g[y][x] is None and any(get(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))): out[y][x] = INK
+            if g[y][x] is not None: continue
+            nbs = [(dx, dy, get(x + dx, y + dy)) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+            inside = [(dx, dy, n) for dx, dy, n in nbs if n]
+            if not inside: continue
+            lit = [n for dx, dy, n in inside if (dx == 1 or dy == 1) and n != INK]      # we are above / left of the colour
+            out[y][x] = darken(lit[0], 0.62) if lit and len(inside) == 1 else INK
     for e in EYES.get(key, []):                         # big clean pixel eyes
         iris = hexc(e["iris"]); skin = hexc(e["skin"]) if e["skin"].startswith('#') and len(e["skin"]) == 7 else None
         s = e["size"] * K / 4 * 1.45 * sc
