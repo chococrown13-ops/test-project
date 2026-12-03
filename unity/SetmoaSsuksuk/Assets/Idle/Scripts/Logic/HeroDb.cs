@@ -95,6 +95,7 @@ namespace Ssuksuk.Idle
                 "ttukttak" => (Effect.HealAll, 1.2f),
                 "mountain" => (Effect.HealAll, 1.5f),
                 "beam" => (Effect.Pierce, 2.0f),
+                "glide" => (Effect.Snipe, 2.7f),
                 _ => (Effect.Nuke, 2f),
             };
             var d = new HeroDef
@@ -127,6 +128,7 @@ namespace Ssuksuk.Idle
             H("gureumyang", "몽글이", "뭉게이", "먹구름", 4, Element.Wind, Job.Mage, 30, 80, "charm", "푹신한 구름으로 감싸 큰 마법 피해를 주고 오래 잠재워요(기절).");
             H("byeolnyang", "별냥이", "별똥냥", "은하냥", 4, Element.Light, Job.Sneak, 0, 70, "reap", "별똥별처럼 내리꽂혀 가장 약한 적을 낚아채요. 쓰러뜨리면 마나 절반을 돌려받아요.");
             H("jeongal", "따끔이", "모래따끔", "사막대왕", 4, Element.Earth, Job.Sneak, 0, 70, "blink", "모래 속으로 숨었다가 가장 약한 적 뒤에서 독침을 찔러요.");
+            H("chalssak", "찰싹이", "휘릭찰싹", "바람결", 3, Element.Wind, Job.Sneak, 10, 70, "glide", "바람을 타고 날아올라 가장 약한 적에게 찰싹 달라붙어 할퀴어요.");
             H("agiyong", "꼬마룡", "날개룡", "하늘룡", 5, Element.Fire, Job.Shooter, 20, 90, "beam", "입을 벌려 일직선으로 불길을 뿜어 줄에 선 적 모두에게 피해를 줘요.");
             H("geobuk", "엉금이", "엉금엉금", "큰산거북", 5, Element.Grass, Job.Guard, 40, 110, "shell", "등딱지의 숲을 펼쳐 우리 편 모두에게 보호막을 씌워요.");
             H("haepari", "해롱이", "하늘하늘", "너울이", 5, Element.Water, Job.Mage, 40, 110, "mountain", "빛나는 촉수를 펼쳐 우리 편을 고치고 대상 둘레 적에게 큰 피해를 줘요.");

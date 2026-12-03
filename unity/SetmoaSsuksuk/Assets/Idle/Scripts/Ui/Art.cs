@@ -48,7 +48,7 @@ namespace Ssuksuk.Idle
             try
             {
                 var js = PlayerPrefs.GetString("idle", "");
-                if (js.Length > 0) { var w = JsonUtility.FromJson<Account>(js); if (w != null && w.heroes.Count > 0) { if (w.team == null || w.team.Length != 5) w.team = new string[5]; return w; } }
+                if (js.Length > 0) { var w = JsonUtility.FromJson<Account>(js); if (w != null && w.heroes.Count > 0) { if (w.team == null || w.team.Length != 5) w.team = new string[5]; w.Upgrade(); return w; } }
             }
             catch (Exception e) { Debug.LogWarning("save unreadable: " + e.Message); }
             return Account.New(DateTime.UtcNow);
@@ -61,6 +61,7 @@ namespace Ssuksuk.Idle
                     if (a != null && a.heroes.Count > 0)
                     {
                         if (a.team == null || a.team.Length != 5) a.team = new string[5];
+                        a.Upgrade();
                         return a;
                     }
                 }

@@ -21,7 +21,7 @@ namespace Ssuksuk.Idle
     [Serializable]
     public class Account
     {
-        public const int Version = 1;
+        public const int Version = 2;
         public int version = Version;
         public long gold = 600, heroExp = 300, stardust = 300;
         public int stage = 1;                      // the next stage to fight
@@ -37,9 +37,17 @@ namespace Ssuksuk.Idle
         public static Account New(DateTime now)
         {
             var a = new Account { idleSince = now.Ticks };
-            foreach (var id in new[] { "dochi", "saessak", "bulttong", "mulbang", "somteol" }) a.heroes.Add(new OwnedHero { id = id });
+            foreach (var id in new[] { "dochi", "saessak", "bulttong", "mulbang", "somteol", "chalssak" }) a.heroes.Add(new OwnedHero { id = id });
             a.team = new[] { "dochi", "saessak", "bulttong", "mulbang", "somteol" };
             return a;
+        }
+
+        /// <summary>Brings an older save up to date (version 2 hands everyone the new gecko, 찰싹이).</summary>
+        public void Upgrade()
+        {
+            if (version < 2 && Get("chalssak") == null) heroes.Add(new OwnedHero { id = "chalssak" });
+            heroes.RemoveAll(h => !HeroDb.ById.ContainsKey(h.id));
+            version = Version;
         }
 
         public OwnedHero Get(string id) => string.IsNullOrEmpty(id) ? null : heroes.FirstOrDefault(h => h.id == id);
