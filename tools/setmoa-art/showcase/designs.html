@@ -1,0 +1,96 @@
+<!doctype html><meta charset="utf-8">
+<!-- The same gecko (찰싹이) in different design languages, each drawn from scratch in SVG (not filters). -->
+<style>
+@font-face{font-family:Jua;src:url(file:///home/user/test-project/unity/SetmoaSsuksuk/Assets/UI/Fonts/Jua-Regular.ttf)}
+body{margin:0;background:#f4ead8;font-family:Jua;width:1800px}
+.t{position:relative;width:360px;height:400px;float:left}
+.t svg{position:absolute;left:20px;top:10px;width:320px;height:320px;border-radius:28px}
+.t .lab{position:absolute;left:0;right:0;top:340px;text-align:center;font-size:30px;color:#3a2a1e}
+</style>
+
+<!-- 1. 말랑 찹쌀떡 (kawaii blob): one soft dome, dot eyes, no outline, tiny limbs -->
+<div class="t"><svg viewBox="0 0 320 320"><rect width="320" height="320" fill="#fff4f6"/>
+<ellipse cx="160" cy="262" rx="96" ry="12" fill="#000" opacity=".08"/>
+<path d="M230 225 C280 228 292 190 270 172 C262 196 248 204 226 202Z" fill="#9fe3b4"/>
+<path d="M64 250 C50 170 90 92 160 92 C230 92 270 170 256 250 C230 262 90 262 64 250Z" fill="#a8e8bb"/>
+<path d="M88 236 C80 180 110 120 160 118 C130 140 118 190 124 240Z" fill="#fff" opacity=".35"/>
+<ellipse cx="160" cy="212" rx="52" ry="36" fill="#eafff0"/>
+<circle cx="122" cy="168" r="7" fill="#3a2a2a"/><circle cx="198" cy="168" r="7" fill="#3a2a2a"/>
+<circle cx="120" cy="165" r="2.4" fill="#fff"/><circle cx="196" cy="165" r="2.4" fill="#fff"/>
+<path d="M150 182 Q160 190 170 182" stroke="#3a2a2a" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+<ellipse cx="104" cy="186" rx="13" ry="7" fill="#ffb3c4" opacity=".8"/><ellipse cx="216" cy="186" rx="13" ry="7" fill="#ffb3c4" opacity=".8"/>
+<g fill="#8fd8a6"><ellipse cx="74" cy="214" rx="12" ry="9"/><ellipse cx="246" cy="214" rx="12" ry="9"/><ellipse cx="120" cy="254" rx="16" ry="8"/><ellipse cx="200" cy="254" rx="16" ry="8"/></g>
+<g fill="#8fd8a6"><circle cx="140" cy="118" r="5"/><circle cx="176" cy="112" r="4"/><circle cx="196" cy="128" r="3.5"/></g>
+</svg><div class="lab">말랑 찹쌀떡 (산리오풍)</div></div>
+
+<!-- 2. 고무호스 옛날 만화 (1930s rubber-hose): pie-cut eyes, gloves, noodle limbs, black and cream -->
+<div class="t"><svg viewBox="0 0 320 320"><rect width="320" height="320" fill="#efe2c4"/>
+<g stroke="#111" stroke-width="5" stroke-linecap="round" fill="none">
+<path d="M198 232 C250 240 286 214 278 176 C272 150 244 150 246 170"/>
+<path d="M128 214 C110 236 96 250 82 270"/><path d="M190 214 C206 238 216 252 232 270"/>
+<path d="M118 176 C90 160 70 140 60 112"/><path d="M200 176 C230 170 250 152 262 130"/></g>
+<g fill="#111"><ellipse cx="74" cy="276" rx="24" ry="10"/><ellipse cx="240" cy="276" rx="24" ry="10"/></g>
+<g fill="#fff" stroke="#111" stroke-width="4"><circle cx="58" cy="104" r="16"/><circle cx="266" cy="122" r="16"/></g>
+<ellipse cx="160" cy="196" rx="48" ry="44" fill="#111"/><ellipse cx="160" cy="206" rx="30" ry="28" fill="#f6e6c8"/>
+<path d="M88 130 C88 70 232 70 232 130 C232 166 196 178 160 178 C124 178 88 166 88 130Z" fill="#111"/>
+<path d="M104 140 C114 168 206 168 216 140 C200 150 120 150 104 140Z" fill="#f6e6c8"/>
+<g fill="#fff"><ellipse cx="134" cy="112" rx="18" ry="24"/><ellipse cx="186" cy="112" rx="18" ry="24"/></g>
+<g fill="#111"><path d="M134 104 L146 104 A12 16 0 1 1 134 98Z"/><path d="M186 104 L198 104 A12 16 0 1 1 186 98Z"/></g>
+<path d="M120 148 Q160 176 200 148" stroke="#111" stroke-width="5" fill="#b32020"/>
+</svg><div class="lab">고무호스 옛날 만화</div></div>
+
+<!-- 3. 기하학 플랫 (geometric, Kurzgesagt-like): circles and triangles, gradients, no outlines -->
+<div class="t"><svg viewBox="0 0 320 320"><defs>
+<linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ee0b0"/><stop offset="1" stop-color="#1e8f8a"/></linearGradient>
+<linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2a52"/><stop offset="1" stop-color="#2d1b4e"/></linearGradient></defs>
+<rect width="320" height="320" fill="url(#gb)"/>
+<g fill="#fff" opacity=".7"><circle cx="40" cy="50" r="2"/><circle cx="270" cy="70" r="1.6"/><circle cx="290" cy="200" r="2"/><circle cx="30" cy="230" r="1.4"/></g>
+<path d="M200 250 C260 256 288 200 256 170 L236 186 C254 204 240 236 200 234Z" fill="#1e8f8a"/>
+<rect x="110" y="160" width="100" height="96" rx="48" fill="url(#gg)"/>
+<path d="M130 250 L126 270 L150 270 L148 250Z M172 250 L170 270 L194 270 L190 250Z" fill="#1e8f8a"/>
+<circle cx="160" cy="200" r="30" fill="#c8ffe6" opacity=".9"/>
+<path d="M112 186 L76 168 L80 182Z M208 186 L244 168 L240 182Z" fill="#3cc79a"/>
+<ellipse cx="160" cy="130" rx="74" ry="46" fill="url(#gg)"/>
+<circle cx="124" cy="104" r="26" fill="#3cc79a"/><circle cx="196" cy="104" r="26" fill="#3cc79a"/>
+<circle cx="124" cy="104" r="17" fill="#ffc642"/><circle cx="196" cy="104" r="17" fill="#ffc642"/>
+<rect x="120" y="92" width="7" height="24" rx="3.5" fill="#1b2a52"/><rect x="192" y="92" width="7" height="24" rx="3.5" fill="#1b2a52"/>
+<path d="M128 146 Q160 166 192 146" stroke="#1b2a52" stroke-width="5" fill="none" stroke-linecap="round"/>
+<circle cx="150" cy="130" r="5" fill="#1e8f8a"/><circle cx="174" cy="124" r="4" fill="#1e8f8a"/>
+</svg><div class="lab">기하학 플랫 (교육영상풍)</div></div>
+
+<!-- 4. 마스코트형 (chunky mascot): huge head, tiny body, thick uniform outline, big shine -->
+<div class="t"><svg viewBox="0 0 320 320"><rect width="320" height="320" fill="#fff8d6"/>
+<g stroke="#2a1a0e" stroke-width="7" stroke-linejoin="round">
+<path d="M196 262 C236 266 262 250 262 224 C262 206 244 204 240 216" fill="#6fcf8a" stroke-linecap="round"/>
+<rect x="122" y="214" width="76" height="52" rx="26" fill="#6fcf8a"/>
+<ellipse cx="138" cy="270" rx="18" ry="10" fill="#6fcf8a"/><ellipse cx="182" cy="270" rx="18" ry="10" fill="#6fcf8a"/>
+<path d="M46 150 C46 64 274 64 274 150 C274 214 230 232 160 232 C90 232 46 214 46 150Z" fill="#7ddc96"/>
+<circle cx="110" cy="96" r="38" fill="#7ddc96"/><circle cx="210" cy="96" r="38" fill="#7ddc96"/>
+<circle cx="110" cy="100" r="26" fill="#fff"/><circle cx="210" cy="100" r="26" fill="#fff"/></g>
+<circle cx="114" cy="104" r="15" fill="#2a1a0e"/><circle cx="206" cy="104" r="15" fill="#2a1a0e"/>
+<circle cx="108" cy="98" r="6" fill="#fff"/><circle cx="200" cy="98" r="6" fill="#fff"/>
+<path d="M100 162 Q160 220 220 162 Q160 182 100 162Z" fill="#c8323c" stroke="#2a1a0e" stroke-width="6" stroke-linejoin="round"/>
+<path d="M130 182 Q160 200 190 182 Q160 190 130 182Z" fill="#ff8a9a"/>
+<path d="M70 130 C72 104 90 92 104 90" stroke="#fff" stroke-width="10" stroke-linecap="round" fill="none" opacity=".7"/>
+<ellipse cx="76" cy="168" rx="16" ry="9" fill="#ff8fa8" opacity=".7"/><ellipse cx="244" cy="168" rx="16" ry="9" fill="#ff8fa8" opacity=".7"/>
+</svg><div class="lab">마스코트형 (큰 머리)</div></div>
+
+<!-- 5. 낙서 두들 (doodle): one wobbly black pen line on paper, a few colour pencil fills off-register -->
+<div class="t"><svg viewBox="0 0 320 320"><defs><filter id="wob"><feTurbulence baseFrequency=".04" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></defs>
+<rect width="320" height="320" fill="#fbfaf4"/><g stroke="#d6e4f0" stroke-width="2">
+<path d="M0 40H320M0 80H320M0 120H320M0 160H320M0 200H320M0 240H320M0 280H320"/></g>
+<g filter="url(#wob)">
+<path d="M120 120 C110 90 210 90 200 120 C214 150 108 152 120 120Z" fill="#b8f0c0" opacity=".8" transform="translate(6 4)"/>
+<ellipse cx="166" cy="206" rx="40" ry="44" fill="#b8f0c0" opacity=".8"/>
+<g fill="none" stroke="#222" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M108 130 C96 86 224 84 212 130 C206 160 114 160 108 130Z"/>
+<circle cx="128" cy="98" r="16"/><circle cx="192" cy="98" r="16"/>
+<path d="M128 90 V106 M192 90 V106"/>
+<path d="M136 136 Q160 150 184 136"/>
+<path d="M126 156 C110 190 116 250 160 252 C204 254 212 190 194 156"/>
+<path d="M200 232 C240 240 262 210 248 190 C240 180 228 188 234 196"/>
+<path d="M120 180 L88 168 M84 160 L88 168 L80 172 M200 180 L232 166 M236 158 L232 166 L240 170"/>
+<path d="M140 252 L136 268 M176 252 L180 268 M128 268 H146 M172 268 H190"/></g>
+<g fill="#222"><circle cx="150" cy="200" r="3"/><circle cx="172" cy="222" r="3"/><circle cx="160" cy="112" r="2.5"/></g></g>
+<text x="230" y="74" font-family="Jua" font-size="22" fill="#e0505a" transform="rotate(12 230 74)">찰싹!</text>
+</svg><div class="lab">낙서 두들 (공책 그림)</div></div>
