@@ -145,3 +145,65 @@
 .panel .t-h2 { font-size: 50px; margin-bottom: 10px; }
 .kv { flex-direction: row; justify-content: space-between; padding: 12px 0; border-bottom-width: 2px; border-color: #F3E7D6; }
 #toast { position: absolute; left: 60px; right: 60px; bottom: 360px; background-color: rgba(58,42,30,0.9); color: #FFFFFF; border-radius: 40px; padding: 26px; -unity-text-align: middle-center; font-size: 38px; white-space: normal; }
+
+/* ================= theme: storybook forest kit (images in Resources/Kit, 9-sliced) ================= */
+#app { background-color: #F4E4C4; }
+#top { background-image: url("project://database/Assets/Idle/Resources/Kit/topbar.png"); -unity-slice-left: 0; -unity-slice-top: 0; -unity-slice-right: 0; -unity-slice-bottom: 40; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-bottom-width: 0; padding-bottom: 30px; }
+.stage-title { color: #FFFFFF; -unity-text-outline-width: 3px; -unity-text-outline-color: #123A30; font-size: 54px; }
+.power { color: #FFE7A8; }
+.hero-head .power, .modal .power { color: #8A7462; }
+.coin { background-image: url("project://database/Assets/Idle/Resources/Kit/pill.png"); -unity-slice-left: 56; -unity-slice-top: 0; -unity-slice-right: 56; -unity-slice-bottom: 0; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; height: 60px; padding: 0 22px 0 6px; }
+.coin .ico { width: 56px; height: 56px; margin-right: 8px; -unity-background-scale-mode: scale-to-fit; }
+.coin .num { color: #FFFFFF; -unity-text-outline-width: 2px; -unity-text-outline-color: #123A30; font-size: 38px; }
+.i-gold { background-image: url("project://database/Assets/Idle/Resources/Kit/i-gold.png"); }
+.i-exp { background-image: url("project://database/Assets/Idle/Resources/Kit/i-exp.png"); }
+.i-dust { background-image: url("project://database/Assets/Idle/Resources/Kit/i-dust.png"); }
+#nav { background-image: url("project://database/Assets/Idle/Resources/Kit/navbar.png"); -unity-slice-left: 0; -unity-slice-top: 24; -unity-slice-right: 0; -unity-slice-bottom: 0; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-top-width: 0; }
+.tab .medal { width: 104px; height: 104px; align-items: center; justify-content: center; margin-bottom: 2px; }
+.tab.pressed .medal { background-image: url("project://database/Assets/Idle/Resources/Kit/medal.png"); -unity-background-scale-mode: scale-to-fit; scale: 1.12 1.12; translate: 0 -10px; }
+.tab .ico { margin-bottom: 0; -unity-background-image-tint-color: #A8865A; }
+.tab.pressed .ico { -unity-background-image-tint-color: #FFFFFF; }
+.tab .lab { color: #8A6A44; }
+.tab.pressed .lab { color: #7E330F; }
+.btn { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-orange.png"); -unity-slice-left: 100; -unity-slice-top: 104; -unity-slice-right: 100; -unity-slice-bottom: 116; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; color: #FFFFFF; -unity-text-outline-width: 3px; -unity-text-outline-color: rgba(90,40,10,0.85); padding-bottom: 12px; transition-property: scale; transition-duration: 0.08s; }
+.btn:active { scale: 0.95 0.95; }
+.btn.green { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-green.png"); -unity-text-outline-color: rgba(20,70,30,0.85); }
+.btn.purple { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-purple.png"); -unity-text-outline-color: rgba(50,30,100,0.85); }
+.btn.blue { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-blue.png"); -unity-text-outline-color: rgba(20,60,100,0.85); }
+.btn.ghost { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-ghost.png"); color: #5A3E22; -unity-text-outline-width: 0; border-width: 0; }
+.btn:disabled { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-gray.png"); background-color: rgba(0,0,0,0); color: #F4EEE6; -unity-text-outline-color: rgba(90,80,70,0.7); }
+.btn .sub { color: #FFF6E0; -unity-text-outline-width: 0; }
+.dock { background-color: rgba(0,0,0,0); }
+#adv .dock, #heroes .dock { background-image: url("project://database/Assets/Idle/Resources/Kit/panel.png"); -unity-slice-left: 96; -unity-slice-top: 96; -unity-slice-right: 96; -unity-slice-bottom: 96; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); margin: -30px 10px 0 10px; padding: 34px 34px 30px 34px; }
+.field-bg { -unity-background-scale-mode: scale-and-crop; }
+.chest { background-color: rgba(0,0,0,0); border-width: 0; padding: 0 0 6px 0; }
+.chest .box { width: 150px; height: 130px; background-image: url("project://database/Assets/Idle/Resources/Kit/i-chest.png"); -unity-background-scale-mode: scale-to-fit; background-color: rgba(0,0,0,0); border-width: 0; }
+.vs { background-color: rgba(18,58,48,0.72); border-width: 3px; border-color: rgba(232,184,74,0.8); }
+.unit .hp { border-width: 3px; border-color: #2A1E14; height: 22px; }
+.unit .en { border-width: 2px; border-color: #2A1E14; height: 14px; }
+.unit .shadow { background-color: rgba(30,60,20,0.32); }
+.team { background-image: url("project://database/Assets/Idle/Resources/Kit/panel-dark.png"); -unity-slice-left: 96; -unity-slice-top: 96; -unity-slice-right: 96; -unity-slice-bottom: 96; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); margin: 16px 16px 4px 16px; padding: 22px 20px 10px 20px; }
+.team .t1 { color: #FFE7A8; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
+.slot { background-image: url("project://database/Assets/Idle/Resources/Kit/slot.png"); -unity-slice-left: 96; -unity-slice-top: 96; -unity-slice-right: 96; -unity-slice-bottom: 96; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; }
+.slot.filled { background-color: rgba(0,0,0,0); }
+.card { background-image: url("project://database/Assets/Idle/Resources/Kit/card-1.png"); -unity-slice-left: 80; -unity-slice-top: 80; -unity-slice-right: 80; -unity-slice-bottom: 120; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; padding: 14px 8px 8px 8px; }
+.card.tier-2 { background-image: url("project://database/Assets/Idle/Resources/Kit/card-2.png"); }
+.card.tier-3 { background-image: url("project://database/Assets/Idle/Resources/Kit/card-3.png"); }
+.card.tier-4 { background-image: url("project://database/Assets/Idle/Resources/Kit/card-4.png"); }
+.card.tier-5 { background-image: url("project://database/Assets/Idle/Resources/Kit/card-5.png"); }
+.card .badge { -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(90,40,10,0.8); }
+.card .name { color: #3A2A1E; }
+.stars { color: #FFC531; -unity-text-outline-width: 2px; -unity-text-outline-color: #9C6E1E; }
+.sheet { background-image: url("project://database/Assets/Idle/Resources/Kit/panel.png"); -unity-slice-left: 96; -unity-slice-top: 96; -unity-slice-right: 96; -unity-slice-bottom: 96; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-top-left-radius: 0; border-top-right-radius: 0; }
+.hero-head .big { background-image: url("project://database/Assets/Idle/Resources/Kit/card-1.png"); -unity-slice-left: 80; -unity-slice-top: 80; -unity-slice-right: 80; -unity-slice-bottom: 120; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; }
+.skill { background-color: rgba(255,255,255,0.65); border-color: #E9CD92; }
+.modal { background-image: url("project://database/Assets/Idle/Resources/Kit/panel.png"); -unity-slice-left: 96; -unity-slice-top: 96; -unity-slice-right: 96; -unity-slice-bottom: 96; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); padding: 30px 44px 44px 44px; overflow: visible; }
+.rays { position: absolute; width: 1300px; height: 1300px; left: 50%; top: 18%; margin-left: -650px; margin-top: -560px; background-image: url("project://database/Assets/Idle/Resources/Kit/rays.png"); -unity-background-scale-mode: scale-to-fit; opacity: 0.85; }
+.modal .ribbon { width: 820px; height: 246px; margin-top: -120px; background-image: url("project://database/Assets/Idle/Resources/Kit/ribbon.png"); -unity-background-scale-mode: scale-to-fit; align-items: center; justify-content: center; padding-bottom: 30px; }
+.modal .ribbon .t-h1 { color: #FFFFFF; -unity-text-outline-width: 5px; -unity-text-outline-color: #6E0F1A; font-size: 84px; margin: 0; }
+.modal .ribbon.lose { -unity-background-image-tint-color: #9AA6B8; }
+.pull { background-image: url("project://database/Assets/Idle/Resources/Kit/card-1.png"); -unity-slice-left: 80; -unity-slice-top: 80; -unity-slice-right: 80; -unity-slice-bottom: 120; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; }
+.pull.new { background-image: url("project://database/Assets/Idle/Resources/Kit/card-4.png"); }
+.panel { background-image: url("project://database/Assets/Idle/Resources/Kit/panel.png"); -unity-slice-left: 96; -unity-slice-top: 96; -unity-slice-right: 96; -unity-slice-bottom: 96; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; }
+.page .panel .t-h2 { color: #7E330F; }
+#toast { background-color: rgba(18,58,48,0.92); border-width: 3px; border-color: #E8B84A; }

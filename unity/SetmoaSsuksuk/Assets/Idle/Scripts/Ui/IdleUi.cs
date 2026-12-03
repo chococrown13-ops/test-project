@@ -62,7 +62,7 @@ namespace Ssuksuk.Idle
             adv = Screen_("adv"); heroes = Screen_("heroes"); season = Screen_("season"); bag = Screen_("bag"); more = Screen_("more");
             field = new VisualElement { name = "field" }; adv.Add(field);
             var bg = new VisualElement(); bg.AddToClassList("field-bg");
-            bg.style.backgroundImage = Art.Gradient("#BFE3F2", "#D8EEC8", "#A6D684", "#8CC66E", "#7AB85E");
+            bg.style.backgroundImage = Resources.Load<Texture2D>("Kit/field");
             field.Add(bg);
             fieldHead = new VisualElement(); fieldHead.AddToClassList("field-head"); fieldHead.pickingMode = PickingMode.Ignore; field.Add(fieldHead);
             dock = new VisualElement(); dock.AddToClassList("dock"); adv.Add(dock);
@@ -121,6 +121,7 @@ namespace Ssuksuk.Idle
             view.Tick(Time.deltaTime);
             tick += Time.deltaTime;
             if (tick >= 1f) { tick = 0; RenderTop(); if (tab == "adv" && !view.Playing) RenderDock(); }
+            var rays = overlay.Q(className: "rays"); if (rays != null) rays.style.rotate = new Rotate(Time.time * 12f);
             if (toastT > 0) { toastT -= Time.deltaTime; if (toastT <= 0) toast.style.display = DisplayStyle.None; }
         }
 
@@ -146,9 +147,9 @@ namespace Ssuksuk.Idle
             string html =
                 $"<div class='top-row'><span class='stage-title'>스테이지 {a.stage}</span><span class='power'>전투력 {Fmt.N(a.TeamPower())}</span></div>" +
                 "<div class='wallet'>" +
-                $"<div class='coin'><div class='dot gold'></div><span class='num'>{Fmt.N(a.gold)}</span></div>" +
-                $"<div class='coin'><div class='dot exp'></div><span class='num'>{Fmt.N(a.heroExp)}</span></div>" +
-                $"<div class='coin'><div class='dot dust'></div><span class='num'>{Fmt.N(a.stardust)}</span></div>" +
+                $"<div class='coin'><div class='ico i-gold'></div><span class='num'>{Fmt.N(a.gold)}</span></div>" +
+                $"<div class='coin'><div class='ico i-exp'></div><span class='num'>{Fmt.N(a.heroExp)}</span></div>" +
+                $"<div class='coin'><div class='ico i-dust'></div><span class='num'>{Fmt.N(a.stardust)}</span></div>" +
                 "</div>";
             Html.Fill(top, html, Act);
         }
@@ -160,7 +161,7 @@ namespace Ssuksuk.Idle
             foreach (var (id, name, ico) in tabs)
             {
                 bool alert = id == "heroes" && HeroAlert();
-                sb.Append($"<button class='tab' data-act='tab' data-v='{id}' aria-pressed='{(tab == id ? "true" : "false")}'><div class='ico' style='--img:icon-{id}'></div><span class='lab'>{name}</span>{(alert ? "<div class='alert'></div>" : "")}</button>");
+                sb.Append($"<button class='tab' data-act='tab' data-v='{id}' aria-pressed='{(tab == id ? "true" : "false")}'><div class='medal'><div class='ico' style='--img:icon-{id}'></div></div><span class='lab'>{name}</span>{(alert ? "<div class='alert'></div>" : "")}</button>");
             }
             Html.Fill(nav, sb.ToString(), Act);
         }
@@ -225,7 +226,7 @@ namespace Ssuksuk.Idle
                 var d = h.Def;
                 bool inTeam = Array.IndexOf(a.team, h.id) >= 0, inRes = a.resonance.Contains(h.id);
                 bool up = (inTeam && a.CanLevel(h, out _)) || a.CanStar(h);
-                cards.Append($"<button class='card' data-act='hero' data-v='{h.id}' style='--el:{HeroDb.ElementColor[(int)d.Element]}'>");
+                cards.Append($"<button class='card tier-{d.Tier}' data-act='hero' data-v='{h.id}' style='--el:{HeroDb.ElementColor[(int)d.Element]}'>");
                 cards.Append($"<div class='art' style='--img:{d.Art(h.star)}'></div>");
                 cards.Append($"<span class='name'>{d.NameAt(h.star)}</span>");
                 cards.Append($"<span class='stars'>{Fmt.Stars(h.star)}</span>");
@@ -359,14 +360,14 @@ namespace Ssuksuk.Idle
             {
                 int cleared = a.stage;
                 var r = a.WinStage(); SaveStore.Save(a);
-                sb.Append($"<h1>승리!</h1><span class='power'>스테이지 {cleared} 통과</span><div class='lines'>");
+                sb.Insert(0, "<div class='rays'></div>"); sb.Append($"<div class='ribbon'><h1>승리!</h1></div><span class='power'>스테이지 {cleared} 통과</span><div class='lines'>");
                 sb.Append($"<div class='line'><span class='k'>골드</span><b class='v'>+{Fmt.N(r.gold)}</b></div><div class='line'><span class='k'>영웅 경험치</span><b class='v'>+{Fmt.N(r.exp)}</b></div><div class='line'><span class='k'>별가루</span><b class='v'>+{Fmt.N(r.dust)}</b></div>");
                 if (a.ResonanceSlots() > 0 && cleared == 6) sb.Append("<div class='line'><span class='k'>공명 칸이 열렸어요</span><b class='v'>영웅 탭</b></div>");
                 sb.Append($"</div><button class='btn' data-act='again'>스테이지 {a.stage} 전투</button><button class='btn ghost' data-act='close'>닫기</button>");
             }
             else
             {
-                sb.Append("<h1>아쉬워요</h1><div class='lines'>");
+                sb.Append("<div class='ribbon lose'><h1>아쉬워요</h1></div><div class='lines'>");
                 var mvp = s.F.Where(f => f.side == 0).OrderByDescending(f => f.dealt).FirstOrDefault();
                 if (mvp != null) sb.Append($"<div class='line'><span class='k'>가장 많이 때린 영웅</span><b class='v'>{mvp.def.NameAt(mvp.star)} {Fmt.N(mvp.dealt)}</b></div>");
                 sb.Append("<div class='line'><span class='k'>영웅 레벨을 올리거나</span><b class='v'>영웅 탭</b></div><div class='line'><span class='k'>원소 상성을 맞춰 보세요</span><b class='v'>불 풀 물 / 땅 바람 빛</b></div>");
@@ -430,7 +431,7 @@ namespace Ssuksuk.Idle
                 case "recruit":
                     var res = a.Recruit(int.Parse(v), rng);
                     SaveStore.Save(a);
-                    var sb = new StringBuilder("<div class='modal'><h1>모집</h1><div class='pulls'>");
+                    var sb = new StringBuilder("<div class='rays'></div><div class='modal'><div class='ribbon'><h1>모집</h1></div><div class='pulls'>");
                     foreach (var r in res)
                     {
                         var d = HeroDb.ById[r.id];
