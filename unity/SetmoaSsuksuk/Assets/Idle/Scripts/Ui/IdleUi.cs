@@ -211,7 +211,7 @@ namespace Ssuksuk.Idle
                 {
                     var h = a.Get(a.team[s]);
                     if (h == null) sb.Append($"<button class='slot' data-act='slot' data-v='{s}'><span class='lab'>{(s < 2 ? "앞줄" : "뒷줄")}</span></button>");
-                    else sb.Append($"<button class='slot filled' data-act='slot' data-v='{s}' style='--img:{h.Def.Art(h.star)}'><span class='lv'>Lv{a.EffectiveLevel(h)}</span></button>");
+                    else sb.Append($"<button class='slot filled' data-act='slot' data-v='{s}'><div class='art' style='--img:{h.Def.Art(h.star)}'></div><span class='lv'>Lv{a.EffectiveLevel(h)}</span></button>");
                 }
                 sb.Append("</div>");
             }
@@ -294,7 +294,7 @@ namespace Ssuksuk.Idle
             bool inTeam = Array.IndexOf(a.team, id) >= 0, inRes = a.resonance.Contains(id);
             a.CanLevel(h, out var why);
             var sb = new StringBuilder("<div class='sheet'><div class='grab'></div>");
-            sb.Append($"<div class='hero-head'><div class='big' style='--img:{d.Art(h.star)}'></div><div class='grow'>");
+            sb.Append($"<div class='hero-head'><div class='big'><div class='art' style='--img:{d.Art(h.star)}'></div></div><div class='grow'>");
             sb.Append($"<h2>{d.NameAt(h.star)}</h2><span class='stars'>{Fmt.Stars(h.star)}</span>");
             sb.Append($"<div class='row'><span class='chip' style='background-color:{HeroDb.ElementColor[(int)d.Element]}'>{HeroDb.ElementName[(int)d.Element]}</span><span class='chip'>{HeroDb.JobName[(int)d.Job]}</span><span class='chip'>{d.Tier}등급</span></div>");
             sb.Append($"<span class='power'>Lv {lv} / {Account.LevelCap(h.star)}{(inRes ? "  (공명)" : "")}   전투력 {Fmt.N(HeroDb.Power(d, lv, h.star))}</span>");
@@ -320,7 +320,7 @@ namespace Ssuksuk.Idle
             sb.Append("</div><div class='vgap'></div>");
             sb.Append("<div class='row'>");
             sb.Append($"<button class='btn green grow' data-act='level'{(why != null ? " disabled" : "")}>레벨 올리기<span class='sub'>골드 {Fmt.N(Account.LevelGold(h.level))}  경험치 {Fmt.N(Account.LevelExp(h.level))}</span></button><div class='gap'></div>");
-            sb.Append($"<button class='btn small green' style='width:250px' data-act='levelmax'{(why != null ? " disabled" : "")}>최대로</button>");
+            sb.Append($"<button class='btn small green maxbtn' data-act='levelmax'{(why != null ? " disabled" : "")}>최대로</button>");
             sb.Append("</div></div>");
             ShowOverlay(sb.ToString());
         }

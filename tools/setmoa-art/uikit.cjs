@@ -17,12 +17,14 @@ const BTN = {
   ghost: ['#9C7A4E', '#D6BE98', '#FFFEF8', '#F5E9D3'],
 };
 for (const [k, [o, d, l, b]] of Object.entries(BTN)) add('btn-' + k, 200, 140,
-  `<rect x="2" y="2" width="196" height="136" rx="46" fill="${o}"/>
-   <rect x="7" y="7" width="186" height="126" rx="41" fill="${d}"/>
-   <rect x="7" y="7" width="186" height="110" rx="41" fill="url(#g)"/>
-   <rect x="22" y="13" width="156" height="38" rx="19" fill="#fff" opacity="${k === 'ghost' ? 0.7 : 0.32}"/>
-   <circle cx="34" cy="30" r="5" fill="#fff" opacity="0.85"/>`,
-  lg('g', [[0, l], [0.55, b], [1, b]]));
+  // outline, a deeper lip at the bottom, the body, a soft light fading down from the top, a thin bright rim on top
+  `<rect x="3" y="3" width="194" height="134" rx="44" fill="${o}"/>
+   <rect x="7" y="7" width="186" height="126" rx="40" fill="${d}"/>
+   <rect x="7" y="7" width="186" height="114" rx="40" fill="url(#g)"/>
+   <rect x="7" y="7" width="186" height="114" rx="40" fill="url(#hl)"/>
+   <path d="M47 10.5 H153" stroke="#fff" stroke-opacity="${k === 'ghost' ? 0.9 : 0.55}" stroke-width="3" stroke-linecap="round"/>
+   <rect x="7.5" y="7.5" width="185" height="113" rx="39.5" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="1.5"/>`,
+  lg('g', [[0, l], [0.5, b], [1, b]]) + lg('hl', [[0, '#fff', k === 'ghost' ? 0.6 : 0.4], [0.55, '#fff', 0], [1, '#fff', 0]]));
 
 // ---- parchment panel with a gold frame
 add('panel', 160, 160,

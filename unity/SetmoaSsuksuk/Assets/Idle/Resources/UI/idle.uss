@@ -207,3 +207,15 @@
 .panel { background-image: url("project://database/Assets/Idle/Resources/Kit/panel.png"); -unity-slice-left: 96; -unity-slice-top: 96; -unity-slice-right: 96; -unity-slice-bottom: 96; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; }
 .page .panel .t-h2 { color: #7E330F; }
 #toast { background-color: rgba(18,58,48,0.92); border-width: 3px; border-color: #E8B84A; }
+
+/* pictures sit in their own child, so the 9-sliced frames never stretch a spirit */
+.slot .art { position: absolute; left: 10px; right: 10px; top: 4px; bottom: 30px; -unity-background-scale-mode: scale-to-fit; }
+.slot .lv { position: absolute; bottom: 8px; }
+.hero-head .big .art { position: absolute; left: 16px; right: 16px; top: 16px; bottom: 16px; -unity-background-scale-mode: scale-to-fit; }
+/* button text: a thinner outline in the button's own dark shade */
+.btn { -unity-text-outline-width: 2px; letter-spacing: 1px; }
+.btn .sub { font-size: 30px; color: rgba(255,255,255,0.88); margin-top: 2px; }
+.btn.purple .sub { color: #EFE6FF; }
+.hero-head .big { flex-shrink: 0; }
+.maxbtn { width: 250px; flex-shrink: 0; height: 150px; font-size: 42px; }
+.hero-head .big { -unity-background-scale-mode: stretch-to-fill; }
