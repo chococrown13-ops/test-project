@@ -43,6 +43,16 @@ namespace Ssuksuk.Idle
 
         public static Account Load()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // In the browser: PlayerPrefs (kept in the page's storage), since files there need extra syncing.
+            try
+            {
+                var js = PlayerPrefs.GetString("idle", "");
+                if (js.Length > 0) { var w = JsonUtility.FromJson<Account>(js); if (w != null && w.heroes.Count > 0) { if (w.team == null || w.team.Length != 5) w.team = new string[5]; return w; } }
+            }
+            catch (Exception e) { Debug.LogWarning("save unreadable: " + e.Message); }
+            return Account.New(DateTime.UtcNow);
+#endif
             try
             {
                 if (File.Exists(PathOf))
@@ -61,6 +71,9 @@ namespace Ssuksuk.Idle
 
         public static void Save(Account a)
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            PlayerPrefs.SetString("idle", JsonUtility.ToJson(a)); PlayerPrefs.Save(); return;
+#endif
             try
             {
                 var tmp = PathOf + ".tmp";
@@ -71,7 +84,13 @@ namespace Ssuksuk.Idle
             catch (Exception e) { Debug.LogWarning("save failed: " + e.Message); }
         }
 
-        public static void Wipe() { try { if (File.Exists(PathOf)) File.Delete(PathOf); } catch { } }
+        public static void Wipe()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            PlayerPrefs.DeleteKey("idle"); PlayerPrefs.Save(); return;
+#endif
+            try { if (File.Exists(PathOf)) File.Delete(PathOf); } catch { }
+        }
     }
 
     public static class Fmt

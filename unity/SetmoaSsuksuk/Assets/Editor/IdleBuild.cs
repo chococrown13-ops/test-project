@@ -55,6 +55,27 @@ namespace Ssuksuk.EditorTools
             if (r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
         }
 
+        /// <summary>The browser version: public/games/setmoa on the site (gzip with a JS fallback, any static host).</summary>
+        public static void BuildWeb()
+        {
+            MakeScene();
+            PlayerSettings.companyName = "chococrown";
+            PlayerSettings.productName = "셋모아 쑥쑥";
+            PlayerSettings.bundleVersion = "0.1";
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.WebGL.template = "PROJECT:Setmoa";
+            PlayerSettings.WebGL.dataCaching = true;
+            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.FullWithoutStacktrace;
+            PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Low);
+            var outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "../../public/games/setmoa"));
+            if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
+            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = outDir, target = BuildTarget.WebGL });
+            Debug.Log($"IDLE WEB {r.summary.result} {r.summary.totalSize / 1e6:0.0} MB");
+            if (r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
         /// <summary>A Linux player at phone proportions, to look at it here.</summary>
         public static void BuildLinux()
         {
