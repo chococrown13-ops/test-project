@@ -31,3 +31,6 @@
   - 주요 버튼은 높이 60px 이상, 아래 탭 5개(모험·영웅·시즌·가방·더보기).
   - 배치는 끌어서 놓기, 길게 누르면 정보.
   - 예시 목업: `concept/portrait-ui-mock.png`
+- **그림체 기준: 예전 셋모아 쑥쑥 정령 그림체** (따뜻한 진한 외곽선 + 2단 셀 음영 + 큰 젤리 눈, 세 단계 진화). 찰흙 같은 3D 느낌은 쓰지 않는다.
+  - 예시: `concept/spirits-old-style.png` (기존 정령 5종 + 새로 그린 물보라 수달)
+  - 그림 코드: `games/nanjang/src/render/art/` (kit.ts, spirits.ts), 새 예시는 `tools/setmoa-art/otter.ts`
