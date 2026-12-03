@@ -11,6 +11,7 @@ from collections import Counter
 src, eyes_json, dst = sys.argv[1], sys.argv[2], sys.argv[3]
 N = 64; os.makedirs(dst, exist_ok=True)
 EYES = json.load(open(eyes_json))
+MOUTHS = json.load(open(eyes_json.replace("eyes.json", "mouths.json")))
 INK = (43, 24, 16)
 K = 256 / 264; OX = (256 - 240 * K) / 2          # svg viewBox (-20 -24 240 264) -> 256px square, centred
 def to64(x, y): return (((x + 20) * K + OX) / 4, ((y + 24) * K) / 4)
@@ -120,6 +121,36 @@ def convert(key):
                     for y in range(int(cy - ry - 2), int(cut)):
                         if 0 <= x < N and 0 <= y < N and out[y][x] is not None and inside(x, y, rx + 1.2, ry + 1.2): out[y][x] = skin
                     if 0 <= x < N and 0 <= int(cut) < N and inside(x, int(cut), rx + 1, ry + 1): out[int(cut)][x] = INK
+    for m in MOUTHS.get(key, []):                       # the mouth, drawn as pixels where the picture had it
+        cx, cy = fit(*to64(m["x"], m["y"])); hw = max(2.0, m["w"] * K / 4 * sc * 1.4); kind = m["kind"]
+        cx, cy = int(round(cx)), int(round(cy))
+        def put(x, y, c):
+            if 0 <= x < N and 0 <= y < N and out[y][x] is not None: out[y][x] = c
+        R2 = int(round(hw))
+        if kind in ("smile", "fang", "flat", "cat"):
+            for dx in range(-R2, R2 + 1):
+                t = dx / max(1, R2)
+                if kind == "cat": dy = 0 if abs(dx) % R2 == 0 else 1            # a clean little 'w'
+                elif kind == "flat": dy = 0
+                else: dy = round(1.4 * (1 - t * t))                              # a smile arc
+                put(cx + dx, cy + dy, INK)
+                if kind in ("smile", "fang") and abs(t) < 0.65 and R2 >= 3: put(cx + dx, cy + dy + 1, (122, 34, 48))   # a bold, two-pixel smile
+            if kind == "fang": put(cx + R2 // 2, cy + 2, (255, 255, 255)); put(cx + R2 // 2, cy + 3, (255, 255, 255))
+        elif kind in ("open", "grin"):
+            depth = max(2, int(round(hw * 0.9)))
+            for dx in range(-R2, R2 + 1):
+                t = dx / max(1, R2); h = int(round(depth * (1 - t * t)))
+                put(cx + dx, cy, INK)
+                for dy in range(1, h + 1): put(cx + dx, cy + dy, (122, 34, 48) if dy < h else INK)
+                if h >= 3 and abs(t) < 0.5: put(cx + dx, cy + h - 1, (255, 138, 138))     # tongue
+            put(cx - R2 - 1, cy, INK); put(cx + R2 + 1, cy, INK)
+            if kind == "grin": put(cx - R2 + 1, cy + 1, (255, 255, 255)); put(cx + R2 - 1, cy + 1, (255, 255, 255))
+        elif kind == "o":
+            for dy in range(-1, 3):
+                for dx in range(-1, 2): put(cx + dx, cy + dy, INK if abs(dx) == 1 or dy in (-1, 2) else (122, 34, 48))
+        elif kind == "beak":
+            for dy in range(0, 3):
+                for dx in range(-R2 + dy, R2 - dy + 1): put(cx + dx, cy + dy - 1, (255, 180, 58) if dy < 2 and abs(dx) < R2 - dy else INK)
     img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
     for y in range(N):
         for x in range(N):
