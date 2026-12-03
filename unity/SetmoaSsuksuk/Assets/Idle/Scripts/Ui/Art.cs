@@ -19,6 +19,14 @@ namespace Ssuksuk.Idle
             return t;
         }
 
+        /// <summary>Battle pixel art: Resources/Pixel/&lt;key&gt;.png (point-filtered, shown at 3x).</summary>
+        public static Texture2D Pixel(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return null;
+            if (!cache.TryGetValue("px:" + key, out var t)) cache["px:" + key] = t = Resources.Load<Texture2D>("Pixel/" + key);
+            return t;
+        }
+
         /// <summary>A vertical gradient (top colour first), for backgrounds UI Toolkit cannot draw on its own.</summary>
         public static Texture2D Gradient(params string[] hex)
         {

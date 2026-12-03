@@ -219,3 +219,25 @@
 .hero-head .big { flex-shrink: 0; }
 .maxbtn { width: 250px; flex-shrink: 0; height: 150px; font-size: 42px; }
 .hero-head .big { -unity-background-scale-mode: stretch-to-fill; }
+
+/* ================= battle in pixel art (64x64 sprites at 3x, point-filtered), the rest of the UI stays smooth ================= */
+.field-bg { -unity-background-scale-mode: scale-and-crop; background-position-y: bottom; }
+.clouds { position: absolute; left: 0; top: 30px; width: 4320px; height: 270px; background-repeat: repeat-x; background-size: 2160px 270px; }
+.unit { width: 210px; height: 252px; margin-left: -105px; margin-top: -246px; align-items: center; justify-content: flex-end; }
+.unit .art { width: 192px; height: 192px; -unity-background-scale-mode: stretch-to-fill; }
+.unit .shadow { position: absolute; bottom: -6px; width: 78px; height: 24px; border-radius: 0; background-color: rgba(0,0,0,0); -unity-background-scale-mode: stretch-to-fill; }
+.unit .bars { position: absolute; top: 0; width: 120px; }
+.unit .hp { height: 15px; border-width: 3px; border-color: #1E140C; border-radius: 0; background-color: #3A2A1E; }
+.unit .hp .fill, .unit .hp .shield, .unit .en .fill { border-radius: 0; }
+.unit .hp .fill { background-color: #5ED45A; }
+.unit.enemy .hp .fill { background-color: #F0503C; }
+.unit .en { height: 9px; border-width: 3px; border-top-width: 0; border-color: #1E140C; border-radius: 0; margin-top: 0; }
+.unit .lv { top: -42px; left: auto; font-size: 30px; border-radius: 0; padding: 0 8px; -unity-font-definition: initial; -unity-font: url("project://database/Assets/UI/Fonts/Galmuri11-Bold.ttf"); background-color: rgba(30,20,12,0.75); }
+.float { -unity-font-definition: initial; -unity-font: url("project://database/Assets/UI/Fonts/Galmuri11-Bold.ttf"); font-size: 44px; -unity-text-outline-width: 0; text-shadow: 3px 3px 0 #1E140C; }
+.float.crit { font-size: 66px; }
+.float.note, .float.shield { font-size: 33px; }
+.banner { -unity-font-definition: initial; -unity-font: url("project://database/Assets/UI/Fonts/Galmuri11-Bold.ttf"); font-size: 66px; -unity-text-outline-width: 0; text-shadow: 6px 6px 0 #1E140C; }
+.shot { border-radius: 0; border-width: 3px; border-color: rgba(30,20,12,0.85); }
+
+.unit .lv { display: none; }
+.unit .bars { top: 30px; }
