@@ -1,0 +1,100 @@
+<title>셋모아 쑥쑥 그림 주문서</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<style>
+/* VOICE everyday: a phone-first order sheet for drawing 69 spirit pictures
+   IDEA a creature field guide: one card per spirit, its three evolution stages as tap-to-copy slips
+   PICTURE the card itself: element colour strip + stage slips with big copy buttons
+   COLOUR warm paper ground, deep ink, element colours as small strips
+   TYPE Jua (rounded, game lettering) + Gowun Dodum
+   LAYOUT one column on phone; two card columns from 900px */
+:root{color-scheme:light dark;--bg:light-dark(#fbf6ec,#1b1712);--card:light-dark(#fff,#262019);--ink:light-dark(#2b2118,#f3e9da);--soft:light-dark(#7a6a58,#b9a892);--line:light-dark(#eadfcd,#3a3128);--btn:light-dark(#2b2118,#f3e9da);--btnink:light-dark(#fff,#1b1712);--ok:#2f9e5b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;margin:0;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 80px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+h1{font:400 clamp(30px,6vw,44px)/1.1 Jua,sans-serif;margin:8px 0 6px;letter-spacing:-.01em}
+h2{font:400 24px/1.2 Jua,sans-serif;margin:34px 0 10px}
+.lead{color:var(--soft);margin:0 0 14px;max-width:60ch}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:10px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.bar input[type=search]{flex:1 1 180px;font:16px inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;white-space:nowrap}
+.chk input{width:22px;height:22px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;width:100%}
+.chip{font:15px Jua,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+.grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.card header{display:flex;align-items:center;gap:10px;padding:12px 14px;border-left:8px solid var(--el)}
+.card header b{font:400 21px/1.2 Jua,sans-serif}
+.tag{font-size:13px;color:var(--soft)}
+.slip{border-top:1px dashed var(--line);padding:10px 14px 12px}
+.slip .row{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.stage{font:400 17px Jua,sans-serif}
+.stage small{font:13px "Gowun Dodum",sans-serif;color:var(--soft);margin-left:6px}
+.txt{font-size:14px;color:var(--soft);margin:6px 0 0;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+button.copy{font:400 16px Jua,sans-serif;min-height:44px;min-width:92px;padding:8px 16px;border:0;border-radius:12px;background:var(--btn);color:var(--btnink);cursor:pointer;flex:none}
+button.copy.done{background:var(--ok);color:#fff}
+.common pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 10px;user-select:text;-webkit-user-select:text}
+.steps{margin:0;padding-left:20px}.steps li{margin:4px 0}
+.fix{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:8px}
+.note{font-size:13px;color:var(--soft)}
+</style>
+<div class="wrap">
+<h1>셋모아 쑥쑥 그림 주문서</h1>
+<p class="lead">Gemini에 붙여 넣을 문구예요. <b>복사</b>를 누르면 공통 문구와 정령 문구가 한 번에 복사돼요. ★2·★3은 앞 단계 그림을 첨부하고 보내 주세요.</p>
+<ol class="steps">
+<li>기준 그림 2~3장을 첨부해요.</li>
+<li>정령 카드의 <b>복사</b>를 눌러 붙여 넣어요.</li>
+<li>같은 대화에서 ★1 → ★2 → ★3 순서로 이어서 만들어요.</li>
+<li>파일 이름은 <code>영문이름-단계.png</code> (예: bulttong-1.png)</li>
+</ol>
+<div class="bar">
+ <input type="search" id="q" placeholder="정령 이름으로 찾기 (예: 화르미)">
+ <label class="chk"><input type="checkbox" id="withCommon" checked> 공통 문구 같이 복사</label>
+ <div class="chips" id="chips"></div>
+</div>
+<div class="grid" id="list"></div>
+<h2>공통 문구만</h2>
+<div class="common"><pre id="common"></pre><button class="copy" data-k="common">복사</button></div>
+<h2>고칠 때 쓰는 문구</h2>
+<p class="lead">그림을 받은 뒤 같은 대화에 이어서 보내요.</p>
+<div id="fixes"></div>
+<p class="note">원본: docs/setmoa/gemini-prompts.md</p>
+</div>
+<script>
+{
+const D=/*DATA*/null;
+const EL={"불":"#ef6a2a","물":"#3a9be0","풀":"#4caf50","땅":"#a0763e","바람":"#8fb8d8","빛":"#e8b820"};
+const elOf=s=>s.el.split(" ")[0];
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let filt="전체";
+const texts={common:D.common};
+function promptFor(s,i){let c=D.common;if(s.magenta)c=c.replace("pure #00FF00 green","pure #FF00FF magenta");return document.getElementById("withCommon").checked?c+"\n\n"+s.stages[i]:s.stages[i];}
+function render(){
+ const q=document.getElementById("q").value.trim();
+ const list=D.spirits.filter(s=>(filt==="전체"||elOf(s)===filt)&&(!q||s.names.join(" ").includes(q)||s.id.includes(q)));
+ document.getElementById("list").innerHTML=list.map(s=>`<article class="card" style="--el:${EL[elOf(s)]||"#999"}"><header><b>${esc(s.names[0])}</b><span class="tag">${esc(s.el)} · ${esc(s.role)} · ${esc(s.id)}${s.magenta?" · 보라 배경":""}</span></header>`+
+  s.stages.map((t,i)=>`<div class="slip"><div class="row"><span class="stage">★${i+1} ${esc(s.names[i]||"")}${i?`<small>앞 단계 그림 첨부</small>`:""}</span><button class="copy" data-s="${esc(s.id)}" data-i="${i}">복사</button></div><p class="txt">${esc(t)}</p></div>`).join("")+`</article>`).join("")||`<p class="lead">찾는 정령이 없어요.</p>`;
+}
+function chips(){const els=["전체",...new Set(D.spirits.map(elOf))];document.getElementById("chips").innerHTML=els.map(e=>`<button class="chip" aria-pressed="${e===filt}" data-e="${esc(e)}">${esc(e)}</button>`).join("");}
+async function copy(btn,text){
+ let ok=false;try{await navigator.clipboard.writeText(text);ok=true;}catch(e){}
+ if(!ok){const ta=document.createElement("textarea");ta.value=text;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;top:0;left:0;opacity:0;font-size:16px";document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,text.length);try{ok=document.execCommand("copy");}catch(e){}ta.remove();}
+ btn.textContent=ok?"복사됨":"글자를 길게 눌러 복사";btn.classList.toggle("done",ok);setTimeout(()=>{btn.textContent="복사";btn.classList.remove("done");},1600);
+}
+document.addEventListener("click",e=>{
+ const c=e.target.closest(".chip");if(c){filt=c.dataset.e;chips();render();return;}
+ const b=e.target.closest("button.copy");if(!b)return;
+ if(b.dataset.k)return copy(b,texts[b.dataset.k]);
+ if(b.dataset.f!==undefined)return copy(b,D.fixes[+b.dataset.f].t);
+ const s=D.spirits.find(x=>x.id===b.dataset.s);copy(b,promptFor(s,+b.dataset.i));
+});
+document.getElementById("q").addEventListener("input",render);
+document.getElementById("common").textContent=D.common;
+document.getElementById("fixes").innerHTML=D.fixes.map((f,i)=>`<div class="fix"><div><b>${esc(f.p)}</b><p class="txt">${esc(f.t)}</p></div><button class="copy" data-f="${i}">복사</button></div>`).join("");
+chips();render();
+}
+</script>

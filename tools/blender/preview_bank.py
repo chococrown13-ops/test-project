@@ -36,7 +36,8 @@ bpy.ops.mesh.primitive_plane_add(size=200)
 g = bpy.data.materials.new("g"); g.use_nodes = True; g.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.3, 0.45, 0.2, 1)
 bpy.context.active_object.data.materials.append(g)
 mid = (x - 1) / 2
-bpy.ops.object.camera_add(location=(mid, -x * 0.95, x * 0.42), rotation=(math.radians(72), 0, 0))
+bpy.ops.object.camera_add(location=(mid, -x * 1.2, x * 0.55), rotation=(math.radians(66), 0, 0))
 s.camera = bpy.context.active_object
+s.camera.data.type = "ORTHO"; s.camera.data.ortho_scale = x * 1.05  # everything in frame, side by side
 s.render.filepath = out
 bpy.ops.render.render(write_still=True)

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root { --bg:#fbf4e6; --card:#fffaf0; --ink:#2b2320; --muted:#7a6d62; --line:#eadfcb; --accent:#ffb21f; --deep:#e0611c; --leaf:#4caf50; --water:#2f9be8; --fire:#f2722a; --bolt:#e6a800; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:#d9cfbf; font-family:'IBM Plex Sans KR',sans-serif; color:var(--ink); display:flex; gap:28px; padding:28px; }
+.phone { width:390px; height:844px; background:var(--bg); border-radius:36px; overflow:hidden; position:relative; box-shadow:0 10px 30px #0003; display:flex; flex-direction:column; }
+.status { height:44px; flex:none; }
+.label { position:absolute; top:-0px; }
+h1,h2,.jua { font-family:'Jua',sans-serif; font-weight:400; }
+/* top: only what you check at a glance */
+.top { display:flex; align-items:center; gap:8px; padding:6px 14px; flex:none; }
+.pf { width:40px; height:40px; border-radius:50%; background:#ffe3b8 url(fox-soft-c.png) center/120% no-repeat; border:2px solid var(--accent); }
+.lv { font-size:12px; color:var(--muted); line-height:1.2 }
+.lv b { font-size:15px; color:var(--ink); display:block }
+.res { margin-left:auto; display:flex; gap:6px; }
+.chip { background:var(--card); border:1px solid var(--line); border-radius:999px; padding:4px 10px; font-size:13px; font-weight:600; }
+/* middle: the stage, view only */
+.stage { flex:1; position:relative; margin:6px 12px; border-radius:24px; background:linear-gradient(#cfe9a7,#9fcf6e); overflow:hidden; }
+.stage .name { position:absolute; top:12px; left:14px; font-family:'Jua'; font-size:20px; color:#2d4a1c; }
+.stage .sub { position:absolute; top:40px; left:14px; font-size:12px; color:#3d5a2b; }
+.stage img { position:absolute; width:78px; }
+.enemy { position:absolute; width:54px; height:54px; border-radius:50%; background:#6b4a7a; box-shadow:inset -6px -8px #4b2f58; }
+.enemy::after { content:''; position:absolute; width:22px; height:8px; left:16px; top:20px; border-radius:4px; background:#ffda5c; }
+.idle { position:absolute; left:12px; right:12px; bottom:12px; background:#fffaf0ee; border-radius:18px; padding:10px 12px; display:flex; align-items:center; gap:10px; }
+.idle .t { font-size:12px; color:var(--muted) } .idle .v { font-family:'Jua'; font-size:18px }
+/* bottom: everything you press, inside the thumb's reach */
+.actions { display:flex; gap:10px; padding:10px 12px 6px; flex:none; }
+.big { flex:1; height:64px; border-radius:20px; border:0; font-family:'Jua'; font-size:20px; display:flex; align-items:center; justify-content:center; gap:6px; }
+.primary { background:var(--accent); box-shadow:0 4px 0 #d18a00; }
+.second { background:var(--card); border:2px solid var(--line); }
+.nav { display:flex; height:76px; flex:none; background:var(--card); border-top:1px solid var(--line); padding-bottom:16px; }
+.nav div { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12px; color:var(--muted); gap:2px; }
+.nav div i { font-style:normal; font-size:22px; }
+.nav .on { color:var(--ink); font-weight:600; } .nav .on i { transform:translateY(-2px) }
+.dot { position:absolute; width:8px; height:8px; background:var(--deep); border-radius:50%; margin:-16px 0 0 18px; }
+/* team screen */
+.board { margin:8px 12px; border-radius:24px; background:#e9dcc3; padding:14px; flex:none; }
+.rowl { font-size:12px; color:var(--muted); margin:2px 0 6px; }
+.cells { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:12px; }
+.cell { height:92px; border-radius:18px; background:#f6ecd8; border:2px dashed #d6c4a4; display:flex; align-items:end; justify-content:center; position:relative; }
+.cell img { width:84px; }
+.cell .star { position:absolute; top:4px; left:6px; font-size:12px; color:var(--deep) }
+.syn { display:flex; gap:6px; flex-wrap:wrap; margin:4px 12px; }
+.syn span { font-size:12px; border-radius:999px; padding:5px 10px; color:#fff; font-weight:600; }
+.roster { flex:1; margin:8px 12px 0; overflow:hidden; display:grid; grid-template-columns:repeat(4,1fr); gap:8px; align-content:start; }
+.hero { background:var(--card); border-radius:16px; border:2px solid var(--line); height:96px; position:relative; display:flex; align-items:end; justify-content:center; }
+.hero img { width:70px; }
+.hero .el { position:absolute; top:5px; right:6px; width:12px; height:12px; border-radius:50%; }
+.hero .lvl { position:absolute; bottom:3px; left:6px; font-size:11px; font-weight:600; }
+.res-bar { display:flex; justify-content:space-between; align-items:center; margin:8px 14px 0; font-size:13px; }
+/* draft screen */
+.draft-h { text-align:center; margin:4px 0 2px; } .draft-h h2 { font-size:26px } .draft-h p { font-size:13px; color:var(--muted) }
+.pick { display:flex; flex-direction:column; gap:12px; margin:14px 12px; flex:1; }
+.card { background:var(--card); border-radius:22px; border:3px solid var(--line); display:flex; align-items:center; gap:12px; padding:8px 14px; height:120px; }
+.card img { width:96px; flex:none; }
+.card h3 { font-family:'Jua'; font-weight:400; font-size:20px } .card p { font-size:12px; color:var(--muted); line-height:1.4 }
+.card.sel { border-color:var(--accent); box-shadow:0 0 0 4px #ffb21f44; }
+.tag { display:inline-block; font-size:11px; color:#fff; border-radius:999px; padding:2px 8px; margin-right:4px; }
+.prog { display:flex; gap:6px; justify-content:center; margin:6px 0; }
+.prog i { width:34px; height:8px; border-radius:4px; background:var(--line); } .prog i.d { background:var(--accent) }
+.cap { position:absolute; bottom:-26px; left:0; right:0; text-align:center; font-size:14px; font-weight:600; color:#4a3f36; }
+.wrap { position:relative; }
+.zone { position:absolute; left:0; right:0; bottom:0; height:300px; background:linear-gradient(transparent,#ffb21f22); pointer-events:none; border-radius:0 0 36px 36px; }
+</style></head><body>
+
+<div class="wrap"><div class="phone">
+  <div class="status"></div>
+  <div class="top"><div class="pf"></div><div class="lv">길드장<b>Lv. 23</b></div><div class="res"><span class="chip">🪙 12.4만</span><span class="chip">💎 320</span></div></div>
+  <div class="stage">
+    <div class="name">3장 · 반딧불 숲 12</div><div class="sub">추천 전투력 8,400 · 내 전투력 8,950</div>
+    <img src="hedgehog-soft-c.png" style="left:34px;top:210px">
+    <img src="fox-soft-c.png" style="left:120px;top:260px">
+    <img src="squirrel-soft-c.png" style="left:30px;top:320px">
+    <img src="otter-soft-c.png" style="left:118px;top:360px">
+    <div class="enemy" style="left:250px;top:240px"></div><div class="enemy" style="left:285px;top:315px"></div><div class="enemy" style="left:240px;top:380px"></div>
+    <div class="idle"><div><div class="t">방치 보상 · 8시간 12분</div><div class="v">🪙 3.2만 · 경험치 1.1만</div></div><button class="big primary" style="flex:none;width:96px;height:48px;font-size:17px">받기</button></div>
+  </div>
+  <div class="actions"><button class="big second">⚡ 빠른 보상</button><button class="big primary">⚔ 전투</button></div>
+  <div class="nav"><div class="on"><i>🗺</i>모험</div><div><i>🐾</i>영웅</div><div><span class="dot"></span><i>🏆</i>시즌</div><div><i>🎒</i>가방</div><div><i>☰</i>더보기</div></div>
+  <div class="zone"></div>
+</div><div class="cap">① 영구(방치) 메인</div></div>
+
+<div class="wrap"><div class="phone">
+  <div class="status"></div>
+  <div class="top"><h2 class="jua" style="font-size:22px">팀 배치</h2><div class="res"><span class="chip">전투력 8,950</span></div></div>
+  <div class="board">
+    <div class="rowl">뒷줄</div>
+    <div class="cells"><div class="cell"><span class="star">★★</span><img src="squirrel-sticker-c.png"></div><div class="cell"><span class="star">★</span><img src="otter-sticker-c.png"></div><div class="cell"></div></div>
+    <div class="rowl">앞줄</div>
+    <div class="cells" style="margin:0"><div class="cell"><span class="star">★★★</span><img src="hedgehog-sticker-c.png"></div><div class="cell"><span class="star">★★</span><img src="fox-sticker-c.png"></div><div class="cell"></div></div>
+  </div>
+  <div class="syn"><span style="background:var(--fire)">🔥 불 1</span><span style="background:var(--leaf)">🌱 새싹 1</span><span style="background:#7d6bd6">🛡 수호자 1/2</span><span style="background:#9c8f84">빈 칸 2</span></div>
+  <div class="res-bar"><b>내 영웅 18</b><span style="color:var(--muted)">끌어서 배치 · 길게 누르면 정보</span></div>
+  <div class="roster">
+    <div class="hero"><span class="el" style="background:var(--fire)"></span><img src="fox-sticker-c.png"><span class="lvl">Lv.42</span></div>
+    <div class="hero"><span class="el" style="background:var(--water)"></span><img src="otter-sticker-c.png"><span class="lvl">Lv.40</span></div>
+    <div class="hero"><span class="el" style="background:var(--leaf)"></span><img src="hedgehog-sticker-c.png"><span class="lvl">Lv.42</span></div>
+    <div class="hero"><span class="el" style="background:var(--bolt)"></span><img src="squirrel-sticker-c.png"><span class="lvl">Lv.38</span></div>
+    <div class="hero"><span class="el" style="background:var(--water)"></span><img src="otter-soft-c.png"><span class="lvl">Lv.30</span></div>
+    <div class="hero"><span class="el" style="background:var(--fire)"></span><img src="fox-soft-c.png"><span class="lvl">Lv.25</span></div>
+    <div class="hero"><span class="el" style="background:var(--bolt)"></span><img src="squirrel-soft-c.png"><span class="lvl">공명</span></div>
+    <div class="hero"><span class="el" style="background:var(--leaf)"></span><img src="hedgehog-soft-c.png"><span class="lvl">공명</span></div>
+  </div>
+  <div class="actions"><button class="big second">자동 배치</button><button class="big primary">저장하고 전투</button></div>
+  <div class="nav"><div><i>🗺</i>모험</div><div class="on"><i>🐾</i>영웅</div><div><span class="dot"></span><i>🏆</i>시즌</div><div><i>🎒</i>가방</div><div><i>☰</i>더보기</div></div>
+</div><div class="cap">② 팀 배치 (끌어서 놓기)</div></div>
+
+<div class="wrap"><div class="phone">
+  <div class="status"></div>
+  <div class="draft-h"><p>시즌 1 · 드래프트 아레나 · 2승 0패</p><h2>함께할 영웅을 골라요</h2>
+  <div class="prog"><i class="d"></i><i class="d"></i><i class="d"></i><i></i><i></i><i></i></div><p>4 / 6번째 선택</p></div>
+  <div class="pick">
+    <div class="card sel"><img src="fox-soft-c.png"><div><h3>불꽃 여우 화르미</h3><p><span class="tag" style="background:var(--fire)">불</span><span class="tag" style="background:#c0508a">마법사</span><br>꼬리 불꽃으로 세 칸을 한꺼번에 태워요. 팀의 불 시너지 2/3</p></div></div>
+    <div class="card"><img src="otter-soft-c.png"><div><h3>물방울 수달 퐁당이</h3><p><span class="tag" style="background:var(--water)">물</span><span class="tag" style="background:#3c9d8f">서포터</span><br>가장 약한 아군에게 물방울 방패를 씌워요</p></div></div>
+    <div class="card"><img src="squirrel-soft-c.png"><div><h3>번개 다람쥐 찌릿이</h3><p><span class="tag" style="background:var(--bolt)">번개</span><span class="tag" style="background:#5a7bd6">사수</span><br>도토리에 번개를 실어 뒷줄을 노려요</p></div></div>
+  </div>
+  <div class="actions"><button class="big second" style="flex:0 0 96px">팀 보기</button><button class="big primary">이 영웅 데려가기</button></div>
+  <div class="nav"><div><i>🗺</i>모험</div><div><i>🐾</i>영웅</div><div class="on"><i>🏆</i>시즌</div><div><i>🎒</i>가방</div><div><i>☰</i>더보기</div></div>
+</div><div class="cap">③ 시즌 (드래프트 아레나 예시)</div></div>
+
+</body></html>
