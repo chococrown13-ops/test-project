@@ -97,6 +97,38 @@ Cute round baby gecko creature, mint green with spots, huge golden eyes, round s
 Cute round baby turtle creature, leafy green shell with a sprout, sleepy smile, big glossy eyes, rosy cheeks, monster game style, soft vinyl toy
 ```
 
+
+## C. 실사풍 피규어 (실제 털·비늘·천 질감, 귀여운 비율은 유지)
+
+틀: `Chibi baby [동물] [직업], realistic [털/비늘/양털], [옷], [무기], glossy eyes, PBR materials, photoreal collectible figure`
+
+- 내보낼 때 PBR 텍스처(색, 거칠기, 금속성, 노멀)를 켜요. 실사 느낌은 대부분 이 텍스처와 조명에서 나와요.
+
+**화르미 ★1**
+```
+Chibi baby fire fox hero, realistic fluffy fur, red wizard robe, flame staff, glossy eyes, PBR materials, photoreal collectible figure
+```
+
+**뾰롱 ★1**
+```
+Chibi baby hedgehog knight, realistic spines and fur, stone armor, round shield, glossy eyes, PBR materials, photoreal collectible figure
+```
+
+**퐁당이 ★1**
+```
+Chibi baby axolotl archer, realistic wet skin, pink gills, coral bow, glossy eyes, PBR materials, photoreal collectible figure
+```
+
+**찰싹이 ★1**
+```
+Chibi baby gecko ninja, realistic scaly skin, huge golden eyes, wind scarf, leaf daggers, PBR materials, photoreal collectible figure
+```
+
+**몽글이 ★1**
+```
+Chibi baby lamb wizard, realistic curly wool, sky-blue robe, cloud staff, glossy eyes, PBR materials, photoreal collectible figure
+```
+
 ## 피하는 말 (Negative 칸이 있을 때)
 ```
 realistic, scary, thin limbs, human body, text, logo
