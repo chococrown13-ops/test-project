@@ -84,8 +84,8 @@ namespace Ssuksuk.Idle
             var u = new Unit { home = Spot(side, slot), enemy = side == 1, hp = hp, maxHp = maxHp, energy = en, maxEnergy = maxEn };
             var r = u.root = new VisualElement(); r.AddToClassList("unit"); if (u.enemy) r.AddToClassList("enemy");
             r.pickingMode = PickingMode.Ignore;
-            var sh = new VisualElement(); sh.AddToClassList("shadow"); sh.style.backgroundImage = Art.Pixel("shadow"); r.Add(sh);
-            u.art = new VisualElement(); u.art.AddToClassList("art"); u.art.style.backgroundImage = Art.Pixel(d.Art(star)); r.Add(u.art);
+            var sh = new VisualElement(); sh.AddToClassList("shadow");  r.Add(sh);
+            u.art = new VisualElement(); u.art.AddToClassList("art"); u.art.style.backgroundImage = Art.Get(d.Art(star)); r.Add(u.art);
             var bars = new VisualElement(); bars.AddToClassList("bars"); r.Add(bars);
             var hpb = new VisualElement(); hpb.AddToClassList("hp"); bars.Add(hpb);
             u.hpFill = new VisualElement(); u.hpFill.AddToClassList("fill"); hpb.Add(u.hpFill);

@@ -62,10 +62,10 @@ namespace Ssuksuk.Idle
             adv = Screen_("adv"); heroes = Screen_("heroes"); season = Screen_("season"); bag = Screen_("bag"); more = Screen_("more");
             field = new VisualElement { name = "field" }; adv.Add(field);
             var bg = new VisualElement(); bg.AddToClassList("field-bg");
-            bg.style.backgroundImage = Art.Pixel("field");
+            bg.style.backgroundImage = Resources.Load<Texture2D>("Kit/field");
             field.Add(bg);
             var cloudStrip = new VisualElement { pickingMode = PickingMode.Ignore }; cloudStrip.AddToClassList("clouds");
-            cloudStrip.style.backgroundImage = Art.Pixel("clouds"); field.Add(cloudStrip);
+            field.Add(cloudStrip);   // (empty for now: the pixel clouds are retired)
             fieldHead = new VisualElement(); fieldHead.AddToClassList("field-head"); fieldHead.pickingMode = PickingMode.Ignore; field.Add(fieldHead);
             dock = new VisualElement(); dock.AddToClassList("dock"); adv.Add(dock);
             view = new BattleView(field, cloudStrip);
