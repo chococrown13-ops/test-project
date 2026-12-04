@@ -98,6 +98,20 @@ Cute round baby turtle creature, leafy green shell with a sprout, sleepy smile, 
 ```
 
 
+## 추천: 그림으로 만들기 (Image to 3D)
+
+Gemini 그림을 그대로 넣는 게 가장 정확해요. 글은 비워 두거나 아래 한 줄만 넣어요.
+```
+Cute stylized 3D figure, soft fluffy fur, big glossy eyes, vibrant colors, game character
+```
+
+## D. 글로 만들 때 (화르미 Gemini 그림 느낌)
+
+**화르미 ★1**
+```
+Cute baby fire fox standing on four legs, soft fluffy orange fur, flame on head and tail tip, big glossy brown eyes, smiling, stylized 3D figure
+```
+
 ## C. 실사풍 피규어 (실제 털·비늘·천 질감, 귀여운 비율은 유지)
 
 틀: `Chibi baby [동물] [직업], realistic [털/비늘/양털], [옷], [무기], glossy eyes, PBR materials, photoreal collectible figure`
