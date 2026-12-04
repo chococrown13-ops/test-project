@@ -61,3 +61,4 @@
   - Tripo 광고의 동물 피규어: 부드러운 털과 천 질감, 큰 눈, 2등신, 따뜻한 조명.
   - Gemini로 만든 화르미 ★1 (`art-src/bulttong-1.png`): 네 발로 선 아기 여우, 이마와 꼬리 끝의 불꽃, 큰 갈색 눈, 웃는 입.
   - 만드는 순서: Gemini 그림(`gemini-prompts.md`) → Tripo **Image to 3D**(스마트메시, HD/PBR 텍스처) → GLB → Blender 정리 → Unity.
+- **정령은 일단 네 발 동물 모습으로 간다** (2026-12-04, 사용자). Gemini 화르미 그림처럼 옷 없이 몸에 원소가 드러나는 모습. 직업 의상을 입은 두 발 피규어(Tripo HD 게코 시험작)는 참고로만 둔다.
