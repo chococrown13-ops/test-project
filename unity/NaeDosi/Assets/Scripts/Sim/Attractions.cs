@@ -64,6 +64,7 @@ namespace NaeDosi
         {
             ["trailhead"] = (60, 0.01, 300), ["jjim"] = (80, 0.015, 500), ["terminal"] = (100, 0.02, 800), ["ktx"] = (300, 0.05, 3000),
             ["hotel"] = (150, 0.02, 1500), ["themepark"] = (400, 0.03, 4000), ["concert"] = (150, 0.015, 1200), ["museum"] = (100, 0.01, 800),
+            ["ferry"] = (120, 0.02, 1500), ["marina"] = (100, 0.015, 1000), ["fishmarket"] = (90, 0.015, 900),
         };
 
         public static void accrueTourism(World w)
@@ -80,7 +81,7 @@ namespace NaeDosi
         {
             if (leaving)
             {
-                double share = (hasKind(w, "ktx") ? 0.2 : 0) + (hasKind(w, "terminal") ? 0.25 : 0);
+                double share = (hasKind(w, "ktx") ? 0.2 : 0) + (hasKind(w, "terminal") ? 0.25 : 0) + (hasKind(w, "ferry") ? 0.1 : 0);
                 if (roll < share) { w.intercityMonth++; return 12; }
                 return null;
             }
@@ -357,7 +358,7 @@ namespace NaeDosi
                 fin = specLevel(w, "fin"), eco = specLevel(w, "eco"), cul = specLevel(w, "culture");
             double R = new[] { 0, 3, 6, 10 }[med] + eco * 2 + new[] { 0, 3, 5, 8 }[cul];
             double C = tech * 4 + new[] { 0, 3, 6, 10 }[tour] + fin * 5;
-            double I = tech * 4 + logi * 6;
+            double I = tech * 4 + logi * 6 + Math.Min(3, count(w, "port")) * 5;   // 항만: ships take what the factories make
             return (R, C, I);
         }
         public static double specHappy(World w) => specLevel(w, "med") * 2 + specLevel(w, "eco") * 2 + new[] { 0, 3, 5, 8 }[specLevel(w, "culture")];
@@ -372,7 +373,8 @@ namespace NaeDosi
             int med = specLevel(w, "med"), tech = specLevel(w, "tech"), logi = specLevel(w, "logi"), fin = specLevel(w, "fin"), cul = specLevel(w, "culture");
             double pop = w.stats.pop, jobs = w.stats.jobs;
             return (med * (200 + pop * 0.02) + tech * (300 + jobs * 0.025) + logi * (250 + jobs * 0.02)
-                    + fin * (500 + jobs * 0.03) + cul * (150 + pop * 0.012)) / 30;
+                    + fin * (500 + jobs * 0.03) + cul * (150 + pop * 0.012)
+                    + Math.Min(3, count(w, "port")) * (300 + jobs * 0.01)) / 30;
         }
     }
 }

@@ -377,6 +377,7 @@ namespace NaeDosi
             if (kind == "water" && !hasOpenWater(w)) return "이 땅에는 끌어 쓸 물가가 없어요. 지하수 관정을 지어 주세요.";
             if (kind == "water" && !nearWater(w, x, y, d.size, 2)) return "정수장은 물가(2칸 이내)에 지어야 해요.";
             if (kind == "riverpark" && !nearWater(w, x, y, d.size, 1)) return "수변공원은 물에 붙여 지어야 해요.";
+            if ((kind == "port" || kind == "ferry" || kind == "marina" || kind == "fishmarket") && !nearWater(w, x, y, d.size, 1)) return $"{d.name}{Special.Josa(d.name, "은", "는")} 강이나 바다에 붙여 지어야 해요. 배가 드나들어요.";
             if (d.cost > w.money) return $"예산이 부족해요. ({Won(d.cost)}만 원 필요)";
             return null;
         }

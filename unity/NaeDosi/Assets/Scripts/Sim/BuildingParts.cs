@@ -159,6 +159,18 @@ namespace NaeDosi
             roofLife(P, h, r, -1, 0.5);
         }
 
+        /// <summary>Which way the water lies from a lot (a unit step along x or z), for boats and cranes.</summary>
+        static (int x, int z) waterSide(World w, Building b)
+        {
+            int W = bw(b), D = bh(b);
+            bool wet(int x, int y) => x >= 0 && y >= 0 && x < N && y < N && w.ground[y * N + x] == Ground.Water;
+            int e = 0, we = 0, s = 0, n = 0;
+            for (int k = 0; k < D; k++) { if (wet(b.x + W, b.y + k)) e++; if (wet(b.x - 1, b.y + k)) we++; }
+            for (int k = 0; k < W; k++) { if (wet(b.x + k, b.y + D)) s++; if (wet(b.x + k, b.y - 1)) n++; }
+            int best = Math.Max(Math.Max(e, we), Math.Max(s, n));
+            return best == e ? (1, 0) : best == we ? (-1, 0) : best == s ? (0, 1) : (0, -1);
+        }
+
         static (double x, double z) avenueShift(World w, Building b)
         {
             int W = bw(b), D = bh(b);
@@ -260,6 +272,26 @@ namespace NaeDosi
                     int v = variantOf("c1", b.look);
                     shopHouse(P, b.floors, r, C1_SIGN[v]);
                     if (v == 2) P("prism", 0, 2.5, -4.3, 7, 0.6, 1.2, "#2f5a43");
+                    if (v == 0)
+                    {
+                        // 편의점 앞 파라솔과 플라스틱 테이블
+                        foreach (double dx in new[] { -2.4, 2.4 })
+                        {
+                            P("box", dx, 0, -6.2, 1.2, 0.75, 1.2, "#2bb24c");
+                            P("cyl", dx, 0.75, -6.2, 0.08, 1.6, 0.08, "#e6e8ea");
+                            P("cyl", dx, 2.3, -6.2, 2.6, 0.15, 2.6, dx < 0 ? "#2bb24c" : "#e8e2d4");
+                            P("box", dx - 0.9, 0, -6.2, 0.5, 0.45, 0.5, "#e8e2d4"); P("box", dx + 0.9, 0, -6.2, 0.5, 0.45, 0.5, "#e8e2d4");
+                        }
+                    }
+                    else if (v == 1)
+                    {
+                        // 치킨집 앞 배달 오토바이 (배달통을 싣고)
+                        foreach (double dx in new[] { -2.8, -1.2 })
+                        {
+                            P("box", dx, 0.3, -6.0, 0.5, 0.6, 1.6, "#d9483b");
+                            P("box", dx, 0.9, -6.4, 0.7, 0.6, 0.7, "#f2f2f0");
+                        }
+                    }
                     break;
                 }
                 case "c2":
@@ -503,6 +535,72 @@ namespace NaeDosi
                     P("box", -2, 4, -3.6, 6, 1, 0.3, "#d9473b", S_SIGN);
                     P("box", 4, 0, -7.5, 1.4, 3.2, 1.4, "#c9a24b");
                     break;
+                case "port":
+                {
+                    P("box", 0, 0, 0, 30, 0.6, 30, "#b9bcbf");
+                    string[] box20 = { "#c8472f", "#2f6db3", "#e0a400", "#2e9e4f", "#8c8f93", "#d9673b" };
+                    for (int gx = 0; gx < 4; gx++) for (int gz = 0; gz < 3; gz++)
+                    {
+                        int hgt = 1 + (int)(r() * 3);
+                        for (int k = 0; k < hgt; k++) P("box", -9 + gx * 4.2, 0.6 + k * 2.6, -6 + gz * 7, 3.6, 2.6, 6.2, pick(box20, r()));
+                    }
+                    var (wx, wz) = waterSide(w, b);
+                    double edge = b.size * CELL / 2.0;
+                    // a quay crane leaning out over the water, and a container ship at the berth
+                    double qx = wx * (edge - 3), qz = wz * (edge - 3);
+                    foreach (double o in new[] { -3.0, 3 }) box(qx + (wz != 0 ? o : 0), 0, qz + (wx != 0 ? o : 0), 0.8, 20, 0.8, "#e0a400");
+                    box(qx + wx * 4, 20, qz + wz * 4, wx != 0 ? 22 : 7, 1.4, wz != 0 ? 22 : 7, "#e0a400");
+                    double sx = wx * (edge + 7), sz = wz * (edge + 7);
+                    box(sx, -0.6, sz, wx != 0 ? 8 : 26, 3.4, wz != 0 ? 8 : 26, "#2a3d66");
+                    box(sx, 2.8, sz, wx != 0 ? 7 : 24, 0.4, wz != 0 ? 7 : 24, "#c8472f");
+                    for (int k = 0; k < 4; k++) { double o = -8 + k * 4.6; box(sx + (wz != 0 ? o : 0), 3.2, sz + (wx != 0 ? o : 0), wx != 0 ? 6 : 3.6, 2.4 + (k % 2) * 2.4, wz != 0 ? 6 : 3.6, pick(box20, r())); }
+                    box(sx + (wz != 0 ? 11 : 0), 3.2, sz + (wx != 0 ? 11 : 0), wx != 0 ? 6 : 3, 6, wz != 0 ? 6 : 3, "#f2f2f0");
+                    break;
+                }
+                case "ferry":
+                {
+                    P("box", 0, 0, 1, 15, 6, 11, "#eef3f6", S_OFFICE);
+                    P("vault", 0, 6, 1, 15.6, 2.6, 11.6, "#3a8fd0", S_PLAIN);
+                    P("box", 0, 6.6, -4.9, 8, 1, 0.3, "#3a8fd0", S_SIGN);
+                    P("box", 0, 0, -6.5, 12, 0.1, 3, "#8a8d91");
+                    var (wx, wz) = waterSide(w, b);
+                    double edge = b.size * CELL / 2.0;
+                    box(wx * (edge + 1.5), 0.2, wz * (edge + 1.5), wx != 0 ? 3 : 2, 0.4, wz != 0 ? 3 : 2, "#9a9da1");
+                    double fx = wx * (edge + 6), fz = wz * (edge + 6);
+                    box(fx, -0.5, fz, wx != 0 ? 6 : 16, 2.6, wz != 0 ? 6 : 16, "#f4f6f7");
+                    box(fx, -0.5, fz, wx != 0 ? 6.1 : 16.1, 0.7, wz != 0 ? 6.1 : 16.1, "#2f6db3");
+                    box(fx, 2.1, fz, wx != 0 ? 5 : 11, 2.2, wz != 0 ? 5 : 11, "#f4f6f7", S_OFFICE);
+                    box(fx, 4.3, fz, wx != 0 ? 4 : 5, 1.6, wz != 0 ? 4 : 5, "#e8eef2", S_OFFICE);
+                    box(fx, 5.9, fz, 1, 2, 1, "#d9473b");
+                    break;
+                }
+                case "marina":
+                {
+                    P("box", -3, 0, 2, 8, 4, 7, "#f2efe8", S_SHOPHOUSE);
+                    P("box", -3, 4, 2, 8.4, 0.3, 7.4, "#2f6db3");
+                    P("box", 4, 0, -3, 6, 0.1, 9, "#d8c9a8");
+                    var (wx, wz) = waterSide(w, b);
+                    double edge = b.size * CELL / 2.0;
+                    box(wx * (edge + 4), 0.1, wz * (edge + 4), wx != 0 ? 8 : 1.6, 0.3, wz != 0 ? 8 : 1.6, "#a98c62");
+                    for (int k = 0; k < 3; k++)
+                    {
+                        double o = -5 + k * 5, d = edge + 4;
+                        double yx = wx * d + (wz != 0 ? o : 0) + wz * 0, yz = wz * d + (wx != 0 ? o : 0);
+                        double px = yx + (wz != 0 ? 0 : wx * 0) + (wx == 0 ? 0 : 0), pz = yz;
+                        double offx = wx != 0 ? 0 : 2.2, offz = wz != 0 ? 0 : 2.2;
+                        box(px + offx, -0.3, pz + offz, wx != 0 ? 5 : 1.8, 1, wz != 0 ? 5 : 1.8, "#f7f7f5");
+                        box(px + offx, 0.7, pz + offz, 0.15, 6.5, 0.15, "#d8dde2");
+                        box(px + offx, 0.7, pz + offz, wx != 0 ? 1.6 : 0.8, 0.6, wz != 0 ? 1.6 : 0.8, k == 1 ? "#2f6db3" : "#e6e8ea");
+                    }
+                    break;
+                }
+                case "fishmarket":
+                    P("box", 0, 0, 1, 15, 5, 11, "#e8eef2", S_SHOPS);
+                    P("gable", 0, 5, 1, 15.6, 2.4, 11.6, "#2f6db3");
+                    P("box", 0, 5.2, -4.8, 9, 1.4, 0.3, "#f2f2f0", S_SIGN);
+                    foreach (double dx in new[] { -5.0, -1.7, 1.7, 5 }) P("box", dx, 0, -5.6, 2.6, 1.1, 1.4, "#6fb7d9");
+                    P("box", 0, 3.4, -5.4, 15, 0.2, 1.8, "#d9473b");
+                    break;
                 case "library":
                     P("box", 0, 0, 2.5, 17, 7, 11, "#d9cdb5", S_HOUSE);
                     P("box", -3, 0, -3.4, 9, 6, 1.2, "#8aa5b8", S_OFFICE);
@@ -628,8 +726,22 @@ namespace NaeDosi
                     shape("cyl", 6, 2, 0, 5.2, 0.05, 5.2, "#7a8a62");
                     break;
                 case "park":
-                    if (b.look < 0.4) { box(0, 0, 0, 3.4, 2.6, 3.4, "#8a5a3a"); shape("prism", 0, 2.6, 0, 4.6, 1.4, 4.6, "#6b3d2a"); }
-                    else if (b.look < 0.7) shape("cyl", 0, 0, 0, 3.2, 0.5, 3.2, "#c9c2b0");
+                    if (b.look < 0.4)
+                    {
+                        // 정자: a raised wooden floor, four red pillars and a tiled hip roof
+                        box(0, 0, 0, 4.2, 0.5, 4.2, "#9a6b45");
+                        foreach (double px in new[] { -1.7, 1.7 }) foreach (double pz in new[] { -1.7, 1.7 }) box(px, 0.5, pz, 0.3, 2.2, 0.3, "#a8382b");
+                        box(0, 2.7, 0, 4.4, 0.3, 4.4, "#3f6b52");
+                        shape("hip", 0, 3.0, 0, 5.4, 1.5, 5.4, "#4a4f55");
+                    }
+                    else if (b.look < 0.7)
+                    {
+                        // 야외 운동기구: the yellow and blue machines every Korean park has
+                        shape("cyl", 0, 0, 0, 3.2, 0.5, 3.2, "#c9c2b0");
+                        box(-2.6, 0, 2.6, 0.25, 2, 0.25, "#f2c12e"); box(-2.6, 2, 2.6, 1.6, 0.25, 0.25, "#f2c12e");
+                        box(2.6, 0, 2.6, 0.25, 1.6, 0.25, "#2f6fd6"); box(2.6, 1.0, 2.6, 1.2, 0.2, 0.9, "#2f6fd6");
+                        box(2.6, 0, -2.6, 0.25, 1.8, 0.25, "#f2c12e"); box(2.6, 1.6, -2.6, 0.25, 0.25, 1.4, "#f2c12e");
+                    }
                     break;
                 case "school":
                     box(Math.Sin(along) * 4.5, 0, Math.Cos(along) * 4.5, 17, 12, 6, "#e8dcc0", S_APT, "#2f6db5", along);

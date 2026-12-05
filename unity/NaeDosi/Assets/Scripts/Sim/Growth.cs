@@ -38,7 +38,7 @@ namespace NaeDosi
         // ------------------------------------------------------------ land value
 
         static readonly Dictionary<string, (double r, double s)> EMIT = new Dictionary<string, (double, double)>
-        { ["i1"] = (3, 5), ["i2"] = (5, 28), ["i3"] = (3, 8), ["coal"] = (9, 55), ["sewage"] = (5, 30), ["logistics"] = (4, 10), ["smartfactory"] = (4, 12) };
+        { ["i1"] = (3, 5), ["i2"] = (5, 28), ["i3"] = (3, 8), ["coal"] = (9, 55), ["sewage"] = (5, 30), ["logistics"] = (4, 10), ["smartfactory"] = (4, 12), ["port"] = (6, 20) };
 
         static double clamp(double v, double a, double b) => Math.Max(a, Math.Min(b, v));
 
