@@ -421,6 +421,88 @@ namespace NaeDosi
                     P("cyl", -4.5, 35, 2.5, 0.25, 7, 0.25, "#d8dde2");
                     P("box", 0, 5.2, -7.6, 8, 1, 0.3, "#2f6db3", S_SIGN);
                     break;
+                case "hotel":
+                    P("box", 0, 0, 1, 14, 4, 12, "#e9e2d2", S_SHOPHOUSE);
+                    P("box", 0, 4, 2, 11, 22, 7, "#f1ece2", S_APT);
+                    P("box", 0, 26, 2, 11.6, 0.8, 7.6, "#b8975a");
+                    P("box", 0, 23, -1.6, 6, 1.4, 0.3, "#b8975a", S_SIGN);
+                    P("box", 0, 4, -5.2, 8, 0.4, 3, "#7d2f3a");
+                    foreach (double tx in new[] { -5.5, 5.5 }) P("tree", tx, 0, -6.5, 2.2, 3.2, 2.2, "#5e8f45");
+                    break;
+                case "themepark":
+                    P("box", 0, 0, 0, 24, 0.1, 24, "#d9cfb6");
+                    P("cyl", -5, 0, 4, 1, 17, 1, "#e6e8ea");
+                    P("cyl", -5, 15, 4, 14, 0.8, 14, "#e85d75");
+                    for (int k = 0; k < 8; k++) { double an = k * PI / 4; P("box", -5 + Math.Cos(an) * 6.5, 13 + Math.Sin(an) * 6.5, 4, 1.6, 1.6, 1.6, k % 2 == 0 ? "#ffd166" : "#4fb3d9"); }
+                    P("box", 6, 0, -4, 8, 8, 8, "#7aa0e0", S_PLAIN);
+                    P("prism", 6, 8, -4, 8.4, 5, 8.4, "#e85d75");
+                    P("cyl", 6, 13, -4, 0.2, 3, 0.2, "#e6e8ea");
+                    P("box", 6, 0, 7, 10, 3, 6, "#f4b860", S_SHOPHOUSE);
+                    P("vault", 6, 3, 7, 10.4, 1.6, 6.2, "#e85d75", S_PLAIN);
+                    foreach (double tx in new[] { -10.0, 10, -10 }) P("tree", tx, 0, tx > 0 ? 9 : -9, 2.4, 3.6, 2.4, "#5e8f45");
+                    break;
+                case "logistics":
+                    P("box", 0, 0, 3, 24, 9, 14, "#dfe1e2", S_FACTORY);
+                    P("box", 0, 9, 3, 24.4, 0.6, 14.4, "#4a78a8");
+                    for (int k = 0; k < 6; k++) P("box", -9 + k * 3.6, 0, -4.2, 2.6, 3.6, 0.3, "#5d6a75");
+                    P("box", 0, 0, -8, 24, 0.1, 7, "#8a8d91");
+                    foreach (double tx in new[] { -7.0, 0, 7 }) { P("box", tx, 0.1, -9, 2.4, 3, 6, "#f2f2f0"); P("box", tx, 0.1, -5.6, 2.4, 2.4, 1.6, "#2f6db3"); }
+                    P("box", 8, 9.6, 6, 6, 2, 0.3, "#2f6db3", S_SIGN);
+                    break;
+                case "smartfactory":
+                    P("box", 0, 0, 2, 15, 7, 11, "#eef1f3", S_FACTORY);
+                    P("box", 0, 7, 2, 15.2, 0.4, 11.2, "#30b38a");
+                    for (int k = 0; k < 3; k++) P("prism", -5 + k * 5, 7.4, 2, 4.6, 1.6, 11, "#9fd7e8");
+                    foreach (double dx in new[] { -4.0, 4 }) P("cyl", dx, 0, -6, 2.2, 5, 2.2, "#d1d6d9");
+                    P("box", 0, 4, -3.6, 7, 1, 0.3, "#30b38a", S_SIGN);
+                    break;
+                case "exchange":
+                    P("box", 0, 0, 2, 14, 2, 11, "#e2ddd2");
+                    P("box", 0, 2, 2.5, 12, 10, 8, "#ece7dc", S_OFFICE);
+                    for (int k = 0; k < 6; k++) P("cyl", -5 + k * 2, 2, -2.2, 0.9, 8, 0.9, "#f4f1ea");
+                    P("box", 0, 10, -2, 12.4, 1, 1.4, "#ece7dc");
+                    P("prism", 0, 12, 2, 12.6, 3, 9, "#cfc6b5");
+                    P("box", 0, 13, -2.6, 6, 1.2, 0.3, "#b8975a", S_SIGN);
+                    break;
+                case "fincenter":
+                    P("box", 0, 0, 1, 14, 6, 12, "#c9d4dc", S_OFFICE);
+                    P("box", -2, 6, 2, 8, 44, 8, "#5f87a8", S_OFFICE);
+                    P("box", 3.2, 6, -1.5, 5, 32, 5, "#7fa3c2", S_OFFICE);
+                    P("prism", -2, 50, 2, 8.2, 5, 8.2, "#9fc0d8");
+                    P("cyl", -2, 55, 2, 0.25, 8, 0.25, "#d8dde2");
+                    P("box", 0, 6.2, -5.2, 8, 1, 0.3, "#b8975a", S_SIGN);
+                    break;
+                case "recycle":
+                    P("box", 0, 0, 3, 15, 7, 9, "#e4ede4", S_FACTORY);
+                    P("vault", 0, 7, 3, 15.4, 2.4, 9.4, "#5aa35a", S_PLAIN);
+                    foreach (var (dx, c) in new[] { (-5.0, "#4fb3d9"), (-2.0, "#f2c14e"), (1.0, "#5aa35a"), (4.0, "#9aa3ad") }) P("box", dx, 0, -5, 2.4, 2.4, 2.4, c);
+                    P("box", 0, 4, -1.6, 7, 1, 0.3, "#5aa35a", S_SIGN);
+                    break;
+                case "windfarm":
+                    P("box", 0, 0, 0, 16, 0.1, 16, "#9cc77a");
+                    foreach (var (tx, tz, spin) in new[] { (-4.0, 3.5, 0.2), (4.5, -3.5, 1.1) })
+                    {
+                        P("cyl", tx, 0, tz, 0.9, 24, 0.9, "#f4f6f7");
+                        P("box", tx, 23.4, tz - 0.6, 1.4, 1.4, 2.6, "#f4f6f7");
+                        for (int k = 0; k < 3; k++) { double an = spin + k * 2.094; P("box", tx + Math.Cos(an) * 4.2, 24 + Math.Sin(an) * 4.2, tz - 1.9, 0.6, 0.6, 0.3, "#f4f6f7"); P("box", tx + Math.Cos(an) * 2.1, 24 + Math.Sin(an) * 2.1, tz - 1.9, 0.9, 0.9, 0.3, "#f4f6f7"); }
+                    }
+                    P("box", 0, 0, -6, 4, 2.4, 3, "#e6e1d6");
+                    break;
+                case "concert":
+                    P("box", 0, 0, 2, 15, 3, 12, "#e8e4dc");
+                    P("cyl", 0, 3, 2, 13, 8, 10, "#f2efe8", S_PLAIN);
+                    P("hip", 0, 11, 2, 13.4, 4, 10.4, "#3b5f8a");
+                    P("box", 0, 0, -5.4, 10, 5, 0.4, "#9fc8d8", S_OFFICE);
+                    P("box", 0, 5.4, -5.6, 8, 1.2, 0.3, "#8a3f8f", S_SIGN);
+                    break;
+                case "museum":
+                    P("box", -2, 0, 2, 11, 8, 11, "#f2f0eb", S_PLAIN);
+                    P("box", 4, 0, -2, 7, 5, 9, "#d7d2c8", S_PLAIN);
+                    P("box", -2, 8, 2, 11.2, 0.4, 11.2, "#3a3a3c");
+                    P("cyl", 4, 5, -2, 3, 0.4, 3, "#9fc8d8");
+                    P("box", -2, 4, -3.6, 6, 1, 0.3, "#d9473b", S_SIGN);
+                    P("box", 4, 0, -7.5, 1.4, 3.2, 1.4, "#c9a24b");
+                    break;
                 case "library":
                     P("box", 0, 0, 2.5, 17, 7, 11, "#d9cdb5", S_HOUSE);
                     P("box", -3, 0, -3.4, 9, 6, 1.2, "#8aa5b8", S_OFFICE);

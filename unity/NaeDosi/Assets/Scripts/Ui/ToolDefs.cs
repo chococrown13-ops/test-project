@@ -52,7 +52,7 @@ namespace NaeDosi.Ui
                 fac("bike"), fac("terminal"), fac("ktx"),
             } },
             new Category { id = "park", name = "공원", key = "M", tools = new[] { fac("park"), fac("riverpark") } },
-            new Category { id = "special", name = "특화", key = "K", tools = new[] { fac("hospital"), fac("medlab"), fac("university"), fac("techpark") } },
+            new Category { id = "special", name = "특화", key = "K", tools = new[] { fac("hospital"), fac("medlab"), fac("university"), fac("techpark"), fac("hotel"), fac("themepark"), fac("logistics"), fac("smartfactory"), fac("exchange"), fac("fincenter"), fac("recycle"), fac("windfarm"), fac("concert"), fac("museum") } },
             new Category { id = "landmark", name = "명소", key = "L", tools = new[] { fac("market"), fac("palace"), fac("tower"), fac("trailhead"), fac("jjim") } },
             new Category { id = "bulldoze", name = "철거", key = "Delete", tools = new[] { new ToolDef { id = "bulldoze", name = "철거", price = "" } } },
         };

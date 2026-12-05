@@ -63,6 +63,7 @@ namespace NaeDosi
         static readonly Dictionary<string, (double base0, double per, double cap)> TOURISM = new Dictionary<string, (double, double, double)>
         {
             ["trailhead"] = (60, 0.01, 300), ["jjim"] = (80, 0.015, 500), ["terminal"] = (100, 0.02, 800), ["ktx"] = (300, 0.05, 3000),
+            ["hotel"] = (150, 0.02, 1500), ["themepark"] = (400, 0.03, 4000), ["concert"] = (150, 0.015, 1200), ["museum"] = (100, 0.01, 800),
         };
 
         public static void accrueTourism(World w)
@@ -70,7 +71,7 @@ namespace NaeDosi
             double v = 0;
             foreach (var b in w.buildings.Values)
                 if (TOURISM.TryGetValue(b.kind, out var t)) v += Math.Min(t.cap, t.base0 + w.stats.pop * t.per);
-            w.month.incV += v / 30;
+            w.month.incV += v * Special.tourismMul(w) / 30;
             if (w.festival != null) w.month.incV += w.festival.spend / w.festival.days;
         }
 
@@ -238,7 +239,87 @@ namespace NaeDosi
                 buildings = new[] { "university", "techpark" },
                 levels = new[] { "상업·산업 수요 +4, 기술 수출 수입", "상업·산업 수요 +8, 기술 수출 수입 두 배", "상업·산업 수요 +12, 기술 수출 수입 세 배" },
             },
+            new SpecDef
+            {
+                id = "tour", name = "관광 특화",
+                blurb = "볼거리와 숙소가 넘치는 도시. 관광객이 쓰는 돈이 도시를 먹여 살려요.",
+                needs = new[]
+                {
+                    new Need { text = "인구", have = w => w.stats.pop, goal = 5000, unit = "명" },
+                    new Need { text = "명소(시장·수변공원·고궁·전망타워·등산로·찜질방)", have = w => count(w, "market", "riverpark", "palace", "tower", "trailhead", "jjim"), goal = 3, unit = "곳" },
+                    new Need { text = "지난달 관광 수입", have = w => w.reports.Count > 0 ? w.reports[w.reports.Count - 1].incV : 0, goal = 300, unit = "만 원" },
+                },
+                buildings = new[] { "hotel", "themepark" },
+                levels = new[] { "관광 수입 +25%, 상업 수요 +3", "관광 수입 +50%, 상업 수요 +6", "관광 수입 +80%, 상업 수요 +10" },
+            },
+            new SpecDef
+            {
+                id = "logi", name = "물류·제조 특화",
+                blurb = "공장과 물류센터가 모인 도시. 일자리가 많고 물건을 팔아 벌지만, 공기는 조금 탁해요.",
+                needs = new[]
+                {
+                    new Need { text = "인구", have = w => w.stats.pop, goal = 6000, unit = "명" },
+                    new Need { text = "2·3차 산업 건물", have = w => count(w, "i2", "i3"), goal = 12, unit = "채" },
+                    new Need { text = "고속버스터미널이나 KTX역", have = w => count(w, "terminal", "ktx"), goal = 1, unit = "곳" },
+                },
+                buildings = new[] { "logistics", "smartfactory" },
+                levels = new[] { "산업 수요 +6, 수출 수입", "산업 수요 +12, 수출 수입 두 배", "산업 수요 +18, 수출 수입 세 배" },
+            },
+            new SpecDef
+            {
+                id = "fin", name = "금융 특화",
+                blurb = "증권사와 은행 본점이 늘어선 도시. 오피스가 빽빽하고, 세금이 두둑이 걷혀요.",
+                needs = new[]
+                {
+                    new Need { text = "인구", have = w => w.stats.pop, goal = 15000, unit = "명" },
+                    new Need { text = "오피스 타워", have = w => count(w, "c3"), goal = 3, unit = "동" },
+                    new Need { text = "지하철 노선", have = w => w.lines.Count(l => l.kind == "metro"), goal = 1, unit = "개" },
+                },
+                buildings = new[] { "exchange", "fincenter" },
+                levels = new[] { "상업 수요 +5, 금융 수입", "상업 수요 +10, 금융 수입 두 배", "상업 수요 +15, 금융 수입 세 배" },
+            },
+            new SpecDef
+            {
+                id = "eco", name = "친환경 특화",
+                blurb = "바람과 햇빛으로 전기를 만들고 쓰레기를 되살리는 도시. 공기가 맑아 살고 싶어져요.",
+                needs = new[]
+                {
+                    new Need { text = "인구", have = w => w.stats.pop, goal = 3000, unit = "명" },
+                    new Need { text = "공원", have = w => count(w, "park", "riverpark"), goal = 8, unit = "곳" },
+                    new Need { text = "태양광 발전소", have = w => count(w, "solar"), goal = 2, unit = "곳" },
+                },
+                buildings = new[] { "recycle", "windfarm" },
+                levels = new[] { "도시 공해 -15%, 만족도 +2, 주거 수요 +2", "도시 공해 -30%, 만족도 +4, 주거 수요 +4", "도시 공해 -45%, 만족도 +6, 주거 수요 +6" },
+            },
+            new SpecDef
+            {
+                id = "culture", name = "문화·예술 특화",
+                blurb = "공연과 전시가 끊이지 않는 도시. 주민은 즐겁고, 공연을 보러 사람들이 찾아와요.",
+                needs = new[]
+                {
+                    new Need { text = "인구", have = w => w.stats.pop, goal = 10000, unit = "명" },
+                    new Need { text = "공공도서관", have = w => count(w, "library"), goal = 2, unit = "곳" },
+                    new Need { text = "주민 행복도", have = w => w.stats.happy, goal = 60, unit = "%" },
+                },
+                buildings = new[] { "concert", "museum" },
+                levels = new[] { "만족도 +3, 주거 수요 +3, 공연 관광 수입", "만족도 +5, 주거 수요 +5, 공연 관광 수입 두 배", "만족도 +8, 주거 수요 +8, 공연 관광 수입 세 배" },
+            },
         };
+
+        /// <summary>Korean particle by the last syllable: Josa("공원", "을", "를") → "을".</summary>
+        public static string Josa(string word, string withFinal, string without)
+        {
+            if (string.IsNullOrEmpty(word)) return withFinal;
+            char c = word[word.Length - 1];
+            if (c < 0xAC00 || c > 0xD7A3) return withFinal;
+            return (c - 0xAC00) % 28 != 0 ? withFinal : without;
+        }
+        /// <summary>"관광호텔과 테마파크를" for a spec's two buildings.</summary>
+        public static string BuildingsObj(SpecDef s)
+        {
+            string a = KINDS[s.buildings[0]].name, b = KINDS[s.buildings[1]].name;
+            return a + Josa(a, "과", "와") + " " + b + Josa(b, "을", "를");
+        }
 
         public static SpecDef specOf(string kind) => SPECS.FirstOrDefault(s => Array.IndexOf(s.buildings, kind) >= 0);
         public static bool isOpen(World w, string id) => w.specs != null && w.specs.Contains(id);
@@ -266,21 +347,32 @@ namespace NaeDosi
                 if (!s.needs.All(n => n.have(w) >= n.goal)) continue;
                 w.specs ??= new List<string>();
                 w.specs.Add(s.id);
-                notify(w, $"{s.name}가 열렸어요! {string.Join("과 ", s.buildings.Select(k => KINDS[k].name))}을 지을 수 있어요. 지을수록 특화 단계가 올라가요.", "good");
+                notify(w, $"{s.name}가 열렸어요! {BuildingsObj(s)} 지을 수 있어요. 지을수록 특화 단계가 올라가요.", "good");
             }
         }
 
         public static (double R, double C, double I) specDemand(World w)
         {
-            int med = specLevel(w, "med"), tech = specLevel(w, "tech");
-            return (new[] { 0, 3, 6, 10 }[med], tech * 4, tech * 4);
+            int med = specLevel(w, "med"), tech = specLevel(w, "tech"), tour = specLevel(w, "tour"), logi = specLevel(w, "logi"),
+                fin = specLevel(w, "fin"), eco = specLevel(w, "eco"), cul = specLevel(w, "culture");
+            double R = new[] { 0, 3, 6, 10 }[med] + eco * 2 + new[] { 0, 3, 5, 8 }[cul];
+            double C = tech * 4 + new[] { 0, 3, 6, 10 }[tour] + fin * 5;
+            double I = tech * 4 + logi * 6;
+            return (R, C, I);
         }
-        public static double specHappy(World w) => specLevel(w, "med") * 2;
+        public static double specHappy(World w) => specLevel(w, "med") * 2 + specLevel(w, "eco") * 2 + new[] { 0, 3, 5, 8 }[specLevel(w, "culture")];
+
+        /// <summary>관광 특화 raises every tourist's spending.</summary>
+        public static double tourismMul(World w) => new[] { 1, 1.25, 1.5, 1.8 }[specLevel(w, "tour")];
+        /// <summary>친환경 특화 cleans the air of the whole city.</summary>
+        public static double pollutionMul(World w) => 1 - 0.15 * specLevel(w, "eco");
 
         public static double specIncomeDay(World w)
         {
-            int med = specLevel(w, "med"), tech = specLevel(w, "tech");
-            return (med * (200 + w.stats.pop * 0.02) + tech * (300 + w.stats.jobs * 0.025)) / 30;
+            int med = specLevel(w, "med"), tech = specLevel(w, "tech"), logi = specLevel(w, "logi"), fin = specLevel(w, "fin"), cul = specLevel(w, "culture");
+            double pop = w.stats.pop, jobs = w.stats.jobs;
+            return (med * (200 + pop * 0.02) + tech * (300 + jobs * 0.025) + logi * (250 + jobs * 0.02)
+                    + fin * (500 + jobs * 0.03) + cul * (150 + pop * 0.012)) / 30;
         }
     }
 }

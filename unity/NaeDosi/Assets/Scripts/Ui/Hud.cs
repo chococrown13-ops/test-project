@@ -74,7 +74,7 @@ namespace NaeDosi.Ui
             {
                 bool open = Special.isOpen(w, s.id); int lv = Special.specLevel(w, s.id);
                 string body = open
-                    ? $"<p class=\"spec-lv\">{(lv > 0 ? $"{lv}단계 · {s.levels[lv - 1]}" : $"열림 · {string.Join(", ", s.buildings.Select(k => KINDS[k].name))}을 지으면 1단계가 돼요")}</p><p class=\"spec-next\">{(lv < 3 ? $"특화 건물 {new[] { 1, 3, 5 }[lv]}채면 {lv + 1}단계" : "가장 높은 단계예요")}</p>"
+                    ? $"<p class=\"spec-lv\">{(lv > 0 ? $"{lv}단계 · {s.levels[lv - 1]}" : $"열림 · {Special.BuildingsObj(s)} 지으면 1단계가 돼요")}</p><p class=\"spec-next\">{(lv < 3 ? $"특화 건물 {new[] { 1, 3, 5 }[lv]}채면 {lv + 1}단계" : "가장 높은 단계예요")}</p>"
                     : "<ul class=\"spec-needs\">" + string.Concat(s.needs.Select(n => { double v = n.have(w); bool ok = v >= n.goal; return $"<li class=\"{(ok ? "ok" : "")}\"><span>{(ok ? "✓" : "·")} {n.text}</span><b>{num(Math.Min(v, n.goal))} / {num(n.goal)}{n.unit}</b></li>"; })) + "</ul>";
                 sb.Append($"<section class=\"spec{(open ? " open" : "")}\"><b class=\"spec-name\">{s.name}</b><small>{s.blurb}</small>{body}</section>");
             }
