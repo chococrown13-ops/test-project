@@ -9,7 +9,7 @@ namespace Ssuksuk.Idle
 {
     /// <summary>
     /// The whole permanent-realm app on one UI Toolkit panel, portrait: read-only bar at the top, the screen in the middle,
-    /// five tabs at the bottom (모험 영웅 시즌 가방 더보기). Every press lands in Act(); every change saves and redraws.
+    /// five tabs at the bottom (모험 정령 시즌 가방 더보기). Every press lands in Act(); every change saves and redraws.
     /// </summary>
     public sealed class IdleUi : MonoBehaviour
     {
@@ -168,7 +168,7 @@ namespace Ssuksuk.Idle
 
         void RenderNav()
         {
-            var tabs = new[] { ("adv", "모험", "검"), ("heroes", "영웅", "정"), ("season", "시즌", "S"), ("bag", "가방", "가"), ("more", "더보기", "더") };
+            var tabs = new[] { ("adv", "모험", "검"), ("heroes", "정령", "정"), ("season", "시즌", "S"), ("bag", "가방", "가"), ("more", "더보기", "더") };
             var sb = new StringBuilder();
             foreach (var (id, name, ico) in tabs)
             {
@@ -206,8 +206,8 @@ namespace Ssuksuk.Idle
                 $"<span class='t1'>방치 보상 {(full ? "(가득 참)" : Fmt.Dur(mins))}</span>" +
                 $"<span class='t2'>골드 {Fmt.N(p.gold)}   경험치 {Fmt.N(p.exp)}   별가루 {Fmt.N(p.dust)}{(p.balls > 0 ? $"   포획구 {p.balls}" : "")}{(p.stone > 0 ? $"   원소석 {p.stone}" : "")}</span>" +
                 $"<span class='t2'>1분마다 골드 {Fmt.N(a.IdleGoldPerMin)}, 경험치 {Fmt.N(a.IdleExpPerMin)} (최대 12시간)</span></div>" +
-                $"<button class='btn small green' data-act='claim'{(mins < 1 ? " disabled" : "")}>받기</button></div>" +
-                $"<button class='btn' data-act='fight'>스테이지 {a.stage} 전투</button>";
+                $"<button class='btn small red' data-act='claim'{(mins < 1 ? " disabled" : "")}>받기</button></div>" +
+                $"<button class='btn yellow' data-act='fight'>스테이지 {a.stage} 전투</button>";
             Html.Fill(dock, html, Act);
         }
 
@@ -267,20 +267,20 @@ namespace Ssuksuk.Idle
         {
             Html.Fill(season,
                 "<div class='page'><div class='panel'><h2>시즌 준비 중</h2>" +
-                "<p>시즌은 정해진 기간마다 새로 시작하는 다른 방식의 놀이예요. 형식(드래프트 아레나 또는 영웅 합성 실험실)이 정해지면 열려요.</p></div>" +
-                "<div class='panel'><h2>시즌이 끝나면</h2><p>업적만 채워도 시즌 영웅 하나를 완성할 수 있고, 점수 등급(동 은 금 다이아)에 따라 조각과 꾸미기를 더 받아요. 받은 영웅은 여기 영구 영역에서 계속 써요.</p></div></div>", Act);
+                "<p>시즌은 정해진 기간마다 새로 시작하는 다른 방식의 놀이예요. 형식(드래프트 아레나 또는 정령 합성 실험실)이 정해지면 열려요.</p></div>" +
+                "<div class='panel'><h2>시즌이 끝나면</h2><p>업적만 채워도 시즌 정령 하나를 완성할 수 있고, 점수 등급(동 은 금 다이아)에 따라 조각과 꾸미기를 더 받아요. 받은 정령은 여기 영구 영역에서 계속 써요.</p></div></div>", Act);
         }
 
         void RenderBag()
         {
             var sb = new StringBuilder("<div class='page'><div class='panel'><h2>재화</h2>");
-            sb.Append($"<div class='kv'><span class='k'>골드</span><b class='v'>{Fmt.N(a.gold)}</b></div>");
-            sb.Append($"<div class='kv'><span class='k'>영웅 경험치</span><b class='v'>{Fmt.N(a.heroExp)}</b></div>");
-            sb.Append($"<div class='kv'><span class='k'>별가루 (모집)</span><b class='v'>{Fmt.N(a.stardust)}</b></div></div>");
+            sb.Append($"<div class='kv'><div class='ico i-gold'></div><span class='k'>골드</span><b class='v'>{Fmt.N(a.gold)}</b></div>");
+            sb.Append($"<div class='kv'><div class='ico i-exp'></div><span class='k'>정령 경험치</span><b class='v'>{Fmt.N(a.heroExp)}</b></div>");
+            sb.Append($"<div class='kv'><div class='ico i-dust'></div><span class='k'>별가루 (모집)</span><b class='v'>{Fmt.N(a.stardust)}</b></div></div>");
             sb.Append("<div class='panel'><h2>포획과 진화</h2>");
-            sb.Append($"<div class='kv'><span class='k'>포획구</span><b class='v'>{a.balls}</b></div>");
-            sb.Append($"<div class='kv'><span class='k'>빛나는 결정</span><b class='v'>{a.crystals}</b></div>");
-            for (int e = 0; e < 6; e++) sb.Append($"<div class='kv'><span class='k'>{HeroDb.ElementName[e]}의 원소석</span><b class='v'>{a.stones[e]}</b></div>");
+            sb.Append($"<div class='kv'><div class='ico i-ball'></div><span class='k'>포획구</span><b class='v'>{a.balls}</b></div>");
+            sb.Append($"<div class='kv'><div class='ico i-crystal'></div><span class='k'>빛나는 결정</span><b class='v'>{a.crystals}</b></div>");
+            for (int e = 0; e < 6; e++) sb.Append($"<div class='kv'><div class='ico i-stone-{e}'></div><span class='k'>{HeroDb.ElementName[e]}의 원소석</span><b class='v'>{a.stones[e]}</b></div>");
             sb.Append("<p>포획구는 스테이지를 깨거나 방치 보상으로 얻어요. 원소석은 5스테이지마다, 방치 6시간마다, 정령을 놓아줄 때 얻어요. 빛나는 결정은 25스테이지마다 나와요.</p>");
             sb.Append("</div></div>");
             Html.Fill(bag, sb.ToString(), Act);
@@ -421,11 +421,11 @@ namespace Ssuksuk.Idle
                 int cleared = a.stage;
                 var r = a.WinStage(); SaveStore.Save(a);
                 sb.Insert(0, "<div class='rays'></div>"); sb.Append($"<div class='ribbon'><h1>승리!</h1></div><span class='power'>스테이지 {cleared} 통과  ({s.T:0}초)</span><div class='lines'>");
-                sb.Append($"<div class='line'><span class='k'>골드</span><b class='v'>+{Fmt.N(r.gold)}</b></div><div class='line'><span class='k'>영웅 경험치</span><b class='v'>+{Fmt.N(r.exp)}</b></div><div class='line'><span class='k'>별가루</span><b class='v'>+{Fmt.N(r.dust)}</b></div>");
-                sb.Append($"<div class='line'><span class='k'>포획구</span><b class='v'>+{r.balls}</b></div>");
-                if (r.stone > 0) sb.Append($"<div class='line'><span class='k'>{HeroDb.ElementName[r.stoneElement]}의 원소석</span><b class='v'>+{r.stone}</b></div>");
-                if (r.crystals > 0) sb.Append($"<div class='line'><span class='k'>빛나는 결정</span><b class='v'>+{r.crystals}</b></div>");
-                if (a.ResonanceSlots() > 0 && cleared == 6) sb.Append("<div class='line'><span class='k'>공명 칸이 열렸어요</span><b class='v'>영웅 탭</b></div>");
+                sb.Append($"<div class='line'><div class='ico i-gold'></div><span class='k'>골드</span><b class='v'>+{Fmt.N(r.gold)}</b></div><div class='line'><div class='ico i-exp'></div><span class='k'>정령 경험치</span><b class='v'>+{Fmt.N(r.exp)}</b></div><div class='line'><div class='ico i-dust'></div><span class='k'>별가루</span><b class='v'>+{Fmt.N(r.dust)}</b></div>");
+                sb.Append($"<div class='line'><div class='ico i-ball'></div><span class='k'>포획구</span><b class='v'>+{r.balls}</b></div>");
+                if (r.stone > 0) sb.Append($"<div class='line'><div class='ico i-stone-{r.stoneElement}'></div><span class='k'>{HeroDb.ElementName[r.stoneElement]}의 원소석</span><b class='v'>+{r.stone}</b></div>");
+                if (r.crystals > 0) sb.Append($"<div class='line'><div class='ico i-crystal'></div><span class='k'>빛나는 결정</span><b class='v'>+{r.crystals}</b></div>");
+                if (a.ResonanceSlots() > 0 && cleared == 6) sb.Append("<div class='line'><span class='k'>공명 칸이 열렸어요</span><b class='v'>정령 탭</b></div>");
                 sb.Append("</div>");
                 // One of the beaten wild spirits stays behind and can be caught.
                 var foes = Account.Enemies(cleared);
@@ -434,8 +434,8 @@ namespace Ssuksuk.Idle
                 int pct = Mathf.RoundToInt(Account.CaptureChance(e.def, cleared) * 100);
                 sb.Append($"<div class='catch'><div class='art' style='--img:{e.def.Art(1)}'></div><div class='grow'><span class='t1'>야생 {e.def.Names[0]}이(가) 쓰러져 있어요</span>");
                 sb.Append($"<span class='t2'>잡을 확률 {pct}%   포획구 {a.balls}개</span></div>");
-                sb.Append($"<button class='btn small purple eq' data-act='catch'{(a.balls > 0 ? "" : " disabled")}>잡기</button></div>");
-                sb.Append($"<button class='btn' data-act='again'>스테이지 {a.stage} 전투</button><button class='btn ghost' data-act='close'>닫기</button>");
+                sb.Append($"<button class='btn small red eq' data-act='catch'{(a.balls > 0 ? "" : " disabled")}>잡기</button></div>");
+                sb.Append($"<button class='btn yellow' data-act='again'>스테이지 {a.stage} 전투</button><button class='btn ghost' data-act='close'>닫기</button>");
             }
             else
             {
@@ -445,7 +445,7 @@ namespace Ssuksuk.Idle
                 if (mvp != null) sb.Append($"<div class='line'><span class='k'>가장 많이 때린 정령</span><b class='v'>{mvp.def.NameAt(mvp.star)} {Fmt.N(mvp.dealt)}</b></div>");
                 if (s.T >= Sim.TimeLimit - 0.5f) sb.Append("<div class='line'><span class='k'>60초 안에 이기지 못했어요</span><b class='v'>시간 초과</b></div>");
                 sb.Append("<div class='line'><span class='k'>함께 싸운 횟수는 올랐어요</span><b class='v'>+1</b></div>");
-                sb.Append("<div class='line'><span class='k'>레벨을 올리거나 기술을 바꿔 보세요</span><b class='v'>영웅 탭</b></div>");
+                sb.Append("<div class='line'><span class='k'>레벨을 올리거나 기술을 바꿔 보세요</span><b class='v'>정령 탭</b></div>");
                 sb.Append("</div><button class='btn green' data-act='goheroes'>정령 키우러 가기</button><button class='btn ghost' data-act='close'>닫기</button>");
             }
             sb.Append("</div>");
@@ -461,7 +461,7 @@ namespace Ssuksuk.Idle
             else
                 sb.Append($"<span class='t1'>{d.Names[0]}이(가) 도망갔어요</span><span class='t2'>남은 포획구 {a.balls}개</span>");
             sb.Append("</div></div>");
-            sb.Append($"<button class='btn' data-act='again'>스테이지 {a.stage} 전투</button><button class='btn ghost' data-act='close'>닫기</button></div>");
+            sb.Append($"<button class='btn yellow' data-act='again'>스테이지 {a.stage} 전투</button><button class='btn ghost' data-act='close'>닫기</button></div>");
             return sb.ToString();
         }
 
@@ -486,7 +486,7 @@ namespace Ssuksuk.Idle
                     break;
                 case "fight":
                 case "again":
-                    if (a.TeamList().Count == 0) { Toast("영웅 탭에서 출전할 영웅을 골라 주세요"); return; }
+                    if (a.TeamList().Count == 0) { Toast("정령 탭에서 출전할 정령을 골라 주세요"); return; }
                     overlay.Clear(); overlay.pickingMode = PickingMode.Ignore; wild = null;
                     tab = "adv";
                     view.Play(Sim.ForStage(a, a.stage));
@@ -498,8 +498,8 @@ namespace Ssuksuk.Idle
                 case "hero": sheetPage = "info"; releaseArmed = false; OpenHero(v); return;
                 case "slot":
                     int s = int.Parse(v);
-                    if (!string.IsNullOrEmpty(a.team[s])) { a.Place(s, null); Toast("출전에서 뺐어요. 영웅 카드를 눌러 다시 넣을 수 있어요"); }
-                    else Toast("아래에서 영웅 카드를 눌러 출전시켜요");
+                    if (!string.IsNullOrEmpty(a.team[s])) { a.Place(s, null); Toast("출전에서 뺐어요. 정령 카드를 눌러 다시 넣을 수 있어요"); }
+                    else Toast("아래에서 정령 카드를 눌러 출전시켜요");
                     break;
                 case "team":
                     if (!a.ToggleTeam(sheetHero)) Toast("출전 칸이 꽉 찼어요. 위의 칸을 눌러 먼저 빼 주세요");

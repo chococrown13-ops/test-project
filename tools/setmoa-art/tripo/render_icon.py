@@ -8,6 +8,7 @@ argv = sys.argv[sys.argv.index("--") + 1:]
 src, out = argv[0], argv[1]
 size = int(argv[2]) if len(argv) > 2 else 512
 yaw = float(argv[3]) if len(argv) > 3 else 25.0
+elev = float(argv[4]) if len(argv) > 4 else 18.8   # camera height angle, degrees
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 if src.lower().endswith(".fbx"):
@@ -67,7 +68,7 @@ light("rim", (0.0, 3.5, 2.5), 320, 2.0)
 
 cam_d = bpy.data.cameras.new("cam"); cam_d.lens = 85
 cam = bpy.data.objects.new("cam", cam_d); scene.collection.objects.link(cam)
-cam.location = (0, -5.6, 1.9)
+cam.location = (0, -5.9 * math.cos(math.radians(elev)), 5.9 * math.sin(math.radians(elev)))
 cam.rotation_euler = (Vector((0, 0, 0)) - cam.location).to_track_quat("-Z", "Y").to_euler()
 scene.camera = cam   # 85 mm at ~6.7 units frames the unit-radius model with a little margin
 

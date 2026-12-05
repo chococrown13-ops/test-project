@@ -1,31 +1,31 @@
 /* 셋모아 쑥쑥 (permanent realm): phone portrait, 1080 px wide reference. Everything you press sits low, in thumb reach. */
 :root {
-    --bg: #FFF7EA;
+    --bg: #FFFFFF;
     --card: #FFFFFF;
-    --ink: #3A2A1E;
-    --soft: #8A7462;
-    --line: #EADCC8;
+    --ink: #26232B;
+    --soft: #6B7385;
+    --line: #D5DEEF;
     --main: #FF8A3D;
     --main-dark: #D9652A;
     --green: #47B45E;
     --blue: #3A9BE0;
     -unity-font-definition: url("project://database/Assets/UI/Fonts/NanumR.asset");
     font-size: 38px;
-    color: #3A2A1E;
+    color: #26232B;
 }
 .display, .t-h1, .t-h2, .t-h3, .t-button, .num, .tab .lab, .stage-title, .name, .badge, .chip, .float, .banner { -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); -unity-font-style: normal; }
 .t-b, .t-strong { -unity-font-style: bold; }
 .txt, .t-p, .t-span, .t-label { white-space: normal; }
 
-#app { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: #FFF7EA; flex-direction: column; }
+#app { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: #FFFFFF; flex-direction: column; }
 
 /* ---- top bar: read-only information */
-#top { padding: 18px 28px 14px 28px; background-color: #FFF7EA; border-bottom-width: 3px; border-color: #EADCC8; }
+#top { padding: 18px 28px 14px 28px; background-color: #FFFFFF; border-bottom-width: 3px; border-color: #D5DEEF; }
 .top-row { flex-direction: row; align-items: center; justify-content: space-between; }
-.stage-title { font-size: 50px; color: #3A2A1E; }
-.power { font-size: 36px; color: #8A7462; }
+.stage-title { font-size: 50px; color: #26232B; }
+.power { font-size: 36px; color: #6B7385; }
 .wallet { flex-direction: row; margin-top: 10px; }
-.coin { flex-direction: row; align-items: center; background-color: #FFFFFF; border-radius: 40px; padding: 6px 22px 6px 10px; margin-right: 14px; border-width: 2px; border-color: #EADCC8; }
+.coin { flex-direction: row; align-items: center; background-color: #FFFFFF; border-radius: 40px; padding: 6px 22px 6px 10px; margin-right: 14px; border-width: 2px; border-color: #D5DEEF; }
 .coin .dot { width: 40px; height: 40px; border-radius: 20px; margin-right: 10px; }
 .coin .num { font-size: 36px; }
 .dot.gold { background-color: #F5B83A; } .dot.exp { background-color: #7BC86C; } .dot.dust { background-color: #9C7BE8; }
@@ -34,12 +34,12 @@
 .screen { position: absolute; left: 0; top: 0; right: 0; bottom: 0; flex-direction: column; }
 
 /* ---- bottom navigation */
-#nav { flex-direction: row; background-color: #FFFFFF; border-top-width: 3px; border-color: #EADCC8; }
+#nav { flex-direction: row; background-color: #FFFFFF; border-top-width: 3px; border-color: #D5DEEF; }
 .tab { flex-grow: 1; flex-basis: 0; height: 170px; background-color: rgba(0,0,0,0); border-width: 0; margin: 0; padding: 0; flex-direction: column; align-items: center; justify-content: center; border-radius: 0; }
 .tab .ico { width: 76px; height: 76px; margin-bottom: 6px; -unity-background-scale-mode: scale-to-fit; -unity-background-image-tint-color: #BFAE98; }
-.tab .lab { font-size: 34px; color: #8A7462; }
+.tab .lab { font-size: 34px; color: #6B7385; }
 .tab.pressed .ico { -unity-background-image-tint-color: #FF8A3D; }
-.tab.pressed .lab { color: #3A2A1E; }
+.tab.pressed .lab { color: #26232B; }
 .tab .alert { position: absolute; top: 18px; right: 50px; width: 26px; height: 26px; border-radius: 13px; background-color: #F0473C; }
 
 /* ---- buttons */
@@ -48,7 +48,7 @@
 .btn.green { background-color: #47B45E; border-color: #2F8A45; }
 .btn.blue { background-color: #3A9BE0; border-color: #2475B0; }
 .btn.purple { background-color: #8E6BE0; border-color: #6A48B8; }
-.btn.ghost { background-color: #FFFFFF; color: #3A2A1E; border-width: 3px; border-bottom-width: 8px; border-color: #EADCC8; }
+.btn.ghost { background-color: #FFFFFF; color: #26232B; border-width: 3px; border-bottom-width: 8px; border-color: #D5DEEF; }
 .btn:disabled { background-color: #D8CCBC; border-color: #BFB09D; color: #FFFFFF; }
 .btn .sub { font-size: 32px; color: #FFF3E6; -unity-font-definition: url("project://database/Assets/UI/Fonts/NanumR.asset"); }
 .row { flex-direction: row; }
@@ -61,12 +61,12 @@
 .field-bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .field-head { position: absolute; left: 0; right: 0; top: 18px; align-items: center; }
 .vs { font-size: 34px; color: #FFFFFF; background-color: rgba(58,42,30,0.55); border-radius: 30px; padding: 6px 26px; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
-.dock { padding: 22px 28px 24px 28px; background-color: #FFF7EA; }
-.chest { flex-direction: row; align-items: center; background-color: #FFFFFF; border-radius: 34px; border-width: 3px; border-color: #EADCC8; padding: 16px 16px 16px 26px; margin-bottom: 20px; }
+.dock { padding: 22px 28px 24px 28px; background-color: #FFFFFF; }
+.chest { flex-direction: row; align-items: center; background-color: #FFFFFF; border-radius: 34px; border-width: 3px; border-color: #D5DEEF; padding: 16px 16px 16px 26px; margin-bottom: 20px; }
 .chest .box { width: 110px; height: 96px; border-radius: 22px; background-color: #F5B83A; border-bottom-width: 10px; border-color: #C9862A; margin-right: 22px; }
 .chest .info { flex-grow: 1; flex-shrink: 1; }
 .chest .t1 { font-size: 40px; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
-.chest .t2 { font-size: 32px; color: #8A7462; }
+.chest .t2 { font-size: 32px; color: #6B7385; }
 .chest .btn { width: 240px; }
 
 /* units on the field */
@@ -82,95 +82,95 @@
 .unit .en { height: 10px; margin-top: 4px; background-color: rgba(40,30,20,0.45); border-radius: 5px; overflow: hidden; }
 .unit .en .fill { height: 100%; background-color: #FFD23A; }
 .unit .lv { position: absolute; top: 0; left: 18px; font-size: 28px; color: #FFFFFF; background-color: rgba(58,42,30,0.7); border-radius: 16px; padding: 2px 12px; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
-.float { position: absolute; font-size: 54px; color: #FFFFFF; -unity-text-outline-width: 4px; -unity-text-outline-color: #3A2A1E; -unity-text-align: middle-center; width: 300px; margin-left: -150px; }
+.float { position: absolute; font-size: 54px; color: #FFFFFF; -unity-text-outline-width: 4px; -unity-text-outline-color: #26232B; -unity-text-align: middle-center; width: 300px; margin-left: -150px; }
 .float.crit { font-size: 72px; color: #FFD23A; }
 .float.heal { color: #7BE07E; }
 .float.shield { color: #9CD2FF; font-size: 44px; }
 .float.note { font-size: 38px; color: #FFE6A8; }
 .shot { position: absolute; width: 40px; height: 40px; border-radius: 20px; margin-left: -20px; margin-top: -20px; }
-.banner { position: absolute; left: 0; right: 0; -unity-text-align: middle-center; font-size: 46px; color: #FFFFFF; -unity-text-outline-width: 4px; -unity-text-outline-color: #3A2A1E; }
+.banner { position: absolute; left: 0; right: 0; -unity-text-align: middle-center; font-size: 46px; color: #FFFFFF; -unity-text-outline-width: 4px; -unity-text-outline-color: #26232B; }
 .battle-ctl { position: absolute; right: 24px; bottom: 24px; flex-direction: row; }
 .battle-ctl .btn { width: 200px; margin-left: 16px; }
 
 /* ---- heroes */
 .team { padding: 20px 28px 12px 28px; }
-.team .t1 { font-size: 36px; color: #8A7462; margin-bottom: 8px; }
+.team .t1 { font-size: 36px; color: #6B7385; margin-bottom: 8px; }
 .slots { flex-direction: row; justify-content: center; }
-.slot { width: 170px; height: 170px; border-radius: 30px; margin: 0 10px 12px 10px; background-color: #F3E7D6; border-width: 4px; border-color: #EADCC8; -unity-background-scale-mode: scale-to-fit; align-items: center; justify-content: flex-end; }
+.slot { width: 170px; height: 170px; border-radius: 30px; margin: 0 10px 12px 10px; background-color: #E6ECF7; border-width: 4px; border-color: #D5DEEF; -unity-background-scale-mode: scale-to-fit; align-items: center; justify-content: flex-end; }
 .slot .lab { font-size: 28px; color: #BFAE98; margin-bottom: 56px; }
 .slot.filled { background-color: #FFFFFF; }
 .slot .lv { font-size: 26px; color: #FFFFFF; background-color: rgba(58,42,30,0.7); border-radius: 14px; padding: 2px 10px; margin-bottom: 6px; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
 .list { flex-grow: 1; }
 .list .unity-scroll-view__content-container { flex-direction: row; flex-wrap: wrap; padding: 8px 18px 20px 18px; }
-.card { width: 31.2%; margin: 0.9%; height: 330px; background-color: #FFFFFF; border-radius: 30px; border-width: 5px; border-color: #EADCC8; align-items: center; padding: 8px; }
+.card { width: 31.2%; margin: 0.9%; height: 330px; background-color: #FFFFFF; border-radius: 30px; border-width: 5px; border-color: #D5DEEF; align-items: center; padding: 8px; }
 .card .art { width: 190px; height: 190px; -unity-background-scale-mode: scale-to-fit; }
 .card .name { font-size: 36px; }
-.card .meta { font-size: 28px; color: #8A7462; }
+.card .meta { font-size: 28px; color: #6B7385; }
 .card .badge { position: absolute; top: 10px; left: 10px; font-size: 26px; color: #FFFFFF; background-color: #FF8A3D; border-radius: 14px; padding: 2px 12px; }
 .card .badge.res { background-color: #8E6BE0; }
 .card .up { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 15px; background-color: #47B45E; }
 .stars { color: #F5B83A; font-size: 30px; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
-.hint { font-size: 32px; color: #8A7462; -unity-text-align: middle-center; margin-bottom: 14px; white-space: normal; }
+.hint { font-size: 32px; color: #6B7385; -unity-text-align: middle-center; margin-bottom: 14px; white-space: normal; }
 
 .kv .v, .line .v { -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
 /* ---- sheets and modals */
 #dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(40,28,18,0.55); }
-.sheet { position: absolute; left: 0; right: 0; bottom: 0; background-color: #FFF7EA; border-top-left-radius: 56px; border-top-right-radius: 56px; padding: 30px 32px 36px 32px; }
-.sheet .grab { width: 140px; height: 12px; border-radius: 6px; background-color: #EADCC8; align-self: center; margin-bottom: 18px; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background-color: #FFFFFF; border-top-left-radius: 56px; border-top-right-radius: 56px; padding: 30px 32px 36px 32px; }
+.sheet .grab { width: 140px; height: 12px; border-radius: 6px; background-color: #D5DEEF; align-self: center; margin-bottom: 18px; }
 .hero-head { flex-direction: row; align-items: center; }
-.hero-head .big { width: 300px; height: 300px; -unity-background-scale-mode: scale-to-fit; background-color: #FFFFFF; border-radius: 40px; border-width: 5px; border-color: #EADCC8; margin-right: 28px; }
+.hero-head .big { width: 300px; height: 300px; -unity-background-scale-mode: scale-to-fit; background-color: #FFFFFF; border-radius: 40px; border-width: 5px; border-color: #D5DEEF; margin-right: 28px; }
 .hero-head .t-h2 { font-size: 60px; }
-.chip { font-size: 30px; color: #FFFFFF; border-radius: 22px; padding: 4px 18px; margin-right: 10px; margin-top: 8px; background-color: #8A7462; }
+.chip { font-size: 30px; color: #FFFFFF; border-radius: 22px; padding: 4px 18px; margin-right: 10px; margin-top: 8px; background-color: #6B7385; }
 .stats { flex-direction: row; flex-wrap: wrap; margin-top: 20px; }
 .stat { width: 50%; flex-direction: row; justify-content: space-between; padding: 8px 20px 8px 0; }
-.stat .k { color: #8A7462; }
+.stat .k { color: #6B7385; }
 .stat .v { -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); font-size: 40px; }
-.skill { background-color: #FFFFFF; border-radius: 28px; padding: 22px 26px; margin-top: 16px; border-width: 3px; border-color: #EADCC8; }
+.skill { background-color: #FFFFFF; border-radius: 28px; padding: 22px 26px; margin-top: 16px; border-width: 3px; border-color: #D5DEEF; }
 .skill .t1 { -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); font-size: 38px; margin-bottom: 6px; }
-.prog { height: 30px; border-radius: 15px; background-color: #EADCC8; overflow: hidden; margin-top: 8px; }
+.prog { height: 30px; border-radius: 15px; background-color: #D5DEEF; overflow: hidden; margin-top: 8px; }
 .prog .fill { height: 100%; background-color: #8E6BE0; }
 .why { font-size: 32px; color: #D9652A; -unity-text-align: middle-center; margin-top: 14px; min-height: 40px; }
-.modal { position: absolute; left: 50px; right: 50px; top: 18%; background-color: #FFF7EA; border-radius: 56px; padding: 40px; align-items: center; }
+.modal { position: absolute; left: 50px; right: 50px; top: 18%; background-color: #FFFFFF; border-radius: 56px; padding: 40px; align-items: center; }
 .modal .t-h1 { font-size: 90px; margin-bottom: 10px; }
 .modal .lines { width: 100%; margin: 20px 0 30px 0; }
-.modal .line { flex-direction: row; justify-content: space-between; padding: 10px 6px; border-bottom-width: 2px; border-color: #EADCC8; }
+.modal .line { flex-direction: row; justify-content: space-between; padding: 10px 6px; border-bottom-width: 2px; border-color: #D5DEEF; }
 .modal .btn { width: 100%; margin-top: 16px; }
 .pulls { flex-direction: row; flex-wrap: wrap; justify-content: center; margin: 16px 0; }
-.pull { width: 170px; height: 220px; margin: 8px; align-items: center; background-color: #FFFFFF; border-radius: 26px; border-width: 4px; border-color: #EADCC8; }
+.pull { width: 170px; height: 220px; margin: 8px; align-items: center; background-color: #FFFFFF; border-radius: 26px; border-width: 4px; border-color: #D5DEEF; }
 .pull .art { width: 150px; height: 150px; -unity-background-scale-mode: scale-to-fit; }
 .pull .lab { font-size: 26px; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
 .pull.new { border-color: #FF8A3D; }
 .page { padding: 30px; }
-.panel { background-color: #FFFFFF; border-radius: 36px; border-width: 3px; border-color: #EADCC8; padding: 30px; margin-bottom: 24px; }
+.panel { background-color: #FFFFFF; border-radius: 36px; border-width: 3px; border-color: #D5DEEF; padding: 30px; margin-bottom: 24px; }
 .panel .t-h2 { font-size: 50px; margin-bottom: 10px; }
-.kv { flex-direction: row; justify-content: space-between; padding: 12px 0; border-bottom-width: 2px; border-color: #F3E7D6; }
+.kv { flex-direction: row; justify-content: space-between; padding: 12px 0; border-bottom-width: 2px; border-color: #E6ECF7; }
 #toast { position: absolute; left: 60px; right: 60px; bottom: 360px; background-color: rgba(58,42,30,0.9); color: #FFFFFF; border-radius: 40px; padding: 26px; -unity-text-align: middle-center; font-size: 38px; white-space: normal; }
 
 /* ================= theme: storybook forest kit (images in Resources/Kit, 9-sliced) ================= */
-#app { background-color: #F4E4C4; }
+#app { background-color: #EAF2FF; }
 #top { background-image: url("project://database/Assets/Idle/Resources/Kit/topbar.png"); -unity-slice-left: 0; -unity-slice-top: 0; -unity-slice-right: 0; -unity-slice-bottom: 40; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-bottom-width: 0; padding-bottom: 30px; }
-.stage-title { color: #FFFFFF; -unity-text-outline-width: 3px; -unity-text-outline-color: #123A30; font-size: 54px; }
-.power { color: #FFE7A8; }
-.hero-head .power, .modal .power { color: #8A7462; }
+.stage-title { color: #FFFFFF; -unity-text-outline-width: 3px; -unity-text-outline-color: #173A99; font-size: 54px; }
+.power { color: #FFE871; }
+.hero-head .power, .modal .power { color: #6B7385; }
 .coin { background-image: url("project://database/Assets/Idle/Resources/Kit/pill.png"); -unity-slice-left: 56; -unity-slice-top: 0; -unity-slice-right: 56; -unity-slice-bottom: 0; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; height: 60px; padding: 0 22px 0 6px; }
 .coin .ico { width: 56px; height: 56px; margin-right: 8px; -unity-background-scale-mode: scale-to-fit; }
-.coin .num { color: #FFFFFF; -unity-text-outline-width: 2px; -unity-text-outline-color: #123A30; font-size: 38px; }
+.coin .num { color: #FFFFFF; -unity-text-outline-width: 2px; -unity-text-outline-color: #173A99; font-size: 38px; }
 .i-gold { background-image: url("project://database/Assets/Idle/Resources/Kit/i-gold.png"); }
 .i-exp { background-image: url("project://database/Assets/Idle/Resources/Kit/i-exp.png"); }
 .i-dust { background-image: url("project://database/Assets/Idle/Resources/Kit/i-dust.png"); }
 #nav { background-image: url("project://database/Assets/Idle/Resources/Kit/navbar.png"); -unity-slice-left: 0; -unity-slice-top: 24; -unity-slice-right: 0; -unity-slice-bottom: 0; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-top-width: 0; }
 .tab .medal { width: 104px; height: 104px; align-items: center; justify-content: center; margin-bottom: 2px; }
 .tab.pressed .medal { background-image: url("project://database/Assets/Idle/Resources/Kit/medal.png"); -unity-background-scale-mode: scale-to-fit; scale: 1.12 1.12; translate: 0 -10px; }
-.tab .ico { margin-bottom: 0; -unity-background-image-tint-color: #A8865A; }
+.tab .ico { margin-bottom: 0; -unity-background-image-tint-color: #FFFFFF; }
 .tab.pressed .ico { -unity-background-image-tint-color: #FFFFFF; }
-.tab .lab { color: #8A6A44; }
-.tab.pressed .lab { color: #7E330F; }
+.tab .lab { color: #9AA3B5; }
+.tab.pressed .lab { color: #2C62E6; }
 .btn { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-orange.png"); -unity-slice-left: 100; -unity-slice-top: 104; -unity-slice-right: 100; -unity-slice-bottom: 116; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; color: #FFFFFF; -unity-text-outline-width: 3px; -unity-text-outline-color: rgba(90,40,10,0.85); padding-bottom: 12px; transition-property: scale; transition-duration: 0.08s; }
 .btn:active { scale: 0.95 0.95; }
 .btn.green { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-green.png"); -unity-text-outline-color: rgba(20,70,30,0.85); }
 .btn.purple { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-purple.png"); -unity-text-outline-color: rgba(50,30,100,0.85); }
 .btn.blue { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-blue.png"); -unity-text-outline-color: rgba(20,60,100,0.85); }
-.btn.ghost { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-ghost.png"); color: #5A3E22; -unity-text-outline-width: 0; border-width: 0; }
+.btn.ghost { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-ghost.png"); color: #26232B; -unity-text-outline-width: 0; border-width: 0; }
 .btn:disabled { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-gray.png"); background-color: rgba(0,0,0,0); color: #F4EEE6; -unity-text-outline-color: rgba(90,80,70,0.7); }
 .btn .sub { color: #FFF6E0; -unity-text-outline-width: 0; }
 .dock { background-color: rgba(0,0,0,0); }
@@ -183,7 +183,7 @@
 .unit .en { border-width: 2px; border-color: #2A1E14; height: 14px; }
 .unit .shadow { background-color: rgba(30,60,20,0.32); }
 .team { background-image: url("project://database/Assets/Idle/Resources/Kit/panel-dark.png"); -unity-slice-left: 96; -unity-slice-top: 96; -unity-slice-right: 96; -unity-slice-bottom: 96; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); margin: 16px 16px 4px 16px; padding: 22px 20px 10px 20px; }
-.team .t1 { color: #FFE7A8; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
+.team .t1 { color: #FFE871; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
 .slot { background-image: url("project://database/Assets/Idle/Resources/Kit/slot.png"); -unity-slice-left: 96; -unity-slice-top: 96; -unity-slice-right: 96; -unity-slice-bottom: 96; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; }
 .slot.filled { background-color: rgba(0,0,0,0); }
 .card { background-image: url("project://database/Assets/Idle/Resources/Kit/card-1.png"); -unity-slice-left: 80; -unity-slice-top: 80; -unity-slice-right: 80; -unity-slice-bottom: 120; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; padding: 14px 8px 8px 8px; }
@@ -192,11 +192,11 @@
 .card.tier-4 { background-image: url("project://database/Assets/Idle/Resources/Kit/card-4.png"); }
 .card.tier-5 { background-image: url("project://database/Assets/Idle/Resources/Kit/card-5.png"); }
 .card .badge { -unity-text-outline-width: 2px; -unity-text-outline-color: rgba(90,40,10,0.8); }
-.card .name { color: #3A2A1E; }
+.card .name { color: #26232B; }
 .stars { color: #FFC531; -unity-text-outline-width: 2px; -unity-text-outline-color: #9C6E1E; }
 .sheet { background-image: url("project://database/Assets/Idle/Resources/Kit/panel.png"); -unity-slice-left: 96; -unity-slice-top: 96; -unity-slice-right: 96; -unity-slice-bottom: 96; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-top-left-radius: 0; border-top-right-radius: 0; }
 .hero-head .big { background-image: url("project://database/Assets/Idle/Resources/Kit/card-1.png"); -unity-slice-left: 80; -unity-slice-top: 80; -unity-slice-right: 80; -unity-slice-bottom: 120; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; }
-.skill { background-color: rgba(255,255,255,0.65); border-color: #E9CD92; }
+.skill { background-color: rgba(255,255,255,0.65); border-color: #C9D6F0; }
 .modal { background-image: url("project://database/Assets/Idle/Resources/Kit/panel.png"); -unity-slice-left: 96; -unity-slice-top: 96; -unity-slice-right: 96; -unity-slice-bottom: 96; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); padding: 30px 44px 44px 44px; overflow: visible; }
 .rays { position: absolute; width: 1300px; height: 1300px; left: 50%; top: 18%; margin-left: -650px; margin-top: -560px; background-image: url("project://database/Assets/Idle/Resources/Kit/rays.png"); -unity-background-scale-mode: scale-to-fit; opacity: 0.85; }
 .modal .ribbon { width: 820px; height: 246px; margin-top: -120px; background-image: url("project://database/Assets/Idle/Resources/Kit/ribbon.png"); -unity-background-scale-mode: scale-to-fit; align-items: center; justify-content: center; padding-bottom: 30px; }
@@ -205,7 +205,7 @@
 .pull { background-image: url("project://database/Assets/Idle/Resources/Kit/card-1.png"); -unity-slice-left: 80; -unity-slice-top: 80; -unity-slice-right: 80; -unity-slice-bottom: 120; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; }
 .pull.new { background-image: url("project://database/Assets/Idle/Resources/Kit/card-4.png"); }
 .panel { background-image: url("project://database/Assets/Idle/Resources/Kit/panel.png"); -unity-slice-left: 96; -unity-slice-top: 96; -unity-slice-right: 96; -unity-slice-bottom: 96; -unity-slice-scale: 0.5px; background-color: rgba(0,0,0,0); border-width: 0; }
-.page .panel .t-h2 { color: #7E330F; }
+.page .panel .t-h2 { color: #2C62E6; }
 #toast { background-color: rgba(18,58,48,0.92); border-width: 3px; border-color: #E8B84A; }
 
 /* pictures sit in their own child, so the 9-sliced frames never stretch a spirit */
@@ -228,33 +228,86 @@
 .unit .lv { display: none; }
 
 /* ---- spirit sheet: pages, skills, evolution; capture */
-.chip.nat { background-color: #B38A5C; }
+.chip.nat { background-color: #FF8A1F; }
 .seg { flex-direction: row; margin-top: 18px; }
 .seg .btn { flex-grow: 1; height: 100px; font-size: 36px; margin: 0 5px; }
 .page-box { min-height: 560px; }
 .stat .v.up { color: #2F8A45; }
 .stat .v.down { color: #D9652A; }
-.sheet .hint { font-size: 28px; color: #8A7462; margin-top: 12px; white-space: normal; }
-.skl { flex-direction: row; align-items: center; background-color: rgba(255,255,255,0.65); border-radius: 24px; padding: 10px 18px; margin-top: 8px; border-width: 3px; border-color: #E9CD92; }
+.sheet .hint { font-size: 28px; color: #6B7385; margin-top: 12px; white-space: normal; }
+.skl { flex-direction: row; align-items: center; background-color: rgba(255,255,255,0.65); border-radius: 24px; padding: 10px 18px; margin-top: 8px; border-width: 3px; border-color: #C9D6F0; }
 .skl.on { border-color: #47B45E; background-color: rgba(230,255,232,0.8); }
 .skl.locked { opacity: 0.5; }
 .skl .t1 { -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); font-size: 34px; }
-.skl .t-p { font-size: 26px; color: #6E5A48; margin: 0; white-space: normal; }
+.skl .t-p { font-size: 26px; color: #4A5163; margin: 0; white-space: normal; }
 .tag { font-size: 22px; color: #FFFFFF; background-color: #FF8A3D; border-radius: 12px; padding: 2px 10px; margin-left: 10px; align-self: center; }
 .tag.p { background-color: #3A9BE0; }
 .eq { width: 190px; height: 92px; font-size: 32px; margin-left: 12px; flex-shrink: 0; }
-.lock { width: 190px; font-size: 26px; color: #8A7462; -unity-text-align: middle-center; flex-shrink: 0; white-space: normal; }
+.lock { width: 190px; font-size: 26px; color: #6B7385; -unity-text-align: middle-center; flex-shrink: 0; white-space: normal; }
 .evo { flex-direction: row; align-items: center; justify-content: center; margin-top: 10px; }
 .evo .art { width: 200px; height: 200px; -unity-background-scale-mode: scale-to-fit; }
-.evo .arrow { font-size: 60px; color: #B38A5C; margin: 0 30px; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
-.need { flex-direction: row; justify-content: space-between; padding: 8px 4px; border-bottom-width: 2px; border-color: #F3E7D6; }
+.evo .arrow { font-size: 60px; color: #FF8A1F; margin: 0 30px; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
+.need { flex-direction: row; justify-content: space-between; padding: 8px 4px; border-bottom-width: 2px; border-color: #E6ECF7; }
 .need .k { font-size: 30px; }
 .need .v { font-size: 30px; color: #D9652A; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
 .need.ok .v { color: #2F8A45; }
-.catch { flex-direction: row; align-items: center; width: 100%; background-color: rgba(255,255,255,0.7); border-radius: 26px; padding: 10px 16px; margin-bottom: 10px; border-width: 3px; border-color: #E9CD92; }
+.catch { flex-direction: row; align-items: center; width: 100%; background-color: rgba(255,255,255,0.7); border-radius: 26px; padding: 10px 16px; margin-bottom: 10px; border-width: 3px; border-color: #C9D6F0; }
 .catch .art { width: 140px; height: 140px; -unity-background-scale-mode: scale-to-fit; flex-shrink: 0; margin-right: 12px; }
 .catch .t1 { -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); font-size: 34px; white-space: normal; }
-.catch .t2 { font-size: 28px; color: #6E5A48; }
+.catch .t2 { font-size: 28px; color: #4A5163; }
 .catch .grow { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 .modal .catch .btn { width: 190px; margin-top: 0; flex-shrink: 0; }
 .modal .lines { margin-bottom: 14px; }
+
+/* ================= style B: bright monster adventure (bold ink outline, flat bright colours) ================= */
+#app { background-color: #EAF2FF; }
+.stage-title { -unity-text-outline-color: #173A99; }
+.coin .ico { width: 62px; height: 62px; margin-left: -8px; }
+.tab .ico { width: 92px; height: 92px; -unity-background-image-tint-color: #FFFFFF; opacity: 0.5; }
+.tab.pressed .ico { opacity: 1; }
+.tab .medal { width: 116px; height: 116px; }
+.tab .lab { color: #9AA3B5; }
+.tab.pressed .lab { color: #FFD83B; }
+.btn { color: #FFFFFF; -unity-text-outline-color: #26232B; -unity-text-outline-width: 3px; }
+.btn.green, .btn.purple, .btn.blue { -unity-text-outline-color: #26232B; }
+.btn.red { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-red.png"); }
+.btn.yellow { background-image: url("project://database/Assets/Idle/Resources/Kit/btn-yellow.png"); color: #26232B; -unity-text-outline-width: 0; }
+.btn.ghost { color: #26232B; }
+.btn:disabled { color: #FFFFFF; -unity-text-outline-color: #8C8C99; }
+.btn .sub { color: #FFFFFF; }
+.btn.yellow .sub, .btn.ghost .sub { color: #4A5163; }
+.vs { background-color: #FFD83B; border-width: 4px; border-color: #26232B; border-radius: 14px; color: #26232B; -unity-text-outline-width: 0; }
+.team .t1 { color: #FFFFFF; -unity-text-outline-width: 2px; -unity-text-outline-color: #173A99; }
+.slot .lv { color: #FFFFFF; -unity-text-outline-width: 2px; -unity-text-outline-color: #173A99; }
+.card .name { color: #26232B; }
+.card .meta { color: #FFFFFF; -unity-text-outline-width: 2px; -unity-text-outline-color: #26232B; }
+.card .badge { background-color: #FF4F5A; border-width: 3px; border-color: #26232B; -unity-text-outline-width: 0; }
+.card .badge.res { background-color: #8A5CF0; }
+.card .up { background-color: #36B84A; border-width: 3px; border-color: #26232B; }
+.stars { color: #FFD83B; -unity-text-outline-color: #26232B; }
+.chip { border-width: 3px; border-color: #26232B; }
+.skill, .skl, .catch { background-color: #F4F7FF; border-color: #26232B; border-width: 3px; }
+.skl.on { border-color: #36B84A; background-color: #E8FBEA; }
+.tag { border-width: 2px; border-color: #26232B; }
+.need { border-color: #E6ECF7; }
+#toast { background-color: #26232B; border-color: #FFD83B; color: #FFFFFF; }
+.modal .ribbon .t-h1 { -unity-text-outline-color: #26232B; }
+.modal .ribbon.lose { -unity-background-image-tint-color: #8FA0BF; }
+.page .panel .t-h2 { color: #2C62E6; }
+.kv .ico, .catch .ball { width: 54px; height: 54px; margin-right: 12px; -unity-background-scale-mode: scale-to-fit; }
+.kv .k { flex-grow: 1; }
+.kv { align-items: center; }
+.i-ball { background-image: url("project://database/Assets/Idle/Resources/Kit/i-ball.png"); }
+.i-crystal { background-image: url("project://database/Assets/Idle/Resources/Kit/i-crystal.png"); }
+.i-stone-0 { background-image: url("project://database/Assets/Idle/Resources/Kit/i-stone-0.png"); }
+.i-stone-1 { background-image: url("project://database/Assets/Idle/Resources/Kit/i-stone-1.png"); }
+.i-stone-2 { background-image: url("project://database/Assets/Idle/Resources/Kit/i-stone-2.png"); }
+.i-stone-3 { background-image: url("project://database/Assets/Idle/Resources/Kit/i-stone-3.png"); }
+.i-stone-4 { background-image: url("project://database/Assets/Idle/Resources/Kit/i-stone-4.png"); }
+.i-stone-5 { background-image: url("project://database/Assets/Idle/Resources/Kit/i-stone-5.png"); }
+.unit .hp { border-color: #26232B; }
+.unit .en { border-color: #26232B; }
+.modal .line { align-items: center; }
+.modal .line .ico, .kv .ico { width: 54px; height: 54px; margin-right: 12px; -unity-background-scale-mode: scale-to-fit; flex-shrink: 0; }
+.modal .line .k { flex-grow: 1; }
+.card .stars { margin-top: -2px; }
