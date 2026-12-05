@@ -112,7 +112,8 @@ namespace NaeDosi
             w.stats.parkCurb = curb;
         }
 
-        public static double parkedSqueeze(World w, int node) => node < Graph.NN && w.parked[node] != 0 ? 1 - 0.33 * (w.parked[node] / (double)CURB_SPACES) : 1;
+        public static double parkedSqueeze(World w, int node) => node < Graph.NN && w.parked[node] != 0
+            ? 1 - (w.road[node] == Road.Avenue ? 0.08 : 0.33) * (w.parked[node] / (double)CURB_SPACES) : 1;   // 대로 has its own curb lane
     }
 
     /// <summary>재해: 화재 and 한파 (port of sim/hazards.ts).</summary>

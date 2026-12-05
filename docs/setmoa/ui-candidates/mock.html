@@ -1,0 +1,95 @@
+<!doctype html><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Do+Hyeon&family=Gowun+Batang:wght@700&family=Nanum+Gothic:wght@700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#ddd;display:flex;gap:24px;padding:24px;font-family:'Nanum Gothic',sans-serif}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;border-radius:0;display:flex;flex-direction:column}
+.top{padding:14px 16px 10px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:8px}
+.stage{font-size:22px}
+.pow{margin-left:auto;font-size:14px}
+.coin{display:flex;align-items:center;gap:2px;padding:2px 10px 2px 2px;font-size:15px}
+.coin img{width:30px;height:30px;object-fit:contain}
+.field{flex:1;position:relative}
+.hero{position:absolute;width:170px;left:110px;top:150px;filter:drop-shadow(0 10px 8px rgba(0,0,0,.25))}
+.vs{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:13px;padding:4px 12px;white-space:nowrap}
+.card{position:absolute;left:18px;right:18px;top:340px;padding:12px 14px;display:flex;align-items:center;gap:10px}
+.card img{width:70px;height:70px;object-fit:contain}
+.card .t1{font-size:17px}.card .t2{font-size:12px;margin-top:3px}
+.card .btn{white-space:nowrap;flex-shrink:0;margin-left:auto;padding:10px 16px;font-size:16px}
+.dock{padding:12px 14px 10px;display:flex;flex-direction:column;gap:10px}
+.chest{display:flex;align-items:center;gap:10px;padding:8px 10px}
+.chest img{width:66px;height:66px;object-fit:contain}
+.chest .t1{font-size:16px}.chest .t2{font-size:12px;margin-top:2px}
+.chest .btn{white-space:nowrap;flex-shrink:0;margin-left:auto;padding:10px 16px;font-size:15px}
+.big{padding:16px;font-size:22px;text-align:center}
+.nav{display:flex;justify-content:space-around;padding:8px 4px 14px}
+.nav div{font-size:12px;text-align:center;width:60px}
+.nav i{display:block;width:34px;height:34px;margin:0 auto 3px;border-radius:50%}
+.tag{position:absolute;top:-30px;left:0;font:700 18px 'Nanum Gothic';color:#333}
+
+/* ---------- A: cozy farm (pastel wood) */
+.A{background:#BFE6A8;font-family:'Jua'}
+.A .top{background:#FFF6E4;border-bottom:4px solid #E7CFA3;color:#6B4A2B}
+.A .coin{background:#F7E7C8;border-radius:20px;color:#6B4A2B}
+.A .field{background:linear-gradient(#BDE7FF 0 32%,#A8DB8A 32%);}
+.A .field::after{content:"";position:absolute;left:60px;right:60px;top:320px;height:24px;border-radius:50%;background:rgba(80,120,50,.25)}
+.A .vs{background:#FFF6E4;border-radius:14px;color:#6B4A2B;border:2px solid #E7CFA3}
+.A .card{background:#FFF9EE;border:3px solid #E7CFA3;border-radius:22px;color:#6B4A2B;box-shadow:0 4px 0 #E7CFA3}
+.A .btn{background:#8BD17C;color:#fff;border-radius:16px;box-shadow:0 4px 0 #5FA552;text-shadow:0 1px 0 #4F8E43}
+.A .dock{background:#FFF6E4;border-top:4px solid #E7CFA3}
+.A .chest{background:#F7E7C8;border-radius:18px;color:#6B4A2B}
+.A .big{background:#FFB36B;color:#fff;border-radius:22px;box-shadow:0 6px 0 #E08A3E;text-shadow:0 2px 0 #C46F25}
+.A .nav{background:#FFF6E4;color:#8A6A4A}
+.A .nav i{background:#F7E7C8;border:2px solid #E7CFA3}
+.A .nav .on i{background:#FFB36B;border-color:#E08A3E}
+
+/* ---------- B: bright monster-adventure (glossy) */
+.B{background:#fff;font-family:'Do Hyeon'}
+.B .top{background:linear-gradient(#3B7DFF,#2A5FE0);color:#fff}
+.B .coin{background:rgba(0,0,0,.25);border-radius:20px;color:#fff}
+.B .field{background:radial-gradient(ellipse at 50% 45%,#FFF7B0 0 18%,transparent 19%),linear-gradient(#7FD3FF 0 30%,#6CD06A 30%)}
+.B .field::after{content:"";position:absolute;left:95px;right:95px;top:318px;height:22px;border-radius:50%;background:rgba(0,0,0,.18)}
+.B .vs{background:#FFD83B;border-radius:6px;color:#2A2A2A;border:2px solid #2A2A2A;box-shadow:2px 2px 0 #2A2A2A}
+.B .card{background:#fff;border:3px solid #2A2A2A;border-radius:14px;color:#2A2A2A;box-shadow:4px 4px 0 #2A2A2A}
+.B .btn{background:#FF5A5A;color:#fff;border:3px solid #2A2A2A;border-radius:10px;box-shadow:2px 2px 0 #2A2A2A}
+.B .dock{background:#F2F6FF;border-top:3px solid #2A2A2A}
+.B .chest{background:#fff;border:3px solid #2A2A2A;border-radius:12px;color:#2A2A2A}
+.B .big{background:#FFD83B;color:#2A2A2A;border:3px solid #2A2A2A;border-radius:14px;box-shadow:4px 4px 0 #2A2A2A}
+.B .nav{background:#2A2A2A;color:#fff}
+.B .nav i{background:#444}
+.B .nav .on i{background:#FFD83B}
+
+/* ---------- C: premium fantasy (navy + gold) */
+.C{background:#0E1530;font-family:'Gowun Batang',serif;color:#F3E6C4}
+.C .top{background:linear-gradient(#1B2650,#121A3A);border-bottom:2px solid #C9A24B}
+.C .coin{background:rgba(0,0,0,.35);border:1px solid #8C6E2E;border-radius:4px;color:#F3E6C4}
+.C .field{background:radial-gradient(ellipse at 50% 60%,#3A4F8F 0,#1A2350 55%,#0E1530 100%)}
+.C .field::after{content:"";position:absolute;left:80px;right:80px;top:312px;height:30px;border-radius:50%;border:2px solid rgba(201,162,75,.7);box-shadow:0 0 18px rgba(120,170,255,.6)}
+.C .vs{background:rgba(0,0,0,.4);border:1px solid #C9A24B;color:#F3E6C4}
+.C .card{background:linear-gradient(#1D2A57,#141D42);border:2px solid #C9A24B;color:#F3E6C4;box-shadow:inset 0 0 0 3px #0E1530,inset 0 0 0 4px #6E5622}
+.C .btn{background:linear-gradient(#E8C46A,#B8892F);color:#2A1A05;border:1px solid #FFE6A3;font-weight:700}
+.C .dock{background:linear-gradient(#141D42,#0B1128);border-top:2px solid #C9A24B}
+.C .chest{background:rgba(0,0,0,.3);border:1px solid #6E5622;color:#F3E6C4}
+.C .big{background:linear-gradient(#E8C46A,#B8892F);color:#2A1A05;border:2px solid #FFE6A3;box-shadow:0 0 16px rgba(232,196,106,.45)}
+.C .nav{background:#0B1128;border-top:1px solid #6E5622;color:#C9B98F}
+.C .nav i{background:#1B2650;border:1px solid #6E5622;border-radius:6px;transform:rotate(45deg) scale(.8)}
+.C .nav .on i{background:#C9A24B}
+</style>
+<body>
+<script>
+const S=['A','B','C'];
+for(const s of S){
+document.write(`<div class="phone ${s}" id="p${s}">
+ <div class="top"><div class="row"><span class="stage">스테이지 12</span><span class="pow">전투력 4,611</span></div>
+ <div class="row"><span class="coin"><img src="icons/${s}-chest.png">3.2만</span><span class="coin"><img src="icons/${s}-ball.png">7</span><span class="coin"><img src="icons/${s}-gem.png">4</span></div></div>
+ <div class="field"><span class="vs">적 전투력 4,564 vs 우리 4,611</span>
+  <img class="hero" src="icons/hwarumi2.png">
+  <div class="card"><img src="icons/${s}-ball.png"><div><div class="t1">야생 화르미가 쓰러져 있어요</div><div class="t2">잡을 확률 40% · 포획구 7개</div></div><span class="btn">잡기</span></div>
+ </div>
+ <div class="dock"><div class="chest"><img src="icons/${s}-chest.png"><div><div class="t1">방치 보상 3시간 0분</div><div class="t2">골드 6,172 · 경험치 5,305 · 포획구 1</div></div><span class="btn">받기</span></div>
+ <div class="big">스테이지 12 전투</div></div>
+ <div class="nav"><div class="on"><i></i>모험</div><div><i></i>정령</div><div><i></i>시즌</div><div><i></i>가방</div><div><i></i>더보기</div></div>
+</div>`);}
+</script>
+</body>

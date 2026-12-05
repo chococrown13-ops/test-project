@@ -5,6 +5,8 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Ssuksuk.EditorTools
 {
@@ -16,6 +18,50 @@ namespace Ssuksuk.EditorTools
     {
         public const string Scene = "Assets/Scenes/Idle.unity";
         public const string Apk = "Builds/Android/setmoa.apk";
+
+        const string RpPath = "Assets/Idle/Render/IdleRP.asset", RendererPath = "Assets/Idle/Render/IdleRenderer.asset";
+
+        /// <summary>
+        /// The idle game draws only UI, so it builds with its own bare URP asset (no SSAO or other renderer features):
+        /// the shared one's SSAO feature loses its shaders when only this scene is built, and the player then draws nothing.
+        /// Returns what to put back afterwards.
+        /// </summary>
+        static (RenderPipelineAsset def, RenderPipelineAsset[] quality) UseIdlePipeline()
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/Idle/Render")) AssetDatabase.CreateFolder("Assets/Idle", "Render");
+            var rp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(RpPath);
+            if (rp == null)
+            {
+                var data = ScriptableObject.CreateInstance<UniversalRendererData>();
+                AssetDatabase.CreateAsset(data, RendererPath);
+                rp = UniversalRenderPipelineAsset.Create(data);
+                rp.supportsHDR = false; rp.msaaSampleCount = 1; rp.shadowDistance = 0;
+                AssetDatabase.CreateAsset(rp, RpPath);
+                AssetDatabase.SaveAssets();
+            }
+            var before = (GraphicsSettings.defaultRenderPipeline, new RenderPipelineAsset[QualitySettings.count]);
+            for (int i = 0; i < QualitySettings.count; i++)
+            {
+                before.Item2[i] = QualitySettings.GetRenderPipelineAssetAt(i);
+                QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = rp;
+            }
+            GraphicsSettings.defaultRenderPipeline = rp;
+            return before;
+        }
+
+        static void Restore((RenderPipelineAsset def, RenderPipelineAsset[] quality) b)
+        {
+            for (int i = 0; i < b.quality.Length; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = b.quality[i]; }
+            GraphicsSettings.defaultRenderPipeline = b.def;
+            AssetDatabase.SaveAssets();
+        }
+
+        static UnityEditor.Build.Reporting.BuildReport Build(BuildPlayerOptions o)
+        {
+            var before = UseIdlePipeline();
+            try { return BuildPipeline.BuildPlayer(o); }
+            finally { Restore(before); }
+        }
 
         [MenuItem("셋모아 쑥쑥/방치형 장면 만들기")]
         public static void MakeScene()
@@ -50,7 +96,7 @@ namespace Ssuksuk.EditorTools
             EditorUserBuildSettings.buildAppBundle = false;
             var outPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", Apk));
             Directory.CreateDirectory(Path.GetDirectoryName(outPath));
-            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = outPath, target = BuildTarget.Android, options = BuildOptions.None });
+            var r = Build(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = outPath, target = BuildTarget.Android, options = BuildOptions.None });
             Debug.Log("IDLE APK " + r.summary.result + " " + r.summary.totalSize + " " + outPath);
             if (r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
         }
@@ -71,7 +117,7 @@ namespace Ssuksuk.EditorTools
             PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Low);
             var outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "../../public/games/setmoa"));
             if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
-            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = outDir, target = BuildTarget.WebGL });
+            var r = Build(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = outDir, target = BuildTarget.WebGL });
             Debug.Log($"IDLE WEB {r.summary.result} {r.summary.totalSize / 1e6:0.0} MB");
             if (r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
         }
@@ -83,7 +129,7 @@ namespace Ssuksuk.EditorTools
             PlayerSettings.defaultScreenWidth = 540; PlayerSettings.defaultScreenHeight = 1170;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             var outPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds/IdleLinux/setmoa"));
-            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = outPath, target = BuildTarget.StandaloneLinux64 });
+            var r = Build(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = outPath, target = BuildTarget.StandaloneLinux64 });
             Debug.Log("IDLE LINUX " + r.summary.result);
             if (r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
         }

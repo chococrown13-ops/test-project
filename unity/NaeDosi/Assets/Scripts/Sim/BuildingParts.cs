@@ -159,6 +159,18 @@ namespace NaeDosi
             roofLife(P, h, r, -1, 0.5);
         }
 
+        /// <summary>Which way the water lies from a lot (a unit step along x or z), for boats and cranes.</summary>
+        static (int x, int z) waterSide(World w, Building b)
+        {
+            int W = bw(b), D = bh(b);
+            bool wet(int x, int y) => x >= 0 && y >= 0 && x < N && y < N && w.ground[y * N + x] == Ground.Water;
+            int e = 0, we = 0, s = 0, n = 0;
+            for (int k = 0; k < D; k++) { if (wet(b.x + W, b.y + k)) e++; if (wet(b.x - 1, b.y + k)) we++; }
+            for (int k = 0; k < W; k++) { if (wet(b.x + k, b.y + D)) s++; if (wet(b.x + k, b.y - 1)) n++; }
+            int best = Math.Max(Math.Max(e, we), Math.Max(s, n));
+            return best == e ? (1, 0) : best == we ? (-1, 0) : best == s ? (0, 1) : (0, -1);
+        }
+
         static (double x, double z) avenueShift(World w, Building b)
         {
             int W = bw(b), D = bh(b);
@@ -260,6 +272,26 @@ namespace NaeDosi
                     int v = variantOf("c1", b.look);
                     shopHouse(P, b.floors, r, C1_SIGN[v]);
                     if (v == 2) P("prism", 0, 2.5, -4.3, 7, 0.6, 1.2, "#2f5a43");
+                    if (v == 0)
+                    {
+                        // 편의점 앞 파라솔과 플라스틱 테이블
+                        foreach (double dx in new[] { -2.4, 2.4 })
+                        {
+                            P("box", dx, 0, -6.2, 1.2, 0.75, 1.2, "#2bb24c");
+                            P("cyl", dx, 0.75, -6.2, 0.08, 1.6, 0.08, "#e6e8ea");
+                            P("cyl", dx, 2.3, -6.2, 2.6, 0.15, 2.6, dx < 0 ? "#2bb24c" : "#e8e2d4");
+                            P("box", dx - 0.9, 0, -6.2, 0.5, 0.45, 0.5, "#e8e2d4"); P("box", dx + 0.9, 0, -6.2, 0.5, 0.45, 0.5, "#e8e2d4");
+                        }
+                    }
+                    else if (v == 1)
+                    {
+                        // 치킨집 앞 배달 오토바이 (배달통을 싣고)
+                        foreach (double dx in new[] { -2.8, -1.2 })
+                        {
+                            P("box", dx, 0.3, -6.0, 0.5, 0.6, 1.6, "#d9483b");
+                            P("box", dx, 0.9, -6.4, 0.7, 0.6, 0.7, "#f2f2f0");
+                        }
+                    }
                     break;
                 }
                 case "c2":
@@ -421,6 +453,154 @@ namespace NaeDosi
                     P("cyl", -4.5, 35, 2.5, 0.25, 7, 0.25, "#d8dde2");
                     P("box", 0, 5.2, -7.6, 8, 1, 0.3, "#2f6db3", S_SIGN);
                     break;
+                case "hotel":
+                    P("box", 0, 0, 1, 14, 4, 12, "#e9e2d2", S_SHOPHOUSE);
+                    P("box", 0, 4, 2, 11, 22, 7, "#f1ece2", S_APT);
+                    P("box", 0, 26, 2, 11.6, 0.8, 7.6, "#b8975a");
+                    P("box", 0, 23, -1.6, 6, 1.4, 0.3, "#b8975a", S_SIGN);
+                    P("box", 0, 4, -5.2, 8, 0.4, 3, "#7d2f3a");
+                    foreach (double tx in new[] { -5.5, 5.5 }) P("tree", tx, 0, -6.5, 2.2, 3.2, 2.2, "#5e8f45");
+                    break;
+                case "themepark":
+                    P("box", 0, 0, 0, 24, 0.1, 24, "#d9cfb6");
+                    P("cyl", -5, 0, 4, 1, 17, 1, "#e6e8ea");
+                    P("cyl", -5, 15, 4, 14, 0.8, 14, "#e85d75");
+                    for (int k = 0; k < 8; k++) { double an = k * PI / 4; P("box", -5 + Math.Cos(an) * 6.5, 13 + Math.Sin(an) * 6.5, 4, 1.6, 1.6, 1.6, k % 2 == 0 ? "#ffd166" : "#4fb3d9"); }
+                    P("box", 6, 0, -4, 8, 8, 8, "#7aa0e0", S_PLAIN);
+                    P("prism", 6, 8, -4, 8.4, 5, 8.4, "#e85d75");
+                    P("cyl", 6, 13, -4, 0.2, 3, 0.2, "#e6e8ea");
+                    P("box", 6, 0, 7, 10, 3, 6, "#f4b860", S_SHOPHOUSE);
+                    P("vault", 6, 3, 7, 10.4, 1.6, 6.2, "#e85d75", S_PLAIN);
+                    foreach (double tx in new[] { -10.0, 10, -10 }) P("tree", tx, 0, tx > 0 ? 9 : -9, 2.4, 3.6, 2.4, "#5e8f45");
+                    break;
+                case "logistics":
+                    P("box", 0, 0, 3, 24, 9, 14, "#dfe1e2", S_FACTORY);
+                    P("box", 0, 9, 3, 24.4, 0.6, 14.4, "#4a78a8");
+                    for (int k = 0; k < 6; k++) P("box", -9 + k * 3.6, 0, -4.2, 2.6, 3.6, 0.3, "#5d6a75");
+                    P("box", 0, 0, -8, 24, 0.1, 7, "#8a8d91");
+                    foreach (double tx in new[] { -7.0, 0, 7 }) { P("box", tx, 0.1, -9, 2.4, 3, 6, "#f2f2f0"); P("box", tx, 0.1, -5.6, 2.4, 2.4, 1.6, "#2f6db3"); }
+                    P("box", 8, 9.6, 6, 6, 2, 0.3, "#2f6db3", S_SIGN);
+                    break;
+                case "smartfactory":
+                    P("box", 0, 0, 2, 15, 7, 11, "#eef1f3", S_FACTORY);
+                    P("box", 0, 7, 2, 15.2, 0.4, 11.2, "#30b38a");
+                    for (int k = 0; k < 3; k++) P("prism", -5 + k * 5, 7.4, 2, 4.6, 1.6, 11, "#9fd7e8");
+                    foreach (double dx in new[] { -4.0, 4 }) P("cyl", dx, 0, -6, 2.2, 5, 2.2, "#d1d6d9");
+                    P("box", 0, 4, -3.6, 7, 1, 0.3, "#30b38a", S_SIGN);
+                    break;
+                case "exchange":
+                    P("box", 0, 0, 2, 14, 2, 11, "#e2ddd2");
+                    P("box", 0, 2, 2.5, 12, 10, 8, "#ece7dc", S_OFFICE);
+                    for (int k = 0; k < 6; k++) P("cyl", -5 + k * 2, 2, -2.2, 0.9, 8, 0.9, "#f4f1ea");
+                    P("box", 0, 10, -2, 12.4, 1, 1.4, "#ece7dc");
+                    P("prism", 0, 12, 2, 12.6, 3, 9, "#cfc6b5");
+                    P("box", 0, 13, -2.6, 6, 1.2, 0.3, "#b8975a", S_SIGN);
+                    break;
+                case "fincenter":
+                    P("box", 0, 0, 1, 14, 6, 12, "#c9d4dc", S_OFFICE);
+                    P("box", -2, 6, 2, 8, 44, 8, "#5f87a8", S_OFFICE);
+                    P("box", 3.2, 6, -1.5, 5, 32, 5, "#7fa3c2", S_OFFICE);
+                    P("prism", -2, 50, 2, 8.2, 5, 8.2, "#9fc0d8");
+                    P("cyl", -2, 55, 2, 0.25, 8, 0.25, "#d8dde2");
+                    P("box", 0, 6.2, -5.2, 8, 1, 0.3, "#b8975a", S_SIGN);
+                    break;
+                case "recycle":
+                    P("box", 0, 0, 3, 15, 7, 9, "#e4ede4", S_FACTORY);
+                    P("vault", 0, 7, 3, 15.4, 2.4, 9.4, "#5aa35a", S_PLAIN);
+                    foreach (var (dx, c) in new[] { (-5.0, "#4fb3d9"), (-2.0, "#f2c14e"), (1.0, "#5aa35a"), (4.0, "#9aa3ad") }) P("box", dx, 0, -5, 2.4, 2.4, 2.4, c);
+                    P("box", 0, 4, -1.6, 7, 1, 0.3, "#5aa35a", S_SIGN);
+                    break;
+                case "windfarm":
+                    P("box", 0, 0, 0, 16, 0.1, 16, "#9cc77a");
+                    foreach (var (tx, tz, spin) in new[] { (-4.0, 3.5, 0.2), (4.5, -3.5, 1.1) })
+                    {
+                        P("cyl", tx, 0, tz, 0.9, 24, 0.9, "#f4f6f7");
+                        P("box", tx, 23.4, tz - 0.6, 1.4, 1.4, 2.6, "#f4f6f7");
+                        for (int k = 0; k < 3; k++) { double an = spin + k * 2.094; P("box", tx + Math.Cos(an) * 4.2, 24 + Math.Sin(an) * 4.2, tz - 1.9, 0.6, 0.6, 0.3, "#f4f6f7"); P("box", tx + Math.Cos(an) * 2.1, 24 + Math.Sin(an) * 2.1, tz - 1.9, 0.9, 0.9, 0.3, "#f4f6f7"); }
+                    }
+                    P("box", 0, 0, -6, 4, 2.4, 3, "#e6e1d6");
+                    break;
+                case "concert":
+                    P("box", 0, 0, 2, 15, 3, 12, "#e8e4dc");
+                    P("cyl", 0, 3, 2, 13, 8, 10, "#f2efe8", S_PLAIN);
+                    P("hip", 0, 11, 2, 13.4, 4, 10.4, "#3b5f8a");
+                    P("box", 0, 0, -5.4, 10, 5, 0.4, "#9fc8d8", S_OFFICE);
+                    P("box", 0, 5.4, -5.6, 8, 1.2, 0.3, "#8a3f8f", S_SIGN);
+                    break;
+                case "museum":
+                    P("box", -2, 0, 2, 11, 8, 11, "#f2f0eb", S_PLAIN);
+                    P("box", 4, 0, -2, 7, 5, 9, "#d7d2c8", S_PLAIN);
+                    P("box", -2, 8, 2, 11.2, 0.4, 11.2, "#3a3a3c");
+                    P("cyl", 4, 5, -2, 3, 0.4, 3, "#9fc8d8");
+                    P("box", -2, 4, -3.6, 6, 1, 0.3, "#d9473b", S_SIGN);
+                    P("box", 4, 0, -7.5, 1.4, 3.2, 1.4, "#c9a24b");
+                    break;
+                case "port":
+                {
+                    P("box", 0, 0, 0, 30, 0.6, 30, "#b9bcbf");
+                    string[] box20 = { "#c8472f", "#2f6db3", "#e0a400", "#2e9e4f", "#8c8f93", "#d9673b" };
+                    for (int gx = 0; gx < 4; gx++) for (int gz = 0; gz < 3; gz++)
+                    {
+                        int hgt = 1 + (int)(r() * 3);
+                        for (int k = 0; k < hgt; k++) P("box", -9 + gx * 4.2, 0.6 + k * 2.6, -6 + gz * 7, 3.6, 2.6, 6.2, pick(box20, r()));
+                    }
+                    var (wx, wz) = waterSide(w, b);
+                    double edge = b.size * CELL / 2.0;
+                    // a quay crane leaning out over the water, and a container ship at the berth
+                    double qx = wx * (edge - 3), qz = wz * (edge - 3);
+                    foreach (double o in new[] { -3.0, 3 }) box(qx + (wz != 0 ? o : 0), 0, qz + (wx != 0 ? o : 0), 0.8, 20, 0.8, "#e0a400");
+                    box(qx + wx * 4, 20, qz + wz * 4, wx != 0 ? 22 : 7, 1.4, wz != 0 ? 22 : 7, "#e0a400");
+                    double sx = wx * (edge + 7), sz = wz * (edge + 7);
+                    box(sx, -0.6, sz, wx != 0 ? 8 : 26, 3.4, wz != 0 ? 8 : 26, "#2a3d66");
+                    box(sx, 2.8, sz, wx != 0 ? 7 : 24, 0.4, wz != 0 ? 7 : 24, "#c8472f");
+                    for (int k = 0; k < 4; k++) { double o = -8 + k * 4.6; box(sx + (wz != 0 ? o : 0), 3.2, sz + (wx != 0 ? o : 0), wx != 0 ? 6 : 3.6, 2.4 + (k % 2) * 2.4, wz != 0 ? 6 : 3.6, pick(box20, r())); }
+                    box(sx + (wz != 0 ? 11 : 0), 3.2, sz + (wx != 0 ? 11 : 0), wx != 0 ? 6 : 3, 6, wz != 0 ? 6 : 3, "#f2f2f0");
+                    break;
+                }
+                case "ferry":
+                {
+                    P("box", 0, 0, 1, 15, 6, 11, "#eef3f6", S_OFFICE);
+                    P("vault", 0, 6, 1, 15.6, 2.6, 11.6, "#3a8fd0", S_PLAIN);
+                    P("box", 0, 6.6, -4.9, 8, 1, 0.3, "#3a8fd0", S_SIGN);
+                    P("box", 0, 0, -6.5, 12, 0.1, 3, "#8a8d91");
+                    var (wx, wz) = waterSide(w, b);
+                    double edge = b.size * CELL / 2.0;
+                    box(wx * (edge + 1.5), 0.2, wz * (edge + 1.5), wx != 0 ? 3 : 2, 0.4, wz != 0 ? 3 : 2, "#9a9da1");
+                    double fx = wx * (edge + 6), fz = wz * (edge + 6);
+                    box(fx, -0.5, fz, wx != 0 ? 6 : 16, 2.6, wz != 0 ? 6 : 16, "#f4f6f7");
+                    box(fx, -0.5, fz, wx != 0 ? 6.1 : 16.1, 0.7, wz != 0 ? 6.1 : 16.1, "#2f6db3");
+                    box(fx, 2.1, fz, wx != 0 ? 5 : 11, 2.2, wz != 0 ? 5 : 11, "#f4f6f7", S_OFFICE);
+                    box(fx, 4.3, fz, wx != 0 ? 4 : 5, 1.6, wz != 0 ? 4 : 5, "#e8eef2", S_OFFICE);
+                    box(fx, 5.9, fz, 1, 2, 1, "#d9473b");
+                    break;
+                }
+                case "marina":
+                {
+                    P("box", -3, 0, 2, 8, 4, 7, "#f2efe8", S_SHOPHOUSE);
+                    P("box", -3, 4, 2, 8.4, 0.3, 7.4, "#2f6db3");
+                    P("box", 4, 0, -3, 6, 0.1, 9, "#d8c9a8");
+                    var (wx, wz) = waterSide(w, b);
+                    double edge = b.size * CELL / 2.0;
+                    box(wx * (edge + 4), 0.1, wz * (edge + 4), wx != 0 ? 8 : 1.6, 0.3, wz != 0 ? 8 : 1.6, "#a98c62");
+                    for (int k = 0; k < 3; k++)
+                    {
+                        double o = -5 + k * 5, d = edge + 4;
+                        double yx = wx * d + (wz != 0 ? o : 0) + wz * 0, yz = wz * d + (wx != 0 ? o : 0);
+                        double px = yx + (wz != 0 ? 0 : wx * 0) + (wx == 0 ? 0 : 0), pz = yz;
+                        double offx = wx != 0 ? 0 : 2.2, offz = wz != 0 ? 0 : 2.2;
+                        box(px + offx, -0.3, pz + offz, wx != 0 ? 5 : 1.8, 1, wz != 0 ? 5 : 1.8, "#f7f7f5");
+                        box(px + offx, 0.7, pz + offz, 0.15, 6.5, 0.15, "#d8dde2");
+                        box(px + offx, 0.7, pz + offz, wx != 0 ? 1.6 : 0.8, 0.6, wz != 0 ? 1.6 : 0.8, k == 1 ? "#2f6db3" : "#e6e8ea");
+                    }
+                    break;
+                }
+                case "fishmarket":
+                    P("box", 0, 0, 1, 15, 5, 11, "#e8eef2", S_SHOPS);
+                    P("gable", 0, 5, 1, 15.6, 2.4, 11.6, "#2f6db3");
+                    P("box", 0, 5.2, -4.8, 9, 1.4, 0.3, "#f2f2f0", S_SIGN);
+                    foreach (double dx in new[] { -5.0, -1.7, 1.7, 5 }) P("box", dx, 0, -5.6, 2.6, 1.1, 1.4, "#6fb7d9");
+                    P("box", 0, 3.4, -5.4, 15, 0.2, 1.8, "#d9473b");
+                    break;
                 case "library":
                     P("box", 0, 0, 2.5, 17, 7, 11, "#d9cdb5", S_HOUSE);
                     P("box", -3, 0, -3.4, 9, 6, 1.2, "#8aa5b8", S_OFFICE);
@@ -546,8 +726,22 @@ namespace NaeDosi
                     shape("cyl", 6, 2, 0, 5.2, 0.05, 5.2, "#7a8a62");
                     break;
                 case "park":
-                    if (b.look < 0.4) { box(0, 0, 0, 3.4, 2.6, 3.4, "#8a5a3a"); shape("prism", 0, 2.6, 0, 4.6, 1.4, 4.6, "#6b3d2a"); }
-                    else if (b.look < 0.7) shape("cyl", 0, 0, 0, 3.2, 0.5, 3.2, "#c9c2b0");
+                    if (b.look < 0.4)
+                    {
+                        // 정자: a raised wooden floor, four red pillars and a tiled hip roof
+                        box(0, 0, 0, 4.2, 0.5, 4.2, "#9a6b45");
+                        foreach (double px in new[] { -1.7, 1.7 }) foreach (double pz in new[] { -1.7, 1.7 }) box(px, 0.5, pz, 0.3, 2.2, 0.3, "#a8382b");
+                        box(0, 2.7, 0, 4.4, 0.3, 4.4, "#3f6b52");
+                        shape("hip", 0, 3.0, 0, 5.4, 1.5, 5.4, "#4a4f55");
+                    }
+                    else if (b.look < 0.7)
+                    {
+                        // 야외 운동기구: the yellow and blue machines every Korean park has
+                        shape("cyl", 0, 0, 0, 3.2, 0.5, 3.2, "#c9c2b0");
+                        box(-2.6, 0, 2.6, 0.25, 2, 0.25, "#f2c12e"); box(-2.6, 2, 2.6, 1.6, 0.25, 0.25, "#f2c12e");
+                        box(2.6, 0, 2.6, 0.25, 1.6, 0.25, "#2f6fd6"); box(2.6, 1.0, 2.6, 1.2, 0.2, 0.9, "#2f6fd6");
+                        box(2.6, 0, -2.6, 0.25, 1.8, 0.25, "#f2c12e"); box(2.6, 1.6, -2.6, 0.25, 0.25, 1.4, "#f2c12e");
+                    }
                     break;
                 case "school":
                     box(Math.Sin(along) * 4.5, 0, Math.Cos(along) * 4.5, 17, 12, 6, "#e8dcc0", S_APT, "#2f6db5", along);

@@ -14,7 +14,7 @@ namespace NaeDosi
     {
         const int NN = N * N;
 
-        public static double HALF_WIDTH(int t) => t == Road.Street ? 3.5 : t == Road.Avenue ? 5 : 6.2;
+        public static double HALF_WIDTH(int t) => t == Road.Street ? 3.5 : t == Road.Avenue ? 5.8 : 6.2;   // 대로: two lanes each way plus a curb lane (갓길) for parked cars
         public static double KERB_W(int t) => t == Road.Highway ? 0.8 : 1.5;
         public static readonly double AVENUE_SPILL = HALF_WIDTH(Road.Avenue) + KERB_W(Road.Avenue) - 5;
         public static double MIN_RADIUS(int t) => t == Road.Avenue ? 18 : t == Road.Highway ? 30 : 12;

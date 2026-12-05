@@ -53,6 +53,8 @@ namespace Ssuksuk.Idle
             (520, 76, 10, 0.85f),  // mage
             (580, 86, 14, 1.10f),  // sneak
         };
+        /// <summary>Health scale that sets the length of a fight (about 30 seconds on average; the limit is 60).</summary>
+        public const float HpScale = 1.5f;
         public static bool Melee(Job j) => j == Job.Guard || j == Job.Brawler;
 
         /// <summary>Stats of a hero at a level and star, before team bonuses.</summary>
@@ -63,7 +65,7 @@ namespace Ssuksuk.Idle
             float lv = 1f + 0.11f * (level - 1) + 0.0012f * (level - 1) * (level - 1);
             float st = star == 1 ? 1f : star == 2 ? 1.55f : 2.3f;
             float k = tier * lv * st;
-            return (b.hp * k, b.atk * k, b.def * (0.6f + 0.4f * k), b.spd);
+            return (b.hp * k * HpScale, b.atk * k, b.def * (0.6f + 0.4f * k), b.spd);
         }
 
         public static int Power(HeroDef d, int level, int star)
@@ -95,6 +97,7 @@ namespace Ssuksuk.Idle
                 "ttukttak" => (Effect.HealAll, 1.2f),
                 "mountain" => (Effect.HealAll, 1.5f),
                 "beam" => (Effect.Pierce, 2.0f),
+                "glide" => (Effect.Snipe, 2.7f),
                 _ => (Effect.Nuke, 2f),
             };
             var d = new HeroDef
@@ -127,6 +130,7 @@ namespace Ssuksuk.Idle
             H("gureumyang", "몽글이", "뭉게이", "먹구름", 4, Element.Wind, Job.Mage, 30, 80, "charm", "푹신한 구름으로 감싸 큰 마법 피해를 주고 오래 잠재워요(기절).");
             H("byeolnyang", "별냥이", "별똥냥", "은하냥", 4, Element.Light, Job.Sneak, 0, 70, "reap", "별똥별처럼 내리꽂혀 가장 약한 적을 낚아채요. 쓰러뜨리면 마나 절반을 돌려받아요.");
             H("jeongal", "따끔이", "모래따끔", "사막대왕", 4, Element.Earth, Job.Sneak, 0, 70, "blink", "모래 속으로 숨었다가 가장 약한 적 뒤에서 독침을 찔러요.");
+            H("chalssak", "찰싹이", "휘릭찰싹", "바람결", 3, Element.Wind, Job.Sneak, 10, 70, "glide", "바람을 타고 날아올라 가장 약한 적에게 찰싹 달라붙어 할퀴어요.");
             H("agiyong", "꼬마룡", "날개룡", "하늘룡", 5, Element.Fire, Job.Shooter, 20, 90, "beam", "입을 벌려 일직선으로 불길을 뿜어 줄에 선 적 모두에게 피해를 줘요.");
             H("geobuk", "엉금이", "엉금엉금", "큰산거북", 5, Element.Grass, Job.Guard, 40, 110, "shell", "등딱지의 숲을 펼쳐 우리 편 모두에게 보호막을 씌워요.");
             H("haepari", "해롱이", "하늘하늘", "너울이", 5, Element.Water, Job.Mage, 40, 110, "mountain", "빛나는 촉수를 펼쳐 우리 편을 고치고 대상 둘레 적에게 큰 피해를 줘요.");

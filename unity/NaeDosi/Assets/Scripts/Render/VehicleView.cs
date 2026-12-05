@@ -134,7 +134,7 @@ namespace NaeDosi.Render
                 if (k == 0 || w.road[i] == 0) continue;
                 int x = i % N, y = i / N;
                 bool horiz = (x > 0 && w.road[i - 1] != 0) || (x < N - 1 && w.road[i + 1] != 0);
-                double off = w.road[i] == 2 ? 4.35 : 2.55;
+                double off = w.road[i] == 2 ? 4.95 : 2.55;   // 대로 cars park in their own curb lane
                 double mx = x * CELL + CELL / 2.0, mz = y * CELL + CELL / 2.0;
                 int[,] slots = { { 1, -24 }, { -1, 24 }, { -1, -24 }, { 1, 24 } };
                 for (int s = 0; s < Math.Min(k, 4) && m.Count < MAX_PARKED; s++)
@@ -210,8 +210,9 @@ namespace NaeDosi.Render
             }
             if (avenue)
             {
-                if (car.kind == 3) return car.lane != 0 ? (pk ? 3.0 : 4.1) : 1.6;
-                return car.lane != 0 ? (pk ? 2.6 : 3.75) : pk ? 0.85 : 1.25;
+                // Two full lanes each way whether or not cars stand in the curb lane; scooters keep to its edge.
+                if (car.kind == 3) return car.lane != 0 ? (pk ? 3.6 : 4.6) : 1.5;
+                return car.lane != 0 ? 3.05 : 1.2;
             }
             return car.kind == 3 ? (pk ? 1.1 : 2.9) : pk ? 1.1 : 1.75;
         }

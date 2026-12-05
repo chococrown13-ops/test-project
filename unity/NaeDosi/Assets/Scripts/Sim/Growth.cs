@@ -38,7 +38,7 @@ namespace NaeDosi
         // ------------------------------------------------------------ land value
 
         static readonly Dictionary<string, (double r, double s)> EMIT = new Dictionary<string, (double, double)>
-        { ["i1"] = (3, 5), ["i2"] = (5, 28), ["i3"] = (3, 8), ["coal"] = (9, 55), ["sewage"] = (5, 30) };
+        { ["i1"] = (3, 5), ["i2"] = (5, 28), ["i3"] = (3, 8), ["coal"] = (9, 55), ["sewage"] = (5, 30), ["logistics"] = (4, 10), ["smartfactory"] = (4, 12), ["port"] = (6, 20) };
 
         static double clamp(double v, double a, double b) => Math.Max(a, Math.Min(b, v));
 
@@ -61,11 +61,12 @@ namespace NaeDosi
             var treed = new List<int>();
             for (int i = 0; i < size; i++) if (w.trees[i] != 0 && w.road[i] != 0) treed.Add(i);
             foreach (int i in treed) stamp((i % N) + 0.5, (i / N) + 0.5, 2, (j, f) => { bonus[j] = (float)(bonus[j] + 3 * f); });
+            double pm = Special.pollutionMul(w);
             foreach (var b in w.buildings.Values)
             {
                 double ccx = b.x + bw(b) / 2.0, ccy = b.y + bh(b) / 2.0;
                 if (EMIT.TryGetValue(b.kind, out var e) && !b.abandoned)
-                    stamp(ccx, ccy, e.r + Math.Max(bw(b), bh(b)) / 2.0, (i, f) => { w.pollution[i] = (float)Math.Min(100, w.pollution[i] + e.s * f); });
+                    stamp(ccx, ccy, e.r + Math.Max(bw(b), bh(b)) / 2.0, (i, f) => { w.pollution[i] = (float)Math.Min(100, w.pollution[i] + e.s * pm * f); });
                 if (SERVICE.TryGetValue(b.kind, out var s) && b.powered)
                 {
                     var arr = w.Service(s.key);

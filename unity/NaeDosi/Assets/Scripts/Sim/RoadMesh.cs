@@ -248,7 +248,9 @@ namespace NaeDosi
                 if (r.kind == "avenue" || r.kind == "highway")
                 {
                     lineAll(0.15, 0.3, Y); lineAll(-0.3, -0.15, Y);
-                    double lw = T.half / Math.Max(1, T.lanes);
+                    // 대로: lanes at 0.3-2.15 and 2.15-4.0, then a solid line and the curb lane where cars park
+                    if (r.kind == "avenue") { lineAll(4.0, 4.15, W); lineAll(-4.15, -4.0, W); }
+                    double lw = r.kind == "avenue" ? 2.15 : T.half / Math.Max(1, T.lanes);
                     bool bus = false;
                     if (opts.busAt != null)
                     {

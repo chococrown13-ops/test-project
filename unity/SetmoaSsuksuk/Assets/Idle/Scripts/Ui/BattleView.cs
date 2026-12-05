@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
+using System.Linq;
 
 namespace Ssuksuk.Idle
 {
@@ -38,12 +39,15 @@ namespace Ssuksuk.Idle
         // Field positions (percent): slots 0-1 front row, 2-4 back row. The enemy stands mirrored at the top.
         static Vector2 Spot(int side, int slot)
         {
-            float x = slot < 2 ? (slot == 0 ? 33f : 67f) : 18f + (slot - 2) * 32f;
-            float y = side == 0 ? (slot < 2 ? 62f : 85f) : (slot < 2 ? 40f : 18f);
-            return new Vector2(x, y);
+            // side view: front row nearer the middle, back row behind it; feet on the meadow
+            float x = slot < 2 ? 37f : 15f;
+            float y = slot < 2 ? (slot == 0 ? 66f : 86f) : 58f + (slot - 2) * 14f;
+            if (slot >= 2) x += (slot - 2) % 2 == 1 ? 4f : 0f;
+            return new Vector2(side == 0 ? x : 100f - x, y);
         }
 
-        public BattleView(VisualElement field) { this.field = field; }
+        VisualElement clouds;
+        public BattleView(VisualElement field, VisualElement clouds) { this.field = field; this.clouds = clouds; }
 
         public void Clear()
         {
@@ -80,7 +84,7 @@ namespace Ssuksuk.Idle
             var u = new Unit { home = Spot(side, slot), enemy = side == 1, hp = hp, maxHp = maxHp, energy = en, maxEnergy = maxEn };
             var r = u.root = new VisualElement(); r.AddToClassList("unit"); if (u.enemy) r.AddToClassList("enemy");
             r.pickingMode = PickingMode.Ignore;
-            var sh = new VisualElement(); sh.AddToClassList("shadow"); r.Add(sh);
+            var sh = new VisualElement(); sh.AddToClassList("shadow");  r.Add(sh);
             u.art = new VisualElement(); u.art.AddToClassList("art"); u.art.style.backgroundImage = Art.Get(d.Art(star)); r.Add(u.art);
             var bars = new VisualElement(); bars.AddToClassList("bars"); r.Add(bars);
             var hpb = new VisualElement(); hpb.AddToClassList("hp"); bars.Add(hpb);
@@ -93,6 +97,7 @@ namespace Ssuksuk.Idle
             field.Add(r);
             units.Add(u);
             Bars(u);
+            foreach (var o in units.OrderBy(o => o.home.y)) o.root.BringToFront();   // nearer (lower) ones in front
             return u;
         }
 
@@ -108,6 +113,7 @@ namespace Ssuksuk.Idle
         public void Tick(float dt)
         {
             float t = Time.time;
+            if (clouds != null) clouds.style.translate = new Translate(-Mathf.Round(t * 6f % 2160f / 3f) * 3f, 0);
             // idle breathing for everyone, then the timeline
             for (int i = 0; i < units.Count; i++)
             {
@@ -119,14 +125,15 @@ namespace Ssuksuk.Idle
                     u.root.style.translate = new Translate(0, u.dieT * 60f);
                     continue;
                 }
-                float breathe = 1 + 0.025f * Mathf.Sin(t * 3.2f + i * 1.7f);
+                float bob = Mathf.Sin(t * 4f + i * 1.7f) > 0.2f ? -3f : 0f;   // one game pixel (3 units) up and down
                 u.lungeT += dt; u.hitT += dt; u.castT += dt;
                 Vector2 off = Vector2.zero;
                 if (u.lungeT < 0.3f) off += u.lungeDir * Mathf.Sin(u.lungeT / 0.3f * Mathf.PI) * 70f;
                 if (u.hitT < 0.25f) off += new Vector2(Mathf.Sin(u.hitT * 80f) * 10f * (1 - u.hitT / 0.25f), 0);
-                float pop = u.castT < 0.45f ? 1 + 0.25f * Mathf.Sin(u.castT / 0.45f * Mathf.PI) : 1f;
-                u.root.style.translate = new Translate(off.x, off.y);
-                u.art.style.scale = new Scale(new Vector3((u.enemy ? -1 : 1) * breathe * pop, (2 - breathe) * pop, 1));
+                if (u.castT < 0.45f) off.y -= Mathf.Round(Mathf.Sin(u.castT / 0.45f * Mathf.PI) * 10f) * 3f;   // skill: a hop
+                off.y += bob;
+                u.root.style.translate = new Translate(Mathf.Round(off.x / 3f) * 3f, Mathf.Round(off.y / 3f) * 3f);
+                u.art.style.scale = new Scale(new Vector3(u.enemy ? -1 : 1, 1, 1));
                 u.art.style.unityBackgroundImageTintColor = u.hitT < 0.15f ? new Color(1, 0.55f, 0.55f) : u.stunT > 0 ? new Color(0.7f, 0.7f, 0.85f) : Color.white;
                 if (u.stunT > 0) u.stunT -= dt * Speed;
             }
@@ -204,7 +211,7 @@ namespace Ssuksuk.Idle
             var l = new Label(text); l.AddToClassList("float"); if (cls != null) l.AddToClassList(cls);
             l.pickingMode = PickingMode.Ignore;
             var p = Px(u.home);
-            l.style.left = p.x + UnityEngine.Random.Range(-30f, 30f); l.style.top = p.y + dy;
+            l.style.left = p.x + UnityEngine.Random.Range(-30f, 30f); l.style.top = p.y + dy - 150f;
             field.Add(l);
             fx.Add(new Fx { e = l, life = life, rise = true });
         }
@@ -213,8 +220,8 @@ namespace Ssuksuk.Idle
         {
             var s = new VisualElement(); s.AddToClassList("shot"); s.pickingMode = PickingMode.Ignore;
             ColorUtility.TryParseHtmlString(color, out var c);
-            s.style.backgroundColor = c; s.style.width = size; s.style.height = size; s.style.marginLeft = -size / 2; s.style.marginTop = -size / 2;
-            var from = Px(a.home) + new Vector2(0, -60); var to = Px(b.home) + new Vector2(0, -60);
+            size = Mathf.Round(size / 6f) * 3f; s.style.backgroundColor = c; s.style.width = size; s.style.height = size; s.style.marginLeft = -size / 2; s.style.marginTop = -size / 2;
+            var from = Px(a.home) + new Vector2(0, -96); var to = Px(b.home) + new Vector2(0, -96);
             s.style.left = from.x; s.style.top = from.y;
             field.Add(s);
             fx.Add(new Fx { e = s, life = life, from = from, to = to });

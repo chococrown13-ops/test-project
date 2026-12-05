@@ -24,6 +24,9 @@ namespace Ssuksuk.Idle
         public float hp, maxHp, atk, def_, spd, energy, maxEnergy, shield, stunT, atkT, rageMul = 1f;
         public bool alive = true;
         public float dealt, healed, taken;
+        public SkillDef active;              // what a full energy bar does
+        public Passive passive; public float pv;   // always-on skill and its value
+        public float critChance, critMul = 1.6f, energyMul = 1f;
         public bool Front => slot < 2;
     }
 
@@ -33,7 +36,7 @@ namespace Ssuksuk.Idle
     /// </summary>
     public sealed class Sim
     {
-        public const float Dt = 0.1f, TimeLimit = 75f;
+        public const float Dt = 0.1f, TimeLimit = 60f;   // a fight lasts about 30 seconds; at 60 the defender wins
         public readonly List<Fighter> F = new();
         public readonly List<BattleEvent> Log = new();
         public int Winner = -1;              // 0 the player, 1 the enemy (also when time runs out)
@@ -42,15 +45,35 @@ namespace Ssuksuk.Idle
 
         public Sim(int seed) { rng = new Random(seed); }
 
-        public void Add(int side, int slot, HeroDef d, int level, int star)
+        public void Add(int side, int slot, HeroDef d, int level, int star, Nature n = null, SkillDef active = null, SkillDef passive = null)
         {
             var s = HeroDb.Stats(d, level, star);
-            F.Add(new Fighter
+            n ??= Traits.Natures[8];
+            var f = new Fighter
             {
                 index = F.Count, side = side, slot = slot, def = d, level = level, star = star,
-                hp = s.hp, maxHp = s.hp, atk = s.atk, def_ = s.def, spd = s.spd,
+                hp = s.hp * n.Hp, maxHp = s.hp * n.Hp, atk = s.atk * n.Atk, def_ = s.def * n.Def, spd = s.spd * n.Spd,
                 energy = d.StartEnergy, maxEnergy = d.MaxEnergy, atkT = 0.4f + 0.12f * slot,
-            });
+                active = active ?? Traits.Signature(d),
+                critChance = d.Job == Job.Sneak ? 0.25f : 0.08f,
+            };
+            if (passive != null)
+            {
+                f.passive = passive.Passive; f.pv = passive.Value;
+                switch (passive.Passive)
+                {
+                    case Passive.AtkUp: f.atk *= 1 + f.pv; break;
+                    case Passive.HpUp: f.maxHp *= 1 + f.pv; f.hp = f.maxHp; break;
+                    case Passive.DefUp: f.def_ *= 1 + f.pv; break;
+                    case Passive.SpdUp: f.spd *= 1 + f.pv; break;
+                    case Passive.StartEnergy: f.energy = Math.Min(f.maxEnergy - 1, f.energy + f.pv); break;
+                    case Passive.CritChance: f.critChance += f.pv; break;
+                    case Passive.CritDamage: f.critMul += f.pv; break;
+                    case Passive.Focus: f.energyMul += f.pv; break;
+                    case Passive.Legend: f.atk *= 1 + f.pv; f.maxHp *= 1 + f.pv; f.hp = f.maxHp; f.def_ *= 1 + f.pv; f.spd *= 1 + f.pv; break;
+                }
+            }
+            F.Add(f);
         }
 
         void ApplySynergy()
@@ -68,9 +91,11 @@ namespace Ssuksuk.Idle
             ApplySynergy();
             for (T = 0; T < TimeLimit; T += Dt)
             {
+                bool second = Math.Abs(T % 1f) < Dt * 0.5f;
                 foreach (var f in F)
                 {
                     if (!f.alive) continue;
+                    if (second && f.passive == Passive.Regen && f.hp < f.maxHp) Heal(f, f, f.maxHp * f.pv);
                     if (f.stunT > 0) { f.stunT -= Dt; continue; }
                     f.atkT -= Dt;
                     if (f.atkT > 0) continue;
@@ -117,22 +142,29 @@ namespace Ssuksuk.Idle
             if (t == null) return;
             Push(Ev.Attack, f.index, t.index, 0);
             Hit(f, t, 1f, true);
-            f.energy = Math.Min(f.maxEnergy, f.energy + 10);
+            f.energy = Math.Min(f.maxEnergy, f.energy + 10 * f.energyMul);
         }
 
         void Hit(Fighter f, Fighter t, float mul, bool canCrit)
         {
             bool strong = HeroDb.Beats(f.def.Element, t.def.Element);
-            bool crit = canCrit && rng.NextDouble() < (f.def.Job == Job.Sneak ? 0.25 : 0.08);
-            float dmg = f.atk * f.rageMul * mul * 100f / (100f + t.def_) * (strong ? HeroDb.AdvantageMul : 1f) * (crit ? 1.6f : 1f);
+            bool crit = canCrit && rng.NextDouble() < f.critChance;
+            float rage = f.passive == Passive.LowHpRage && f.hp < f.maxHp * 0.5f ? 1 + f.pv : 1f;
+            float dmg = f.atk * f.rageMul * rage * mul * 100f / (100f + t.def_) * (strong ? HeroDb.AdvantageMul : 1f) * (crit ? f.critMul : 1f);
             dmg *= 0.92f + 0.16f * (float)rng.NextDouble();
             float absorbed = Math.Min(t.shield, dmg);
             t.shield -= absorbed;
             float real = dmg - absorbed;
             t.hp -= real; t.taken += dmg; f.dealt += dmg;
-            t.energy = Math.Min(t.maxEnergy, t.energy + 6);
+            t.energy = Math.Min(t.maxEnergy, t.energy + 6 * t.energyMul);
             Push(Ev.Damage, f.index, t.index, dmg, crit, strong);
             if (t.hp <= 0 && t.alive) { t.alive = false; t.hp = 0; Push(Ev.Die, f.index, t.index, 0); }
+            if (t.passive == Passive.Thorns && t.alive && f.alive && HeroDb.Melee(f.def.Job))
+            {
+                float back = dmg * t.pv; f.hp -= back; t.dealt += back;
+                Push(Ev.Damage, t.index, f.index, back);
+                if (f.hp <= 0) { f.alive = false; f.hp = 0; Push(Ev.Die, t.index, f.index, 0); }
+            }
         }
 
         void Heal(Fighter f, Fighter t, float amount)
@@ -153,8 +185,10 @@ namespace Ssuksuk.Idle
             var d = f.def;
             var target = PickTarget(f);
             Push(Ev.Skill, f.index, target?.index ?? -1, 0);
-            float p = d.Power;
-            switch (d.Effect)
+            var sk = f.active ?? Traits.Signature(d);
+            float p = sk.Power;
+            bool sig = sk.Id == "s-" + d.Id;          // the species' own skill keeps its special touches
+            switch (sk.Effect)
             {
                 case Effect.Shield: Shield(f, f, f.atk * p * 1.5f + f.maxHp * 0.08f); break;
                 case Effect.ShieldAll: foreach (var o in Friends(f).ToList()) Shield(f, o, f.atk * p + o.maxHp * 0.05f); break;
@@ -163,25 +197,25 @@ namespace Ssuksuk.Idle
                     Heal(f, low, f.atk * p * 1.4f); break;
                 case Effect.HealAll:
                     foreach (var o in Friends(f).ToList()) Heal(f, o, f.atk * p * 0.8f);
-                    if (target != null && d.Skill == "mountain") Hit(f, target, 1.6f, false);
+                    if (target != null && sig && d.Skill == "mountain") Hit(f, target, 1.6f, false);
                     break;
                 case Effect.Nuke:
                     if (target == null) break;
                     Hit(f, target, p, true);
                     foreach (var o in Foes(f).Where(o => o != target && o.Front == target.Front).ToList()) Hit(f, o, p * 0.35f, false);
-                    if (d.Skill == "charm" && target.alive) Stun(f, target, 2.0f);
+                    if (sig && d.Skill == "charm" && target.alive) Stun(f, target, 2.0f);
                     break;
                 case Effect.Aoe: foreach (var o in Foes(f).ToList()) Hit(f, o, p, false); break;
                 case Effect.Snipe:
                     var weak = Foes(f).OrderBy(o => o.hp).FirstOrDefault();
                     if (weak != null) Hit(f, weak, p, true);
-                    if (d.Skill == "reap" && weak != null && !weak.alive) f.energy = f.maxEnergy * 0.5f;
+                    if (sig && d.Skill == "reap" && weak != null && !weak.alive) f.energy = f.maxEnergy * 0.5f;
                     break;
                 case Effect.Stun:
                     if (target == null) break;
                     Hit(f, target, p, false);
-                    if (target.alive) Stun(f, target, d.Skill == "judge" ? 1.6f : 1.2f);
-                    if (d.Skill == "judge") Shield(f, f, f.maxHp * 0.12f);
+                    if (target.alive) Stun(f, target, sig && d.Skill == "judge" ? 1.6f : 1.2f);
+                    if (sig && d.Skill == "judge") Shield(f, f, f.maxHp * 0.12f);
                     break;
                 case Effect.Drain:
                     if (target == null) break;
@@ -207,9 +241,10 @@ namespace Ssuksuk.Idle
         /// <summary>A stage fight between the account's team and the stage's enemies.</summary>
         public static Sim ForStage(Account a, int stage)
         {
-            var s = new Sim(stage * 31 + a.TeamPower());
-            foreach (var (h, slot) in a.TeamList()) s.Add(0, slot, h.Def, a.EffectiveLevel(h), h.star);
-            foreach (var e in Account.Enemies(stage)) s.Add(1, e.slot, e.def, e.level, e.star);
+            var s = new Sim(stage * 31 + a.TeamPower() + a.TeamList().Sum(t => t.h.nature));
+            foreach (var (h, slot) in a.TeamList()) s.Add(0, slot, h.Def, a.EffectiveLevel(h), h.star, h.Nature, h.ActiveSkill, h.PassiveSkill);
+            // Wild spirits use their own skill, and from level 5 their element's passive.
+            foreach (var e in Account.Enemies(stage)) s.Add(1, e.slot, e.def, e.level, e.star, null, null, e.level >= 5 ? Traits.Learnset(e.def)[1] : null);
             s.Run();
             return s;
         }
