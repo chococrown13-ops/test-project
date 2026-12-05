@@ -205,8 +205,8 @@ namespace Ssuksuk.Idle
                 "<div class='chest'><div class='box'></div><div class='info'>" +
                 $"<span class='t1'>방치 보상 {(full ? "(가득 참)" : Fmt.Dur(mins))}</span>" +
                 $"<span class='t2'>골드 {Fmt.N(p.gold)}   경험치 {Fmt.N(p.exp)}   별가루 {Fmt.N(p.dust)}{(p.balls > 0 ? $"   포획구 {p.balls}" : "")}{(p.stone > 0 ? $"   원소석 {p.stone}" : "")}</span>" +
-                $"<span class='t2'>1분마다 골드 {Fmt.N(a.IdleGoldPerMin)}, 경험치 {Fmt.N(a.IdleExpPerMin)} (최대 12시간)</span></div>" +
-                $"<button class='btn small red' data-act='claim'{(mins < 1 ? " disabled" : "")}>받기</button></div>" +
+                "</div>" +
+                $"<button class='btn small green' data-act='claim'{(mins < 1 ? " disabled" : "")}>받기</button></div>" +
                 $"<button class='btn yellow' data-act='fight'>스테이지 {a.stage} 전투</button>";
             Html.Fill(dock, html, Act);
         }
@@ -245,7 +245,7 @@ namespace Ssuksuk.Idle
                 cards.Append($"<span class='meta'>Lv{a.EffectiveLevel(h)}  {h.Nature.Name}</span>");
                 if (inTeam) cards.Append("<span class='badge'>출전</span>");
                 else if (inRes) cards.Append("<span class='badge res'>공명</span>");
-                if (up) cards.Append("<div class='up'></div>");
+                if (up) cards.Append("<span class='up'>성장</span>");
                 cards.Append("</button>");
             }
             var host = new VisualElement();
@@ -266,9 +266,7 @@ namespace Ssuksuk.Idle
         void RenderSeason()
         {
             Html.Fill(season,
-                "<div class='page'><div class='panel'><h2>시즌 준비 중</h2>" +
-                "<p>시즌은 정해진 기간마다 새로 시작하는 다른 방식의 놀이예요. 형식(드래프트 아레나 또는 정령 합성 실험실)이 정해지면 열려요.</p></div>" +
-                "<div class='panel'><h2>시즌이 끝나면</h2><p>업적만 채워도 시즌 정령 하나를 완성할 수 있고, 점수 등급(동 은 금 다이아)에 따라 조각과 꾸미기를 더 받아요. 받은 정령은 여기 영구 영역에서 계속 써요.</p></div></div>", Act);
+                "<div class='page'><div class='panel'><h2>시즌은 곧 열려요</h2><p>정해진 기간마다 새 규칙으로 겨루고, 얻은 정령은 모험에서도 함께해요.</p></div></div>", Act);
         }
 
         void RenderBag()
@@ -281,7 +279,7 @@ namespace Ssuksuk.Idle
             sb.Append($"<div class='kv'><div class='ico i-ball'></div><span class='k'>포획구</span><b class='v'>{a.balls}</b></div>");
             sb.Append($"<div class='kv'><div class='ico i-crystal'></div><span class='k'>빛나는 결정</span><b class='v'>{a.crystals}</b></div>");
             for (int e = 0; e < 6; e++) sb.Append($"<div class='kv'><div class='ico i-stone-{e}'></div><span class='k'>{HeroDb.ElementName[e]}의 원소석</span><b class='v'>{a.stones[e]}</b></div>");
-            sb.Append("<p>포획구는 스테이지를 깨거나 방치 보상으로 얻어요. 원소석은 5스테이지마다, 방치 6시간마다, 정령을 놓아줄 때 얻어요. 빛나는 결정은 25스테이지마다 나와요.</p>");
+            sb.Append("<p>원소석은 5스테이지마다, 결정은 25스테이지마다 나와요.</p>");
             sb.Append("</div></div>");
             Html.Fill(bag, sb.ToString(), Act);
         }
@@ -293,7 +291,7 @@ namespace Ssuksuk.Idle
                 $"<button class='btn ghost' data-act='sound'>소리 {(a.sound ? "켜짐" : "꺼짐")}</button></div>" +
                 "<div class='panel'><h2>처음부터 다시</h2><p>저장을 지우고 처음부터 시작해요. 되돌릴 수 없어요.</p>" +
                 $"<button class='btn {(wipeArmed ? "" : "ghost")}' data-act='wipe'>{(wipeArmed ? "한 번 더 누르면 지워요" : "저장 지우기")}</button></div>" +
-                "<div class='panel'><p>셋모아 쑥쑥 시제품 0.1 (영구 영역 방치형). 그림은 임시 그림이에요.</p></div></div>", Act);
+                "<div class='panel'><p>셋모아 쑥쑥 0.1</p></div></div>", Act);
         }
 
         // ================================================================ hero sheet and modals
@@ -328,7 +326,7 @@ namespace Ssuksuk.Idle
             sb.Append("<div class='row'>");
             sb.Append($"<button class='btn small ghost grow' data-act='team'>{(inTeam ? "출전 빼기" : "출전")}</button><div class='gap'></div>");
             sb.Append($"<button class='btn small ghost grow' data-act='res'>{(inRes ? "공명 빼기" : "공명 넣기")}</button><div class='gap'></div>");
-            sb.Append($"<button class='btn small {(releaseArmed ? "" : "ghost")} grow' data-act='release'>{(releaseArmed ? $"원소석 {Account.ReleaseStones(h)}개 받고 놓아주기" : "놓아주기")}</button>");
+            sb.Append($"<button class='btn small {(releaseArmed ? "red" : "ghost")} grow' data-act='release'>{(releaseArmed ? $"원소석 {Account.ReleaseStones(h)}개 받고 놓아주기" : "놓아주기")}</button>");
             sb.Append("</div><div class='vgap'></div>");
             sb.Append("<div class='row'>");
             sb.Append($"<button class='btn green grow' data-act='level'{(why != null ? " disabled" : "")}>레벨 올리기<span class='sub'>골드 {Fmt.N(Account.LevelGold(h.level))}  경험치 {Fmt.N(Account.LevelExp(h.level))}</span></button><div class='gap'></div>");
@@ -350,12 +348,12 @@ namespace Ssuksuk.Idle
             var act = h.ActiveSkill; var pas = h.PassiveSkill;
             sb.Append($"<div class='skill'><span class='t1'>{act.Name}</span><p>{act.Text}</p>");
             sb.Append($"<p>패시브: {(pas != null ? pas.Name + ". " + pas.Text : "없음")}</p>");
-            sb.Append($"<p>함께 싸운 횟수 {h.wins}번. 같은 종족은 이름과 능력치가 같고 성격만 달라요.</p></div>");
+            sb.Append($"<p>함께 싸운 횟수 {h.wins}번</p></div>");
         }
 
         void SkillsPage(StringBuilder sb, OwnedHero h)
         {
-            sb.Append("<span class='hint'>액티브 1개와 패시브 1개를 골라 써요. 레벨이 오르고 진화하면 새 기술을 배워요.</span>");
+            sb.Append("<span class='hint'>액티브 하나, 패시브 하나를 골라요.</span>");
             foreach (var s in Traits.Learnset(h.Def))
             {
                 bool known = Traits.Knows(h, s);
@@ -434,7 +432,7 @@ namespace Ssuksuk.Idle
                 int pct = Mathf.RoundToInt(Account.CaptureChance(e.def, cleared) * 100);
                 sb.Append($"<div class='catch'><div class='art' style='--img:{e.def.Art(1)}'></div><div class='grow'><span class='t1'>야생 {e.def.Names[0]}이(가) 쓰러져 있어요</span>");
                 sb.Append($"<span class='t2'>잡을 확률 {pct}%   포획구 {a.balls}개</span></div>");
-                sb.Append($"<button class='btn small red eq' data-act='catch'{(a.balls > 0 ? "" : " disabled")}>잡기</button></div>");
+                sb.Append($"<button class='btn small green eq' data-act='catch'{(a.balls > 0 ? "" : " disabled")}>잡기</button></div>");
                 sb.Append($"<button class='btn yellow' data-act='again'>스테이지 {a.stage} 전투</button><button class='btn ghost' data-act='close'>닫기</button>");
             }
             else
