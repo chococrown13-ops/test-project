@@ -20,6 +20,8 @@ export default defineConfig({
         keep: 'games/keep/index.html',
         roadlab: 'games/roadlab/index.html',
         nanjang: 'games/nanjang/index.html',
+        // 동물원정대 (가제): pixel tactics, M1 grey board
+        expedition: 'games/expedition/index.html',
       },
     },
   },
