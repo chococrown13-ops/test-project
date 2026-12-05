@@ -30,6 +30,22 @@ namespace NaeDosi.Ui
         static string Get(string k) => LsGet(k);
         static bool Set(string k, string v) => LsSet(k, v) == 1;
         static void Remove(string k) => LsRemove(k);
+#elif UNITY_STANDALONE && !UNITY_EDITOR
+        // PC: every save is a file (big cities are too large for the registry PlayerPrefs uses on Windows).
+        static string PathOf(string k)
+        {
+            var d = System.IO.Path.Combine(Application.persistentDataPath, "saves");
+            System.IO.Directory.CreateDirectory(d);
+            foreach (var c in System.IO.Path.GetInvalidFileNameChars()) k = k.Replace(c, '_');
+            return System.IO.Path.Combine(d, k + ".txt");
+        }
+        static string Get(string k) { try { var f = PathOf(k); return System.IO.File.Exists(f) ? System.IO.File.ReadAllText(f) : null; } catch { return null; } }
+        static bool Set(string k, string v)
+        {
+            try { var f = PathOf(k); System.IO.File.WriteAllText(f + ".tmp", v); if (System.IO.File.Exists(f)) System.IO.File.Delete(f); System.IO.File.Move(f + ".tmp", f); return true; }
+            catch { return false; }
+        }
+        static void Remove(string k) { try { System.IO.File.Delete(PathOf(k)); } catch { } }
 #else
         static string Get(string k) => PlayerPrefs.HasKey("ls." + k) ? PlayerPrefs.GetString("ls." + k) : null;
         static bool Set(string k, string v) { try { PlayerPrefs.SetString("ls." + k, v); PlayerPrefs.Save(); return true; } catch { return false; } }
