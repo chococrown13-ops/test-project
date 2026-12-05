@@ -226,3 +226,35 @@
 .unit .shadow { position: absolute; bottom: -8px; width: 130px; height: 30px; border-radius: 15px; background-color: rgba(30,60,20,0.3); }
 .unit .bars { position: absolute; top: 0; width: 140px; }
 .unit .lv { display: none; }
+
+/* ---- spirit sheet: pages, skills, evolution; capture */
+.chip.nat { background-color: #B38A5C; }
+.seg { flex-direction: row; margin-top: 18px; }
+.seg .btn { flex-grow: 1; height: 100px; font-size: 36px; margin: 0 5px; }
+.page-box { min-height: 560px; }
+.stat .v.up { color: #2F8A45; }
+.stat .v.down { color: #D9652A; }
+.sheet .hint { font-size: 28px; color: #8A7462; margin-top: 12px; white-space: normal; }
+.skl { flex-direction: row; align-items: center; background-color: rgba(255,255,255,0.65); border-radius: 24px; padding: 10px 18px; margin-top: 8px; border-width: 3px; border-color: #E9CD92; }
+.skl.on { border-color: #47B45E; background-color: rgba(230,255,232,0.8); }
+.skl.locked { opacity: 0.5; }
+.skl .t1 { -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); font-size: 34px; }
+.skl .t-p { font-size: 26px; color: #6E5A48; margin: 0; white-space: normal; }
+.tag { font-size: 22px; color: #FFFFFF; background-color: #FF8A3D; border-radius: 12px; padding: 2px 10px; margin-left: 10px; align-self: center; }
+.tag.p { background-color: #3A9BE0; }
+.eq { width: 190px; height: 92px; font-size: 32px; margin-left: 12px; flex-shrink: 0; }
+.lock { width: 190px; font-size: 26px; color: #8A7462; -unity-text-align: middle-center; flex-shrink: 0; white-space: normal; }
+.evo { flex-direction: row; align-items: center; justify-content: center; margin-top: 10px; }
+.evo .art { width: 200px; height: 200px; -unity-background-scale-mode: scale-to-fit; }
+.evo .arrow { font-size: 60px; color: #B38A5C; margin: 0 30px; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
+.need { flex-direction: row; justify-content: space-between; padding: 8px 4px; border-bottom-width: 2px; border-color: #F3E7D6; }
+.need .k { font-size: 30px; }
+.need .v { font-size: 30px; color: #D9652A; -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); }
+.need.ok .v { color: #2F8A45; }
+.catch { flex-direction: row; align-items: center; width: 100%; background-color: rgba(255,255,255,0.7); border-radius: 26px; padding: 10px 16px; margin-bottom: 10px; border-width: 3px; border-color: #E9CD92; }
+.catch .art { width: 140px; height: 140px; -unity-background-scale-mode: scale-to-fit; flex-shrink: 0; margin-right: 12px; }
+.catch .t1 { -unity-font-definition: url("project://database/Assets/UI/Fonts/Jua.asset"); font-size: 34px; white-space: normal; }
+.catch .t2 { font-size: 28px; color: #6E5A48; }
+.catch .grow { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.modal .catch .btn { width: 190px; margin-top: 0; flex-shrink: 0; }
+.modal .lines { margin-bottom: 14px; }

@@ -24,7 +24,9 @@ namespace Ssuksuk.Idle
         VisualElement adv, heroes, season, bag, more, field, fieldHead, dock;
         BattleView view;
         string tab = "adv";
-        string sheetHero;
+        string sheetHero, sheetPage = "info";
+        (HeroDef d, int lv, int stageNo)? wild;   // a beaten wild spirit that can still be caught
+        bool releaseArmed;
         float tick, toastT;
         bool wipeArmed;
         readonly System.Random rng = new();
@@ -85,15 +87,23 @@ namespace Ssuksuk.Idle
             System.IO.Directory.CreateDirectory(dir);
             var wait = new WaitForSeconds(1.2f);
             System.Collections.IEnumerator Shot(string name) { yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, name + ".png")); yield return wait; }
-            a = Account.New(DateTime.UtcNow.AddHours(-3)); a.heroes.Add(new OwnedHero { id = "agiyong", level = 3 }); a.heroes.Add(new OwnedHero { id = "byeolnyang" });
-            a.heroes[0].shards = 25; view.ShowLineup(a, a.stage); RenderAll();
+            a = Account.New(DateTime.UtcNow.AddHours(-3));
+            var r0 = new System.Random(7); a.AddHero("agiyong", 3, r0); a.AddHero("byeolnyang", 1, r0); a.AddHero("dochi", 12, r0);
+            var h0 = a.heroes[0]; h0.level = 32; h0.wins = 41; a.stones[(int)h0.Def.Element] = 4; a.gold = 30000; a.heroExp = 20000;
+            foreach (var (h, _) in a.TeamList()) h.level = Math.Max(h.level, 8);
+            view.ShowLineup(a, a.stage); RenderAll();
             yield return wait; yield return Shot("1-adventure");
             Act(new Html.Node { tag = "button", attr = { ["data-act"] = "fight" } }, null);
             yield return new WaitForSeconds(2.6f); yield return Shot("2-battle");
             yield return new WaitForSeconds(4f); yield return Shot("3-battle-late");
             view.Skip(); yield return wait; yield return Shot("4-result");
+            a.balls = 20; Act(new Html.Node { tag = "button", attr = { ["data-act"] = "catch" } }, null);
+            yield return wait; yield return Shot("4b-catch");
             CloseOverlay(); tab = "heroes"; RenderAll(); yield return wait; yield return Shot("5-heroes");
-            OpenHero("dochi"); yield return wait; yield return Shot("6-hero-sheet");
+            OpenHero(h0.uid); yield return wait; yield return Shot("6-hero-sheet");
+            sheetPage = "skills"; OpenHero(h0.uid); yield return wait; yield return Shot("6b-skills");
+            sheetPage = "evolve"; OpenHero(h0.uid); yield return wait; yield return Shot("6c-evolve");
+            Act(new Html.Node { tag = "button", attr = { ["data-act"] = "evolve" } }, null); yield return wait; yield return Shot("6d-evolved");
             CloseOverlay(); a.stardust = 1000; Act(new Html.Node { tag = "button", attr = { ["data-act"] = "recruit", ["data-v"] = "10" } }, null);
             yield return wait; yield return Shot("7-recruit");
             CloseOverlay(); tab = "bag"; RenderAll(); yield return wait; yield return Shot("8-bag");
@@ -168,13 +178,13 @@ namespace Ssuksuk.Idle
             Html.Fill(nav, sb.ToString(), Act);
         }
 
-        bool HeroAlert() => a.TeamList().Any(t => a.CanLevel(t.h, out _)) || a.heroes.Any(a.CanStar);
+        bool HeroAlert() => a.TeamList().Any(t => a.CanLevel(t.h, out _)) || a.heroes.Any(a.CanEvolve);
 
         void RenderFieldHead()
         {
             int mine = a.TeamPower(), theirs = Account.EnemyPower(a.stage);
             string boss = a.stage % 10 == 0 ? "보스 " : "";
-            Html.Fill(fieldHead, $"<span class='vs'>{boss}적 전투력 {Fmt.N(theirs)}  vs  우리 {Fmt.N(mine)}</span>", Act);
+            Html.Fill(fieldHead, $"<span class='vs'>{boss}적 전투력 {Fmt.N(theirs)}  vs  우리 {Fmt.N(mine)}   포획구 {a.balls}</span>", Act);
         }
 
         void RenderDock()
@@ -194,7 +204,7 @@ namespace Ssuksuk.Idle
             string html =
                 "<div class='chest'><div class='box'></div><div class='info'>" +
                 $"<span class='t1'>방치 보상 {(full ? "(가득 참)" : Fmt.Dur(mins))}</span>" +
-                $"<span class='t2'>골드 {Fmt.N(p.gold)}   경험치 {Fmt.N(p.exp)}   별가루 {Fmt.N(p.dust)}</span>" +
+                $"<span class='t2'>골드 {Fmt.N(p.gold)}   경험치 {Fmt.N(p.exp)}   별가루 {Fmt.N(p.dust)}{(p.balls > 0 ? $"   포획구 {p.balls}" : "")}{(p.stone > 0 ? $"   원소석 {p.stone}" : "")}</span>" +
                 $"<span class='t2'>1분마다 골드 {Fmt.N(a.IdleGoldPerMin)}, 경험치 {Fmt.N(a.IdleExpPerMin)} (최대 12시간)</span></div>" +
                 $"<button class='btn small green' data-act='claim'{(mins < 1 ? " disabled" : "")}>받기</button></div>" +
                 $"<button class='btn' data-act='fight'>스테이지 {a.stage} 전투</button>";
@@ -223,16 +233,16 @@ namespace Ssuksuk.Idle
             var list = new ScrollView(ScrollViewMode.Vertical); list.AddToClassList("list");
             heroes.Add(list);
             var cards = new StringBuilder();
-            foreach (var h in a.heroes.OrderByDescending(x => Array.IndexOf(a.team, x.id) >= 0).ThenByDescending(x => HeroDb.Power(x.Def, a.EffectiveLevel(x), x.star)))
+            foreach (var h in a.heroes.OrderByDescending(x => Array.IndexOf(a.team, x.uid) >= 0).ThenByDescending(x => HeroDb.Power(x.Def, a.EffectiveLevel(x), x.star)))
             {
                 var d = h.Def;
-                bool inTeam = Array.IndexOf(a.team, h.id) >= 0, inRes = a.resonance.Contains(h.id);
-                bool up = (inTeam && a.CanLevel(h, out _)) || a.CanStar(h);
-                cards.Append($"<button class='card tier-{d.Tier}' data-act='hero' data-v='{h.id}' style='--el:{HeroDb.ElementColor[(int)d.Element]}'>");
+                bool inTeam = Array.IndexOf(a.team, h.uid) >= 0, inRes = a.resonance.Contains(h.uid);
+                bool up = (inTeam && a.CanLevel(h, out _)) || a.CanEvolve(h);
+                cards.Append($"<button class='card tier-{d.Tier}' data-act='hero' data-v='{h.uid}' style='--el:{HeroDb.ElementColor[(int)d.Element]}'>");
                 cards.Append($"<div class='art' style='--img:{d.Art(h.star)}'></div>");
                 cards.Append($"<span class='name'>{d.NameAt(h.star)}</span>");
                 cards.Append($"<span class='stars'>{Fmt.Stars(h.star)}</span>");
-                cards.Append($"<span class='meta'>Lv{a.EffectiveLevel(h)}  {HeroDb.ElementName[(int)d.Element]} {HeroDb.JobName[(int)d.Job]}</span>");
+                cards.Append($"<span class='meta'>Lv{a.EffectiveLevel(h)}  {h.Nature.Name}</span>");
                 if (inTeam) cards.Append("<span class='badge'>출전</span>");
                 else if (inRes) cards.Append("<span class='badge res'>공명</span>");
                 if (up) cards.Append("<div class='up'></div>");
@@ -267,10 +277,11 @@ namespace Ssuksuk.Idle
             sb.Append($"<div class='kv'><span class='k'>골드</span><b class='v'>{Fmt.N(a.gold)}</b></div>");
             sb.Append($"<div class='kv'><span class='k'>영웅 경험치</span><b class='v'>{Fmt.N(a.heroExp)}</b></div>");
             sb.Append($"<div class='kv'><span class='k'>별가루 (모집)</span><b class='v'>{Fmt.N(a.stardust)}</b></div></div>");
-            sb.Append("<div class='panel'><h2>영웅 조각</h2>");
-            var shards = a.heroes.Where(h => h.shards > 0).ToList();
-            if (shards.Count == 0) sb.Append("<p>모집에서 이미 가진 영웅이 나오면 조각이 돼요. 조각을 모으면 별이 올라가요.</p>");
-            foreach (var h in shards) sb.Append($"<div class='kv'><span class='k'>{h.Def.NameAt(h.star)}</span><b class='v'>{h.shards}{(h.star < 3 ? " / " + Account.ShardsFor(h.star) : "")}</b></div>");
+            sb.Append("<div class='panel'><h2>포획과 진화</h2>");
+            sb.Append($"<div class='kv'><span class='k'>포획구</span><b class='v'>{a.balls}</b></div>");
+            sb.Append($"<div class='kv'><span class='k'>빛나는 결정</span><b class='v'>{a.crystals}</b></div>");
+            for (int e = 0; e < 6; e++) sb.Append($"<div class='kv'><span class='k'>{HeroDb.ElementName[e]}의 원소석</span><b class='v'>{a.stones[e]}</b></div>");
+            sb.Append("<p>포획구는 스테이지를 깨거나 방치 보상으로 얻어요. 원소석은 5스테이지마다, 방치 6시간마다, 정령을 놓아줄 때 얻어요. 빛나는 결정은 25스테이지마다 나와요.</p>");
             sb.Append("</div></div>");
             Html.Fill(bag, sb.ToString(), Act);
         }
@@ -287,44 +298,90 @@ namespace Ssuksuk.Idle
 
         // ================================================================ hero sheet and modals
 
-        void OpenHero(string id)
+        void OpenHero(string uid)
         {
-            sheetHero = id;
-            var h = a.Get(id); var d = h.Def;
+            sheetHero = uid;
+            var h = a.Get(uid);
+            if (h == null) { CloseOverlay(); return; }
+            var d = h.Def; var nat = h.Nature;
             int lv = a.EffectiveLevel(h);
-            var st = HeroDb.Stats(d, lv, h.star);
-            bool inTeam = Array.IndexOf(a.team, id) >= 0, inRes = a.resonance.Contains(id);
+            bool inTeam = Array.IndexOf(a.team, uid) >= 0, inRes = a.resonance.Contains(uid);
             a.CanLevel(h, out var why);
             var sb = new StringBuilder("<div class='sheet'><div class='grab'></div>");
             sb.Append($"<div class='hero-head'><div class='big'><div class='art' style='--img:{d.Art(h.star)}'></div></div><div class='grow'>");
-            sb.Append($"<h2>{d.NameAt(h.star)}</h2><span class='stars'>{Fmt.Stars(h.star)}</span>");
+            sb.Append($"<h2>{h.Name}</h2><span class='stars'>{Fmt.Stars(h.star)}</span>");
             sb.Append($"<div class='row'><span class='chip' style='background-color:{HeroDb.ElementColor[(int)d.Element]}'>{HeroDb.ElementName[(int)d.Element]}</span><span class='chip'>{HeroDb.JobName[(int)d.Job]}</span><span class='chip'>{d.Tier}등급</span></div>");
+            sb.Append($"<div class='row'><span class='chip nat'>{nat.Name}{(nat.Up != null ? $"  {nat.Up}+ {nat.Down}-" : "")}</span></div>");
             sb.Append($"<span class='power'>Lv {lv} / {Account.LevelCap(h.star)}{(inRes ? "  (공명)" : "")}   전투력 {Fmt.N(HeroDb.Power(d, lv, h.star))}</span>");
             sb.Append("</div></div>");
-            sb.Append("<div class='stats'>");
-            sb.Append($"<div class='stat'><span class='k'>체력</span><span class='v'>{Fmt.N(st.hp)}</span></div>");
-            sb.Append($"<div class='stat'><span class='k'>공격</span><span class='v'>{Fmt.N(st.atk)}</span></div>");
-            sb.Append($"<div class='stat'><span class='k'>방어</span><span class='v'>{Fmt.N(st.def)}</span></div>");
-            sb.Append($"<div class='stat'><span class='k'>공격 속도</span><span class='v'>{st.spd:0.0#}</span></div>");
+
+            sb.Append("<div class='seg'>");
+            foreach (var (id, name) in new[] { ("info", "능력치"), ("skills", "기술"), ("evolve", "진화") })
+                sb.Append($"<button class='btn small {(sheetPage == id ? "" : "ghost")}' data-act='page' data-v='{id}'>{name}{(id == "evolve" && a.CanEvolve(h) ? " !" : "")}</button>");
+            sb.Append("</div><div class='page-box'>");
+            if (sheetPage == "skills") SkillsPage(sb, h);
+            else if (sheetPage == "evolve") EvolvePage(sb, h);
+            else InfoPage(sb, h, lv);
             sb.Append("</div>");
-            sb.Append($"<div class='skill'><span class='t1'>기술</span><p>{d.SkillText}</p></div>");
-            if (h.star < 3)
-            {
-                int need = Account.ShardsFor(h.star);
-                sb.Append($"<div class='skill'><span class='t1'>별 올리기 {h.shards} / {need}</span><div class='prog'><div class='fill' style='width:{Mathf.Clamp01(h.shards / (float)need) * 100:0}%'></div></div>");
-                sb.Append($"<p>다음 모습: {d.NameAt(h.star + 1)}. 별이 오르면 능력치와 최대 레벨이 올라요.</p></div>");
-            }
+
             sb.Append($"<span class='why'>{why ?? ""}</span>");
             sb.Append("<div class='row'>");
             sb.Append($"<button class='btn small ghost grow' data-act='team'>{(inTeam ? "출전 빼기" : "출전")}</button><div class='gap'></div>");
-            sb.Append($"<button class='btn small ghost grow' data-act='res'>{(inRes ? "공명 빼기" : "공명 넣기")}</button>");
-            if (a.CanStar(h)) sb.Append("<div class='gap'></div><button class='btn small purple grow' data-act='star'>별 올리기</button>");
+            sb.Append($"<button class='btn small ghost grow' data-act='res'>{(inRes ? "공명 빼기" : "공명 넣기")}</button><div class='gap'></div>");
+            sb.Append($"<button class='btn small {(releaseArmed ? "" : "ghost")} grow' data-act='release'>{(releaseArmed ? $"원소석 {Account.ReleaseStones(h)}개 받고 놓아주기" : "놓아주기")}</button>");
             sb.Append("</div><div class='vgap'></div>");
             sb.Append("<div class='row'>");
             sb.Append($"<button class='btn green grow' data-act='level'{(why != null ? " disabled" : "")}>레벨 올리기<span class='sub'>골드 {Fmt.N(Account.LevelGold(h.level))}  경험치 {Fmt.N(Account.LevelExp(h.level))}</span></button><div class='gap'></div>");
             sb.Append($"<button class='btn small green maxbtn' data-act='levelmax'{(why != null ? " disabled" : "")}>최대로</button>");
             sb.Append("</div></div>");
             ShowOverlay(sb.ToString());
+        }
+
+        void InfoPage(StringBuilder sb, OwnedHero h, int lv)
+        {
+            var st = HeroDb.Stats(h.Def, lv, h.star); var n = h.Nature;
+            string Cls(float m) => m > 1.001f ? " up" : m < 0.999f ? " down" : "";
+            sb.Append("<div class='stats'>");
+            sb.Append($"<div class='stat'><span class='k'>체력</span><span class='v{Cls(n.Hp)}'>{Fmt.N(st.hp * n.Hp)}</span></div>");
+            sb.Append($"<div class='stat'><span class='k'>공격</span><span class='v{Cls(n.Atk)}'>{Fmt.N(st.atk * n.Atk)}</span></div>");
+            sb.Append($"<div class='stat'><span class='k'>방어</span><span class='v{Cls(n.Def)}'>{Fmt.N(st.def * n.Def)}</span></div>");
+            sb.Append($"<div class='stat'><span class='k'>공격 속도</span><span class='v{Cls(n.Spd)}'>{st.spd * n.Spd:0.0#}</span></div>");
+            sb.Append("</div>");
+            var act = h.ActiveSkill; var pas = h.PassiveSkill;
+            sb.Append($"<div class='skill'><span class='t1'>{act.Name}</span><p>{act.Text}</p>");
+            sb.Append($"<p>패시브: {(pas != null ? pas.Name + ". " + pas.Text : "없음")}</p>");
+            sb.Append($"<p>함께 싸운 횟수 {h.wins}번. 같은 종족은 이름과 능력치가 같고 성격만 달라요.</p></div>");
+        }
+
+        void SkillsPage(StringBuilder sb, OwnedHero h)
+        {
+            sb.Append("<span class='hint'>액티브 1개와 패시브 1개를 골라 써요. 레벨이 오르고 진화하면 새 기술을 배워요.</span>");
+            foreach (var s in Traits.Learnset(h.Def))
+            {
+                bool known = Traits.Knows(h, s);
+                bool on = s.Active ? h.ActiveSkill == s : h.PassiveSkill == s;
+                sb.Append($"<div class='skl{(on ? " on" : "")}{(known ? "" : " locked")}'><div class='grow'>");
+                sb.Append($"<div class='row'><span class='t1'>{s.Name}</span><span class='tag{(s.Active ? "" : " p")}'>{(s.Active ? "액티브" : "패시브")}</span></div>");
+                sb.Append($"<p>{s.Text}</p></div>");
+                if (!known)
+                    sb.Append($"<span class='lock'>{(s.NeedStage > 1 ? $"{s.NeedStage}단계 진화, " : "")}Lv {s.LearnLevel}</span>");
+                else if (on && s.Active)
+                    sb.Append("<span class='lock'>쓰는 중</span>");
+                else
+                    sb.Append($"<button class='btn small {(on ? "" : "green")} eq' data-act='equip' data-v='{s.Id}'>{(on ? "끄기" : "쓰기")}</button>");
+                sb.Append("</div>");
+            }
+        }
+
+        void EvolvePage(StringBuilder sb, OwnedHero h)
+        {
+            var d = h.Def;
+            if (h.star >= 3) { sb.Append("<div class='skill'><span class='t1'>최종 진화</span><p>더 진화할 수 없어요. 레벨은 240까지 올릴 수 있어요.</p></div>"); return; }
+            sb.Append($"<div class='evo'><div class='art' style='--img:{d.Art(h.star)}'></div><span class='arrow'>&gt;</span><div class='art' style='--img:{d.Art(h.star + 1)}'></div></div>");
+            sb.Append($"<span class='hint'>{d.NameAt(h.star + 1)}(으)로 진화하면 능력치가 크게 오르고 최대 레벨이 {Account.LevelCap(h.star)}에서 {Account.LevelCap(h.star + 1)}(으)로 올라요.</span>");
+            foreach (var n in a.EvolveNeeds(h))
+                sb.Append($"<div class='need{(n.Ok ? " ok" : "")}'><span class='k'>{n.Text}</span><b class='v'>{(n.Ok ? "완료" : "부족")}</b></div>");
+            sb.Append($"<div class='vgap'></div><button class='btn purple' data-act='evolve'{(a.CanEvolve(h) ? "" : " disabled")}>진화하기</button>");
         }
 
         void ShowOverlay(string html)
@@ -344,7 +401,7 @@ namespace Ssuksuk.Idle
 
         void CloseOverlay()
         {
-            overlay.Clear(); overlay.pickingMode = PickingMode.Ignore; sheetHero = null;
+            overlay.Clear(); overlay.pickingMode = PickingMode.Ignore; sheetHero = null; wild = null; releaseArmed = false;
             if (tab == "adv" && !view.Playing) view.ShowLineup(a, a.stage);
             RenderAll();
         }
@@ -357,26 +414,55 @@ namespace Ssuksuk.Idle
         void OnBattleEnd(Sim s)
         {
             bool win = s.Winner == 0;
+            a.RecordBattle();
             var sb = new StringBuilder("<div class='modal'>");
             if (win)
             {
                 int cleared = a.stage;
                 var r = a.WinStage(); SaveStore.Save(a);
-                sb.Insert(0, "<div class='rays'></div>"); sb.Append($"<div class='ribbon'><h1>승리!</h1></div><span class='power'>스테이지 {cleared} 통과</span><div class='lines'>");
+                sb.Insert(0, "<div class='rays'></div>"); sb.Append($"<div class='ribbon'><h1>승리!</h1></div><span class='power'>스테이지 {cleared} 통과  ({s.T:0}초)</span><div class='lines'>");
                 sb.Append($"<div class='line'><span class='k'>골드</span><b class='v'>+{Fmt.N(r.gold)}</b></div><div class='line'><span class='k'>영웅 경험치</span><b class='v'>+{Fmt.N(r.exp)}</b></div><div class='line'><span class='k'>별가루</span><b class='v'>+{Fmt.N(r.dust)}</b></div>");
+                sb.Append($"<div class='line'><span class='k'>포획구</span><b class='v'>+{r.balls}</b></div>");
+                if (r.stone > 0) sb.Append($"<div class='line'><span class='k'>{HeroDb.ElementName[r.stoneElement]}의 원소석</span><b class='v'>+{r.stone}</b></div>");
+                if (r.crystals > 0) sb.Append($"<div class='line'><span class='k'>빛나는 결정</span><b class='v'>+{r.crystals}</b></div>");
                 if (a.ResonanceSlots() > 0 && cleared == 6) sb.Append("<div class='line'><span class='k'>공명 칸이 열렸어요</span><b class='v'>영웅 탭</b></div>");
-                sb.Append($"</div><button class='btn' data-act='again'>스테이지 {a.stage} 전투</button><button class='btn ghost' data-act='close'>닫기</button>");
+                sb.Append("</div>");
+                // One of the beaten wild spirits stays behind and can be caught.
+                var foes = Account.Enemies(cleared);
+                var e = foes[rng.Next(foes.Count)];
+                wild = (e.def, e.level, cleared);
+                int pct = Mathf.RoundToInt(Account.CaptureChance(e.def, cleared) * 100);
+                sb.Append($"<div class='catch'><div class='art' style='--img:{e.def.Art(1)}'></div><div class='grow'><span class='t1'>야생 {e.def.Names[0]}이(가) 쓰러져 있어요</span>");
+                sb.Append($"<span class='t2'>잡을 확률 {pct}%   포획구 {a.balls}개</span></div>");
+                sb.Append($"<button class='btn small purple eq' data-act='catch'{(a.balls > 0 ? "" : " disabled")}>잡기</button></div>");
+                sb.Append($"<button class='btn' data-act='again'>스테이지 {a.stage} 전투</button><button class='btn ghost' data-act='close'>닫기</button>");
             }
             else
             {
+                SaveStore.Save(a);
                 sb.Append("<div class='ribbon lose'><h1>아쉬워요</h1></div><div class='lines'>");
                 var mvp = s.F.Where(f => f.side == 0).OrderByDescending(f => f.dealt).FirstOrDefault();
-                if (mvp != null) sb.Append($"<div class='line'><span class='k'>가장 많이 때린 영웅</span><b class='v'>{mvp.def.NameAt(mvp.star)} {Fmt.N(mvp.dealt)}</b></div>");
-                sb.Append("<div class='line'><span class='k'>영웅 레벨을 올리거나</span><b class='v'>영웅 탭</b></div><div class='line'><span class='k'>원소 상성을 맞춰 보세요</span><b class='v'>불 풀 물 / 땅 바람 빛</b></div>");
-                sb.Append("</div><button class='btn green' data-act='goheroes'>영웅 키우러 가기</button><button class='btn ghost' data-act='close'>닫기</button>");
+                if (mvp != null) sb.Append($"<div class='line'><span class='k'>가장 많이 때린 정령</span><b class='v'>{mvp.def.NameAt(mvp.star)} {Fmt.N(mvp.dealt)}</b></div>");
+                if (s.T >= Sim.TimeLimit - 0.5f) sb.Append("<div class='line'><span class='k'>60초 안에 이기지 못했어요</span><b class='v'>시간 초과</b></div>");
+                sb.Append("<div class='line'><span class='k'>함께 싸운 횟수는 올랐어요</span><b class='v'>+1</b></div>");
+                sb.Append("<div class='line'><span class='k'>레벨을 올리거나 기술을 바꿔 보세요</span><b class='v'>영웅 탭</b></div>");
+                sb.Append("</div><button class='btn green' data-act='goheroes'>정령 키우러 가기</button><button class='btn ghost' data-act='close'>닫기</button>");
             }
             sb.Append("</div>");
             ShowOverlay(sb.ToString());
+        }
+
+        string CatchResult(HeroDef d, OwnedHero got)
+        {
+            var sb = new StringBuilder(got != null ? "<div class='rays'></div><div class='modal'><div class='ribbon'><h1>잡았어요!</h1></div>" : "<div class='modal'><div class='ribbon lose'><h1>놓쳤어요</h1></div>");
+            sb.Append($"<div class='catch'><div class='art' style='--img:{d.Art(1)}'></div><div class='grow'>");
+            if (got != null)
+                sb.Append($"<span class='t1'>{d.Names[0]}  Lv {got.level}</span><span class='t2'>성격: {got.Nature.Name}{(got.Nature.Up != null ? $" ({got.Nature.Up}+ {got.Nature.Down}-)" : "")}</span>");
+            else
+                sb.Append($"<span class='t1'>{d.Names[0]}이(가) 도망갔어요</span><span class='t2'>남은 포획구 {a.balls}개</span>");
+            sb.Append("</div></div>");
+            sb.Append($"<button class='btn' data-act='again'>스테이지 {a.stage} 전투</button><button class='btn ghost' data-act='close'>닫기</button></div>");
+            return sb.ToString();
         }
 
         // ================================================================ presses
@@ -386,6 +472,7 @@ namespace Ssuksuk.Idle
             string act = n.Attr("data-act"), v = n.Attr("data-v");
             if (act == null) return;
             if (act != "wipe") wipeArmed = false;
+            if (act != "release") releaseArmed = false;
             var now = DateTime.UtcNow;
             switch (act)
             {
@@ -395,12 +482,12 @@ namespace Ssuksuk.Idle
                     break;
                 case "claim":
                     var got = a.ClaimIdle(now);
-                    Toast($"골드 {Fmt.N(got.gold)}, 경험치 {Fmt.N(got.exp)}, 별가루 {Fmt.N(got.dust)}을 받았어요");
+                    Toast($"골드 {Fmt.N(got.gold)}, 경험치 {Fmt.N(got.exp)}, 별가루 {Fmt.N(got.dust)}{(got.balls > 0 ? $", 포획구 {got.balls}" : "")}{(got.stone > 0 ? $", {HeroDb.ElementName[got.stoneElement]}의 원소석 {got.stone}" : "")}을 받았어요");
                     break;
                 case "fight":
                 case "again":
                     if (a.TeamList().Count == 0) { Toast("영웅 탭에서 출전할 영웅을 골라 주세요"); return; }
-                    overlay.Clear(); overlay.pickingMode = PickingMode.Ignore;
+                    overlay.Clear(); overlay.pickingMode = PickingMode.Ignore; wild = null;
                     tab = "adv";
                     view.Play(Sim.ForStage(a, a.stage));
                     break;
@@ -408,7 +495,7 @@ namespace Ssuksuk.Idle
                 case "skip": view.Skip(); return;
                 case "close": CloseOverlay(); return;
                 case "goheroes": overlay.Clear(); overlay.pickingMode = PickingMode.Ignore; tab = "heroes"; break;
-                case "hero": OpenHero(v); return;
+                case "hero": sheetPage = "info"; releaseArmed = false; OpenHero(v); return;
                 case "slot":
                     int s = int.Parse(v);
                     if (!string.IsNullOrEmpty(a.team[s])) { a.Place(s, null); Toast("출전에서 뺐어요. 영웅 카드를 눌러 다시 넣을 수 있어요"); }
@@ -426,19 +513,37 @@ namespace Ssuksuk.Idle
                     int n0 = 0; while (n0 < 500 && a.LevelUp(a.Get(sheetHero))) n0++;
                     Toast($"레벨이 {n0} 올랐어요");
                     SaveStore.Save(a); OpenHero(sheetHero); RenderTop(); RenderNav(); RenderHeroes(); return;
-                case "star":
-                    var hs = a.Get(sheetHero);
-                    if (a.StarUp(hs)) Toast($"{hs.Def.NameAt(hs.star)}(으)로 자랐어요!");
-                    SaveStore.Save(a); OpenHero(sheetHero); RenderAll(); return;
+                case "page": sheetPage = v; OpenHero(sheetHero); return;
+                case "equip":
+                    var he = a.Get(sheetHero); var sk = Traits.Skill(v);
+                    if (a.Equip(he, v)) Toast(sk.Active ? $"{sk.Name}을(를) 쓰기로 했어요" : he.passive == v ? $"{sk.Name}을(를) 켰어요" : "패시브를 껐어요");
+                    SaveStore.Save(a); OpenHero(sheetHero); return;
+                case "evolve":
+                    var hv = a.Get(sheetHero);
+                    string before = hv.Name;
+                    if (a.Evolve(hv)) { Toast($"{before}이(가) {hv.Name}(으)로 진화했어요!"); sheetPage = "info"; }
+                    SaveStore.Save(a); RenderAll(); OpenHero(sheetHero); return;
+                case "release":
+                    var hr = a.Get(sheetHero);
+                    if (!releaseArmed) { releaseArmed = true; OpenHero(sheetHero); return; }
+                    releaseArmed = false;
+                    int stonesBack = Account.ReleaseStones(hr);
+                    if (!a.Release(hr, out var whyR)) { Toast(whyR); OpenHero(sheetHero); return; }
+                    Toast($"{hr.Name}을(를) 놓아줬어요. {HeroDb.ElementName[(int)hr.Def.Element]}의 원소석 {stonesBack}개를 남겼어요");
+                    SaveStore.Save(a); CloseOverlay(); return;
+                case "catch":
+                    if (wild == null) { CloseOverlay(); return; }
+                    var (wd, wl, wsn) = wild.Value;
+                    if (a.balls <= 0) { Toast("포획구가 없어요"); return; }
+                    var caught = a.TryCapture(wd, wl, wsn, rng);
+                    wild = null; SaveStore.Save(a);
+                    ShowOverlay(CatchResult(wd, caught)); RenderTop(); return;
                 case "recruit":
                     var res = a.Recruit(int.Parse(v), rng);
                     SaveStore.Save(a);
                     var sb = new StringBuilder("<div class='rays'></div><div class='modal'><div class='ribbon'><h1>모집</h1></div><div class='pulls'>");
                     foreach (var r in res)
-                    {
-                        var d = HeroDb.ById[r.id];
-                        sb.Append($"<div class='pull{(r.isNew ? " new" : "")}'><div class='art' style='--img:{d.Art(1)}'></div><span class='lab'>{(r.isNew ? "새 영웅!" : "조각 +" + r.shards)}</span><span class='lab'>{d.Names[0]}</span></div>");
-                    }
+                        sb.Append($"<div class='pull{(r.Def.Tier >= 4 ? " new" : "")}'><div class='art' style='--img:{r.Def.Art(1)}'></div><span class='lab'>{r.Def.Names[0]}</span><span class='lab'>{r.Nature.Name}</span></div>");
                     sb.Append("</div><button class='btn' data-act='close'>확인</button></div>");
                     RenderAll();
                     ShowOverlay(sb.ToString());

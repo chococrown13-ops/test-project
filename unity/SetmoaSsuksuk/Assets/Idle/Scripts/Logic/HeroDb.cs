@@ -53,6 +53,8 @@ namespace Ssuksuk.Idle
             (520, 76, 10, 0.85f),  // mage
             (580, 86, 14, 1.10f),  // sneak
         };
+        /// <summary>Health scale that sets the length of a fight (about 30 seconds on average; the limit is 60).</summary>
+        public const float HpScale = 1.5f;
         public static bool Melee(Job j) => j == Job.Guard || j == Job.Brawler;
 
         /// <summary>Stats of a hero at a level and star, before team bonuses.</summary>
@@ -63,7 +65,7 @@ namespace Ssuksuk.Idle
             float lv = 1f + 0.11f * (level - 1) + 0.0012f * (level - 1) * (level - 1);
             float st = star == 1 ? 1f : star == 2 ? 1.55f : 2.3f;
             float k = tier * lv * st;
-            return (b.hp * k, b.atk * k, b.def * (0.6f + 0.4f * k), b.spd);
+            return (b.hp * k * HpScale, b.atk * k, b.def * (0.6f + 0.4f * k), b.spd);
         }
 
         public static int Power(HeroDef d, int level, int star)
