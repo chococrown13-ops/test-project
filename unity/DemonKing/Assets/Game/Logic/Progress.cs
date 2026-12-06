@@ -1,0 +1,113 @@
+// 동료의 레벨, 배운 기술, 마왕 인장. 레벨이 오르면 기술 표에서 새 기술을 배우고, 칸(4)이 차 있으면 고르기를 기다린다.
+using System.Collections.Generic;
+using System.Linq;
+
+namespace DemonKing.Logic
+{
+    public sealed class Companion
+    {
+        public UnitDef Def;
+        public int Level = 1, Xp;
+        public readonly List<string> Skills = new();        // 최대 4
+        public readonly Queue<string> Pending = new();       // 칸이 차서 고르기를 기다리는 새 기술
+        public readonly HashSet<string> Forgotten = new();   // 버렸거나 배우지 않은 것 (서고에서 다시: M4)
+        public const int Slots = 4;
+        public static int XpToNext(int level) => 60 + level * 30;
+
+        public Companion(UnitDef def)
+        {
+            Def = def;
+            foreach (var (lv, id) in def.Learnset) if (lv <= 1) Learn(id);
+        }
+
+        void Learn(string id)
+        {
+            if (Skills.Contains(id)) return;
+            if (Skills.Count < Slots) Skills.Add(id); else Pending.Enqueue(id);
+        }
+
+        /// <summary>Adds xp; returns the levels gained. New skills go straight into a free slot or wait in Pending.</summary>
+        public int GainXp(int xp)
+        {
+            Xp += xp; int gained = 0;
+            while (Xp >= XpToNext(Level))
+            {
+                Xp -= XpToNext(Level); Level++; gained++;
+                foreach (var (lv, id) in Def.Learnset) if (lv == Level) Learn(id);
+            }
+            return gained;
+        }
+
+        /// <summary>The player's answer for the first waiting skill: replace slot index, or -1 to not learn it.</summary>
+        public void Resolve(int replaceIndex)
+        {
+            if (Pending.Count == 0) return;
+            var id = Pending.Dequeue();
+            if (replaceIndex < 0 || replaceIndex >= Skills.Count) { Forgotten.Add(id); return; }
+            Forgotten.Add(Skills[replaceIndex]);
+            Skills[replaceIndex] = id;
+        }
+
+        public float Scale => 1f + (Level - 1) * 0.08f;   // 능력치 성장
+    }
+
+    /// <summary>A tag the synergies count: one of a race, a job or a shard.</summary>
+    public readonly struct Tag
+    {
+        public readonly int Kind;  // 0 race, 1 job, 2 shard
+        public readonly int Value;
+        public Tag(Race r) { Kind = 0; Value = (int)r; }
+        public Tag(Job j) { Kind = 1; Value = (int)j; }
+        public Tag(Shard s) { Kind = 2; Value = (int)s; }
+        public override string ToString() => Kind == 0 ? Names.Of((Race)Value) : Kind == 1 ? Names.Of((Job)Value) : Names.Of((Shard)Value);
+        public static bool operator ==(Tag a, Tag b) => a.Kind == b.Kind && a.Value == b.Value;
+        public static bool operator !=(Tag a, Tag b) => !(a == b);
+        public override bool Equals(object o) => o is Tag t && t == this;
+        public override int GetHashCode() => Kind * 100 + Value;
+    }
+
+    /// <summary>The three M1 synergies and the demon king's seal.</summary>
+    public sealed class Synergies
+    {
+        public static readonly (Tag tag, int need, string name, string desc)[] All =
+        {
+            (new Tag(Race.Demon), 2, "마족 2", "궁극기 블록이 10% 더 자주 떨어져요"),
+            (new Tag(Job.Knight), 2, "기사 2", "앞줄 동료가 받는 피해 −15%"),
+            (new Tag(Shard.Fire), 2, "불꽃 2", "일반 공격이 적을 2초 동안 불태워요"),
+        };
+
+        public readonly Dictionary<Tag, int> Counts = new();
+        public bool Demon2, Knight2, Fire2;
+
+        public static Synergies Of(IEnumerable<UnitDef> party, Tag? seal)
+        {
+            var s = new Synergies();
+            void add(Tag t) { s.Counts.TryGetValue(t, out var n); s.Counts[t] = n + 1; }
+            foreach (var d in party)
+            {
+                add(new Tag(d.Race)); add(new Tag(d.Job));
+                if (d.Shard != Shard.None) add(new Tag(d.Shard));
+            }
+            if (seal.HasValue) add(seal.Value);
+            int c(Tag t) => s.Counts.TryGetValue(t, out var n) ? n : 0;
+            s.Demon2 = c(All[0].tag) >= 2; s.Knight2 = c(All[1].tag) >= 2; s.Fire2 = c(All[2].tag) >= 2;
+            return s;
+        }
+
+        public int Count(Tag t) => Counts.TryGetValue(t, out var n) ? n : 0;
+        public bool On(int i) => i == 0 ? Demon2 : i == 1 ? Knight2 : Fire2;
+    }
+
+    /// <summary>Everything the player owns in M1: six companions, the chosen five (order = slots), the seal, the next stage.</summary>
+    public sealed class Save
+    {
+        public readonly List<Companion> Roster = Data.Companions.Select(d => new Companion(d)).ToList();
+        public readonly List<int> Party = new() { 0, 2, 3, 4, 5 };   // roster indices; 0-1 front, 2-4 back
+        public Tag? Seal = new Tag(Shard.Fire);                      // 되찾은 조각 1개 → 인장 1칸
+        public int Stage;
+        public int KingShards = 1;                                   // 불꽃 조각 1단계
+
+        public IEnumerable<Companion> PartyMembers => Party.Select(i => Roster[i]);
+        public Synergies Synergy => Synergies.Of(PartyMembers.Select(c => c.Def), Seal);
+    }
+}

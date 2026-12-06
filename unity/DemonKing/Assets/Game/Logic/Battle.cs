@@ -1,0 +1,297 @@
+// 한 판의 전투: 5 대 적 무리(웨이브), 자동 공격과 기술, 궁극기 블록 줄 9칸, 파티 밖 마왕의 충전형 필살기.
+// 고정 간격(Step)으로만 움직여서 같은 씨앗이면 같은 판이 나온다(봇 시험, 다시 보기).
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace DemonKing.Logic
+{
+    public sealed class Fighter
+    {
+        public UnitDef Def; public int Side; public int Slot;   // side 0 = 우리, slot 0-1 앞줄 2-4 뒷줄
+        public float MaxHp, Hp, Atk, Def_; public float AtkTimer;
+        public float Shield, BurnLeft, BurnDps, StunLeft;
+        public readonly List<(SkillDef s, float cd)> Actives = new();
+        public float AtkUp, DefUp, Lifesteal, Thorns;
+        public int RosterIndex = -1;
+        public bool Alive => Hp > 0;
+        public bool Front => Slot < 2;
+    }
+
+    /// <summary>What happened in a step, for the screen to show (numbers, flashes, cut-ins).</summary>
+    public struct BattleEvent
+    {
+        public string Kind;     // hit, heal, shield, burn, stun, ko, skill, ult, king, wave, block
+        public Fighter Src, Dst; public float Amount; public string Text; public int Chain;
+    }
+
+    public sealed class Block { public int Owner; public Block(int o) { Owner = o; } }   // owner = party slot 0-4
+
+    public sealed class Battle
+    {
+        public const float Step = 0.05f;
+        public const int BarSize = 9;
+        public const float BlockInterval = 2f;
+        public const float TimeLimit = 120f;
+        public static readonly float[] ChainMul = { 0, 1f, 4.25f, 8.5f };   // 3연결 하나가 1연결 셋보다 세다: 기다릴 이유
+        public const float SameOwnerBias = 0.35f;   // 방금 떨어진 블록과 같은 동료가 또 떨어질 확률 (연결이 생기게)
+
+        public readonly List<Fighter> Allies = new(), Enemies = new();
+        public readonly List<Block> Bar = new();
+        public readonly List<BattleEvent> Events = new();
+        public readonly Synergies Syn;
+        public readonly (string name, int level, string[][] waves, int xp) Stage;
+        public int Wave; public float Time; public int Result;   // 0 진행, 1 승리, -1 패배
+        public float KingGauge; public readonly int KingShards;
+        float blockTimer, waveDelay;
+        readonly Random rng;
+
+        public float BlockEvery => BlockInterval * Data.KingPassiveBlock * (Syn.Demon2 ? 0.9f : 1f);
+        public bool KingReady => KingGauge >= Data.KingCharge;
+
+        public Battle(Save save, int seed = 1)
+        {
+            rng = new Random(seed);
+            Syn = save.Synergy; Stage = Data.Stages[Math.Min(save.Stage, Data.Stages.Length - 1)]; KingShards = save.KingShards;
+            int slot = 0;
+            foreach (var ri in save.Party)
+            {
+                var c = save.Roster[ri];
+                var f = Make(c.Def, 0, slot++, c.Scale, c.Skills.Select(id => Data.Skills[id]));
+                f.RosterIndex = ri; Allies.Add(f);
+            }
+            KingGauge = Data.KingStart;
+            SpawnWave();
+        }
+
+        Fighter Make(UnitDef d, int side, int slot, float scale, IEnumerable<SkillDef> skills)
+        {
+            var f = new Fighter { Def = d, Side = side, Slot = slot, MaxHp = d.Hp * scale, Atk = d.Atk * scale, Def_ = d.Def * scale };
+            f.Hp = f.MaxHp; f.AtkTimer = (float)rng.NextDouble() * d.AtkInterval;
+            foreach (var s in skills)
+            {
+                if (!s.Passive) { f.Actives.Add((s, s.Cooldown * (0.5f + 0.3f * (float)rng.NextDouble()))); continue; }
+                switch (s.Effect)
+                {
+                    case Effect.AtkUp: f.AtkUp += s.Power; break;
+                    case Effect.DefUp: f.DefUp += s.Power; break;
+                    case Effect.Lifesteal: f.Lifesteal += s.Power; break;
+                    case Effect.Thorns: f.Thorns += s.Power; break;
+                }
+            }
+            return f;
+        }
+
+        void SpawnWave()
+        {
+            Enemies.Clear();
+            var ids = Stage.waves[Wave];
+            float scale = 1f + (Stage.level - 1) * 0.12f;
+            for (int i = 0; i < ids.Length; i++)
+            {
+                var d = Data.Enemies[ids[i]];
+                var sk = Data.EnemySkills.TryGetValue(d.Id, out var list) ? list : new SkillDef[0];
+                var e = Make(d, 1, d.Ranged ? 2 + i % 3 : i % 2, scale, sk);
+                e.MaxHp *= Data.EnemyHpMul; e.Hp = e.MaxHp; e.Atk *= Data.EnemyAtkMul;
+                Enemies.Add(e);
+            }
+            // a lone ranged wave still needs someone in front
+            if (!Enemies.Any(e => e.Front)) Enemies[0].Slot = 0;
+            Events.Add(new BattleEvent { Kind = "wave", Text = $"{Wave + 1} / {Stage.waves.Length}" });
+        }
+
+        // ------------------------------------------------------------------ the clock
+        public void Tick()
+        {
+            if (Result != 0) return;
+            Time += Step;
+            KingGauge = Math.Min(Data.KingCharge, KingGauge + Step);   // 웨이브 사이에도 찬다
+            if (waveDelay > 0) { waveDelay -= Step; if (waveDelay <= 0) SpawnWave(); return; }
+
+            blockTimer += Step;
+            if (blockTimer >= BlockEvery && Bar.Count < BarSize)
+            {
+                blockTimer = 0;
+                var alive = Allies.Where(a => a.Alive).ToList();
+                if (alive.Count > 0)
+                {
+                    int owner = alive[rng.Next(alive.Count)].Slot;
+                    if (Bar.Count > 0 && rng.NextDouble() < SameOwnerBias && alive.Any(a => a.Slot == Bar[^1].Owner)) owner = Bar[^1].Owner;
+                    Bar.Add(new Block(owner)); Events.Add(new BattleEvent { Kind = "block" });
+                }
+            }
+
+            foreach (var f in Allies.Concat(Enemies).ToList()) Act(f);
+
+            if (Enemies.All(e => !e.Alive))
+            {
+                if (Wave + 1 >= Stage.waves.Length) Result = 1;
+                else { Wave++; waveDelay = 1.0f; }
+            }
+            if (Allies.All(a => !a.Alive) || Time >= TimeLimit) Result = -1;
+        }
+
+        void Act(Fighter f)
+        {
+            if (!f.Alive) return;
+            if (f.BurnLeft > 0)
+            {
+                f.BurnLeft -= Step;
+                Hurt(null, f, f.BurnDps * Step, "burn", true);
+                if (!f.Alive) return;
+            }
+            if (f.StunLeft > 0) { f.StunLeft -= Step; return; }
+            for (int i = 0; i < f.Actives.Count; i++)
+            {
+                var (s, cd) = f.Actives[i];
+                cd -= Step;
+                if (cd <= 0 && Foes(f).Any(e => e.Alive))
+                {
+                    Cast(f, s, 1f, "skill");
+                    cd = s.Cooldown; f.AtkTimer = 0;
+                    f.Actives[i] = (s, cd);
+                    return;
+                }
+                f.Actives[i] = (s, cd);
+            }
+            f.AtkTimer += Step;
+            if (f.AtkTimer >= f.Def.AtkInterval)
+            {
+                f.AtkTimer = 0;
+                var t = PickTarget(f);
+                if (t == null) return;
+                Hurt(f, t, Damage(f, t, 1f), "hit");
+                if (f.Side == 0 && Syn.Fire2 && t.Alive) Ignite(t, f.Atk * 0.25f, 2f);
+            }
+        }
+
+        // ------------------------------------------------------------------ targets and numbers
+        List<Fighter> Foes(Fighter f) => f.Side == 0 ? Enemies : Allies;
+        List<Fighter> Friends(Fighter f) => f.Side == 0 ? Allies : Enemies;
+
+        Fighter PickTarget(Fighter f)
+        {
+            var foes = Foes(f).Where(e => e.Alive).ToList();
+            if (foes.Count == 0) return null;
+            if (f.Def.Ranged) return foes[rng.Next(foes.Count)];
+            var front = foes.Where(e => e.Front).ToList();
+            return (front.Count > 0 ? front : foes).OrderBy(e => e.Slot).First();
+        }
+
+        float Damage(Fighter src, Fighter dst, float power)
+        {
+            float atk = src.Atk * (1 + src.AtkUp);
+            float def = dst.Def_ * (1 + dst.DefUp);
+            float d = atk * power * 60f / (60f + def);
+            if (dst.Side == 0 && dst.Front && Syn.Knight2) d *= 0.85f;
+            if (src.Side == 0 && dst.BurnLeft > 0 && KingShards >= 1) d *= 1.10f;   // 불꽃 조각: 화상 걸린 적에게 +10%
+            return d * (0.92f + 0.16f * (float)rng.NextDouble());
+        }
+
+        void Hurt(Fighter src, Fighter dst, float amount, string kind, bool dot = false)
+        {
+            if (!dst.Alive) return;
+            if (dst.Shield > 0) { var a = Math.Min(dst.Shield, amount); dst.Shield -= a; amount -= a; }
+            dst.Hp -= amount;
+            Events.Add(new BattleEvent { Kind = kind, Src = src, Dst = dst, Amount = amount });
+            if (src != null && !dot)
+            {
+                if (src.Lifesteal > 0) Mend(src, amount * src.Lifesteal, false);
+                if (dst.Thorns > 0 && !src.Def.Ranged && src.Alive) { src.Hp -= amount * dst.Thorns; if (src.Hp <= 0) Ko(src); }
+            }
+            if (dst.Hp <= 0) Ko(dst);
+        }
+
+        void Ko(Fighter f)
+        {
+            if (f.Hp > 0) return;
+            f.Hp = 0; f.Shield = 0; f.BurnLeft = 0;
+            Events.Add(new BattleEvent { Kind = "ko", Dst = f });
+        }
+
+        void Mend(Fighter f, float amount, bool show = true)
+        {
+            if (!f.Alive) return;
+            float before = f.Hp; f.Hp = Math.Min(f.MaxHp, f.Hp + amount);
+            if (show) Events.Add(new BattleEvent { Kind = "heal", Dst = f, Amount = f.Hp - before });
+        }
+
+        void Ignite(Fighter t, float dps, float secs)
+        {
+            t.BurnDps = Math.Max(t.BurnDps, dps); t.BurnLeft = Math.Max(t.BurnLeft, secs);
+        }
+
+        /// <summary>Any skill, ultimate or not: power × multiplier on its effect.</summary>
+        void Cast(Fighter f, SkillDef s, float mul, string kind, int chain = 1)
+        {
+            Events.Add(new BattleEvent { Kind = kind, Src = f, Text = s.Name, Chain = chain });
+            var foes = Foes(f).Where(e => e.Alive).ToList();
+            var friends = Friends(f).Where(a => a.Alive).ToList();
+            float p = s.Power * mul;
+            switch (s.Effect)
+            {
+                case Effect.Strike: { var t = PickTarget(f); if (t != null) Hurt(f, t, Damage(f, t, p), "hit"); break; }
+                case Effect.Cleave: foreach (var t in foes) Hurt(f, t, Damage(f, t, p), "hit"); break;
+                case Effect.Snipe: { var t = foes.OrderBy(e => e.Hp).FirstOrDefault(); if (t != null) Hurt(f, t, Damage(f, t, p), "hit"); break; }
+                case Effect.Burn: { var t = PickTarget(f); if (t != null) { Hurt(f, t, Damage(f, t, p * 0.6f), "hit"); Ignite(t, f.Atk * p * 0.15f, 3f); } break; }
+                case Effect.Stun: { var t = PickTarget(f); if (t != null) { Hurt(f, t, Damage(f, t, p), "hit"); t.StunLeft = Math.Max(t.StunLeft, 1.5f * Math.Min(mul, 2f)); Events.Add(new BattleEvent { Kind = "stun", Dst = t }); } break; }
+                case Effect.Heal: { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p); break; }
+                case Effect.HealAll: foreach (var t in friends) Mend(t, f.Atk * p); break;
+                case Effect.Shield:
+                    {
+                        var targets = mul > 1.5f ? friends.Where(a => a.Front).ToList() : friends.Where(a => a.Front).OrderBy(a => a.Hp / a.MaxHp).Take(1).ToList();
+                        if (targets.Count == 0) targets = friends.OrderBy(a => a.Hp / a.MaxHp).Take(1).ToList();
+                        foreach (var t in targets) { t.Shield += f.Atk * p * 1.5f; Events.Add(new BattleEvent { Kind = "shield", Dst = t, Amount = f.Atk * p * 1.5f }); }
+                        break;
+                    }
+            }
+        }
+
+        // ------------------------------------------------------------------ the bar and the king (player input)
+        /// <summary>The run of same-owner blocks that index belongs to, up to 3 long (a run of 4+ is cut from its left).</summary>
+        public (int start, int len) GroupAt(int index)
+        {
+            if (index < 0 || index >= Bar.Count) return (index, 0);
+            int s = index;
+            while (s > 0 && Bar[s - 1].Owner == Bar[index].Owner) s--;
+            int e = index;
+            while (e + 1 < Bar.Count && Bar[e + 1].Owner == Bar[index].Owner) e++;
+            // cut the run into groups of three from the left; find the one holding index
+            int gs = s + (index - s) / 3 * 3;
+            return (gs, Math.Min(3, e - gs + 1));
+        }
+
+        public List<(int start, int len)> Groups()
+        {
+            var g = new List<(int, int)>();
+            for (int i = 0; i < Bar.Count;) { var x = GroupAt(i); g.Add(x); i = x.start + x.len; }
+            return g;
+        }
+
+        public bool UseBlock(int index)
+        {
+            if (Result != 0 || index < 0 || index >= Bar.Count) return false;
+            var (s, len) = GroupAt(index);
+            var owner = Allies.FirstOrDefault(a => a.Slot == Bar[index].Owner);
+            Bar.RemoveRange(s, len);
+            if (owner == null || !owner.Alive) return true;   // a fallen ally's blocks are thrown away
+            Cast(owner, owner.Def.Ultimate, ChainMul[len], "ult", len);
+            return true;
+        }
+
+        public bool UseKing()
+        {
+            if (Result != 0 || !KingReady || waveDelay > 0) return false;
+            KingGauge = 0;
+            Events.Add(new BattleEvent { Kind = "king", Text = "마왕의 일격" });
+            float atk = Allies.Average(a => a.Atk);
+            foreach (var t in Enemies.Where(e => e.Alive).ToList())
+            {
+                float d = atk * Data.KingPower * 60f / (60f + t.Def_);
+                Hurt(null, t, d, "hit");
+                if (KingShards >= 1 && t.Alive) Ignite(t, atk * 0.3f, 3f);   // 불꽃 조각: 맞은 적에게 화상
+            }
+            return true;
+        }
+    }
+}

@@ -1,0 +1,142 @@
+// 대타 용사는 마왕 M1: 표(동료, 기술, 적, 스테이지). 그림과 화면을 모르는 순수 데이터.
+using System.Collections.Generic;
+
+namespace DemonKing.Logic
+{
+    public enum Race { Human, Elf, Demon, Beast, Spirit, Undead }
+    public enum Job { Knight, Warrior, Archer, Mage, Priest, Rogue }
+    public enum Shard { None, Fire, Frost, Shadow, Storm, Void }
+
+    /// <summary>What a skill does when it goes off. Passives are read once at the start of a battle.</summary>
+    public enum Effect
+    {
+        Strike,      // one target, power × atk
+        Cleave,      // every enemy, power × atk
+        Snipe,       // the enemy with the least hp, power × atk
+        Burn,        // one target, hit + burn
+        Stun,        // one target, hit + stun
+        Heal,        // the ally with the least hp share, power × atk
+        HealAll,     // every ally
+        Shield,      // the front ally with the least hp: a shield of power × atk
+        // passives
+        AtkUp,       // +power share of atk
+        DefUp,       // +power share of def
+        Lifesteal,   // heals power share of the damage it deals
+        Thorns,      // returns power share of melee damage taken
+    }
+
+    public sealed class SkillDef
+    {
+        public string Id, Name, Desc;
+        public bool Passive;
+        public float Cooldown;   // seconds (actives)
+        public Effect Effect;
+        public float Power;
+        public SkillDef(string id, string name, Effect e, float power, float cooldown, string desc, bool passive = false)
+        { Id = id; Name = name; Effect = e; Power = power; Cooldown = cooldown; Desc = desc; Passive = passive; }
+    }
+
+    public sealed class UnitDef
+    {
+        public string Id, Name;
+        public Race Race; public Job Job; public Shard Shard;
+        public int Hp, Atk, Def;
+        public float AtkInterval;   // seconds between basic attacks
+        public bool Ranged;         // ranged units may hit the back row
+        public (int level, string skill)[] Learnset = new (int, string)[0];
+        public SkillDef Ultimate;   // the block skill (companions) — enemies have none
+    }
+
+    public static class Names
+    {
+        public static string Of(Race r) => r switch { Race.Human => "인간", Race.Elf => "엘프", Race.Demon => "마족", Race.Beast => "짐승", Race.Spirit => "정령", _ => "언데드" };
+        public static string Of(Job j) => j switch { Job.Knight => "기사", Job.Warrior => "전사", Job.Archer => "궁수", Job.Mage => "마법사", Job.Priest => "사제", _ => "도적" };
+        public static string Of(Shard s) => s switch { Shard.Fire => "불꽃", Shard.Frost => "서리", Shard.Shadow => "그림자", Shard.Storm => "폭풍", Shard.Void => "공허", _ => "" };
+    }
+
+    public static class Data
+    {
+        public static readonly Dictionary<string, SkillDef> Skills = new();
+        static SkillDef S(string id, string name, Effect e, float p, float cd, string desc, bool passive = false)
+        { var s = new SkillDef(id, name, e, p, cd, desc, passive); Skills[id] = s; return s; }
+
+        // ---- 일반 기술 (액티브와 패시브)
+        static Data()
+        {
+            S("bash", "방패 치기", Effect.Stun, 1.0f, 7, "앞의 적을 쳐서 1.5초 기절시켜요");
+            S("guard", "굳건한 자세", Effect.DefUp, 0.35f, 0, "방어 +35%", true);
+            S("cover", "대신 막기", Effect.Shield, 1.6f, 9, "앞줄 동료에게 방어막");
+            S("thorn", "가시 갑옷", Effect.Thorns, 0.3f, 0, "근접 피해의 30%를 되돌려요", true);
+            S("slash", "가르기", Effect.Strike, 2.0f, 6, "한 적에게 큰 피해");
+            S("whirl", "휩쓸기", Effect.Cleave, 0.9f, 10, "적 모두에게 피해");
+            S("rage", "분노", Effect.AtkUp, 0.25f, 0, "공격 +25%", true);
+            S("blaze", "불꽃 베기", Effect.Burn, 1.4f, 8, "불태워 3초 동안 피해");
+            S("bolt", "마력탄", Effect.Strike, 1.8f, 5, "한 적에게 마력 피해");
+            S("storm", "마력 폭풍", Effect.Cleave, 1.1f, 11, "적 모두에게 마력 피해");
+            S("focus", "집중", Effect.AtkUp, 0.2f, 0, "공격 +20%", true);
+            S("frost", "얼음 화살", Effect.Stun, 1.2f, 9, "한 적을 얼려 기절");
+            S("stab", "급소 찌르기", Effect.Snipe, 2.2f, 7, "체력이 가장 적은 적을 찔러요");
+            S("drain", "피 빨기", Effect.Lifesteal, 0.25f, 0, "준 피해의 25%만큼 회복", true);
+            S("smoke", "연막", Effect.Shield, 1.2f, 10, "체력이 적은 앞줄 동료에게 방어막");
+            S("poison", "독 바르기", Effect.Burn, 1.0f, 6, "독으로 3초 동안 피해");
+            S("mend", "치유", Effect.Heal, 2.2f, 5, "체력이 가장 적은 동료 회복");
+            S("bless", "축복의 비", Effect.HealAll, 1.0f, 11, "동료 모두 회복");
+            S("ward", "보호막", Effect.Shield, 1.4f, 8, "앞줄 동료에게 방어막");
+            S("calm", "고요함", Effect.DefUp, 0.2f, 0, "방어 +20%", true);
+
+            Companions = new[]
+            {
+                U("guard", "경비병", Race.Human, Job.Knight, Shard.None, 260, 18, 14, 1.4f, false,
+                  new[] { (1, "bash"), (1, "guard"), (2, "cover"), (3, "thorn"), (4, "whirl") },
+                  new SkillDef("u_guard", "철벽", Effect.Shield, 3.0f, 0, "앞줄 모두에게 큰 방어막")),
+                U("dwarf", "대장장이 드워프", Race.Human, Job.Knight, Shard.None, 240, 22, 12, 1.5f, false,
+                  new[] { (1, "slash"), (1, "thorn"), (2, "guard"), (3, "bash"), (4, "rage") },
+                  new SkillDef("u_dwarf", "모루 내려치기", Effect.Stun, 3.2f, 0, "한 적에게 큰 피해 + 기절")),
+                U("captain", "경비대장", Race.Human, Job.Warrior, Shard.Fire, 210, 30, 8, 1.2f, false,
+                  new[] { (1, "slash"), (1, "rage"), (2, "blaze"), (3, "whirl"), (4, "drain") },
+                  new SkillDef("u_captain", "불꽃 돌진", Effect.Burn, 3.6f, 0, "한 적을 크게 불태워요")),
+                U("mage", "떠돌이 마법사", Race.Human, Job.Mage, Shard.None, 140, 34, 4, 1.6f, true,
+                  new[] { (1, "bolt"), (1, "focus"), (2, "storm"), (3, "frost"), (4, "calm") },
+                  new SkillDef("u_mage", "유성", Effect.Cleave, 2.6f, 0, "적 모두에게 큰 피해")),
+                U("imp", "수로의 꼬마 도깨비", Race.Demon, Job.Rogue, Shard.None, 160, 30, 6, 1.0f, true,
+                  new[] { (1, "stab"), (1, "drain"), (2, "poison"), (3, "smoke"), (4, "rage") },
+                  new SkillDef("u_imp", "그림자 난도질", Effect.Snipe, 4.0f, 0, "체력이 가장 적은 적에게 큰 피해")),
+                U("sprite", "숲 정령", Race.Spirit, Job.Priest, Shard.None, 150, 20, 6, 1.5f, true,
+                  new[] { (1, "mend"), (1, "calm"), (2, "ward"), (3, "bless"), (4, "focus") },
+                  new SkillDef("u_sprite", "생명의 숲", Effect.HealAll, 2.4f, 0, "동료 모두 크게 회복")),
+            };
+
+            Enemies = new Dictionary<string, UnitDef>
+            {
+                ["slime"] = U("slime", "물컹 슬라임", Race.Beast, Job.Warrior, Shard.None, 120, 14, 4, 1.4f, false, new (int, string)[0], null),
+                ["archer"] = U("archer", "고블린 궁수", Race.Beast, Job.Archer, Shard.None, 90, 18, 2, 1.6f, true, new (int, string)[0], null),
+                ["bones"] = U("bones", "해골 기사", Race.Undead, Job.Knight, Shard.None, 220, 16, 12, 1.8f, false, new (int, string)[0], null),
+                ["golem"] = U("golem", "불꽃 골렘", Race.Spirit, Job.Warrior, Shard.Fire, 1500, 34, 14, 1.6f, false, new (int, string)[0], null),
+            };
+            EnemySkills["golem"] = new[] { new SkillDef("e_quake", "땅 울림", Effect.Cleave, 1.1f, 9, "") };
+            EnemySkills["archer"] = new[] { new SkillDef("e_volley", "집중 사격", Effect.Snipe, 1.6f, 8, "") };
+        }
+
+        static UnitDef U(string id, string name, Race r, Job j, Shard s, int hp, int atk, int def, float iv, bool ranged, (int, string)[] learn, SkillDef ult)
+            => new UnitDef { Id = id, Name = name, Race = r, Job = j, Shard = s, Hp = hp, Atk = atk, Def = def, AtkInterval = iv, Ranged = ranged, Learnset = learn, Ultimate = ult };
+
+        public static UnitDef[] Companions;
+        public static Dictionary<string, UnitDef> Enemies;
+        public static readonly Dictionary<string, SkillDef[]> EnemySkills = new();
+
+        /// <summary>Stages: waves of enemy ids with a level that scales their stats.</summary>
+        public static readonly (string name, int level, string[][] waves, int xp)[] Stages =
+        {
+            ("1-1 축제 끝난 거리", 1, new[] { new[] { "slime", "slime", "archer" }, new[] { "slime", "archer", "archer" } }, 120),
+            ("1-2 뒷골목", 3, new[] { new[] { "slime", "bones", "archer" }, new[] { "bones", "archer", "archer", "slime" } }, 160),
+            ("1-3 대장간 앞 (보스)", 5, new[] { new[] { "bones", "archer", "archer" }, new[] { "golem", "archer" } }, 220),
+        };
+
+        // ---- 마왕 (파티 밖)
+        public static float EnemyHpMul = 4f, EnemyAtkMul = 1.8f;   // 밸런스 손잡이 (봇으로 맞춤)
+        public const float KingCharge = 20f;          // 필살기 충전 초
+        public const float KingStart = 10f;           // 전투 시작 때 이미 찬 양
+        public const float KingPower = 2.2f;          // × 파티 평균 공격
+        public const float KingPassiveBlock = 0.95f;  // 왕의 위엄: 블록 간격
+    }
+}

@@ -16,3 +16,7 @@ quant/.env
 .hallmark/*
 !.hallmark/log.json
 dist-pc/
+
+# sprite-gen skill virtualenv
+.claude/skills/sprite-gen/.venv/
+.claude/skills/sprite-gen/*.egg-info/
