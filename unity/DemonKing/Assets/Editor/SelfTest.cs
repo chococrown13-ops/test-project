@@ -1,0 +1,134 @@
+#if UNITY_EDITOR
+// 규칙 시험 + 봇 판: unity -batchmode -executeMethod DemonKing.EditorTools.SelfTest.Run
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DemonKing.Logic;
+using UnityEditor;
+using UnityEngine;
+
+namespace DemonKing.EditorTools
+{
+    public static class SelfTest
+    {
+        static int fails;
+        static void Check(bool ok, string what) { if (!ok) { fails++; Debug.LogError("FAIL " + what); } else Debug.Log("ok   " + what); }
+
+        [MenuItem("DemonKing/Self Test")]
+        public static void Run()
+        {
+            fails = 0;
+            Blocks(); Synergy(); Learning(); King();
+            Bots();
+            Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
+            if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
+        }
+
+        static Battle Fresh() { var b = new Battle(new Save(), 3); b.Bar.Clear(); return b; }
+
+        static void Blocks()
+        {
+            var b = Fresh();
+            foreach (var o in new[] { 0, 0, 1, 1, 1, 1, 2 }) b.Bar.Add(new Block(o));
+            var g = b.Groups().Select(x => x.len).ToArray();
+            Check(g.SequenceEqual(new[] { 2, 3, 1, 1 }), $"groups 0 0 1 1 1 1 2 -> 2,3,1,1 (got {string.Join(",", g)})");
+            Check(b.GroupAt(5) == (5, 1), "a run of four is cut 3 + 1");
+            int enemyHp = (int)b.Enemies.Sum(e => e.Hp);
+            b.UseBlock(3);   // the three 1-blocks
+            Check(b.Bar.Count == 4, "using a 3-chain removes three blocks");
+            Check(b.Events.Any(e => e.Kind == "ult" && e.Chain == 3), "3-chain ultimate fired with chain 3");
+            // a fallen owner's blocks are thrown away without a skill
+            var b2 = Fresh(); b2.Bar.Add(new Block(1)); b2.Allies[1].Hp = 0; int ev = b2.Events.Count;
+            b2.UseBlock(0);
+            Check(b2.Bar.Count == 0 && !b2.Events.Skip(ev).Any(e => e.Kind == "ult"), "fallen ally's block is discarded");
+            // bar never grows past nine
+            var b3 = new Battle(new Save(), 4);
+            for (int i = 0; i < 2000 && b3.Result == 0; i++) b3.Tick();
+            Check(b3.Bar.Count <= Battle.BarSize, "bar holds at most nine");
+        }
+
+        static void Synergy()
+        {
+            var s = new Save();  // guard, captain, mage, imp, sprite + fire seal
+            var syn = s.Synergy;
+            Check(syn.Fire2 && !syn.Knight2 && !syn.Demon2, "captain + fire seal = 불꽃 2 only");
+            s.Seal = new Tag(Race.Demon);
+            Check(s.Synergy.Demon2 && !s.Synergy.Fire2, "imp + demon seal = 마족 2");
+            s.Party[1] = 1;      // dwarf in for captain: two knights
+            Check(s.Synergy.Knight2, "guard + dwarf = 기사 2");
+            var b = new Battle(s, 1);
+            Check(Math.Abs(b.BlockEvery - Battle.BlockInterval * Data.KingPassiveBlock * 0.9f) < 1e-4, "마족 2 shortens the block interval");
+        }
+
+        static void Learning()
+        {
+            var c = new Companion(Data.Companions[0]);   // guard: bash, guard at 1; cover 2; thorn 3; whirl 4
+            Check(c.Skills.Count == 2, "two skills at level 1");
+            c.GainXp(10000);
+            Check(c.Skills.Count == 4 && c.Pending.Count == 1 && c.Pending.Peek() == "whirl", "fifth skill waits for a choice");
+            c.Resolve(0);
+            Check(c.Skills[0] == "whirl" && c.Forgotten.Contains("bash"), "replace slot 0 → whirl, bash forgotten");
+            var d = new Companion(Data.Companions[0]); d.GainXp(10000); d.Resolve(-1);
+            Check(!d.Skills.Contains("whirl") && d.Forgotten.Contains("whirl"), "not learning keeps the four");
+        }
+
+        static void King()
+        {
+            var b = new Battle(new Save { Stage = 2 }, 2);
+            Check(!b.UseKing(), "king can't fire before charging");
+            for (int i = 0; i < (int)((Data.KingCharge - Data.KingStart) / Battle.Step) + 2; i++) b.Tick();
+            Check(b.Result != 0 || b.KingReady, "king ready after 20 s");
+            if (b.Result == 0) { Check(b.UseKing() && b.KingGauge == 0, "king fires and resets"); }
+            Check(b.Allies.Count == 5, "party is five; the king is not in it");
+        }
+
+        // ------------------------------------------------------------------ bots
+        [MenuItem("DemonKing/Sweep")]
+        public static void Sweep()
+        {
+            foreach (var hp in new[] { 3.5f, 4f })
+                foreach (var c3 in new[] { 6.5f, 8.5f })
+                {
+                    Data.EnemyHpMul = hp; Battle.ChainMul[2] = c3 * 0.5f; Battle.ChainMul[3] = c3;
+                    Debug.Log($"SWEEP hp x{hp} chain {Battle.ChainMul[2]}/{c3}"); Bots();
+                }
+            if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
+        static void Bots()
+        {
+            foreach (var mode in new[] { "auto", "smart" })
+                for (int stage = 0; stage < Data.Stages.Length; stage++)
+                {
+                    int wins = 0; float time = 0; int lost = 0;
+                    for (int seed = 0; seed < 60; seed++)
+                    {
+                        var s = new Save { Stage = stage };
+                        foreach (var c in s.Roster) c.GainXp(stage * 140);   // about where a player would be
+                        while (s.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in s.Roster) c.Resolve(-1);
+                        var b = new Battle(s, seed + 100);
+                        while (b.Result == 0) { Play(b, mode); b.Tick(); }
+                        if (b.Result == 1) wins++;
+                        time += b.Time; lost += b.Allies.Count(a => !a.Alive);
+                    }
+                    Debug.Log($"BOT {mode,-5} stage {stage + 1}: win {wins * 100 / 60}%  avg {time / 60:0.0}s  fallen {lost / 60f:0.00}");
+                }
+        }
+
+        /// <summary>auto = what the auto button does (always the oldest block, chain as it lies; the king when ready).
+        /// smart = waits for 3-chains while the bar has room, uses the biggest group when full.</summary>
+        static void Play(Battle b, string mode)
+        {
+            if (b.KingReady) b.UseKing();
+            if (b.Bar.Count == 0) return;
+            if (mode == "auto") { b.UseBlock(0); return; }
+            var groups = b.Groups();
+            var three = groups.FirstOrDefault(g => g.len == 3);
+            if (three.len == 3) { b.UseBlock(three.start); return; }
+            var two = groups.FirstOrDefault(g => g.len == 2);
+            if (two.len == 2 && b.Bar.Count >= 5) { b.UseBlock(two.start); return; }
+            if (b.Bar.Count >= Battle.BarSize - 1) b.UseBlock(groups.OrderByDescending(g => g.len).First().start);
+        }
+    }
+}
+#endif

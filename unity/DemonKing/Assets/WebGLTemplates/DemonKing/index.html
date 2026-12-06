@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#14111b">
+  <title>대타 용사는 마왕 (시험판)</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0a10; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+    /* 세로 게임: 휴대폰에서는 화면 가득, 넓은 화면에서는 가운데 9:16 기둥 */
+    #unity-canvas { position: fixed; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); height: 100%; width: min(100vw, calc(100vh * 9 / 16)); display: block; background: #14111b; touch-action: none; }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; font: 600 16px/1.5 "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #efe6d8; background: #14111b; }
+    #loading .box { width: min(300px, 80vw); text-align: center; }
+    #loading h1 { font-size: 28px; margin: 0 0 16px; color: #e0a93a; }
+    #loading .bar { height: 8px; border-radius: 4px; background: #2a2436; overflow: hidden; }
+    #loading .bar i { display: block; height: 100%; width: 0; background: #a82337; transition: width .2s; }
+    #loading p { margin: 10px 0 0; color: #9b93a8; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading"><div class="box"><h1>대타 용사는 마왕</h1><div class="bar"><i id="bar"></i></div><p id="msg">회색 상자 시험판을 불러오는 중이에요…</p></div></div>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    var canvas = document.getElementById('unity-canvas');
+    canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
+    createUnityInstance(canvas, {
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_WASM
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      matchWebGLToCanvasSize: true,
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    }, function (p) { document.getElementById('bar').style.width = Math.round(p * 100) + '%'; })
+      .then(function (u) { window.unityInstance = u; document.getElementById('loading').remove(); canvas.focus(); })
+      .catch(function (e) { document.getElementById('msg').textContent = '불러오지 못했어요: ' + e; });
+  </script>
+</body>
+</html>
