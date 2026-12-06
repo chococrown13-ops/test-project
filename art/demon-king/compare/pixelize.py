@@ -1,5 +1,5 @@
 """Blender 두 렌더(재질 색, 빛)를 합쳐 픽셀 스프라이트로: 재질별 3단 음영 + 1px 외곽선."""
-import sys
+import sys, json
 from PIL import Image
 sys.path.insert(0, '.')
 from hand_pixel import P, OUT, W, H
@@ -18,8 +18,20 @@ for n in names:
             if a < 128: continue
             key = min(MIDS, key=lambda k: sum((u - v) ** 2 for u, v in zip(MIDS[k], (r, g, b))))
             lv = L.getpixel((sx, sy))[0]
-            step = 2 if lv > 170 else 0 if lv < 95 else 1
+            lo = 60 if key in ('skin', 'hair') else 95          # 얼굴과 머리는 어두운 단계를 덜 쓴다
+            step = 2 if lv > 170 else 0 if lv < lo else 1
             im.putpixel((x, y), hexc(P[key][step]) + (255,))
+    # 얼굴은 픽셀로 찍는다: 3D에서 계산한 눈 위치에 A와 같은 2x3 눈, 입, 볼
+    F = json.load(open(f'{d}/b_{n}_face.json')); pp = im.load()
+    for (ex, ey) in F['eyes']:
+        ex, ey = round(ex) - 1, round(ey) - 1
+        for yy in range(ey, ey + 3):
+            for xx in range(ex, ex + 2):
+                if pp[xx, yy][3]: pp[xx, yy] = hexc(P['eye'][1] if yy > ey else P['eye'][0]) + (255,)
+        pp[ex, ey] = hexc(P['eye'][2]) + (255,)
+        if pp[ex - 1, ey + 3][3]: pp[ex - 1, ey + 3] = (0xf0, 0xa8, 0xa0, 255)
+    mx, my = round(F['mouth'][0]), round(F['mouth'][1])
+    pp[mx, my] = (0x9c, 0x4a, 0x46, 255)
     px = im.load(); out = im.copy(); po = out.load()
     for y in range(H):
         for x in range(W):
