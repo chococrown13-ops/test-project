@@ -116,6 +116,7 @@ function draw() {
     const px = Math.round(BX + at.x * TW), py = Math.round(BY + at.y * TH);
     const done = u.side === 0 && u.acted && !g.phase;
     if (g.phase && g.acting === u) { ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2; ctx.strokeRect(px + 1, py, TW - 2, TH - 1); }
+    if (scene) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(px + TW / 2, py + TH - 3, 11, 3.5, 0, 0, Math.PI * 2); ctx.fill(); }
     rect(px + 4, py + 2, TW - 8, TH - 6, u.side === 0 ? (done ? '#3f6b4e' : C.ally) : C.enemy);
     text(u.def.name[0], px + TW / 2, py + 10, '#101114', 11, 'center', true);
     const f = u.hp / u.def.hp;

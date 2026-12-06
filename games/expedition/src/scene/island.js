@@ -5,7 +5,7 @@
 import {
   createApp, Z, OCC_CAST, bakeScene, keyLight, mergeEnv,
   rampFrom, buildPalette, registerPalette, mixRamps, hexToLinear, hash1, valueNoise,
-  shapeFn, shapeEllipse, shapeRect, formFlat, formRound, patternOf, paintSurface, bakeOcclusion,
+  shapeFn, shapeEllipse, shapeRect, formFlat, formPlane, formRound, patternOf, paintSurface, bakeOcclusion,
 } from '../../vendor/pixelcore/pixelcore.js';
 
 export const VIEW_W = 640, VIEW_H = 360;
@@ -55,6 +55,14 @@ export function bake(tiles, B, seed, kind) {
     for (let r = 1; r <= 6; r++) if (at(x - r, y) < 2 || at(x + r, y) < 2 || at(x, y - r) < 2 || at(x, y + r) < 2) return r;
     return 7;
   };
+  // THREE-QUARTER VIEW: land tops stay on their grid cell, the land stands CLIFF px above the water, so its front face
+  // (sand strata, facing the viewer) hangs down into the cell below. cliff[i] = how far below the land's edge (1..CLIFF).
+  const CLIFF = 7, cliff = new Uint8Array(VIEW_W * VIEW_H);
+  for (let x = 0; x < VIEW_W; x++) for (let y = 0; y < VIEW_H; y++) {
+    if (at(x, y) === 2) continue;
+    for (let k = 1; k <= CLIFF; k++) { if (at(x, y - k) === 2) { cliff[y * VIEW_W + x] = k; break; } }
+  }
+  const cl = (/** @type {number} */ x, /** @type {number} */ y) => (x < 0 || y < 0 || x >= VIEW_W || y >= VIEW_H ? 0 : cliff[y * VIEW_W + x]);
   return bakeScene({
     seed, view: [VIEW_W, VIEW_H], size: [VIEW_W, VIEW_H],
     layers: [{ name: 'play', z: 0.42, parallax: 1, finish: true }],
@@ -73,16 +81,26 @@ export function bake(tiles, B, seed, kind) {
         // wet sand at the water's edge: darker, a little glossy
         paintSurface(P, all((x, y) => at(x, y) === 2 && shore(x, y) <= 3), ground,
           { ramp: SAND, body: 5, pattern: patternOf('grain', { cell: [12, 4], seed: seed + 4 }), wear: 0.2, seed: seed + 4, light: { gloss: 0.35 } }, { z: Z.WALL });
+        // the cliff faces: a plane facing the viewer (down the picture), sand strata in courses, darker toward the foot
+        paintSurface(P, all((x, y) => cl(x, y) > 0 && cl(x, y) <= 3), formPlane({ origin: [0, 0], pitch: -55 }),
+          { ramp: SAND, body: 6, pattern: patternOf('courses', { cell: [11, 2], seed: seed + 11 }), wear: 0.45, seed: seed + 11 }, { z: Z.WALL - 0.008 });
+        paintSurface(P, all((x, y) => cl(x, y) > 3), formPlane({ origin: [0, 0], pitch: -70 }),
+          { ramp: SAND, body: 3, pattern: patternOf('courses', { cell: [9, 2], seed: seed + 12 }), wear: 0.5, seed: seed + 12, light: { gloss: 0.3 } }, { z: Z.WALL - 0.008 });
+        // the lip: one light px row where the top turns over into the face
+        P.brush({ z: Z.WALL - 0.009, occ: 0 });
+        for (let y = 0; y < VIEW_H; y++) for (let x = 0; x < VIEW_W; x++) if (cl(x, y) === 1 && valueNoise(x * 0.4, y, seed + 13) > 0.3) P.put(x, y, SAND[10]);
         // foam: the one px line where shallow water meets sand, broken where noise says
         P.brush({ z: Z.WALL - 0.01, occ: 0 });
         for (let y = 0; y < VIEW_H; y++) for (let x = 0; x < VIEW_W; x++) {
-          if (at(x, y) !== 1) continue;
-          const near = at(x - 1, y) === 2 || at(x + 1, y) === 2 || at(x, y - 1) === 2 || at(x, y + 1) === 2;
-          if (near && valueNoise(x * 0.3, y * 0.3, seed + 9) > 0.35) P.put(x, y, FOAM[2]);
+          if (at(x, y) === 2 || cl(x, y)) continue;
+          const under = cl(x, y - 1) > 0;                    // the wash at the foot of a cliff
+          const near = at(x - 1, y) === 2 || at(x + 1, y) === 2 || at(x, y + 1) === 2 || cl(x - 1, y) > 0 || cl(x + 1, y) > 0;
+          if ((under || near) && valueNoise(x * 0.3, y * 0.3, seed + 9) > (under ? 0.25 : 0.4)) P.put(x, y, under ? FOAM[2] : FOAM[1]);
+          else if (cl(x, y - 2) > 0 || cl(x, y - 3) > 0) P.put(x, y, at(x, y) === 1 ? SHAL[3] : DEEP[2]);   // the cliff's shade on the water
         }
         // shallow-to-deep drop: a darker px band on the deep side
         for (let y = 0; y < VIEW_H; y++) for (let x = 0; x < VIEW_W; x++) {
-          if (at(x, y) !== 0) continue;
+          if (at(x, y) !== 0 || cl(x, y)) continue;
           if (at(x, y - 1) === 1 || at(x, y - 2) === 1) P.put(x, y, DEEP[3]);
         }
 
@@ -105,7 +123,8 @@ export function bake(tiles, B, seed, kind) {
           const t = tiles[ty][tx];
           const x0 = B.bx + tx * B.tw, y0 = B.by + ty * B.th;
           if (t === 'rock') {
-            const big = [x0 + 4, y0 + 2, B.tw - 9, B.th - 5], small = [x0 + B.tw - 12, y0 + B.th - 10, 9, 7];
+            // standing boulders: their foot in the cell, their bulk rising above it (three-quarter view)
+            const big = [x0 + 4, y0 - 7, B.tw - 10, B.th + 3], small = [x0 + B.tw - 13, y0 + B.th - 13, 10, 10];
             for (const b of [big, small]) {
               const s = shapeEllipse(b[0] + b[2] / 2, b[1] + b[3] / 2, b[2] / 2, b[3] / 2);
               paintSurface(P, s, formRound({ of: 'sphere', box: b }),
