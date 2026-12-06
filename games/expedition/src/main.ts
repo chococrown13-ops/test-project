@@ -1,6 +1,9 @@
-// 동물원정대 M1 회색 판: the rules drawn as plain boxes and three levels of light, playable with mouse or touch.
+// 동물원정대: the rules on a 2D canvas laid over the pixelcore night island (M2). The island is drawn underneath by
+// WebGL; this canvas draws the grid, highlights, units (still placeholders until M3) and the UI with crisp text.
+// Without WebGL2 it falls back to the M1 grey board.
 import { Game, W, H, DARK, DUSK, type Unit } from './sim/game';
 import { ISLAND } from './sim/data';
+import { startIsland } from './scene/island.js';
 
 const VW = 640, VH = 360;          // the logical screen
 const TW = 32, TH = 24;            // one tile
@@ -8,10 +11,12 @@ const BX = 16, BY = 40;            // board origin
 const PX = 416;                    // right panel
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
+const view = document.getElementById('view') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 let g = new Game();
 let sel: Unit | null = null;
-let scale = 1;
+let scale = 1, ox = 0, oy = 0;   // the same whole-number scale and letterbox the pixelcore renderer uses
+let scene = false;               // the lit island is running underneath
 let now = 0;
 
 // --- motion: units glide to where the rules put them; damage numbers float up; banners announce whose turn it is
@@ -30,11 +35,17 @@ const C = {
 };
 
 function fit() {
-  const s = Math.min(innerWidth / VW, innerHeight / VH);
   const dpr = devicePixelRatio || 1;
-  canvas.style.width = `${VW * s}px`; canvas.style.height = `${VH * s}px`;
-  canvas.width = Math.round(VW * s * dpr); canvas.height = Math.round(VH * s * dpr);
-  scale = s * dpr;
+  const cw = Math.round(canvas.clientWidth * dpr), ch = Math.round(canvas.clientHeight * dpr);
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+  let s = Math.floor(Math.min(cw / VW, ch / VH));
+  if (s < 1) s = Math.min(cw / VW, ch / VH);
+  scale = s; ox = Math.floor((cw - Math.round(VW * s)) / 2); oy = Math.floor((ch - Math.round(VH * s)) / 2);
+}
+/** client px -> view px through the letterbox */
+function toView(e: PointerEvent): [number, number] {
+  const r = canvas.getBoundingClientRect(), dpr = canvas.width / (r.width || 1);
+  return [((e.clientX - r.left) * dpr - ox) / scale, ((e.clientY - r.top) * dpr - oy) / scale];
 }
 
 // ---------------------------------------------------------------- drawing
@@ -48,8 +59,16 @@ interface Btn { id: string; label: string; x: number; y: number; w: number; h: n
 let buttons: Btn[] = [];
 
 function draw() {
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  rect(0, 0, VW, VH, C.bg);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(scale, 0, 0, scale, ox, oy);
+  if (scene) {
+    // the island shows through; only the bands that carry text get a dark glass behind them
+    const top = ctx.createLinearGradient(0, 0, 0, BY);
+    top.addColorStop(0, 'rgba(6,8,16,0.88)'); top.addColorStop(1, 'rgba(6,8,16,0.35)');
+    ctx.fillStyle = top; ctx.fillRect(0, 0, VW, BY - 2);
+    rect(0, BY + H * TH + 2, PX - 8, VH - BY - H * TH - 2, 'rgba(6,8,16,0.72)');
+  } else rect(0, 0, VW, VH, C.bg);
   // top bar
   text(`${ISLAND.name}`, 16, 15, C.gold, 13, 'left', true);
   text(`밤 ${Math.min(g.turn, ISLAND.turns)} / ${ISLAND.turns}`, 90, 15, C.text, 10);
@@ -64,25 +83,27 @@ function draw() {
   const threat = sel && sel.side === 1 && g.visible(sel) ? g.threat(sel) : null;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const px = BX + x * TW, py = BY + y * TH, t = g.tiles[y][x];
-    rect(px, py, TW, TH, C[t]);
-    if (t === 'rock') rect(px + 6, py + 4, TW - 12, TH - 8, '#5d5a55');
-    if (t === 'post') {
-      const on = g.lit.has(`${x},${y}`);
-      rect(px + 13, py + 6, 6, 14, '#3b352d');
-      rect(px + 11, py + 2, 10, 7, on ? '#ffcf5a' : '#4b453c');
-    }
-    // light: darken by level (the rule made visible)
     const L = g.light[y][x];
-    if (L === DARK) rect(px, py, TW, TH, 'rgba(6,8,20,0.72)');
-    else if (L === DUSK) rect(px, py, TW, TH, 'rgba(10,14,34,0.38)');
-    else rect(px, py, TW, TH, 'rgba(255,214,120,0.10)');
+    if (!scene) {
+      rect(px, py, TW, TH, C[t]);
+      if (t === 'rock') rect(px + 6, py + 4, TW - 12, TH - 8, '#5d5a55');
+      if (t === 'post') {
+        const on = g.lit.has(`${x},${y}`);
+        rect(px + 13, py + 6, 6, 14, '#3b352d');
+        rect(px + 11, py + 2, 10, 7, on ? '#ffcf5a' : '#4b453c');
+      }
+      // light: darken by level (the rule made visible)
+      if (L === DARK) rect(px, py, TW, TH, 'rgba(6,8,20,0.72)');
+      else if (L === DUSK) rect(px, py, TW, TH, 'rgba(10,14,34,0.38)');
+      else rect(px, py, TW, TH, 'rgba(255,214,120,0.10)');
+    } else if (L === DARK) rect(px, py, TW, TH, 'rgba(2,3,10,0.38)');   // the lit picture does the rest; dark tiles sink a step
     if (reach?.has(`${x},${y}`)) rect(px + 1, py + 1, TW - 2, TH - 2, C.reach);
     if (threat?.has(`${x},${y}`)) rect(px + 1, py + 1, TW - 2, TH - 2, 'rgba(230,70,60,0.32)');
     if (hover && hover[0] === x && hover[1] === y) { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(px + 1.5, py + 1.5, TW - 3, TH - 3); }
     const hit = flash.get(`${x},${y}`);
     if (hit !== undefined && now - hit < 260) rect(px, py, TW, TH, `rgba(255,255,255,${0.45 * (1 - (now - hit) / 260)})`);
     if (lightable.some(p => p[0] === x && p[1] === y)) { ctx.strokeStyle = C.lightable; ctx.lineWidth = 2; ctx.strokeRect(px + 2, py + 2, TW - 4, TH - 4); }
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.strokeRect(px + 0.5, py + 0.5, TW - 1, TH - 1);
+    ctx.strokeStyle = scene ? 'rgba(200,220,255,0.07)' : 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.strokeRect(px + 0.5, py + 0.5, TW - 1, TH - 1);
   }
   // units
   for (const u of g.alive()) {
@@ -119,7 +140,7 @@ function draw() {
   logs.forEach((l, i) => text(l.text, BX, ly + 18 + i * 13, l.kind === 'bad' ? '#ff9b8a' : l.kind === 'light' ? C.lightable : l.kind === 'hit' ? '#a8e3a0' : C.dim, 9));
 
   // right panel
-  rect(PX, BY, VW - PX - 16, VH - BY - 16, C.panel);
+  rect(PX, BY, VW - PX - 16, VH - BY - 16, scene ? 'rgba(18,20,30,0.9)' : C.panel);
   ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(PX + 0.5, BY + 0.5, VW - PX - 17, VH - BY - 17);
   buttons = [];
   let y = BY + 14;
@@ -173,6 +194,7 @@ function draw() {
 /** Glide units, turn the rules' effects into numbers and flashes, and step the enemy phase on a beat. */
 function update(t: number) {
   now = t;
+  fit();
   for (const u of g.units) {
     const p = shown.get(u.uid);
     if (!p || u.hp <= 0) { shown.set(u.uid, { x: u.x, y: u.y }); continue; }
@@ -218,16 +240,15 @@ function btn(id: string, label: string, x: number, y: number, w: number, h: numb
 
 // ---------------------------------------------------------------- input
 canvas.addEventListener('pointerdown', e => {
-  const r = canvas.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width * VW, y = (e.clientY - r.top) / r.height * VH;
+  const [x, y] = toView(e);
   const b = buttons.find(b => b.on && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
   if (b) { press(b.id); return; }
   const tx = Math.floor((x - BX) / TW), ty = Math.floor((y - BY) / TH);
   if (tx >= 0 && ty >= 0 && tx < W && ty < H) tap(tx, ty);
 });
 canvas.addEventListener('pointermove', e => {
-  const r = canvas.getBoundingClientRect();
-  const tx = Math.floor(((e.clientX - r.left) / r.width * VW - BX) / TW), ty = Math.floor(((e.clientY - r.top) / r.height * VH - BY) / TH);
+  const [vx, vy] = toView(e);
+  const tx = Math.floor((vx - BX) / TW), ty = Math.floor((vy - BY) / TH);
   hover = tx >= 0 && ty >= 0 && tx < W && ty < H ? [tx, ty] : null;
 });
 
@@ -251,6 +272,21 @@ function tap(x: number, y: number) {
   sel = u && g.visible(u) ? u : null;
 }
 
+/** What the island needs each frame: lit posts and where every lantern is now (one list for rules and picture). */
+function sceneState() {
+  const lights: { x: number; y: number; kind: 'post' | 'carried' | 'jelly' }[] = [];
+  for (const k of g.lit) { const [x, y] = k.split(',').map(Number); lights.push({ x: BX + x * TW + TW / 2, y: BY + y * TH - 2, kind: 'post' }); }
+  for (const u of g.alive()) {
+    const at = shown.get(u.uid) ?? { x: u.x, y: u.y };
+    if (u.def.light) lights.push({ x: BX + at.x * TW + TW / 2 + 7, y: BY + at.y * TH + 6, kind: 'carried' });
+    else if (u.def.ai === 'dimmer' && g.visible(u)) lights.push({ x: BX + at.x * TW + TW / 2, y: BY + at.y * TH + TH / 2, kind: 'jelly' });
+  }
+  return { tiles: g.tiles, lit: g.lit, lights, t: now };
+}
+
 addEventListener('resize', fit);
 fit();
 requestAnimationFrame(update);
+startIsland(view, { bx: BX, by: BY, tw: TW, th: TH }, g.tiles, sceneState)
+  .then(() => { scene = true; })
+  .catch(err => { console.warn('night island off (no WebGL2?)', err); view.style.display = 'none'; });
