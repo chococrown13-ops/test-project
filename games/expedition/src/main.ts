@@ -12,6 +12,16 @@ const ctx = canvas.getContext('2d')!;
 let g = new Game();
 let sel: Unit | null = null;
 let scale = 1;
+let now = 0;
+
+// --- motion: units glide to where the rules put them; damage numbers float up; banners announce whose turn it is
+const shown = new Map<number, { x: number; y: number }>();
+interface Pop { x: number; y: number; text: string; color: string; t0: number }
+let pops: Pop[] = [];
+const flash = new Map<string, number>(); // tile -> time it was hit
+let banner: { text: string; color: string; t0: number } | null = { text: '우리 차례', color: '#9be07a', t0: 0 };
+let nextStep = 0;                         // when the next enemy may act
+let hover: [number, number] | null = null;
 
 const C = {
   bg: '#14161d', panel: '#1d2029', line: '#3a3f4d', text: '#e8e6e1', dim: '#8d93a3', gold: '#e2b85c',
@@ -25,7 +35,6 @@ function fit() {
   canvas.style.width = `${VW * s}px`; canvas.style.height = `${VH * s}px`;
   canvas.width = Math.round(VW * s * dpr); canvas.height = Math.round(VH * s * dpr);
   scale = s * dpr;
-  draw();
 }
 
 // ---------------------------------------------------------------- drawing
@@ -52,6 +61,7 @@ function draw() {
   const reach = sel && sel.side === 0 && !sel.moved && !g.phase ? g.reach(sel) : null;
   const targets = sel && sel.side === 0 && !sel.acted ? g.targets(sel) : [];
   const lightable = sel && sel.side === 0 && !sel.acted ? g.postsNear(sel) : [];
+  const threat = sel && sel.side === 1 && g.visible(sel) ? g.threat(sel) : null;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const px = BX + x * TW, py = BY + y * TH, t = g.tiles[y][x];
     rect(px, py, TW, TH, C[t]);
@@ -67,6 +77,10 @@ function draw() {
     else if (L === DUSK) rect(px, py, TW, TH, 'rgba(10,14,34,0.38)');
     else rect(px, py, TW, TH, 'rgba(255,214,120,0.10)');
     if (reach?.has(`${x},${y}`)) rect(px + 1, py + 1, TW - 2, TH - 2, C.reach);
+    if (threat?.has(`${x},${y}`)) rect(px + 1, py + 1, TW - 2, TH - 2, 'rgba(230,70,60,0.32)');
+    if (hover && hover[0] === x && hover[1] === y) { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(px + 1.5, py + 1.5, TW - 3, TH - 3); }
+    const hit = flash.get(`${x},${y}`);
+    if (hit !== undefined && now - hit < 260) rect(px, py, TW, TH, `rgba(255,255,255,${0.45 * (1 - (now - hit) / 260)})`);
     if (lightable.some(p => p[0] === x && p[1] === y)) { ctx.strokeStyle = C.lightable; ctx.lineWidth = 2; ctx.strokeRect(px + 2, py + 2, TW - 4, TH - 4); }
     ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.strokeRect(px + 0.5, py + 0.5, TW - 1, TH - 1);
   }
@@ -77,15 +91,22 @@ function draw() {
       if (g.alive(0).some(a => g.dist(a, u) <= 3)) text('?', BX + u.x * TW + TW / 2, BY + u.y * TH + TH / 2, 'rgba(255,140,120,0.55)', 12, 'center', true);
       continue;
     }
-    const px = BX + u.x * TW, py = BY + u.y * TH;
+    const at = shown.get(u.uid) ?? { x: u.x, y: u.y };
+    const px = Math.round(BX + at.x * TW), py = Math.round(BY + at.y * TH);
     const done = u.side === 0 && u.acted && !g.phase;
+    if (g.phase && g.acting === u) { ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2; ctx.strokeRect(px + 1, py, TW - 2, TH - 1); }
     rect(px + 4, py + 2, TW - 8, TH - 6, u.side === 0 ? (done ? '#3f6b4e' : C.ally) : C.enemy);
     text(u.def.name[0], px + TW / 2, py + 10, '#101114', 11, 'center', true);
     const f = u.hp / u.def.hp;
     rect(px + 4, py + TH - 4, TW - 8, 3, '#111');
     rect(px + 4, py + TH - 4, Math.max(1, Math.round((TW - 8) * f)), 3, u.side === 0 ? '#9be07a' : '#ff8a6a');
     if (u === sel) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(px + 2, py + 1, TW - 4, TH - 3); }
-    if (targets.includes(u)) { ctx.strokeStyle = C.target; ctx.lineWidth = 2; ctx.strokeRect(px + 1, py + 0, TW - 2, TH - 1); }
+    if (targets.includes(u) && sel) {
+      ctx.strokeStyle = C.target; ctx.lineWidth = 2; ctx.strokeRect(px + 1, py + 0, TW - 2, TH - 1);
+      const d = g.preview(sel, u);
+      rect(px + 6, py - 11, TW - 12, 10, 'rgba(20,10,10,0.85)');
+      text(`-${d}${d >= u.hp ? '!' : ''}`, px + TW / 2, py - 6, d >= u.hp ? '#ffd36b' : '#ff9b8a', 8, 'center', true);
+    }
   }
   // legend
   const ly = BY + H * TH + 12;
@@ -126,7 +147,56 @@ function draw() {
     text('선원을 눌러 고르세요', PX + 12, y, C.text, 11, 'left', true);
     wrap('해달이 등불을 들고 등불대 셋을 밝히면 이겨요. 해달만 등불대를 켤 수 있어요. 해파리는 켜진 불을 끄고, 오징어 먹물은 빛을 줄여요. 3번째 밤마다 깊은 물에서 적이 올라와요.', PX + 12, y + 20, 184, C.dim);
   }
-  if (!g.over) btn('end', '차례 끝내기', PX + 24, VH - 54, 160, 28, !g.phase);
+  if (!g.over) {
+    const allDone = !g.phase && g.alive(0).every(u => u.acted);
+    btn('end', g.phase ? '적 차례…' : '차례 끝내기', PX + 24, VH - 54, 160, 28, !g.phase);
+    if (allDone) { const a = 0.5 + 0.5 * Math.sin(now / 180); ctx.strokeStyle = `rgba(255,211,107,${a})`; ctx.lineWidth = 2; ctx.strokeRect(PX + 22, VH - 56, 164, 32); }
+  }
+  // floating damage numbers
+  pops = pops.filter(p => now - p.t0 < 900);
+  for (const p of pops) {
+    const k = (now - p.t0) / 900;
+    ctx.globalAlpha = 1 - k * k;
+    text(p.text, p.x, p.y - k * 16, p.color, 11, 'center', true);
+    ctx.globalAlpha = 1;
+  }
+  // whose turn
+  if (banner && now - banner.t0 < 1100) {
+    const k = (now - banner.t0) / 1100, a = k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1;
+    ctx.globalAlpha = a;
+    rect(BX, BY + H * TH / 2 - 16, W * TW, 32, 'rgba(10,12,20,0.8)');
+    text(banner.text, BX + W * TW / 2, BY + H * TH / 2, banner.color, 16, 'center', true);
+    ctx.globalAlpha = 1;
+  }
+}
+
+/** Glide units, turn the rules' effects into numbers and flashes, and step the enemy phase on a beat. */
+function update(t: number) {
+  now = t;
+  for (const u of g.units) {
+    const p = shown.get(u.uid);
+    if (!p || u.hp <= 0) { shown.set(u.uid, { x: u.x, y: u.y }); continue; }
+    p.x += (u.x - p.x) * 0.25; p.y += (u.y - p.y) * 0.25;
+    if (Math.abs(u.x - p.x) < 0.01) p.x = u.x;
+    if (Math.abs(u.y - p.y) < 0.01) p.y = u.y;
+  }
+  for (const f of g.fx.splice(0)) {
+    const cx = BX + f.x * TW + TW / 2, cy = BY + f.y * TH;
+    if (f.kind === 'dmg') { pops.push({ x: cx, y: cy, text: `-${f.amount}`, color: f.side === 0 ? '#ff8a7a' : '#ffffff', t0: t }); flash.set(`${f.x},${f.y}`, t); }
+    if (f.kind === 'ko') pops.push({ x: cx, y: cy - 10, text: '쓰러짐', color: '#ffd36b', t0: t + 120 });
+    if (f.kind === 'light') pops.push({ x: cx, y: cy, text: '불 켜짐', color: '#ffd36b', t0: t });
+    if (f.kind === 'dim') pops.push({ x: cx, y: cy, text: '불 꺼짐', color: '#8fb4ff', t0: t });
+    if (f.kind === 'ink') pops.push({ x: cx, y: cy, text: '먹물', color: '#b7a8ff', t0: t });
+    if (f.kind === 'spawn') pops.push({ x: cx, y: cy, text: '올라옴', color: '#ff9b8a', t0: t });
+  }
+  if (g.phase === 1 && t >= nextStep) {
+    const going = g.stepEnemy();
+    nextStep = t + 520;
+    if (!going && !g.over) { banner = { text: `${g.turn}번째 밤 · 우리 차례`, color: '#9be07a', t0: t }; sel = null; }
+  }
+  if (g.over && !banner?.text.includes('승리') && !banner?.text.includes('패배')) banner = { text: g.over === 1 ? '승리!' : '패배', color: g.over === 1 ? '#ffd36b' : '#ff8a7a', t0: t };
+  draw();
+  requestAnimationFrame(update);
 }
 
 function wrap(s: string, x: number, y: number, w: number, c: string) {
@@ -151,14 +221,19 @@ canvas.addEventListener('pointerdown', e => {
   const r = canvas.getBoundingClientRect();
   const x = (e.clientX - r.left) / r.width * VW, y = (e.clientY - r.top) / r.height * VH;
   const b = buttons.find(b => b.on && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
-  if (b) { press(b.id); draw(); return; }
+  if (b) { press(b.id); return; }
   const tx = Math.floor((x - BX) / TW), ty = Math.floor((y - BY) / TH);
-  if (tx >= 0 && ty >= 0 && tx < W && ty < H) { tap(tx, ty); draw(); }
+  if (tx >= 0 && ty >= 0 && tx < W && ty < H) tap(tx, ty);
+});
+canvas.addEventListener('pointermove', e => {
+  const r = canvas.getBoundingClientRect();
+  const tx = Math.floor(((e.clientX - r.left) / r.width * VW - BX) / TW), ty = Math.floor(((e.clientY - r.top) / r.height * VH - BY) / TH);
+  hover = tx >= 0 && ty >= 0 && tx < W && ty < H ? [tx, ty] : null;
 });
 
 function press(id: string) {
-  if (id === 'restart') { g = new Game(); sel = null; return; }
-  if (id === 'end') { g.endPhase(); sel = null; return; }
+  if (id === 'restart') { g = new Game(); sel = null; shown.clear(); pops = []; banner = { text: '우리 차례', color: '#9be07a', t0: now }; return; }
+  if (id === 'end') { g.endPhase(false); sel = null; nextStep = now + 700; banner = { text: '적 차례', color: '#ff8a7a', t0: now }; return; }
   if (!sel) return;
   if (id === 'guard') g.guard(sel);
   if (id === 'wait') g.wait(sel);
@@ -178,3 +253,4 @@ function tap(x: number, y: number) {
 
 addEventListener('resize', fit);
 fit();
+requestAnimationFrame(update);

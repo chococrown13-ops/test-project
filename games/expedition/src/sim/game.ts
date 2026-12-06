@@ -11,6 +11,8 @@ export interface Unit {
 }
 export interface Ink { x: number; y: number; left: number }
 export interface Log { text: string; kind: 'info' | 'hit' | 'light' | 'bad' }
+/** Things the screen may want to show as they happen (damage numbers, flashes). */
+export interface Fx { kind: 'dmg' | 'dim' | 'ink' | 'spawn' | 'light' | 'ko'; x: number; y: number; amount?: number; side?: 0 | 1 }
 
 export class Game {
   tiles: Tile[][] = [];
@@ -21,6 +23,8 @@ export class Game {
   phase: 0 | 1 = 0; // 0 our phase, 1 enemy phase
   over: 0 | 1 | 2 = 0; // 0 playing, 1 won, 2 lost
   log: Log[] = [];
+  fx: Fx[] = [];
+  private queue: number[] = []; // enemies still to act this enemy phase
   light: number[][] = [];
   private nextUid = 1;
 
@@ -122,6 +126,8 @@ export class Game {
   private hit(a: Unit, t: Unit, charged = false) {
     const dmg = this.damageOf(a, t, charged);
     t.hp = Math.max(0, t.hp - dmg);
+    this.fx.push({ kind: 'dmg', x: t.x, y: t.y, amount: dmg, side: t.side });
+    if (t.hp === 0) this.fx.push({ kind: 'ko', x: t.x, y: t.y, side: t.side });
     this.say(`${a.def.name} → ${t.def.name} ${dmg}${t.hp === 0 ? ' (쓰러짐)' : ''}`, a.side === 0 ? 'hit' : 'bad');
   }
 
@@ -142,7 +148,7 @@ export class Game {
   }
   lightPost(u: Unit, x: number, y: number) {
     if (u.acted || this.phase || this.over || !this.postsNear(u).some(p => p[0] === x && p[1] === y)) return false;
-    this.lit.add(`${x},${y}`); this.say(`${u.def.name}가 등불대를 밝혔어요`, 'light'); this.relight(); this.finish(u); return true;
+    this.lit.add(`${x},${y}`); this.fx.push({ kind: 'light', x, y }); this.say(`${u.def.name}가 등불대를 밝혔어요`, 'light'); this.relight(); this.finish(u); return true;
   }
   guard(u: Unit) {
     if (u.acted || this.phase || this.over || u.def.role !== 'guard') return false;
@@ -152,14 +158,37 @@ export class Game {
 
   private finish(u: Unit) { u.acted = true; u.moved = true; this.check(); }
 
-  endPhase() {
+  /** Ends our phase. With instant (the test script) the whole enemy phase runs now; the page steps it with stepEnemy(). */
+  endPhase(instant = true) {
     if (this.phase || this.over) return;
     this.phase = 1;
-    this.enemyPhase();
-    if (this.over) return;
+    this.queue = this.alive(1).map(u => u.uid);
+    if (instant) while (this.stepEnemy());
+  }
+
+  /** The next enemy acts. Returns false once the enemy phase is over (and our next phase has begun). */
+  stepEnemy(): boolean {
+    if (this.phase !== 1) return false;
+    while (this.queue.length && !this.over) {
+      const e = this.units.find(u => u.uid === this.queue[0]);
+      this.queue.shift();
+      if (!e || e.hp <= 0) continue;
+      this.enemyAct(e);
+      this.check();
+      return !this.over || false;
+    }
+    if (!this.over) this.nextNight();
+    return false;
+  }
+
+  /** Which enemy acts next (for the page to point at). */
+  get acting() { return this.units.find(u => u.uid === this.queue[0] && u.hp > 0) ?? null; }
+
+  private nextNight() {
+    for (const g of this.alive(0)) g.guarding = false; // a guard holds through one enemy phase
     this.turn++;
     // Every third night more of the deep rises from the sea on the right.
-    if (this.turn % 3 === 0) for (const [k, x, y] of ISLAND.tide) if (!this.at(x, y)) { this.add(ENEMIES[k], 1, x, y); this.say(`깊은 물에서 ${ENEMIES[k].name}가 올라왔어요`, 'bad'); }
+    if (this.turn % 3 === 0) for (const [k, x, y] of ISLAND.tide) if (!this.at(x, y)) { this.add(ENEMIES[k], 1, x, y); this.fx.push({ kind: 'spawn', x, y }); this.say(`깊은 물에서 ${ENEMIES[k].name}가 올라왔어요`, 'bad'); }
     for (const i of this.ink) i.left--;
     this.ink = this.ink.filter(i => i.left > 0);
     for (const u of this.alive(0)) { u.moved = u.acted = false; u.startX = u.x; u.startY = u.y; }
@@ -168,19 +197,24 @@ export class Game {
     if (this.turn > ISLAND.turns) { this.over = 2; this.say('밤이 너무 깊어졌어요. 시간 초과', 'bad'); }
   }
 
-  // ---------------------------------------------------------------- enemy phase
-  private enemyPhase() {
-    for (const g of this.alive(0)) g.guarding = false; // guard lasts through the enemy phase it was set for
-    const guards = this.alive(0).filter(g => g.acted && g.def.role === 'guard');
-    for (const e of this.alive(1)) {
-      if (this.over) return;
-      for (const g of guards) g.guarding = true;
-      this.enemyAct(e);
-      this.check();
+  /** Every tile an enemy could hit next enemy phase: where it can walk, plus its reach from there. */
+  threat(e: Unit): Set<string> {
+    const out = new Set<string>();
+    for (const k of this.reach(e).keys()) {
+      const [x, y] = k.split(',').map(Number);
+      for (let yy = y - e.def.range; yy <= y + e.def.range; yy++) for (let xx = x - e.def.range; xx <= x + e.def.range; xx++)
+        if (this.inside(xx, yy) && Math.abs(xx - x) + Math.abs(yy - y) <= e.def.range) out.add(`${xx},${yy}`);
     }
-    for (const g of this.alive(0)) g.guarding = false;
+    return out;
   }
 
+  /** The damage our unit would deal to t if it attacked from where it stands now. */
+  preview(u: Unit, t: Unit) {
+    const charged = u.def.role === 'charger' && this.dist({ x: u.startX, y: u.startY }, u) >= 3;
+    return this.damageOf(u, t, charged);
+  }
+
+  // ---------------------------------------------------------------- enemy phase
   private enemyAct(e: Unit) {
     const crew = this.alive(0);
     if (!crew.length) return;
@@ -191,7 +225,7 @@ export class Game {
       posts.sort((a, b) => this.dist(e, { x: a[0], y: a[1] }) - this.dist(e, { x: b[0], y: b[1] }));
       const [px, py] = posts[0];
       if (this.dist(e, { x: px, y: py }) > 1) this.walkToward(e, px, py);
-      if (this.dist(e, { x: px, y: py }) === 1) { this.lit.delete(`${px},${py}`); this.say('해파리가 등불을 삼켰어요!', 'bad'); this.relight(); return; }
+      if (this.dist(e, { x: px, y: py }) === 1) { this.lit.delete(`${px},${py}`); this.fx.push({ kind: 'dim', x: px, y: py }); this.say('해파리가 등불을 삼켰어요!', 'bad'); this.relight(); return; }
     }
     // 곰치: stays in the dark until someone comes close
     if (ai === 'ambush') {
@@ -202,7 +236,7 @@ export class Game {
     if (this.dist(e, target) > e.def.range) this.walkToward(e, target.x, target.y, e.def.range);
     // 오징어: ink the crew's light before shooting
     if (ai === 'inker' && this.dist(e, target) <= 3 && !this.ink.some(i => i.x === target.x && i.y === target.y)) {
-      this.ink.push({ x: target.x, y: target.y, left: 2 }); this.say('오징어가 먹물을 뿜었어요', 'bad'); this.relight();
+      this.ink.push({ x: target.x, y: target.y, left: 2 }); this.fx.push({ kind: 'ink', x: target.x, y: target.y }); this.say('오징어가 먹물을 뿜었어요', 'bad'); this.relight();
     }
     const t = this.targets(e).sort((a, b) => a.hp - b.hp)[0];
     if (t) this.hit(e, t);
