@@ -8,7 +8,7 @@
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0a10; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
     /* 세로 게임: 휴대폰에서는 화면 가득, 넓은 화면에서는 가운데 9:16 기둥 */
-    #unity-canvas { position: fixed; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); height: 100%; width: min(100vw, calc(100vh * 9 / 16)); display: block; background: #14111b; touch-action: none; }
+    #unity-canvas { position: fixed; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); height: 100%; width: min(100vw, calc(100dvh * 9 / 16)); /* dvh: 주소창을 뺀 실제로 보이는 높이 */ display: block; background: #14111b; touch-action: none; }
     #loading { position: fixed; inset: 0; display: grid; place-items: center; font: 600 16px/1.5 "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #efe6d8; background: #14111b; }
     #loading .box { width: min(300px, 80vw); text-align: center; }
     #loading h1 { font-size: 28px; margin: 0 0 16px; color: #e0a93a; }

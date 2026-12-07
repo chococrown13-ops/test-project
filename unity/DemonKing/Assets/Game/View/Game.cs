@@ -43,7 +43,8 @@ namespace DemonKing.View
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvas.gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080, 1920); scaler.matchWidthOrHeight = 0f;   // 세로: 가로 1080이 항상 다 보이게 (긴 휴대폰은 위아래 여백)
+            scaler.referenceResolution = new Vector2(1080, 1920);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;   // 1080×1920 전체가 항상 보이게: 화면이 길면 위아래, 넓으면 좌우에 여백 (잘리지 않음)
             canvas.gameObject.AddComponent<GraphicRaycaster>();
             root = new GameObject("Root", typeof(RectTransform)).GetComponent<RectTransform>();
             root.SetParent(canvas.transform, false); root.sizeDelta = new Vector2(1080, 1920);
