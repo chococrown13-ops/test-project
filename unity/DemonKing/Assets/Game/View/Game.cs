@@ -54,7 +54,8 @@ namespace DemonKing.View
             kingSprite = Resources.Load<Sprite>("Art/demonking");
             if (kingSprite == null) { var t = Resources.Load<Texture2D>("Art/demonking"); if (t) { t.filterMode = FilterMode.Point; kingSprite = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f)); } }
             // 시험용: 주소 끝에 ?debug=learn 이면 경험치를 미리 줘서 '기술 배우기' 창부터 보여 줌
-            if (Application.absoluteURL.Contains("debug=learn")) { foreach (var c in save.Roster) c.GainXp(400); NextLearn(); }
+            if (Application.absoluteURL.Contains("debug=learn")) { foreach (var c in save.Roster) c.GainXp(Enumerable.Range(1, 29).Sum(Companion.XpToNext)); NextLearn(); }
+            else if (Application.absoluteURL.Contains("debug=boss")) { save.Stage = 2; foreach (var c in save.Roster) c.GainXp(170); while (save.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in save.Roster) c.Resolve(-1); ShowFormation(); }
             else ShowFormation();
         }
 
@@ -267,11 +268,11 @@ namespace DemonKing.View
                 }
                 battle.Tick();
             }
-            if (battle.Wave != shownWave)
+            if (battle.Spawned != shownWave)   // 웨이브 번호가 아니라 '새 적이 실제로 나왔는지'로 (전엔 1초 빈틈에 옛 적을 다시 그려 새 적이 안 보였음)
             {
                 foreach (var kv in views.Where(kv => kv.Key.Side == 1).ToList()) { Destroy(kv.Value.Rt.gameObject); views.Remove(kv.Key); }
                 foreach (var e in battle.Enemies) views[e] = MakeUnit(e);
-                shownWave = battle.Wave;
+                shownWave = battle.Spawned;
             }
             Drain();
             Refresh();

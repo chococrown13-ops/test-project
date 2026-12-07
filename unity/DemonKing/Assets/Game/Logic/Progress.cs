@@ -12,7 +12,8 @@ namespace DemonKing.Logic
         public readonly Queue<string> Pending = new();       // 칸이 차서 고르기를 기다리는 새 기술
         public readonly HashSet<string> Forgotten = new();   // 버렸거나 배우지 않은 것 (서고에서 다시: M4)
         public const int Slots = 4;
-        public static int XpToNext(int level) => 60 + level * 30;
+        public const int MaxLevel = 300;
+        public static int XpToNext(int level) => 20 + level * 10;   // Lv 2까지 30, Lv 10까지 630, Lv 100까지 약 5만
 
         public Companion(UnitDef def)
         {
@@ -30,11 +31,12 @@ namespace DemonKing.Logic
         public int GainXp(int xp)
         {
             Xp += xp; int gained = 0;
-            while (Xp >= XpToNext(Level))
+            while (Level < MaxLevel && Xp >= XpToNext(Level))
             {
                 Xp -= XpToNext(Level); Level++; gained++;
                 foreach (var (lv, id) in Def.Learnset) if (lv == Level) Learn(id);
             }
+            if (Level >= MaxLevel) Xp = 0;
             return gained;
         }
 
@@ -48,7 +50,7 @@ namespace DemonKing.Logic
             Skills[replaceIndex] = id;
         }
 
-        public float Scale => 1f + (Level - 1) * 0.08f;   // 능력치 성장
+        public float Scale => 1f + (Level - 1) * 0.02f;   // 능력치 성장 (Lv 300이면 약 7배)
     }
 
     /// <summary>A tag the synergies count: one of a race, a job or a shard.</summary>
