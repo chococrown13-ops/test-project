@@ -22,7 +22,7 @@ namespace DemonKing.Logic
     public struct BattleEvent
     {
         public string Kind;     // hit, heal, shield, burn, stun, ko, skill, ult, king, wave, block
-        public Fighter Src, Dst; public float Amount; public string Text; public int Chain;
+        public Fighter Src, Dst; public float Amount; public string Text; public int Chain; public Effect Eff;   // Eff: 기술의 효과 종류 (화면 이펙트용)
     }
 
     public sealed class Block { public int Owner; public Block(int o) { Owner = o; } }   // owner = party slot 0-4
@@ -224,7 +224,7 @@ namespace DemonKing.Logic
         /// <summary>Any skill, ultimate or not: power × multiplier on its effect.</summary>
         void Cast(Fighter f, SkillDef s, float mul, string kind, int chain = 1)
         {
-            Events.Add(new BattleEvent { Kind = kind, Src = f, Text = s.Name, Chain = chain });
+            Events.Add(new BattleEvent { Kind = kind, Src = f, Text = s.Name, Chain = chain, Eff = s.Effect });
             var foes = Foes(f).Where(e => e.Alive).ToList();
             var friends = Friends(f).Where(a => a.Alive).ToList();
             float p = s.Power * mul;

@@ -218,7 +218,7 @@ namespace DemonKing.View
         Button autoBtn, speedBtn;
         int seed = 1;
 
-        sealed class UnitView { public RectTransform Rt; public RectTransform Hp, Shield; public TextMeshProUGUI Status, Name; public Image Body; public float Flash; public Sprite[] F; public float AtkUntil, HitUntil, Seed; }
+        sealed class UnitView { public RectTransform Rt; public RectTransform Hp, Shield; public TextMeshProUGUI Status, Name; public Image Body; public float Flash; public Sprite[] F; public float AtkUntil, HitUntil, Seed, DeadAt = -1; public Vector2 Pos, Target; public bool Walking; }
         sealed class Pop { public RectTransform Rt; public float Age, Life, Stop = 99f; public Vector2 From, Vel; public CanvasGroup G; }   // Stop: 이 시간 뒤엔 멈춤
 
         void StartBattle()
@@ -269,6 +269,14 @@ namespace DemonKing.View
             return new Vector2(x, y);
         }
 
+        /// <summary>Where a unit fights from: melee units step out to the middle line, ranged ones keep their place (AFK style).</summary>
+        Vector2 Engage(Fighter f)
+        {
+            var p = SlotPos(f);
+            if (f.Def.Ranged) return p;
+            return p + new Vector2(f.Side == 0 ? (f.Front ? 60 : 190) : (f.Front ? -20 : -150), 0);   // 앞줄끼리 약 190px 떨어져 맞붙음
+        }
+
         UnitView MakeUnit(Fighter f)
         {
             var p = SlotPos(f);
@@ -292,7 +300,10 @@ namespace DemonKing.View
             var hp = Box(rt, 10, 158, 140, 12, f.Side == 0 ? Green : Red);
             var sh = Box(rt, 10, 152, 0, 6, Blue);
             var status = Text(rt, "", -40, 172, 240, 30, 22, Hex("#ffb070"), TextAlignmentOptions.Center);
-            return new UnitView { Rt = rt, Hp = hp, Shield = sh, Status = status, Name = name, Body = body.GetComponent<Image>(), F = fr, Seed = UnityEngine.Random.value };
+            var uv = new UnitView { Rt = rt, Hp = hp, Shield = sh, Status = status, Name = name, Body = body.GetComponent<Image>(), F = fr, Seed = UnityEngine.Random.value };
+            uv.Target = Engage(f);
+            uv.Pos = f.Side == 1 ? uv.Target + new Vector2(420, 0) : uv.Target - new Vector2(f.Def.Ranged ? 0 : 90, 0);   // 적은 오른쪽 밖에서 걸어 들어옴
+            return uv;
         }
 
         void Update()
@@ -349,10 +360,19 @@ namespace DemonKing.View
                     var baseC = f.Side == 0 ? JobColor(f.Def.Job) : Hex("#7a3a3a");
                     v.Body.color = !f.Alive ? Hex("#2a2630") : Color.Lerp(baseC, Color.white, v.Flash);
                 }
-                float lunge = now < v.AtkUntil && v.AtkUntil - now < .14f ? (f.Side == 0 ? 14 : -14) : 0;
-                v.Rt.anchoredPosition = new Vector2(SlotPos(f).x + lunge + (v.Flash > 0 ? (f.Side == 0 ? -8 : 8) * v.Flash : 0), -SlotPos(f).y);
+                float dir = f.Side == 0 ? 1 : -1;
+                var to = v.Target - v.Pos;
+                v.Walking = to.magnitude > 2 && f.Alive;
+                if (v.Walking) v.Pos += to.normalized * Mathf.Min(to.magnitude, 360 * Time.deltaTime);
+                float lunge = !f.Def.Ranged && now < v.AtkUntil ? Mathf.Sin(Mathf.Clamp01(1 - (v.AtkUntil - now) / .28f) * Mathf.PI) * 26 * dir : 0;   // 앞으로 찍고 돌아옴
+                float knock = v.Flash > 0 ? -10 * dir * v.Flash : 0;                                                                      // 맞으면 살짝 밀림
+                float bob = v.Walking ? Mathf.Abs(Mathf.Sin((now + v.Seed) * 14)) * -8 : 0;
+                if (!f.Alive && v.DeadAt < 0) v.DeadAt = now;
+                float fall = v.DeadAt >= 0 ? Mathf.Min(1, (now - v.DeadAt) * 3) * 18 : 0;
+                v.Rt.anchoredPosition = new Vector2(v.Pos.x + lunge + knock, -(v.Pos.y + bob + fall));
+                if (v.F != null && v.Walking) v.Body.sprite = v.F[(int)((now + v.Seed) * 8) % 2];
             }
-            stage.anchoredPosition = Time.time < shakeUntil ? new Vector2(UnityEngine.Random.Range(-10f, 10f), -210 + UnityEngine.Random.Range(-8f, 8f)) : new Vector2(0, -210);
+            for (int i = later.Count - 1; i >= 0; i--) if (Time.time >= later[i].at) { var a = later[i].act; later.RemoveAt(i); a(); }
             DrawBar();
             kingFill.fillAmount = battle.KingGauge / Data.KingCharge;
             kingLabel.text = battle.KingReady ? "<color=#e0a93a>마왕!</color>" : $"{Data.KingCharge - battle.KingGauge:0}초";
@@ -402,21 +422,36 @@ namespace DemonKing.View
                 switch (e.Kind)
                 {
                     case "hit":
-                        if (e.Src != null && views.TryGetValue(e.Src, out var av) && Time.time > av.AtkUntil) av.AtkUntil = Time.time + .28f;
-                        if (v != null) v.HitUntil = Time.time + .16f;
-                        if (v != null) { v.Flash = 1; PopAt(v, $"{Mathf.RoundToInt(e.Amount)}", e.Dst.Side == 0 ? Red : Ink, 34); }
-                        break;
+                        {
+                            var hv = v; var amount = e.Amount; bool foe = e.Dst.Side == 0;
+                            Action land = () => { if (hv == null) return; hv.HitUntil = Time.time + .16f; hv.Flash = 1; PopAt(hv, $"{Mathf.RoundToInt(amount)}", foe ? Red : Ink, 34); Spark(Center(hv), Hex("#fff2d0"), 4, 160, 8); };
+                            if (e.Src != null && views.TryGetValue(e.Src, out var av))
+                            {
+                                if (Time.time > av.AtkUntil) av.AtkUntil = Time.time + .28f;
+                                if (e.Src.Def.Ranged && hv != null) { Shot(av, hv, e.Src); later.Add((Time.time + .22f, land)); break; }
+                            }
+                            land();
+                            break;
+                        }
                     case "burn": break;
                     case "heal": if (v != null && e.Amount >= 1) PopAt(v, $"+{Mathf.RoundToInt(e.Amount)}", Green, 34); break;
                     case "shield": if (v != null) PopAt(v, "방어막", Blue, 28); break;
                     case "stun": if (v != null) PopAt(v, "기절!", Hex("#ffd36b"), 30); break;
                     case "ko": if (v != null) PopAt(v, "쓰러짐", Dim, 30); break;
-                    case "skill": if (e.Src != null && views.TryGetValue(e.Src, out var sv)) PopAt(sv, e.Text, Hex("#d7c7ff"), 26, 30); break;
+                    case "skill":
                     case "ult":
-                        if (views.TryGetValue(e.Src, out var uv)) uv.AtkUntil = Time.time + .28f;
-                        if (e.Chain == 3) { GazeCutIn(e.Src, e.Text); shakeUntil = Time.time + .35f; break; }
-                        Banner($"{e.Src.Def.Name}  {e.Text}" + (e.Chain > 1 ? $"  <color=#e0a93a>{e.Chain}연결!</color>" : ""), e.Chain == 3 ? 1.4f : 0.9f, e.Chain == 3); break;
-                    case "king": KingCutIn(); shakeUntil = Time.time + .5f; break;
+                        if (e.Src != null && views.TryGetValue(e.Src, out var sv))
+                        {
+                            sv.AtkUntil = Time.time + .28f;
+                            bool ult = e.Kind == "ult";
+                            PopAt(sv, ult && e.Chain > 1 ? $"{e.Text} ×{e.Chain}" : e.Text, ult ? Gold : Hex("#d7c7ff"), ult ? 32 : 24, 30);
+                            SkillFx(e.Src, e.Eff, ult ? 1 + e.Chain : 1);
+                        }
+                        break;
+                    case "king":
+                        KingCutIn();
+                        foreach (var en in battle.Enemies.Where(x => x.Alive && views.ContainsKey(x))) { var c0 = Center(views[en]); later.Add((Time.time + .5f, () => { Spark(c0, Hex("#d84a52"), 14, 220, 12); Spark(c0, Hex("#2a1020"), 8, 160, 14); Ring(c0, Hex("#d84a52"), 150); })); }
+                        break;
                     case "wave": Banner($"웨이브 {e.Text}", 0.9f, false); break;
                 }
             }
@@ -441,25 +476,59 @@ namespace DemonKing.View
         }
 
         // 마왕은 필살기를 쓸 때만 무대 가운데에 나타난다
-        float shakeUntil;
+        readonly List<(float at, Action act)> later = new();
 
-        // 3연결: 그 동료의 얼굴이 크게 미끄러져 들어오는 시선 컷인
-        void GazeCutIn(Fighter f, string skill)
+        Vector2 Center(UnitView v) => v.Rt.anchoredPosition + new Vector2(80, -210 - 80);   // 무대 안 위치 → 화면 위치(몸 가운데)
+
+        /// <summary>Little square pixels that fly out and fade (pixel-art sparks).</summary>
+        void Spark(Vector2 at, Color c, int n, float speed, float size, float life = .45f, float up = 0)
         {
-            var b = Box(fxRoot, 0, 470, 1080, 300, new Color(.06f, .04f, .1f, .92f));
-            Box(b, 0, 0, 1080, 8, Gold); Box(b, 0, 292, 1080, 8, Gold);
-            var face = Face(f.Def.Id);
-            if (face != null)
+            for (int i = 0; i < n; i++)
             {
-                var img = Pic(b, face, 40, 10, 380, 280);
-                var g2 = img.gameObject.AddComponent<CanvasGroup>();
-                pops.Add(new Pop { Rt = img.rectTransform, From = img.rectTransform.anchoredPosition - new Vector2(420, 0), Vel = new Vector2(1680, 0), Stop = .25f, Life = 1.4f, G = g2 });   // 0.25초 만에 왼쪽에서 들어와 멈춤
+                var d = UnityEngine.Random.insideUnitCircle.normalized * UnityEngine.Random.Range(.4f, 1f) * speed + new Vector2(0, up);
+                var b = Box(fxRoot, at.x, -at.y, size, size, c, "spark");
+                var g = b.gameObject.AddComponent<CanvasGroup>();
+                pops.Add(new Pop { Rt = b, From = b.anchoredPosition, Vel = d, Life = life * UnityEngine.Random.Range(.7f, 1.2f), G = g });
             }
-            Text(b, f.Def.Name, 460, 40, 600, 70, 44, Ink, title: true);
-            Text(b, skill, 460, 110, 600, 100, 72, Gold, title: true);
-            Text(b, "3연결!", 460, 210, 600, 70, 40, Red, title: true);
-            var g = b.gameObject.AddComponent<CanvasGroup>();
-            pops.Add(new Pop { Rt = b, From = b.anchoredPosition, Vel = Vector2.zero, Life = 1.4f, G = g });
+        }
+
+        /// <summary>A ranged attack: a short bolt flies from the shooter to the target.</summary>
+        void Shot(UnitView from, UnitView to, Fighter src)
+        {
+            var a = Center(from) + new Vector2(src.Side == 0 ? 40 : -40, 20); var b2 = Center(to);
+            var c = src.Def.Job switch { Job.Mage => Hex("#b48cff"), Job.Priest => Hex("#9cf0a0"), Job.Rogue => Hex("#d8dde6"), _ => Hex("#e8c890") };
+            var bolt = Box(fxRoot, a.x, -a.y, src.Def.Job == Job.Mage ? 18 : 26, src.Def.Job == Job.Mage ? 18 : 6, c, "shot");
+            var g = bolt.gameObject.AddComponent<CanvasGroup>();
+            pops.Add(new Pop { Rt = bolt, From = bolt.anchoredPosition, Vel = (b2 - a) / .22f, Stop = .22f, Life = .24f, G = g });
+        }
+
+        /// <summary>What a skill looks like when it goes off: colour and shape by its effect, bigger for a chained ultimate.</summary>
+        void SkillFx(Fighter src, Effect eff, int power)
+        {
+            var targets = new List<UnitView>();
+            var foes = (src.Side == 0 ? battle.Enemies : battle.Allies).Where(x => x.Alive && views.ContainsKey(x)).Select(x => views[x]).ToList();
+            var friends = (src.Side == 0 ? battle.Allies : battle.Enemies).Where(x => x.Alive && views.ContainsKey(x)).Select(x => views[x]).ToList();
+            int n = 6 + power * 4; float sp = 140 + power * 40, sz = 8 + power * 2;
+            switch (eff)
+            {
+                case Effect.Cleave: foreach (var t in foes) { Spark(Center(t), Hex("#fff2d0"), n, sp, sz); Ring(Center(t), Hex("#ffe08a"), 60 + power * 20); } break;
+                case Effect.Burn: foreach (var t in foes.Take(power > 1 ? 3 : 1)) Spark(Center(t), Hex("#ff8a3a"), n, sp * .6f, sz, .7f, 120); break;
+                case Effect.Stun: foreach (var t in foes.Take(1)) { Spark(Center(t) + new Vector2(0, 70), Hex("#ffd36b"), n, 90, sz); Ring(Center(t), Hex("#ffd36b"), 70 + power * 15); } break;
+                case Effect.Heal: case Effect.HealAll: foreach (var t in eff == Effect.Heal ? friends.Take(1) : friends) Spark(Center(t), Hex("#9cf0a0"), n, 60, sz, .8f, 160); break;
+                case Effect.Shield: foreach (var t in friends.Where(f2 => true).Take(power > 1 ? 2 : 1)) Ring(Center(t), Hex("#7fb6ff"), 90 + power * 10); break;
+                default: foreach (var t in foes.Take(1)) { Spark(Center(t), Hex("#ffffff"), n, sp, sz); Ring(Center(t), Hex("#ffffff"), 50 + power * 20); } break;
+            }
+        }
+
+        /// <summary>A square ring that grows and fades (shockwave, shield bubble).</summary>
+        void Ring(Vector2 at, Color c, float size)
+        {
+            // 네 변을 따로 그린 테두리 (속은 비어 있음)
+            var r = Box(fxRoot, at.x - size / 2, -at.y - size / 2, size, size, new Color(0, 0, 0, 0), "ring");
+            const float t = 6;
+            Box(r, 0, 0, size, t, c); Box(r, 0, size - t, size, t, c); Box(r, 0, 0, t, size, c); Box(r, size - t, 0, t, size, c);
+            var g = r.gameObject.AddComponent<CanvasGroup>();
+            pops.Add(new Pop { Rt = r, From = r.anchoredPosition, Vel = Vector2.zero, Life = .4f, G = g });
         }
 
         void KingCutIn()
