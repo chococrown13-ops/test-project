@@ -87,22 +87,22 @@ namespace DemonKing.Logic
             Companions = new[]
             {
                 U("guard", "경비병", Race.Human, Job.Knight, Shard.None, 260, 18, 14, 1.4f, false,
-                  new[] { (1, "bash"), (1, "guard"), (2, "cover"), (3, "thorn"), (4, "whirl") },
+                  new[] { (1, "bash"), (1, "guard"), (10, "cover"), (20, "thorn"), (30, "whirl") },
                   new SkillDef("u_guard", "철벽", Effect.Shield, 3.0f, 0, "앞줄 모두에게 큰 방어막")),
                 U("dwarf", "대장장이 드워프", Race.Human, Job.Knight, Shard.None, 240, 22, 12, 1.5f, false,
-                  new[] { (1, "slash"), (1, "thorn"), (2, "guard"), (3, "bash"), (4, "rage") },
+                  new[] { (1, "slash"), (1, "thorn"), (10, "guard"), (20, "bash"), (30, "rage") },
                   new SkillDef("u_dwarf", "모루 내려치기", Effect.Stun, 3.2f, 0, "한 적에게 큰 피해 + 기절")),
                 U("captain", "경비대장", Race.Human, Job.Warrior, Shard.Fire, 210, 30, 8, 1.2f, false,
-                  new[] { (1, "slash"), (1, "rage"), (2, "blaze"), (3, "whirl"), (4, "drain") },
+                  new[] { (1, "slash"), (1, "rage"), (10, "blaze"), (20, "whirl"), (30, "drain") },
                   new SkillDef("u_captain", "불꽃 돌진", Effect.Burn, 3.6f, 0, "한 적을 크게 불태워요")),
                 U("mage", "떠돌이 마법사", Race.Human, Job.Mage, Shard.None, 140, 34, 4, 1.6f, true,
-                  new[] { (1, "bolt"), (1, "focus"), (2, "storm"), (3, "frost"), (4, "calm") },
+                  new[] { (1, "bolt"), (1, "focus"), (10, "storm"), (20, "frost"), (30, "calm") },
                   new SkillDef("u_mage", "유성", Effect.Cleave, 2.6f, 0, "적 모두에게 큰 피해")),
                 U("imp", "수로의 꼬마 도깨비", Race.Demon, Job.Rogue, Shard.None, 160, 30, 6, 1.0f, true,
-                  new[] { (1, "stab"), (1, "drain"), (2, "poison"), (3, "smoke"), (4, "rage") },
+                  new[] { (1, "stab"), (1, "drain"), (10, "poison"), (20, "smoke"), (30, "rage") },
                   new SkillDef("u_imp", "그림자 난도질", Effect.Snipe, 4.0f, 0, "체력이 가장 적은 적에게 큰 피해")),
                 U("sprite", "숲 정령", Race.Spirit, Job.Priest, Shard.None, 150, 20, 6, 1.5f, true,
-                  new[] { (1, "mend"), (1, "calm"), (2, "ward"), (3, "bless"), (4, "focus") },
+                  new[] { (1, "mend"), (1, "calm"), (10, "ward"), (20, "bless"), (30, "focus") },
                   new SkillDef("u_sprite", "생명의 숲", Effect.HealAll, 2.4f, 0, "동료 모두 크게 회복")),
             };
 
@@ -127,13 +127,13 @@ namespace DemonKing.Logic
         /// <summary>Stages: waves of enemy ids with a level that scales their stats.</summary>
         public static readonly (string name, int level, string[][] waves, int xp)[] Stages =
         {
-            ("1-1 축제 끝난 거리", 1, new[] { new[] { "slime", "slime", "archer" }, new[] { "slime", "archer", "archer" } }, 120),
-            ("1-2 뒷골목", 3, new[] { new[] { "slime", "bones", "archer" }, new[] { "bones", "archer", "archer", "slime" } }, 160),
-            ("1-3 대장간 앞 (보스)", 5, new[] { new[] { "bones", "archer", "archer" }, new[] { "golem", "archer" } }, 220),
+            ("1-1 축제 끝난 거리", 1, new[] { new[] { "slime", "slime", "archer" }, new[] { "slime", "archer", "archer" } }, 500),
+            ("1-2 뒷골목", 3, new[] { new[] { "slime", "bones", "archer" }, new[] { "bones", "archer", "archer", "slime" } }, 700),
+            ("1-3 대장간 앞 (보스)", 5, new[] { new[] { "bones", "archer", "archer" }, new[] { "golem", "archer" } }, 1000),
         };
 
         // ---- 마왕 (파티 밖)
-        public static float EnemyHpMul = 4f, EnemyAtkMul = 1.8f;   // 밸런스 손잡이 (봇으로 맞춤)
+        public static float EnemyHpMul = 5.4f, EnemyAtkMul = 2.1f;   // 밸런스 손잡이 (봇으로 맞춤)
         public const float KingCharge = 20f;          // 필살기 충전 초
         public const float KingStart = 10f;           // 전투 시작 때 이미 찬 양
         public const float KingPower = 2.2f;          // × 파티 평균 공격

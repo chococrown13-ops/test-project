@@ -62,14 +62,23 @@ namespace DemonKing.EditorTools
 
         static void Learning()
         {
-            var c = new Companion(Data.Companions[0]);   // guard: bash, guard at 1; cover 2; thorn 3; whirl 4
+            var c = new Companion(Data.Companions[0]);   // guard: bash, guard at 1; cover 10; thorn 20; whirl 30
             Check(c.Skills.Count == 2, "two skills at level 1");
-            c.GainXp(10000);
+            c.GainXp(10000000);
             Check(c.Skills.Count == 4 && c.Pending.Count == 1 && c.Pending.Peek() == "whirl", "fifth skill waits for a choice");
             c.Resolve(0);
             Check(c.Skills[0] == "whirl" && c.Forgotten.Contains("bash"), "replace slot 0 → whirl, bash forgotten");
-            var d = new Companion(Data.Companions[0]); d.GainXp(10000); d.Resolve(-1);
+            var d = new Companion(Data.Companions[0]); d.GainXp(10000000); d.Resolve(-1);
             Check(!d.Skills.Contains("whirl") && d.Forgotten.Contains("whirl"), "not learning keeps the four");
+            Check(d.Level == Companion.MaxLevel, "level stops at 300");
+            var e = new Companion(Data.Companions[0]); e.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));
+            Check(e.Level == 10 && e.Skills.Count == 3, "level 10 brings the third skill");
+            // a battle that crosses a wave gap must show the new wave: Spawned changes when the new enemies appear
+            var b = new Battle(new Save { Stage = 2 }, 5); int sp = b.Spawned;
+            foreach (var x in b.Enemies) x.Hp = 0;
+            b.Tick(); Check(b.Spawned == sp && b.Result == 0, "wave cleared: a short gap, no new enemies yet");
+            for (int i = 0; i < 40; i++) b.Tick();
+            Check(b.Spawned == sp + 1 && b.Enemies.Any(x => x.Def.Id == "golem" && x.Alive), "after the gap the boss wave is spawned");
         }
 
         static void King()
@@ -86,11 +95,11 @@ namespace DemonKing.EditorTools
         [MenuItem("DemonKing/Sweep")]
         public static void Sweep()
         {
-            foreach (var hp in new[] { 3.5f, 4f })
-                foreach (var c3 in new[] { 6.5f, 8.5f })
+            foreach (var hp in new[] { 4.6f, 5.4f })
+                foreach (var atk in new[] { 2.1f, 2.4f })
                 {
-                    Data.EnemyHpMul = hp; Battle.ChainMul[2] = c3 * 0.5f; Battle.ChainMul[3] = c3;
-                    Debug.Log($"SWEEP hp x{hp} chain {Battle.ChainMul[2]}/{c3}"); Bots();
+                    Data.EnemyHpMul = hp; Data.EnemyAtkMul = atk;
+                    Debug.Log($"SWEEP hp x{hp} atk x{atk}"); Bots();
                 }
             if (Application.isBatchMode) EditorApplication.Exit(0);
         }
@@ -104,7 +113,7 @@ namespace DemonKing.EditorTools
                     for (int seed = 0; seed < 60; seed++)
                     {
                         var s = new Save { Stage = stage };
-                        foreach (var c in s.Roster) c.GainXp(stage * 140);   // about where a player would be
+                        foreach (var c in s.Roster) c.GainXp(Data.Stages.Take(stage).Sum(x => x.xp));   // 앞 스테이지를 다 깬 만큼
                         while (s.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in s.Roster) c.Resolve(-1);
                         var b = new Battle(s, seed + 100);
                         while (b.Result == 0) { Play(b, mode); b.Tick(); }

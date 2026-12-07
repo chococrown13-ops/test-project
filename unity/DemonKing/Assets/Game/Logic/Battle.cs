@@ -41,7 +41,7 @@ namespace DemonKing.Logic
         public readonly List<BattleEvent> Events = new();
         public readonly Synergies Syn;
         public readonly (string name, int level, string[][] waves, int xp) Stage;
-        public int Wave; public float Time; public int Result;   // 0 진행, 1 승리, -1 패배
+        public int Wave, Spawned; public float Time; public int Result;   // Result 0 진행, 1 승리, -1 패배 · Spawned: 적 무리가 나온 횟수(화면은 이것이 바뀔 때 적을 다시 그림)
         public float KingGauge; public readonly int KingShards;
         float blockTimer, waveDelay;
         readonly Random rng;
@@ -84,7 +84,7 @@ namespace DemonKing.Logic
 
         void SpawnWave()
         {
-            Enemies.Clear();
+            Enemies.Clear(); Spawned++;
             var ids = Stage.waves[Wave];
             float scale = 1f + (Stage.level - 1) * 0.12f;
             for (int i = 0; i < ids.Length; i++)
