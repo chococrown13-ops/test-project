@@ -13,7 +13,7 @@ namespace DemonKing.Logic
         public readonly HashSet<string> Forgotten = new();   // 버렸거나 배우지 않은 것 (서고에서 다시: M4)
         public const int Slots = 4;
         public const int MaxLevel = 300;
-        public static int XpToNext(int level) => 10 + level * 4;
+        public static int XpToNext(int level) => 20 + level * 10;   // Lv 2까지 30, Lv 10까지 630, Lv 100까지 약 5만
 
         public Companion(UnitDef def)
         {

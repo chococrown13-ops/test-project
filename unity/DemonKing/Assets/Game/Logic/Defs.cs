@@ -111,7 +111,7 @@ namespace DemonKing.Logic
                 ["slime"] = U("slime", "물컹 슬라임", Race.Beast, Job.Warrior, Shard.None, 120, 14, 4, 1.4f, false, new (int, string)[0], null),
                 ["archer"] = U("archer", "고블린 궁수", Race.Beast, Job.Archer, Shard.None, 90, 18, 2, 1.6f, true, new (int, string)[0], null),
                 ["bones"] = U("bones", "해골 기사", Race.Undead, Job.Knight, Shard.None, 220, 16, 12, 1.8f, false, new (int, string)[0], null),
-                ["golem"] = U("golem", "불꽃 골렘", Race.Spirit, Job.Warrior, Shard.Fire, 1500, 34, 14, 1.6f, false, new (int, string)[0], null),
+                ["golem"] = U("golem", "불꽃 골렘", Race.Spirit, Job.Warrior, Shard.Fire, 1300, 30, 12, 1.6f, false, new (int, string)[0], null),
             };
             EnemySkills["golem"] = new[] { new SkillDef("e_quake", "땅 울림", Effect.Cleave, 1.1f, 9, "") };
             EnemySkills["archer"] = new[] { new SkillDef("e_volley", "집중 사격", Effect.Snipe, 1.6f, 8, "") };
@@ -127,13 +127,13 @@ namespace DemonKing.Logic
         /// <summary>Stages: waves of enemy ids with a level that scales their stats.</summary>
         public static readonly (string name, int level, string[][] waves, int xp)[] Stages =
         {
-            ("1-1 축제 끝난 거리", 1, new[] { new[] { "slime", "slime", "archer" }, new[] { "slime", "archer", "archer" } }, 500),
-            ("1-2 뒷골목", 3, new[] { new[] { "slime", "bones", "archer" }, new[] { "bones", "archer", "archer", "slime" } }, 700),
-            ("1-3 대장간 앞 (보스)", 5, new[] { new[] { "bones", "archer", "archer" }, new[] { "golem", "archer" } }, 1000),
+            ("1-1 축제 끝난 거리", 1, new[] { new[] { "slime", "slime", "archer" }, new[] { "slime", "archer", "archer" } }, 70),
+            ("1-2 뒷골목", 3, new[] { new[] { "slime", "bones", "archer" }, new[] { "bones", "archer", "archer", "slime" } }, 100),
+            ("1-3 대장간 앞 (보스)", 5, new[] { new[] { "bones", "archer", "archer" }, new[] { "golem", "archer" } }, 160),
         };
 
         // ---- 마왕 (파티 밖)
-        public static float EnemyHpMul = 5.4f, EnemyAtkMul = 2.1f;   // 밸런스 손잡이 (봇으로 맞춤)
+        public static float EnemyHpMul = 3f, EnemyAtkMul = 1.5f;   // 밸런스 손잡이 (봇으로 맞춤)
         public const float KingCharge = 20f;          // 필살기 충전 초
         public const float KingStart = 10f;           // 전투 시작 때 이미 찬 양
         public const float KingPower = 2.2f;          // × 파티 평균 공격

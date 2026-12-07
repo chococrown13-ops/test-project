@@ -54,8 +54,8 @@ namespace DemonKing.View
             kingSprite = Resources.Load<Sprite>("Art/demonking");
             if (kingSprite == null) { var t = Resources.Load<Texture2D>("Art/demonking"); if (t) { t.filterMode = FilterMode.Point; kingSprite = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f)); } }
             // 시험용: 주소 끝에 ?debug=learn 이면 경험치를 미리 줘서 '기술 배우기' 창부터 보여 줌
-            if (Application.absoluteURL.Contains("debug=learn")) { foreach (var c in save.Roster) c.GainXp(2100); NextLearn(); }
-            else if (Application.absoluteURL.Contains("debug=boss")) { save.Stage = 2; foreach (var c in save.Roster) c.GainXp(1200); while (save.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in save.Roster) c.Resolve(-1); ShowFormation(); }
+            if (Application.absoluteURL.Contains("debug=learn")) { foreach (var c in save.Roster) c.GainXp(Enumerable.Range(1, 29).Sum(Companion.XpToNext)); NextLearn(); }
+            else if (Application.absoluteURL.Contains("debug=boss")) { save.Stage = 2; foreach (var c in save.Roster) c.GainXp(170); while (save.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in save.Roster) c.Resolve(-1); ShowFormation(); }
             else ShowFormation();
         }
 

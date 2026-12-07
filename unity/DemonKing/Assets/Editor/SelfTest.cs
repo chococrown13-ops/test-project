@@ -95,8 +95,8 @@ namespace DemonKing.EditorTools
         [MenuItem("DemonKing/Sweep")]
         public static void Sweep()
         {
-            foreach (var hp in new[] { 4.6f, 5.4f })
-                foreach (var atk in new[] { 2.1f, 2.4f })
+            foreach (var hp in new[] { 3f, 4f })
+                foreach (var atk in new[] { 1.5f, 1.8f })
                 {
                     Data.EnemyHpMul = hp; Data.EnemyAtkMul = atk;
                     Debug.Log($"SWEEP hp x{hp} atk x{atk}"); Bots();
