@@ -56,8 +56,37 @@ namespace DemonKing.View
             if (kingSprite == null) { var t = Resources.Load<Texture2D>("Art/demonking"); if (t) { t.filterMode = FilterMode.Point; kingSprite = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f)); } }
             // 시험용: 주소 끝에 ?debug=learn 이면 경험치를 미리 줘서 '기술 배우기' 창부터 보여 줌
             if (Application.absoluteURL.Contains("debug=learn")) { foreach (var c in save.Roster) c.GainXp(Enumerable.Range(1, 29).Sum(Companion.XpToNext)); NextLearn(); }
+            else if (Application.absoluteURL.Contains("debug=cutin")) { cutinTest = true; StartBattle(); }
             else if (Application.absoluteURL.Contains("debug=boss")) { save.Stage = 2; foreach (var c in save.Roster) c.GainXp(170); while (save.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in save.Roster) c.Resolve(-1); ShowFormation(); }
             else ShowFormation();
+        }
+
+        // ---- 픽셀 스프라이트: Art/units/<id>.png 에 44×52 프레임 5개 (대기0, 대기1, 공격 준비, 공격, 피격)
+        const int FW = 44, FH = 52;
+        readonly Dictionary<string, Sprite[]> frames = new();
+        readonly Dictionary<string, Sprite> faces = new();
+        Sprite[] Frames(string id)
+        {
+            if (frames.TryGetValue(id, out var f)) return f;
+            var t = Resources.Load<Texture2D>("Art/units/" + id);
+            if (t == null) return frames[id] = null;
+            t.filterMode = FilterMode.Point;
+            f = new Sprite[5];
+            for (int i = 0; i < 5; i++) f[i] = Sprite.Create(t, new Rect(i * FW, 0, FW, FH), new Vector2(.5f, 0), 16);
+            return frames[id] = f;
+        }
+        /// <summary>The head of the first idle frame (the top 28 rows): block icons and the cut-in.</summary>
+        Sprite Face(string id)
+        {
+            if (faces.TryGetValue(id, out var s)) return s;
+            var t = Resources.Load<Texture2D>("Art/units/" + id);
+            return faces[id] = t == null ? null : Sprite.Create(t, new Rect(4, FH - 28, 36, 28), new Vector2(.5f, .5f), 16);
+        }
+        Image Pic(Transform parent, Sprite sp, float x, float y, float w, float h, bool flip = false)
+        {
+            var rt = Box(parent, x, y, w, h, Color.white, "pic"); var img = rt.GetComponent<Image>(); img.sprite = sp; img.preserveAspect = true;
+            if (flip) { rt.pivot = new Vector2(.5f, 1); rt.anchoredPosition += new Vector2(w / 2, 0); rt.localScale = new Vector3(-1, 1, 1); }
+            return img;
         }
 
         static TMP_FontAsset MakeFont(string path)
@@ -144,6 +173,7 @@ namespace DemonKing.View
                     ShowFormation();
                 }, inParty ? Hex("#3b2f52") : Panel);
                 Box(card.transform, 0, 0, 14, 210, JobColor(c.Def.Job));
+                var cf = Frames(c.Def.Id); if (cf != null) Pic(card.transform, cf[0], 360, 40, 110, 130);
                 var tags = $"{Names.Of(c.Def.Race)} · {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $" · <color=#ff8a5c>{Names.Of(c.Def.Shard)}</color>" : "");
                 Text(card.transform, $"{c.Def.Name}  <size=28><color=#9b93a8>Lv {c.Level}</color></size>", 30, 12, 440, 50, 38, Ink, title: true);
                 Text(card.transform, tags, 30, 62, 440, 40, 28, Dim);
@@ -188,8 +218,8 @@ namespace DemonKing.View
         Button autoBtn, speedBtn;
         int seed = 1;
 
-        sealed class UnitView { public RectTransform Rt; public RectTransform Hp, Shield; public TextMeshProUGUI Status, Name; public Image Body; public float Flash; }
-        sealed class Pop { public RectTransform Rt; public float Age, Life; public Vector2 From, Vel; public CanvasGroup G; }
+        sealed class UnitView { public RectTransform Rt; public RectTransform Hp, Shield; public TextMeshProUGUI Status, Name; public Image Body; public float Flash; public Sprite[] F; public float AtkUntil, HitUntil, Seed; }
+        sealed class Pop { public RectTransform Rt; public float Age, Life, Stop = 99f; public Vector2 From, Vel; public CanvasGroup G; }   // Stop: 이 시간 뒤엔 멈춤
 
         void StartBattle()
         {
@@ -244,14 +274,25 @@ namespace DemonKing.View
             var p = SlotPos(f);
             var rt = Box(stage, p.x, p.y, 160, 170, new Color(0, 0, 0, 0), f.Def.Name);
             var shadow = Box(rt, 20, 150, 120, 18, new Color(0, 0, 0, .35f));
-            var body = Box(rt, 20, 30, 120, 120, f.Side == 0 ? JobColor(f.Def.Job) : Hex("#7a3a3a"));
-            Text(body, f.Def.Name.Substring(0, 1), 0, 0, 120, 120, 64, new Color(1, 1, 1, .85f), TextAlignmentOptions.Center, true);
-            var name = Text(rt, f.Def.Name, -40, 0, 240, 30, 24, Ink, TextAlignmentOptions.Center);
+            var fr = Frames(f.Def.Id);
+            bool boss = f.Def.Id == "golem";
+            RectTransform body;
+            if (fr != null)
+            {
+                float w = boss ? 198 : 132, h = boss ? 234 : 156;   // 픽셀 3배 (보스 4.5배)
+                body = Pic(rt, fr[0], 80 - w / 2, 150 - h, w, h, f.Side == 1).rectTransform;
+            }
+            else
+            {
+                body = Box(rt, 20, 30, 120, 120, f.Side == 0 ? JobColor(f.Def.Job) : Hex("#7a3a3a"));
+                Text(body, f.Def.Name.Substring(0, 1), 0, 0, 120, 120, 64, new Color(1, 1, 1, .85f), TextAlignmentOptions.Center, true);
+            }
+            var name = Text(rt, f.Def.Name, -40, boss ? -90 : -14, 240, 30, 24, Ink, TextAlignmentOptions.Center);
             Box(rt, 10, 158, 140, 12, Hex("#0c0a10"));
             var hp = Box(rt, 10, 158, 140, 12, f.Side == 0 ? Green : Red);
             var sh = Box(rt, 10, 152, 0, 6, Blue);
             var status = Text(rt, "", -40, 172, 240, 30, 22, Hex("#ffb070"), TextAlignmentOptions.Center);
-            return new UnitView { Rt = rt, Hp = hp, Shield = sh, Status = status, Name = name, Body = body.GetComponent<Image>() };
+            return new UnitView { Rt = rt, Hp = hp, Shield = sh, Status = status, Name = name, Body = body.GetComponent<Image>(), F = fr, Seed = UnityEngine.Random.value };
         }
 
         void Update()
@@ -269,6 +310,8 @@ namespace DemonKing.View
                 }
                 battle.Tick();
             }
+            // 시험용: ?debug=cutin 이면 3초마다 첫 동료의 3연결을 일부러 만들어 씀
+            if (cutinTest && battle.Time > cutinNext) { cutinNext += 3f; battle.Bar.Clear(); for (int i = 0; i < 3; i++) battle.Bar.Add(new Block(0)); battle.UseBlock(0); }
             if (battle.Spawned != shownWave)   // 웨이브 번호가 아니라 '새 적이 실제로 나왔는지'로 (전엔 1초 빈틈에 옛 적을 다시 그려 새 적이 안 보였음)
             {
                 foreach (var kv in views.Where(kv => kv.Key.Side == 1).ToList()) { Destroy(kv.Value.Rt.gameObject); views.Remove(kv.Key); }
@@ -281,6 +324,7 @@ namespace DemonKing.View
             if (resultAt > 0 && Time.time >= resultAt) { resultAt = -1; ShowResult(); }
         }
         float resultAt = -1;
+        bool cutinTest; float cutinNext = 3f;
 
         void Refresh()
         {
@@ -292,11 +336,23 @@ namespace DemonKing.View
                 v.Hp.sizeDelta = new Vector2(140 * k, 12);
                 v.Shield.sizeDelta = new Vector2(Mathf.Min(140, 140 * f.Shield / f.MaxHp), 6);
                 v.Status.text = (f.BurnLeft > 0 ? "화상 " : "") + (f.StunLeft > 0 ? "기절" : "");
-                var baseC = f.Side == 0 ? JobColor(f.Def.Job) : Hex("#7a3a3a");
                 v.Flash = Mathf.Max(0, v.Flash - Time.deltaTime * 4);
-                v.Body.color = !f.Alive ? Hex("#2a2630") : Color.Lerp(baseC, Color.white, v.Flash);
-                v.Rt.anchoredPosition = new Vector2(SlotPos(f).x + (v.Flash > 0 ? (f.Side == 0 ? -8 : 8) * v.Flash : 0), -SlotPos(f).y);
+                float now = Time.time;
+                if (v.F != null)
+                {
+                    int fi = !f.Alive || now < v.HitUntil ? 4 : now < v.AtkUntil ? (v.AtkUntil - now > .14f ? 2 : 3) : ((int)((now + v.Seed) * 2.2f) % 2);
+                    v.Body.sprite = v.F[fi];
+                    v.Body.color = !f.Alive ? new Color(.35f, .33f, .4f, .55f) : Color.Lerp(Color.white, new Color(1f, .45f, .45f), v.Flash);
+                }
+                else
+                {
+                    var baseC = f.Side == 0 ? JobColor(f.Def.Job) : Hex("#7a3a3a");
+                    v.Body.color = !f.Alive ? Hex("#2a2630") : Color.Lerp(baseC, Color.white, v.Flash);
+                }
+                float lunge = now < v.AtkUntil && v.AtkUntil - now < .14f ? (f.Side == 0 ? 14 : -14) : 0;
+                v.Rt.anchoredPosition = new Vector2(SlotPos(f).x + lunge + (v.Flash > 0 ? (f.Side == 0 ? -8 : 8) * v.Flash : 0), -SlotPos(f).y);
             }
+            stage.anchoredPosition = Time.time < shakeUntil ? new Vector2(UnityEngine.Random.Range(-10f, 10f), -210 + UnityEngine.Random.Range(-8f, 8f)) : new Vector2(0, -210);
             DrawBar();
             kingFill.fillAmount = battle.KingGauge / Data.KingCharge;
             kingLabel.text = battle.KingReady ? "<color=#e0a93a>마왕!</color>" : $"{Data.KingCharge - battle.KingGauge:0}초";
@@ -304,7 +360,7 @@ namespace DemonKing.View
             {
                 var p = pops[i]; p.Age += Time.deltaTime;
                 float t = p.Age / p.Life;
-                p.Rt.anchoredPosition = p.From + p.Vel * p.Age;
+                p.Rt.anchoredPosition = p.From + p.Vel * Mathf.Min(p.Age, p.Stop);
                 p.G.alpha = t < .7f ? 1 : 1 - (t - .7f) / .3f;
                 if (t >= 1) { Destroy(p.Rt.gameObject); pops.RemoveAt(i); }
             }
@@ -328,7 +384,9 @@ namespace DemonKing.View
                     int idx = start + k;
                     var b = Box(barRoot, 10 + idx * (W + G), 10, W, 150, dead ? Hex("#3a3640") : JobColor(owner.Def.Job), "block");
                     b.GetComponent<Image>().raycastTarget = true;
-                    Text(b, owner?.Def.Name.Substring(0, 1) ?? "?", 0, 20, W, 70, 52, Ink, TextAlignmentOptions.Center, true);
+                    var fc = owner != null ? Face(owner.Def.Id) : null;
+                    if (fc != null) { var im = Pic(b, fc, 4, 14, W - 8, 74); if (dead) im.color = new Color(.5f, .5f, .5f, .6f); }
+                    else Text(b, owner?.Def.Name.Substring(0, 1) ?? "?", 0, 20, W, 70, 52, Ink, TextAlignmentOptions.Center, true);
                     if (k == len - 1 && len >= 2) Text(b, $"×{len}", 0, 98, W, 44, 34, Bg, TextAlignmentOptions.Center, true);
                     var btn = b.gameObject.AddComponent<Button>();
                     btn.onClick.AddListener(() => { if (battle != null && battle.UseBlock(idx)) { barVersion = -1; Drain(); } });
@@ -344,6 +402,8 @@ namespace DemonKing.View
                 switch (e.Kind)
                 {
                     case "hit":
+                        if (e.Src != null && views.TryGetValue(e.Src, out var av) && Time.time > av.AtkUntil) av.AtkUntil = Time.time + .28f;
+                        if (v != null) v.HitUntil = Time.time + .16f;
                         if (v != null) { v.Flash = 1; PopAt(v, $"{Mathf.RoundToInt(e.Amount)}", e.Dst.Side == 0 ? Red : Ink, 34); }
                         break;
                     case "burn": break;
@@ -352,8 +412,11 @@ namespace DemonKing.View
                     case "stun": if (v != null) PopAt(v, "기절!", Hex("#ffd36b"), 30); break;
                     case "ko": if (v != null) PopAt(v, "쓰러짐", Dim, 30); break;
                     case "skill": if (e.Src != null && views.TryGetValue(e.Src, out var sv)) PopAt(sv, e.Text, Hex("#d7c7ff"), 26, 30); break;
-                    case "ult": Banner($"{e.Src.Def.Name}  {e.Text}" + (e.Chain > 1 ? $"  <color=#e0a93a>{e.Chain}연결!</color>" : ""), e.Chain == 3 ? 1.4f : 0.9f, e.Chain == 3); break;
-                    case "king": KingCutIn(); break;
+                    case "ult":
+                        if (views.TryGetValue(e.Src, out var uv)) uv.AtkUntil = Time.time + .28f;
+                        if (e.Chain == 3) { GazeCutIn(e.Src, e.Text); shakeUntil = Time.time + .35f; break; }
+                        Banner($"{e.Src.Def.Name}  {e.Text}" + (e.Chain > 1 ? $"  <color=#e0a93a>{e.Chain}연결!</color>" : ""), e.Chain == 3 ? 1.4f : 0.9f, e.Chain == 3); break;
+                    case "king": KingCutIn(); shakeUntil = Time.time + .5f; break;
                     case "wave": Banner($"웨이브 {e.Text}", 0.9f, false); break;
                 }
             }
@@ -378,6 +441,27 @@ namespace DemonKing.View
         }
 
         // 마왕은 필살기를 쓸 때만 무대 가운데에 나타난다
+        float shakeUntil;
+
+        // 3연결: 그 동료의 얼굴이 크게 미끄러져 들어오는 시선 컷인
+        void GazeCutIn(Fighter f, string skill)
+        {
+            var b = Box(fxRoot, 0, 470, 1080, 300, new Color(.06f, .04f, .1f, .92f));
+            Box(b, 0, 0, 1080, 8, Gold); Box(b, 0, 292, 1080, 8, Gold);
+            var face = Face(f.Def.Id);
+            if (face != null)
+            {
+                var img = Pic(b, face, 40, 10, 380, 280);
+                var g2 = img.gameObject.AddComponent<CanvasGroup>();
+                pops.Add(new Pop { Rt = img.rectTransform, From = img.rectTransform.anchoredPosition - new Vector2(420, 0), Vel = new Vector2(1680, 0), Stop = .25f, Life = 1.4f, G = g2 });   // 0.25초 만에 왼쪽에서 들어와 멈춤
+            }
+            Text(b, f.Def.Name, 460, 40, 600, 70, 44, Ink, title: true);
+            Text(b, skill, 460, 110, 600, 100, 72, Gold, title: true);
+            Text(b, "3연결!", 460, 210, 600, 70, 40, Red, title: true);
+            var g = b.gameObject.AddComponent<CanvasGroup>();
+            pops.Add(new Pop { Rt = b, From = b.anchoredPosition, Vel = Vector2.zero, Life = 1.4f, G = g });
+        }
+
         void KingCutIn()
         {
             var b = Box(fxRoot, 0, 380, 1080, 520, new Color(.12f, .02f, .06f, .9f));
