@@ -415,12 +415,13 @@ namespace DemonKing.View
             Text(s, $"Lv {c.Level} / {Companion.MaxLevel}   경험치 {c.Xp} / {Companion.XpToNext(c.Level)}", 430, 240, 620, 50, 32, Ink);
             Text(s, $"{Names.Of(c.Def.Race)} · {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $" · {Names.Of(c.Def.Shard)}" : "") + (c.Def.Ranged ? " · 원거리" : " · 근접"), 430, 300, 620, 50, 32, Dim);
             Text(s, $"체력 {c.Def.Hp * c.Scale:0}   공격 {c.Def.Atk * c.Scale:0}   방어 {c.Def.Def * c.Scale:0}", 430, 360, 620, 50, 32, Ink);
-            var u = Box(s, 60, 530, 960, 175, Hex("#3b2414"));
+            var u = Box(s, 60, 530, 960, 220, Hex("#3b2414"));
             Text(u, $"궁극기  {c.Def.Ultimate.Name}  ·  {Data.ChainName(c.Def.Ultimate.Chain)}", 30, 12, 900, 56, 40, Gold, title: true);
             Text(u, c.Def.Ultimate.Desc, 30, 70, 900, 44, 28, Ink);
-            Text(u, Data.ChainHint(c.Def.Ultimate.Chain), 30, 114, 900, 50, 25, Dim);
-            Text(s, "기술 표 (10레벨마다 새 기술)", 60, 720, 960, 50, 34, Dim);
-            float y = 780;
+            Text(u, "연결 보너스: " + c.Def.Ultimate.Bonus, 30, 114, 900, 44, 26, Hex("#ffb36b"));
+            Text(u, Data.ChainHint(c.Def.Ultimate.Chain), 30, 160, 900, 50, 25, Dim);
+            Text(s, "기술 표 (10레벨마다 새 기술)", 60, 770, 960, 50, 34, Dim);
+            float y = 830;
             foreach (var (lv, id) in c.Def.Learnset)
             {
                 var k = Data.Skills[id];
@@ -558,7 +559,7 @@ namespace DemonKing.View
             speedBtn = Btn(s, "×1", 370, 1480, 200, 110, () => { speed = speed == 1 ? 2 : 1; Label(speedBtn, speed == 1 ? "×1" : "×2"); });
             Btn(s, "그만두기", 760, 1480, 280, 110, ShowMap, Hex("#2a2436"));
             Label(autoBtn, auto ? "자동 켬" : "자동 끔"); Label(speedBtn, speed == 1 ? "×1" : "×2");
-            Text(s, "자동은 블록을 오는 대로 1연결로 써요. 마왕은 차는 대로.\n직접 하면 동료마다 맞는 연결로: 1연결형은 바로, 2연결형은 둘, 3연결형은 셋 모아서", 40, 1620, 1000, 120, 28, Dim);
+            Text(s, "자동은 블록을 오는 대로 1연결로 써요. 직접 하면 동료마다 맞는 연결로.\n마왕: 3연결 때 동료 모두 공격 +25%, 필살기 때 방어 +30%", 40, 1620, 1000, 120, 28, Dim);
         }
 
         static void Label(Button b, string s) => b.GetComponentInChildren<TextMeshProUGUI>().text = s;
@@ -770,6 +771,8 @@ namespace DemonKing.View
                     case "heal": if (v != null && e.Amount >= 1) PopAt(v, $"+{Mathf.RoundToInt(e.Amount)}", Green, 34); break;
                     case "shield": if (v != null) PopAt(v, "방어막", Blue, 28); break;
                     case "stun": if (v != null) PopAt(v, "기절!", Hex("#ffd36b"), 30); break;
+                    case "debuff": if (v != null) PopAt(v, e.Text, Hex("#9fd8ff"), 28, -40); break;
+                    case "buff": if (v != null) PopAt(v, e.Text, Hex("#ffb36b"), 28, -40); break;
                     case "ko": if (v != null) PopAt(v, "쓰러짐", Dim, 30); break;
                     case "skill":
                     case "ult":

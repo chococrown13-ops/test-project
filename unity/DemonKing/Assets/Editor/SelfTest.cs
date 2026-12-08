@@ -143,12 +143,9 @@ namespace DemonKing.EditorTools
         [MenuItem("DemonKing/Sweep")]
         public static void Sweep()
         {
-            foreach (var iv in new[] { 1.4f, 2f })
-            {
-                Battle.BlockInterval = iv;
-                Debug.Log($"SWEEP block {iv}s"); Bots();
-            }
-            Battle.BlockInterval = 1.4f;
+            var boss = Data.Enemies["bosscaptain"];
+            foreach (var hp in new[] { 1900, 2300 }) { boss.Hp = hp; Debug.Log($"SWEEP boss {hp}"); Bots(); }
+            boss.Hp = 1500;
             if (Application.isBatchMode) EditorApplication.Exit(0);
         }
 
