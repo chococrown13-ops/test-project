@@ -415,13 +415,14 @@ namespace DemonKing.View
             Text(s, $"Lv {c.Level} / {Companion.MaxLevel}   경험치 {c.Xp} / {Companion.XpToNext(c.Level)}", 430, 240, 620, 50, 32, Ink);
             Text(s, $"{Names.Of(c.Def.Race)} · {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $" · {Names.Of(c.Def.Shard)}" : "") + (c.Def.Ranged ? " · 원거리" : " · 근접"), 430, 300, 620, 50, 32, Dim);
             Text(s, $"체력 {c.Def.Hp * c.Scale:0}   공격 {c.Def.Atk * c.Scale:0}   방어 {c.Def.Def * c.Scale:0}", 430, 360, 620, 50, 32, Ink);
-            var u = Box(s, 60, 530, 960, 220, Hex("#3b2414"));
-            Text(u, $"궁극기  {c.Def.Ultimate.Name}  ·  {Data.ChainName(c.Def.Ultimate.Chain)}", 30, 12, 900, 56, 40, Gold, title: true);
-            Text(u, c.Def.Ultimate.Desc, 30, 70, 900, 44, 28, Ink);
-            Text(u, "연결 보너스: " + c.Def.Ultimate.Bonus, 30, 114, 900, 44, 26, Hex("#ffb36b"));
-            Text(u, Data.ChainHint(c.Def.Ultimate.Chain), 30, 160, 900, 50, 25, Dim);
-            Text(s, "기술 표 (10레벨마다 새 기술)", 60, 770, 960, 50, 34, Dim);
-            float y = 830;
+            var u = Box(s, 60, 520, 960, 250, Hex("#3b2414"));
+            var ul = c.Def.Ultimate;
+            Text(u, $"궁극기  {ul.Name}  ·  {Data.ChainName(ul.Chain)}", 30, 12, 900, 56, 40, Gold, title: true);
+            Text(u, ul.Desc, 30, 70, 900, 40, 26, Dim);
+            for (int i = 0; i < ul.Stacks.Length; i++)
+                Text(u, $"{i + 1}연결  {ul.Stacks[i]}", 30, 112 + i * 42, 900, 40, 28, i == (int)ul.Chain ? Hex("#ffd36b") : Ink);
+            Text(s, "기술 표 (10레벨마다 새 기술)", 60, 790, 960, 50, 34, Dim);
+            float y = 850;
             foreach (var (lv, id) in c.Def.Learnset)
             {
                 var k = Data.Skills[id];
