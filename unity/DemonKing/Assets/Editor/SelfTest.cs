@@ -154,7 +154,7 @@ namespace DemonKing.EditorTools
 
         static void Bots()
         {
-            foreach (var mode in new[] { "auto", "smart" })
+            foreach (var mode in new[] { "auto", "hand" })
                 for (int stage = 0; stage < Data.Stages.Length; stage++)
                 {
                     int wins = 0; float time = 0; int lost = 0;
@@ -182,13 +182,12 @@ namespace DemonKing.EditorTools
         {
             if (b.KingReady) b.UseKing();
             if (b.Bar.Count == 0) return;
-            if (mode == "auto") { b.UseBlock(0); return; }
+            if (mode == "auto") { b.UseBlock(0, true); return; }
+            // 직접 하는 사람처럼: 2·3연결이 생기면 바로, 한 개짜리는 줄이 차 갈 때(6개 이상)만 오래된 것부터
             var groups = b.Groups();
-            var three = groups.FirstOrDefault(g => g.len == 3);
-            if (three.len == 3) { b.UseBlock(three.start); return; }
-            var two = groups.FirstOrDefault(g => g.len == 2);
-            if (two.len == 2 && b.Bar.Count >= 5) { b.UseBlock(two.start); return; }
-            if (b.Bar.Count >= Battle.BarSize - 1) b.UseBlock(groups.OrderByDescending(g => g.len).First().start);
+            var best = groups.OrderByDescending(g => g.len).First();
+            if (best.len >= 2) { b.UseBlock(best.start); return; }
+            if (b.Bar.Count >= 6) b.UseBlock(0);
         }
     }
 }

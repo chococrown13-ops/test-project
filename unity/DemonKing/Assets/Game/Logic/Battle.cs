@@ -281,14 +281,16 @@ namespace DemonKing.Logic
             return g;
         }
 
-        public bool UseBlock(int index)
+        public const float AutoPower = 0.75f;   // 자동으로 쓴 궁극기 위력 (직접 누르는 쪽이 늘 유리하게)
+
+        public bool UseBlock(int index, bool auto = false)
         {
             if (Result != 0 || index < 0 || index >= Bar.Count) return false;
             var (s, len) = GroupAt(index);
             var owner = Allies.FirstOrDefault(a => a.Slot == Bar[index].Owner);
             Bar.RemoveRange(s, len);
             if (owner == null || !owner.Alive) return true;   // a fallen ally's blocks are thrown away
-            Cast(owner, owner.Def.Ultimate, ChainMul[len], "ult", len);
+            Cast(owner, owner.Def.Ultimate, ChainMul[len] * (auto ? AutoPower : 1f), "ult", len);
             return true;
         }
 

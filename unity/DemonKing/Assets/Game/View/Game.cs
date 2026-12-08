@@ -557,7 +557,7 @@ namespace DemonKing.View
             speedBtn = Btn(s, "×1", 370, 1480, 200, 110, () => { speed = speed == 1 ? 2 : 1; Label(speedBtn, speed == 1 ? "×1" : "×2"); });
             Btn(s, "그만두기", 760, 1480, 280, 110, ShowMap, Hex("#2a2436"));
             Label(autoBtn, auto ? "자동 켬" : "자동 끔"); Label(speedBtn, speed == 1 ? "×1" : "×2");
-            Text(s, "자동은 블록을 오는 대로(1연결로) 쓰고, 마왕은 차는 대로 써요.\n직접 하면 3연결을 모아 훨씬 세게 쓸 수 있어요.", 40, 1620, 1000, 120, 28, Dim);
+            Text(s, "자동은 블록을 오는 대로 1연결로, 위력 75%로 써요. 마왕은 차는 대로.\n직접 2·3연결을 모아 누르면 훨씬 세요 (2연결 ×4.25, 3연결 ×8.5)", 40, 1620, 1000, 120, 28, Dim);
         }
 
         static void Label(Button b, string s) => b.GetComponentInChildren<TextMeshProUGUI>().text = s;
@@ -628,7 +628,7 @@ namespace DemonKing.View
                 if (auto)
                 {
                     if (battle.KingReady) battle.UseKing();
-                    if (battle.Bar.Count > 0) battle.UseBlock(0);
+                    if (battle.Bar.Count > 0) battle.UseBlock(0, true);   // 자동: 오는 대로, 위력 75%
                 }
                 battle.Tick();
             }
