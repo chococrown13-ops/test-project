@@ -12,8 +12,11 @@ namespace DemonKing.Logic
         public float MaxHp, Hp, Atk, Def_; public float AtkTimer;
         public float Shield, BurnLeft, BurnDps, StunLeft;
         public readonly List<(SkillDef s, float cd)> Actives = new();
-        public float AtkUp, DefUp, Lifesteal, Thorns;
+        public float AtkUp, DefUp, Lifesteal, Thorns, Haste = 1, CdMul = 1, HealMul = 1;   // 시너지가 바꾸는 값
         public int RosterIndex = -1;
+        public readonly List<(string k, float v, float left)> Buffs = new();   // 잠깐 걸리는 강화·약화: 키 "atk:지휘" 처럼 능력:출처
+        public int ChillStacks; public float ChillWindow;                       // 약화가 10초 안에 3번 쌓이면 동상
+        public float Buff(string stat) { float t = 0; foreach (var b in Buffs) if (b.k.StartsWith(stat + ":")) t += b.v; return t; }
         public bool Alive => Hp > 0;
         public bool Front => Slot < 2;
     }
@@ -31,10 +34,9 @@ namespace DemonKing.Logic
     {
         public const float Step = 0.05f;
         public const int BarSize = 9;
-        public const float BlockInterval = 2f;
+        public static float BlockInterval = 1.4f;
         public const float TimeLimit = 120f;
-        public static readonly float[] ChainMul = { 0, 1f, 4.25f, 8.5f };   // 3연결 하나가 1연결 셋보다 세다: 기다릴 이유
-        public const float SameOwnerBias = 0.35f;   // 방금 떨어진 블록과 같은 동료가 또 떨어질 확률 (연결이 생기게)
+        public static float SameOwnerBias = 0.5f;   // 방금 떨어진 블록과 같은 동료가 또 떨어질 확률 (연결이 생기게)
 
         public readonly List<Fighter> Allies = new(), Enemies = new();
         public readonly List<Block> Bar = new();
@@ -68,9 +70,21 @@ namespace DemonKing.Logic
         {
             var f = new Fighter { Def = d, Side = side, Slot = slot, MaxHp = d.Hp * scale, Atk = d.Atk * scale, Def_ = d.Def * scale };
             f.Hp = f.MaxHp; f.AtkTimer = (float)rng.NextDouble() * d.AtkInterval;
+            if (side == 0 && Syn != null)   // 아군에게 시너지
+            {
+                if (Syn.Human2) f.DefUp += .10f;
+                if (Syn.Elf2 && d.Ranged) f.AtkUp += .15f;
+                if (Syn.Warrior2 && !d.Ranged) f.AtkUp += .15f;
+                if (Syn.Rogue2) f.AtkUp += .10f;
+                if (Syn.Beast2) f.Haste *= 1.15f;
+                if (Syn.Archer2 && d.Ranged) f.Haste *= 1.20f;
+                if (Syn.Mage2) f.CdMul = .85f;
+                if (Syn.Spirit2) f.HealMul += .30f;
+                if (Syn.Priest2) f.HealMul += .30f;
+            }
             foreach (var s in skills)
             {
-                if (!s.Passive) { f.Actives.Add((s, s.Cooldown * (0.5f + 0.3f * (float)rng.NextDouble()))); continue; }
+                if (!s.Passive) { f.Actives.Add((s, s.Cooldown * f.CdMul * (0.5f + 0.3f * (float)rng.NextDouble()))); continue; }
                 switch (s.Effect)
                 {
                     case Effect.AtkUp: f.AtkUp += s.Power; break;
@@ -140,6 +154,8 @@ namespace DemonKing.Logic
                 Hurt(null, f, f.BurnDps * Step, "burn", true);
                 if (!f.Alive) return;
             }
+            for (int i = f.Buffs.Count - 1; i >= 0; i--) { var b = f.Buffs[i]; b.left -= Step; if (b.left <= 0) f.Buffs.RemoveAt(i); else f.Buffs[i] = b; }
+            if (f.ChillWindow > 0 && (f.ChillWindow -= Step) <= 0) f.ChillStacks = 0;
             if (f.StunLeft > 0) { f.StunLeft -= Step; return; }
             for (int i = 0; i < f.Actives.Count; i++)
             {
@@ -148,14 +164,14 @@ namespace DemonKing.Logic
                 if (cd <= 0 && Foes(f).Any(e => e.Alive))
                 {
                     Cast(f, s, 1f, "skill");
-                    cd = s.Cooldown; f.AtkTimer = 0;
+                    cd = s.Cooldown * f.CdMul; f.AtkTimer = 0;
                     f.Actives[i] = (s, cd);
                     return;
                 }
                 f.Actives[i] = (s, cd);
             }
             f.AtkTimer += Step;
-            if (f.AtkTimer >= f.Def.AtkInterval)
+            if (f.AtkTimer >= f.Def.AtkInterval / f.Haste * (1 + f.Buff("slow")))
             {
                 f.AtkTimer = 0;
                 var t = PickTarget(f);
@@ -180,8 +196,8 @@ namespace DemonKing.Logic
 
         float Damage(Fighter src, Fighter dst, float power)
         {
-            float atk = src.Atk * (1 + src.AtkUp);
-            float def = dst.Def_ * (1 + dst.DefUp);
+            float atk = src.Atk * Math.Max(0.1f, 1 + src.AtkUp + src.Buff("atk"));
+            float def = dst.Def_ * Math.Max(0f, 1 + dst.DefUp + dst.Buff("def"));
             float d = atk * power * 60f / (60f + def);
             if (dst.Side == 0 && dst.Front && Syn.Knight2) d *= 0.85f;
             if (src.Side == 0 && dst.BurnLeft > 0 && KingShards >= 1) d *= 1.10f;   // 불꽃 조각: 화상 걸린 적에게 +10%
@@ -211,9 +227,40 @@ namespace DemonKing.Logic
 
         void Mend(Fighter f, float amount, bool show = true)
         {
+            amount *= f.HealMul;
             if (!f.Alive) return;
             float before = f.Hp; f.Hp = Math.Min(f.MaxHp, f.Hp + amount);
             if (show) Events.Add(new BattleEvent { Kind = "heal", Dst = f, Amount = f.Hp - before });
+        }
+
+        /// <summary>짧은 기절. 보스는 절반만.</summary>
+        bool Stun(Fighter t, float secs)
+        {
+            if (!t.Alive) return false;
+            if (t.Def.Id == "golem" || t.Def.Id == "bosscaptain") secs *= 0.5f;   // 보스는 기절이 절반만
+            t.StunLeft = Math.Max(t.StunLeft, secs);   // 겹쳐 걸면 더 긴 쪽만 (쌓이지 않음)
+            return true;
+        }
+
+        void AddBuff(Fighter t, string key, float v, float secs, string pop = null)
+        {
+            if (!t.Alive) return;
+            t.Buffs.RemoveAll(b => b.k == key); t.Buffs.Add((key, v, secs));
+            if (pop != null) Events.Add(new BattleEvent { Kind = v < 0 || key.StartsWith("slow") ? "debuff" : "buff", Dst = t, Text = pop });
+        }
+
+        void Chill(Fighter t)
+        {
+            if (!t.Alive) return;
+            AddBuff(t, "atk:약화", -0.25f, 5f, "약화");
+            t.ChillStacks++; t.ChillWindow = 10f;
+            if (t.ChillStacks >= 3) { t.ChillStacks = 0; AddBuff(t, "slow:동상", 0.4f, 5f, "동상!"); }
+        }
+
+        /// <summary>블록을 바로 만들어 줄 끝에 붙임. 줄이 꽉 차면 넘치는 만큼 버림.</summary>
+        void AddBlocks(int owner, int n)
+        {
+            for (int i = 0; i < n && Bar.Count < BarSize; i++) { Bar.Add(new Block(owner)); Events.Add(new BattleEvent { Kind = "block" }); }
         }
 
         void Ignite(Fighter t, float dps, float secs)
@@ -228,23 +275,65 @@ namespace DemonKing.Logic
             var foes = Foes(f).Where(e => e.Alive).ToList();
             var friends = Friends(f).Where(a => a.Alive).ToList();
             float p = s.Power * mul;
+            // 연결 보너스 (궁극기만): 2연결은 한 명 노리는 기술이 한 명 더, 3연결은 적 모두에게. 회복은 방어막도, 방어막은 회복도, 광역은 불도
+            bool ult = kind == "ult";
+            var kindOf = s.Chain;
+            // 한 명 노리는 궁극기가 몇 명을 맞히나: 2연결형은 2연결부터 한 명 더, 3연결형은 3연결이면 적 모두
+            int spread = !ult ? 1 : kindOf == ChainKind.Pair && chain >= 2 ? 2 : kindOf == ChainKind.Big && chain >= 3 ? 99 : 1;
+            bool big3 = ult && kindOf == ChainKind.Big && chain >= 3;
+            List<Fighter> Single(Fighter first)
+            {
+                var list = new List<Fighter>(); if (first == null) return list;
+                list.Add(first);
+                list.AddRange(foes.Where(e => e != first).OrderBy(e => e.Hp).Take(spread - 1));
+                return list;
+            }
+            int aliveBefore = foes.Count;
             switch (s.Effect)
             {
-                case Effect.Strike: { var t = PickTarget(f); if (t != null) Hurt(f, t, Damage(f, t, p), "hit"); break; }
-                case Effect.Cleave: foreach (var t in foes) Hurt(f, t, Damage(f, t, p), "hit"); break;
-                case Effect.Snipe: { var t = foes.OrderBy(e => e.Hp).FirstOrDefault(); if (t != null) Hurt(f, t, Damage(f, t, p), "hit"); break; }
-                case Effect.Burn: { var t = PickTarget(f); if (t != null) { Hurt(f, t, Damage(f, t, p * 0.6f), "hit"); Ignite(t, f.Atk * p * 0.15f, 3f); } break; }
-                case Effect.Stun: { var t = PickTarget(f); if (t != null) { Hurt(f, t, Damage(f, t, p), "hit"); t.StunLeft = Math.Max(t.StunLeft, 1.5f * Math.Min(mul, 2f)); Events.Add(new BattleEvent { Kind = "stun", Dst = t }); } break; }
+                case Effect.Strike: foreach (var t in Single(PickTarget(f))) Hurt(f, t, Damage(f, t, p), "hit"); break;
+                case Effect.Cleave:
+                    foreach (var t in foes) { Hurt(f, t, Damage(f, t, p), "hit"); if (big3 && t.Alive) Ignite(t, f.Atk * 0.4f, 3f); }
+                    break;
+                case Effect.Snipe: foreach (var t in Single(foes.OrderBy(e => e.Hp).FirstOrDefault())) Hurt(f, t, Damage(f, t, p), "hit"); break;
+                case Effect.Burn: foreach (var t in Single(PickTarget(f))) { Hurt(f, t, Damage(f, t, p * 0.6f), "hit"); Ignite(t, f.Atk * p * 0.15f, 3f); } break;
+                case Effect.Stun:
+                    foreach (var t in Single(PickTarget(f)))
+                    { Hurt(f, t, Damage(f, t, p), "hit"); if (Stun(t, ult ? 0.8f + 0.7f * chain : 1.0f)) Events.Add(new BattleEvent { Kind = "stun", Dst = t }); }
+                    break;
+                case Effect.Chill: foreach (var t in Single(PickTarget(f))) { Hurt(f, t, Damage(f, t, p), "hit"); Chill(t); } break;
                 case Effect.Heal: { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p); break; }
-                case Effect.HealAll: foreach (var t in friends) Mend(t, f.Atk * p); break;
+                case Effect.HealAll:
+                    foreach (var t in friends) { Mend(t, f.Atk * p); if (ult && chain >= 3) { t.Shield += f.Atk * p * 0.6f; Events.Add(new BattleEvent { Kind = "shield", Dst = t }); } }
+                    break;
                 case Effect.Shield:
                     {
-                        var targets = mul > 1.5f ? friends.Where(a => a.Front).ToList() : friends.Where(a => a.Front).OrderBy(a => a.Hp / a.MaxHp).Take(1).ToList();
+                        var targets = ult ? friends.Where(a => a.Front).ToList() : friends.Where(a => a.Front).OrderBy(a => a.Hp / a.MaxHp).Take(1).ToList();
+                        if (ult && chain >= 3) targets = friends;
                         if (targets.Count == 0) targets = friends.OrderBy(a => a.Hp / a.MaxHp).Take(1).ToList();
-                        foreach (var t in targets) { t.Shield += f.Atk * p * 1.5f; Events.Add(new BattleEvent { Kind = "shield", Dst = t, Amount = f.Atk * p * 1.5f }); }
+                        foreach (var t in targets)
+                        {
+                            t.Shield += f.Atk * p * 1.5f; Events.Add(new BattleEvent { Kind = "shield", Dst = t, Amount = f.Atk * p * 1.5f });
+                            if (ult && chain >= 3) Mend(t, f.Atk * p * 0.5f);
+                            if (ult && f.Def.Id == "guard") AddBuff(t, "def:철벽", 0.3f, 4f);
+                        }
                         break;
                     }
             }
+            if (!ult) return;
+            // 동료별 연결 보너스 (블록 스킬 패시브)
+            int kills = aliveBefore - foes.Count(e => e.Alive);
+            switch (f.Def.Id)
+            {
+                case "captain" when chain >= 2: foreach (var a in friends) AddBuff(a, "atk:돌진", 0.2f, 4f, a == f ? "공격↑" : null); break;
+                case "elf" when chain >= 2: foreach (var t in foes.Where(e => e.Alive)) AddBuff(t, "def:화살", -0.4f, 4f, "방어↓"); break;
+                case "mage" when chain >= 3: AddBlocks(f.Slot, 2); break;
+                case "imp" when chain >= 3 && kills > 0: KingGauge = Math.Min(Data.KingCharge, KingGauge + 4f * kills); break;
+                case "sprite": { var others = friends.Where(a => a != f).ToList(); if (others.Count > 0) AddBlocks(others[rng.Next(others.Count)].Slot, 1); break; }
+                case "wolf" when kills > 0: AddBlocks(f.Slot, 1); break;
+            }
+            // 마왕(챔피언) 지휘: 3연결이면 동료 모두 공격 +25%
+            if (chain >= 3) foreach (var a in friends) AddBuff(a, "atk:지휘", 0.25f, 3f, a == f ? "마왕의 지휘" : null);
         }
 
         // ------------------------------------------------------------------ the bar and the king (player input)
@@ -268,14 +357,14 @@ namespace DemonKing.Logic
             return g;
         }
 
-        public bool UseBlock(int index)
+        public bool UseBlock(int index, bool auto = false)
         {
             if (Result != 0 || index < 0 || index >= Bar.Count) return false;
             var (s, len) = GroupAt(index);
             var owner = Allies.FirstOrDefault(a => a.Slot == Bar[index].Owner);
             Bar.RemoveRange(s, len);
             if (owner == null || !owner.Alive) return true;   // a fallen ally's blocks are thrown away
-            Cast(owner, owner.Def.Ultimate, ChainMul[len], "ult", len);
+            Cast(owner, owner.Def.Ultimate, Data.ChainMul(owner.Def.Ultimate.Chain)[len], "ult", len);   // 캐릭터마다 좋아하는 연결 수가 다름
             return true;
         }
 
@@ -284,6 +373,7 @@ namespace DemonKing.Logic
             if (Result != 0 || !KingReady || waveDelay > 0) return false;
             KingGauge = 0;
             Events.Add(new BattleEvent { Kind = "king", Text = "마왕의 일격" });
+            foreach (var a in Allies.Where(a => a.Alive)) AddBuff(a, "def:군림", 0.3f, 5f);   // 군림
             float atk = Allies.Average(a => a.Atk);
             foreach (var t in Enemies.Where(e => e.Alive).ToList())
             {
