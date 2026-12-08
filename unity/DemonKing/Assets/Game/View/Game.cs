@@ -442,9 +442,9 @@ namespace DemonKing.View
 
             stage = Box(s, 0, 210, 1080, 980, Hex("#1b1724"), "stage");
             // 배경: 먼 기둥 실루엣(느리게)과 바닥 돌(빠르게). 웨이브 사이에 왼쪽으로 흘러 '앞으로 나아가는' 느낌
-            far = Box(stage, 0, 0, 1080, 760, new Color(0, 0, 0, 0), "far"); near = Box(stage, 0, 760, 1080, 220, Hex("#241e2e"), "ground");
-            for (int i = 0; i < 8; i++) { float h = 260 + (i * 137 % 5) * 60; Box(far, i * 180, 760 - h, 70, h, Hex("#221d2d")); Box(far, i * 180 - 10, 760 - h - 18, 90, 18, Hex("#2a2436")); }
-            for (int i = 0; i < 24; i++) Box(near, (i * 97) % 1200, 20 + (i * 53) % 170, 40 + (i * 31) % 50, 10, Hex("#2c2538"));
+            far = Box(stage, 0, 0, 1080, 980, new Color(0, 0, 0, 0), "far"); near = Box(stage, 0, 0, 1080, 980, new Color(0, 0, 0, 0), "ground");
+            for (int i = 0; i < 6; i++) { Box(far, 30, i * 200, 34, 120, Hex("#221d2d")); Box(far, 1016, i * 200 + 100, 34, 120, Hex("#221d2d")); }   // 길가 기둥
+            for (int i = 0; i < 40; i++) Box(near, 80 + (i * 197) % 920, (i * 71) % 1080, 30 + (i * 31) % 50, 10, Hex("#2a2436"));             // 바닥 돌
             scroll = 0; advanceUntil = 0;
             foreach (var a in battle.Allies) views[a] = MakeUnit(a);
             fxRoot = Box(s, 0, 0, 1080, 1920, new Color(0, 0, 0, 0), "fx");
@@ -472,11 +472,12 @@ namespace DemonKing.View
 
         Vector2 SlotPos(Fighter f)
         {
+            // 세로 전투: 아군은 아래, 적은 위. 앞줄(2칸)이 가운데 쪽, 뒷줄(3칸)이 바깥쪽 (편성 화면과 같은 방향)
             bool ally = f.Side == 0; bool front = f.Front;
-            int row = front ? f.Slot : f.Slot - 2;
-            float x = ally ? (front ? 330 : 90) : (front ? 600 : 840);
-            float y = front ? 260 + row * 240 : 140 + row * 230;
-            return new Vector2(x, y);
+            int col = front ? f.Slot : f.Slot - 2;
+            float cx = front ? 360 + col * 360 : 190 + col * 350;          // 몸 가운데 x
+            float y = ally ? (front ? 540 : 760) : (front ? 300 : 80);    // 칸 위쪽 y (무대 안)
+            return new Vector2(cx - 80, y);
         }
 
         /// <summary>The view of the enemy a melee unit goes for, as the rules pick it: the lowest front slot alive, else the lowest back slot.</summary>
@@ -492,8 +493,7 @@ namespace DemonKing.View
         Vector2 Engage(Fighter f)
         {
             var p = SlotPos(f);
-            if (f.Def.Ranged) return p;
-            return p + new Vector2(f.Side == 0 ? (f.Front ? 60 : 190) : (f.Front ? -20 : -150), 0);   // 앞줄끼리 약 190px 떨어져 맞붙음
+            return p;   // 근접은 싸우는 동안 노리는 적 쪽으로 위아래로 다가감 (Refresh)
         }
 
         UnitView MakeUnit(Fighter f)
@@ -521,7 +521,7 @@ namespace DemonKing.View
             var status = Text(rt, "", -40, 172, 240, 30, 22, Hex("#ffb070"), TextAlignmentOptions.Center);
             var uv = new UnitView { Rt = rt, Hp = hp, Shield = sh, Status = status, Name = name, Body = body.GetComponent<Image>(), F = fr, Seed = UnityEngine.Random.value };
             uv.Target = uv.Home = Engage(f); uv.G = rt.gameObject.AddComponent<CanvasGroup>();
-            uv.Pos = f.Side == 1 ? uv.Target + new Vector2(420, 0) : uv.Target - new Vector2(f.Def.Ranged ? 0 : 90, 0);   // 적은 오른쪽 밖에서 걸어 들어옴
+            uv.Pos = f.Side == 1 ? uv.Target - new Vector2(0, 360) : uv.Target;   // 적은 위쪽 밖에서 걸어 내려옴
             return uv;
         }
 
@@ -579,11 +579,11 @@ namespace DemonKing.View
                     var baseC = f.Side == 0 ? JobColor(f.Def.Job) : Hex("#7a3a3a");
                     v.Body.color = !f.Alive ? Hex("#2a2630") : Color.Lerp(baseC, Color.white, v.Flash);
                 }
-                float dir = f.Side == 0 ? 1 : -1;
+                float dir = f.Side == 0 ? 1 : -1;   // 아군은 위로(앞), 적은 아래로(앞)
                 // 근접은 노리는 적(앞줄이 먼저, 없으면 뒷줄) 바로 앞까지 걸어감: 뒷줄만 남아도 쫓아감
                 bool advancing = Time.time < advanceUntil;
                 if (advancing && f.Side == 0) v.Target = v.Home;
-                else if (!f.Def.Ranged && f.Alive) { var foe = MeleeFoe(f); if (foe != null) { var fx = foe.Home.x; v.Target = new Vector2(f.Side == 0 ? Mathf.Clamp(fx - 170, 40, 700) : Mathf.Clamp(fx + 170, 220, 880), v.Target.y); } }   // 상대의 '자리'를 기준으로 (서로 쫓다 한쪽으로 밀리지 않게)
+                else if (!f.Def.Ranged && f.Alive) { var foe = MeleeFoe(f); if (foe != null) { var fy = foe.Home.y; v.Target = new Vector2(v.Home.x, f.Side == 0 ? Mathf.Clamp(fy + 200, 260, v.Home.y) : Mathf.Clamp(fy - 200, v.Home.y, 560)); } }   // 상대의 '자리'를 기준으로 (서로 쫓다 한쪽으로 밀리지 않게)
                 var to = v.Target - v.Pos;
                 v.Walking = to.magnitude > 2 && f.Alive;
                 if (v.Walking) v.Pos += to.normalized * Mathf.Min(to.magnitude, 360 * Time.deltaTime);
@@ -593,7 +593,7 @@ namespace DemonKing.View
                 float bob = v.Walking ? Mathf.Abs(Mathf.Sin((now + v.Seed) * 14)) * -8 : 0;
                 if (!f.Alive && v.DeadAt < 0) v.DeadAt = now;
                 float fall = v.DeadAt >= 0 ? Mathf.Min(1, (now - v.DeadAt) * 3) * 18 : 0;
-                v.Rt.anchoredPosition = new Vector2(v.Pos.x + lunge + knock, -(v.Pos.y + bob + fall));
+                v.Rt.anchoredPosition = new Vector2(v.Pos.x, -(v.Pos.y - lunge - knock + bob + fall));   // 찌르기·밀림은 위아래로
                 // 쓰러진 캐릭터는 0.5초 동안 흐려진 뒤 전투 화면에서 사라짐 (블록 줄에는 회색으로 남음)
                 v.G.alpha = v.DeadAt < 0 ? 1 : Mathf.Clamp01(1 - (now - v.DeadAt) * 2);
                 if (v.G.alpha <= 0 && v.Rt.gameObject.activeSelf) v.Rt.gameObject.SetActive(false);
@@ -602,8 +602,9 @@ namespace DemonKing.View
             if (Time.time < advanceUntil)
             {
                 scroll += 520 * Time.deltaTime;
-                foreach (RectTransform c in near) { var p0 = c.anchoredPosition; p0.x -= 520 * Time.deltaTime; if (p0.x < -100) p0.x += 1200; c.anchoredPosition = p0; }
-                foreach (RectTransform c in far) { var p0 = c.anchoredPosition; p0.x -= 120 * Time.deltaTime; if (p0.x < -120) p0.x += 1440; c.anchoredPosition = p0; }
+                // 위로 나아가니 바닥과 기둥이 아래로 흐름 (anchoredPosition.y는 아래가 음수)
+                foreach (RectTransform c in near) { var p0 = c.anchoredPosition; p0.y -= 520 * Time.deltaTime; if (p0.y < -1080) p0.y += 1080; c.anchoredPosition = p0; }
+                foreach (RectTransform c in far) { var p0 = c.anchoredPosition; p0.y -= 380 * Time.deltaTime; if (p0.y < -1200) p0.y += 1200; c.anchoredPosition = p0; }
             }
             for (int i = later.Count - 1; i >= 0; i--) if (Time.time >= later[i].at) { var a = later[i].act; later.RemoveAt(i); a(); }
             DrawBar();
@@ -736,9 +737,9 @@ namespace DemonKing.View
         /// <summary>A ranged attack: a short bolt flies from the shooter to the target.</summary>
         void Shot(UnitView from, UnitView to, Fighter src)
         {
-            var a = Center(from) + new Vector2(src.Side == 0 ? 40 : -40, 20); var b2 = Center(to);
+            var a = Center(from) + new Vector2(0, src.Side == 0 ? 50 : -50); var b2 = Center(to);
             var c = src.Def.Job switch { Job.Mage => Hex("#b48cff"), Job.Priest => Hex("#9cf0a0"), Job.Rogue => Hex("#d8dde6"), _ => Hex("#e8c890") };
-            var bolt = Box(fxRoot, a.x, -a.y, src.Def.Job == Job.Mage ? 18 : 26, src.Def.Job == Job.Mage ? 18 : 6, c, "shot");
+            var bolt = Box(fxRoot, a.x, -a.y, src.Def.Job == Job.Mage ? 18 : 6, src.Def.Job == Job.Mage ? 18 : 26, c, "shot");   // 세로 전투: 화살은 세로로
             var g = bolt.gameObject.AddComponent<CanvasGroup>();
             pops.Add(new Pop { Rt = bolt, From = bolt.anchoredPosition, Vel = (b2 - a) / .22f, Stop = .22f, Life = .24f, G = g });
         }
