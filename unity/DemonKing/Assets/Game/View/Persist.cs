@@ -42,7 +42,7 @@ namespace DemonKing.View
                 s.Stage = d.stage; s.KingShards = d.shards;
                 s.Seal = !d.hasSeal ? null : d.sealKind == 0 ? new Tag((Race)d.sealValue) : d.sealKind == 1 ? new Tag((Job)d.sealValue) : new Tag((Shard)d.sealValue);
                 s.Joined.Clear(); foreach (var j in d.joined) s.Joined.Add(j);
-                s.Party.Clear(); s.Party.AddRange(d.party.Where(i => i >= 0 && i < s.Roster.Count));
+                for (int k = 0; k < Logic.Save.Slots; k++) s.Party[k] = k < d.party.Count && d.party[k] < s.Roster.Count ? d.party[k] : -1;
                 foreach (var m in d.mates)
                 {
                     var c = s.Roster.FirstOrDefault(x => x.Def.Id == m.id); if (c == null) continue;

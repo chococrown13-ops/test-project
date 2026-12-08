@@ -152,7 +152,6 @@ namespace DemonKing.View
             return screen;
         }
 
-        // ================================================================== 편성
         // ================================================================== 지도
         void ShowMap()
         {
@@ -187,7 +186,10 @@ namespace DemonKing.View
             Btn(s, "처음부터", 760, 1790, 280, 90, () => { Persist.Clear(); save = Save.NewStory(); seen.Clear(); Talk("intro", ShowMap); }, Hex("#2a2436"), 32);
         }
 
-        // ================================================================== 편성
+        // ================================================================== 편성 (끌어서 놓기)
+        readonly List<RectTransform> slotRects = new();
+        RectTransform ghost; int dragRoster = -1; bool dragFromSlot;
+
         void ShowFormation()
         {
             battle = null;
@@ -196,75 +198,118 @@ namespace DemonKing.View
             Text(s, "출격 편성", 48, 50, 600, 80, 64, Gold, title: true);
             Text(s, st.name, 48, 130, 980, 60, 38, Ink);
             Btn(s, "지도", 820, 50, 210, 90, ShowMap, Hex("#2a2436"), 36);
+            Text(s, "끌어서 칸에 놓으세요. 칸끼리 끌면 자리를 바꾸고, 칸 밖으로 끌거나 누르면 빠져요.", 48, 190, 984, 44, 26, Dim);
 
-            // 파티 5칸: 앞줄 2, 뒷줄 3
-            Text(s, "앞줄", 48, 205, 200, 40, 30, Dim); Text(s, "뒷줄", 48, 385, 200, 40, 30, Dim);
-            for (int slot = 0; slot < 5; slot++)
+            // 칸 5개: 위가 앞줄(적과 가까움) 2칸, 아래가 뒷줄 3칸. 어느 칸이든 비워 둘 수 있음
+            slotRects.Clear();
+            Text(s, "앞줄", 48, 250, 200, 40, 30, Gold, title: true);
+            Text(s, "뒷줄", 48, 530, 200, 40, 30, Dim, title: true);
+            for (int k = 0; k < Save.Slots; k++)
             {
-                float x = slot < 2 ? 48 + slot * 330 : 48 + (slot - 2) * 330, y = slot < 2 ? 245 : 425;
-                int i = slot < save.Party.Count ? save.Party[slot] : -1;
-                var c = i >= 0 ? save.Roster[i] : null;
-                int captured = slot;
-                Btn(s, c == null ? "비어 있음" : $"{c.Def.Name}\n<size=26>Lv {c.Level}</size>", x, y, 310, 120, () =>
+                bool front = k < 2;
+                float x = front ? 225 + k * 330 : 60 + (k - 2) * 330, y = front ? 290 : 570;
+                int r = save.Party[k]; var c = r >= 0 ? save.Roster[r] : null; int kk = k;
+                var slot = Btn(s, "", x, y, 300, 240, () => { if (save.Party[kk] >= 0) { save.Party[kk] = -1; ShowFormation(); } },
+                    c == null ? Hex("#1a1622") : JobColor(c.Def.Job) * new Color(.55f, .55f, .6f, 1));
+                slotRects.Add(slot.GetComponent<RectTransform>());
+                if (c == null) Text(slot.transform, "비어 있음", 0, 0, 300, 240, 32, Dim, TextAlignmentOptions.Center, true);
+                else
                 {
-                    if (captured < save.Party.Count) { save.Party.RemoveAt(captured); ShowFormation(); }
-                }, c == null ? Hex("#1a1622") : JobColor(c.Def.Job) * new Color(.75f, .75f, .75f, 1), 34);
+                    var fr = Frames(c.Def.Id); if (fr != null) Pic(slot.transform, fr[0], 80, 20, 140, 165);
+                    Text(slot.transform, $"{c.Def.Name}  <size=24>Lv {c.Level}</size>", 0, 186, 300, 50, 28, Ink, TextAlignmentOptions.Center, true);
+                    MakeDraggable(slot.gameObject, r, true);
+                }
             }
 
-            // 함께하는 동료만
-            Text(s, "동료 (눌러서 넣기 / 빼기, '상세'로 기술 표 보기)", 48, 575, 900, 44, 32, Dim);
+            // 함께하는 동료 (끌어서 칸에 놓거나, 누르면 빈 칸에 들어감)
+            Text(s, "동료", 48, 840, 900, 44, 30, Dim, title: true);
             var list = Enumerable.Range(0, save.Roster.Count).Where(i => save.Joined.Contains(save.Roster[i].Def.Id)).ToList();
             for (int n = 0; n < list.Count; n++)
             {
                 int i = list[n]; var c = save.Roster[i]; int idx = i;
-                float x = 48 + (n % 2) * 500, y = 625 + (n / 2) * 230;
-                bool inParty = save.Party.Contains(i);
-                var card = Btn(s, "", x, y, 480, 210, () =>
+                float x = 48 + (n % 2) * 500, y = 890 + (n / 2) * 160;
+                int at = save.Party.IndexOf(i); bool inParty = at >= 0;
+                var card = Btn(s, "", x, y, 480, 145, () =>
                 {
-                    if (save.Party.Contains(idx)) save.Party.Remove(idx);
-                    else if (save.Party.Count < 5) save.Party.Add(idx);
+                    if (save.Party.Contains(idx)) save.Remove(idx);
+                    else { int e = save.Party.IndexOf(-1); if (e >= 0) save.Party[e] = idx; }
                     ShowFormation();
                 }, inParty ? Hex("#3b2f52") : Panel);
-                Box(card.transform, 0, 0, 14, 210, JobColor(c.Def.Job));
-                var cf = Frames(c.Def.Id); if (cf != null) Pic(card.transform, cf[0], 340, 50, 110, 130);
-                var tags = $"{Names.Of(c.Def.Race)} · {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $" · <color=#ff8a5c>{Names.Of(c.Def.Shard)}</color>" : "");
-                Text(card.transform, $"{c.Def.Name}  <size=28><color=#9b93a8>Lv {c.Level}</color></size>", 30, 12, 380, 50, 38, Ink, title: true);
-                Text(card.transform, tags, 30, 62, 330, 40, 28, Dim);
-                Text(card.transform, string.Join(", ", c.Skills.Select(k => Data.Skills[k].Name)), 30, 102, 320, 60, 26, Ink);
-                Text(card.transform, $"궁극기 {c.Def.Ultimate.Name}", 30, 162, 320, 40, 26, Gold);
-                if (inParty) Text(card.transform, $"{save.Party.IndexOf(i) + 1}", 310, 8, 50, 50, 40, Gold, TextAlignmentOptions.Right, true);
-                Btn(card.transform, "상세", 380, 8, 90, 56, () => Detail(c), Hex("#2a2436"), 28);
+                Box(card.transform, 0, 0, 12, 145, JobColor(c.Def.Job));
+                var cf = Frames(c.Def.Id); if (cf != null) Pic(card.transform, cf[0], 22, 14, 100, 118);
+                Text(card.transform, $"{c.Def.Name}  <size=24><color=#9b93a8>Lv {c.Level}</color></size>", 130, 14, 340, 50, 32, Ink, title: true);
+                Text(card.transform, $"{Names.Of(c.Def.Race)} · {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $" · <color=#ff8a5c>{Names.Of(c.Def.Shard)}</color>" : "") + (c.Def.Ranged ? " · 원거리" : " · 근접"), 130, 62, 340, 40, 24, Dim);
+                Text(card.transform, inParty ? (at < 2 ? "앞줄에 있음" : "뒷줄에 있음") : "", 130, 100, 240, 36, 24, Gold);
+                Btn(card.transform, "상세", 380, 88, 90, 48, () => Detail(c), Hex("#2a2436"), 26);
+                MakeDraggable(card.gameObject, i, false);
             }
 
             // 마왕 인장: 되찾은 조각 수만큼
+            float sy = 890 + ((list.Count + 1) / 2) * 160 + 10;
             if (save.KingShards > 0)
             {
-                Text(s, $"마왕 인장 ({save.KingShards}칸): 고른 표시를 +1로 세요", 48, 1330, 1000, 44, 30, Dim);
+                Text(s, $"마왕 인장 ({save.KingShards}칸): 고른 표시를 +1로 세요", 48, sy, 1000, 44, 28, Dim);
                 var options = new[] { new Tag(Race.Demon), new Tag(Job.Knight), new Tag(Shard.Fire) };
                 for (int k = 0; k < options.Length; k++)
                 {
                     var t = options[k]; bool on = save.Seal.HasValue && save.Seal.Value == t;
-                    Btn(s, t.ToString(), 48 + k * 250, 1380, 230, 90, () => { save.Seal = on ? (Tag?)null : t; ShowFormation(); }, on ? Hex("#6e1424") : Panel, 36);
+                    Btn(s, t.ToString(), 48 + k * 250, sy + 48, 230, 80, () => { save.Seal = on ? (Tag?)null : t; ShowFormation(); }, on ? Hex("#6e1424") : Panel, 34);
                 }
+                sy += 140;
             }
-            else Text(s, "마왕 인장: 아직 조각이 없어요 (2장 끝에서 불꽃 조각을 되찾아요)", 48, 1330, 1000, 44, 30, Dim);
+            else { Text(s, "마왕 인장: 아직 조각이 없어요 (2장 끝에서 불꽃 조각을 되찾아요)", 48, sy, 1000, 44, 28, Dim); sy += 56; }
 
             // 시너지 미리보기
             var syn = save.Synergy;
             for (int k = 0; k < Synergies.All.Length; k++)
             {
                 var (tag, need, name, desc) = Synergies.All[k]; bool on = syn.On(k);
-                Text(s, $"{(on ? "●" : "○")} {tag} {syn.Count(tag)}/{need}  <size=26>{desc}</size>", 48, 1500 + k * 52, 1000, 50, 32, on ? Gold : Dim);
+                Text(s, $"{(on ? "●" : "○")} {tag} {syn.Count(tag)}/{need}  <size=24>{desc}</size>", 48, sy + k * 46, 1000, 46, 30, on ? Gold : Dim);
             }
 
-            bool ready = save.Party.Count >= 1;
-            Btn(s, ready ? $"출격! ({save.Party.Count}명)" : "동료를 골라 주세요", 240, 1700, 600, 140, () =>
+            bool ready = save.PartyCount >= 1;
+            Btn(s, ready ? $"출격! ({save.PartyCount}명)" : "동료를 칸에 놓아 주세요", 240, 1740, 600, 130, () =>
             {
-                if (save.Party.Count == 0) return;
+                if (save.PartyCount == 0) return;
                 var key = $"before:{current}";
                 if (current == save.Stage && Story.Scenes.ContainsKey(key) && !seen.Contains(key)) Talk(key, StartBattle);
                 else StartBattle();
-            }, ready ? Hex("#a82337") : Hex("#2a2436"), 52);
+            }, ready ? Hex("#a82337") : Hex("#2a2436"), 50);
+        }
+
+        void MakeDraggable(GameObject go, int roster, bool fromSlot)
+        {
+            var d = go.AddComponent<DragHero>(); d.Game = this; d.Roster = roster; d.FromSlot = fromSlot;
+        }
+
+        internal void DragBegin(int roster, bool fromSlot, Vector2 screen)
+        {
+            dragRoster = roster; dragFromSlot = fromSlot;
+            var fr = Frames(save.Roster[roster].Def.Id);
+            ghost = Box(root, 0, 0, 150, 177, new Color(1, 1, 1, .9f), "ghost");
+            var img = ghost.GetComponent<Image>(); if (fr != null) { img.sprite = fr[0]; img.preserveAspect = true; }
+            ghost.pivot = new Vector2(.5f, .5f);
+            DragMove(screen);
+        }
+
+        internal void DragMove(Vector2 screen)
+        {
+            if (ghost == null) return;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, null, out var local);
+            ghost.anchoredPosition = local + new Vector2(540, -960);   // root 가운데 기준 → 왼쪽 위 기준
+            for (int k = 0; k < slotRects.Count; k++)
+                slotRects[k].GetComponent<Outline>().effectColor = RectTransformUtility.RectangleContainsScreenPoint(slotRects[k], screen, null) ? Color.white : Gold * new Color(1, 1, 1, .7f);
+        }
+
+        internal void DragEnd(Vector2 screen)
+        {
+            if (ghost != null) Destroy(ghost.gameObject);
+            ghost = null;
+            int target = slotRects.FindIndex(r => RectTransformUtility.RectangleContainsScreenPoint(r, screen, null));
+            if (target >= 0) save.Place(dragRoster, target);
+            else if (dragFromSlot) save.Remove(dragRoster);   // 칸 밖으로 끌어내면 빠짐
+            dragRoster = -1;
+            ShowFormation();
         }
 
         // ================================================================== 동료 상세
@@ -802,5 +847,14 @@ namespace DemonKing.View
         }
 
         static string Kind(SkillDef s) => s.Passive ? "패시브" : $"액티브 · {s.Cooldown:0}초마다";
+    }
+
+    /// <summary>Lets a companion card or a filled slot be dragged onto the formation slots.</summary>
+    public sealed class DragHero : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    {
+        public Game Game; public int Roster; public bool FromSlot;
+        public void OnBeginDrag(PointerEventData e) => Game.DragBegin(Roster, FromSlot, e.position);
+        public void OnDrag(PointerEventData e) => Game.DragMove(e.position);
+        public void OnEndDrag(PointerEventData e) => Game.DragEnd(e.position);
     }
 }

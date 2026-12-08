@@ -18,7 +18,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement();
             Bots();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
@@ -84,14 +84,26 @@ namespace DemonKing.EditorTools
         static void StoryFlow()
         {
             var s = Save.NewStory();
-            Check(s.Joined.Count == 2 && s.Party.Count == 2 && s.KingShards == 0 && s.Seal == null, "story starts with two companions, no shard, no seal");
+            Check(s.Joined.Count == 2 && s.PartyCount == 2 && s.KingShards == 0 && s.Seal == null, "story starts with two companions, no shard, no seal");
             var j = s.FirstClear(0);
-            Check(j != null && j.Def.Id == "sprite" && s.Party.Count == 3 && s.Stage == 1, "clearing 1-1 brings the forest spirit");
+            Check(j != null && j.Def.Id == "sprite" && s.PartyCount == 3 && s.Stage == 1, "clearing 1-1 brings the forest spirit");
             Check(s.FirstClear(0) == null && s.Stage == 1, "replaying a cleared stage changes nothing");
             for (int k = 1; k < 5; k++) s.FirstClear(k);
             Check(s.Joined.Count == 5 && s.KingShards == 0, "before the boss: five companions, still no shard");
             var c = s.FirstClear(5);
             Check(c != null && c.Def.Id == "captain" && s.KingShards == 1 && s.Seal.HasValue, "beating the burning captain: he joins and the fire shard opens the seal");
+        }
+
+        static void Placement()
+        {
+            var s = new Save();   // party 0,2,3,4,5 in slots 0..4
+            s.Place(2, 4);        // captain from slot 1 to slot 4: swaps with whoever was there
+            Check(s.Party[4] == 2 && s.Party[1] == 5, "moving between slots swaps the two");
+            s.Remove(0); s.Place(1, 3);
+            Check(s.Party[0] == -1 && s.Party[3] == 1 && s.PartyCount == 4, "free placement: an empty front slot is fine");
+            var b = new Battle(s, 1, 0);
+            Check(b.Allies.Count == 4 && b.Allies.All(a => s.Party[a.Slot] == a.RosterIndex), "battle keeps each companion in its own slot");
+            Check(!b.Allies.Any(a => a.Slot == 0), "nobody stands in the empty slot");
         }
 
         static void King()
