@@ -63,6 +63,7 @@ namespace DemonKing.View
             if (url.Contains("debug=learn")) { save = new Save(); foreach (var c in save.Roster) c.GainXp(Enumerable.Range(1, 29).Sum(Companion.XpToNext)); NextLearn(); }
             else if (url.Contains("debug=cutin")) { save = new Save(); cutinTest = true; current = 0; StartBattle(); }
             else if (url.Contains("debug=boss")) { Skip(5); current = 5; ShowMap(); }
+            else if (url.Contains("debug=base")) { Skip(5); save.IdleSince = Now() - 5 * 3600 - 1200; save.Gems = 1500; save.Roster[0].Memory = 12; ShowBase(); }
             else if (url.Contains("debug=join")) { Join(save.Roster.First(c => c.Def.Id == "captain"), ShowMap); }
             else if (url.Contains("debug=talk")) { Talk("intro", ShowMap); }
             else if (!seen.Contains("intro")) Talk("intro", ShowMap);
@@ -155,10 +156,14 @@ namespace DemonKing.View
         // ================================================================== 지도
         void ShowMap()
         {
-            battle = null; Persist.Save(save, seen);
+            battle = null;
+            if (save.IdleSince < 0) save.IdleSince = Now();   // 보물고가 이때부터 쌓임
+            Persist.Save(save, seen);
             var s = NewScreen();
             Text(s, "원정 지도", 48, 50, 600, 80, 64, Gold, title: true);
-            Text(s, $"되찾은 조각 {save.KingShards} / 5   ·   동료 {save.Joined.Count}명", 48, 130, 980, 50, 32, Dim);
+            Text(s, $"되찾은 조각 {save.KingShards} / 5   ·   동료 {save.Joined.Count}명   ·   골드 {save.Gold:N0}   ·   소환석 {save.Gems:N0}", 48, 130, 984, 50, 28, Dim);
+            var full = save.IdlePending(Now());
+            Btn(s, full.gold > 0 ? $"여관 (보물고 {full.gold:N0} 골드)" : "여관", 640, 40, 400, 90, ShowBase, Hex("#3b2414"), 32);
             float y = 210;
             for (int ch = 0; ch < Data.Chapters.Length; ch++)
             {
@@ -184,6 +189,94 @@ namespace DemonKing.View
             }
             if (save.Stage >= Data.Stages.Length) Text(s, "시험판 이야기는 여기까지예요. 다음 장은 곧!", 48, y, 984, 60, 32, Gold, TextAlignmentOptions.Center);
             Btn(s, "처음부터", 760, 1790, 280, 90, () => { Persist.Clear(); save = Save.NewStory(); seen.Clear(); Talk("intro", ShowMap); }, Hex("#2a2436"), 32);
+        }
+
+        // ================================================================== 거점 (왕도 여관): 보물고, 소환진, 별 올리기
+        static double Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+        readonly System.Random gacha = new();
+
+        void ShowBase()
+        {
+            Persist.Save(save, seen);
+            var s = NewScreen();
+            Text(s, "왕도 여관", 48, 50, 700, 80, 64, Gold, title: true);
+            Text(s, "옛 마왕성을 되찾기 전까지 쓰는 임시 거점이에요", 48, 130, 984, 44, 28, Dim);
+            Btn(s, "지도", 820, 50, 210, 90, ShowMap, Hex("#2a2436"), 36);
+            Text(s, $"골드 <color=#e0a93a>{save.Gold:N0}</color>     소환석 <color=#b48cff>{save.Gems:N0}</color>", 48, 185, 984, 50, 36, Ink);
+
+            // 보물고: 마지막으로 받은 뒤 쌓인 방치 보상 (최대 12시간)
+            var t = Box(s, 40, 250, 1000, 300, Panel);
+            var pend = save.IdlePending(Now()); var rate = save.IdleRate;
+            Text(t, "보물고 (방치 보상)", 30, 20, 700, 60, 42, Gold, title: true);
+            int hh = (int)(pend.secs / 3600), mm = (int)(pend.secs % 3600 / 60);
+            Text(t, $"{hh}시간 {mm}분 쌓였어요 (최대 12시간)", 30, 86, 900, 44, 30, Dim);
+            Text(t, $"골드 {pend.gold:N0}   경험치 {pend.xp:N0}   소환석 {pend.gems:N0}", 30, 136, 940, 50, 36, Ink);
+            Text(t, $"시간당 골드 {rate.gold:0} · 경험치 {rate.xp:0} · 소환석 {rate.gems:0}  (지도를 더 나아갈수록 늘어요)", 30, 196, 940, 40, 24, Dim);
+            Btn(t.transform, "받기", 760, 20, 210, 90, () =>
+            {
+                var got = save.ClaimIdle(Now());
+                Persist.Save(save, seen); ShowBase();
+                if (got.gold + got.xp + got.gems > 0) Banner($"골드 +{got.gold}  경험치 +{got.xp}  소환석 +{got.gems}", 1.4f, false);
+            }, pend.gold > 0 ? Hex("#a82337") : Hex("#2a2436"), 38);
+
+            // 소환진
+            var c = Box(s, 40, 580, 1000, 350, Hex("#241a33"));
+            Text(c, "소환진 (모집)", 30, 20, 700, 60, 42, Hex("#c9a8ff"), title: true);
+            int fresh = Data.Recruitable.Count(id => !save.Joined.Contains(id));
+            Text(c, $"동료 {Data.Recruitable.Length}명이 모두 같은 확률로 나와요. 아직 못 만난 동료가 나올 확률 {save.NewChance * 100:0}%", 30, 84, 940, 70, 26, Ink);
+            Text(c, fresh > 0 ? $"새 동료 없이 {save.Pity}번 지났어요. {Save.PityAt}번째에는 새 동료가 꼭 나와요." : "모든 동료를 만났어요. 이제 나오는 동료는 기억 조각 10개가 돼요.", 30, 156, 940, 44, 26, Dim);
+            Text(c, "이미 있는 동료가 나오면 기억 조각 10개 → 별 올리기", 30, 200, 940, 40, 24, Dim);
+            Btn(c.transform, $"1번 모집  ({Save.RecruitCost})", 30, 262, 450, 70, () => Pull(1), save.Gems >= Save.RecruitCost ? Hex("#5c3a8a") : Hex("#2a2436"), 32);
+            Btn(c.transform, $"10번 모집  ({Save.RecruitCost * 10})", 520, 262, 450, 70, () => Pull(10), save.Gems >= Save.RecruitCost * 10 ? Hex("#5c3a8a") : Hex("#2a2436"), 32);
+
+            // 별 올리기
+            Text(s, "별 올리기 (기억 조각으로, 별 하나에 능력치 +15%)", 48, 955, 984, 44, 28, Dim);
+            float y = 1005;
+            foreach (var m in save.Roster.Where(x => save.Joined.Contains(x.Def.Id)))
+            {
+                var row = Box(s, 40, y, 1000, 100, Panel);
+                var fr = Frames(m.Def.Id); if (fr != null) Pic(row, fr[0], 12, 6, 74, 88);
+                Text(row, $"{m.Def.Name}  <size=26><color=#9b93a8>Lv {m.Level}</color></size>", 100, 10, 460, 50, 32, Ink, title: true);
+                Text(row, new string('★', m.Star) + "<color=#3a3247>" + new string('★', Companion.MaxStar - m.Star) + "</color>", 100, 54, 300, 40, 30, Gold);
+                Text(row, m.Star >= Companion.MaxStar ? "최고 별" : $"기억 조각 {m.Memory} / {Companion.MemoryToNext(m.Star)}", 420, 30, 300, 44, 28, Dim);
+                var mm2 = m;
+                Btn(row.transform, "별 올리기", 760, 14, 220, 72, () => { if (mm2.StarUp()) { Persist.Save(save, seen); ShowBase(); } }, m.CanStarUp ? Hex("#a82337") : Hex("#2a2436"), 30);
+                y += 110;
+            }
+        }
+
+        void Pull(int n)
+        {
+            if (save.Gems < Save.RecruitCost * n) { Banner("소환석이 모자라요", 1f, false); return; }
+            var got = new List<(Companion who, bool isNew)>();
+            for (int i = 0; i < n; i++) got.Add(save.Recruit(gacha));
+            Persist.Save(save, seen);
+            Reveal(got);
+        }
+
+        /// <summary>The circle's answer: black silhouettes in a gold glow, then one by one the colour comes in.</summary>
+        void Reveal(List<(Companion who, bool isNew)> got)
+        {
+            var s = NewScreen();
+            Box(s, 0, 0, 1080, 1920, Hex("#0b0910"));
+            Text(s, got.Count == 1 ? "소환진이 빛나요…" : "소환진이 크게 빛나요…", 0, 120, 1080, 80, 52, Hex("#c9a8ff"), TextAlignmentOptions.Center, true);
+            int cols = got.Count == 1 ? 1 : 5;
+            float w = got.Count == 1 ? 520 : 190, h = w * 1.18f;
+            for (int i = 0; i < got.Count; i++)
+            {
+                var (who, isNew) = got[i];
+                float x = got.Count == 1 ? 280 : 20 + (i % cols) * 212, y = got.Count == 1 ? 420 : 400 + (i / cols) * 560;
+                var glow = Box(s, x - 10, y - 10, w + 20, h + 20, isNew ? new Color(1f, .8f, .3f, .35f) : new Color(.7f, .6f, 1f, .2f));
+                var sil = Pic(s, Gray(who.Def.Id), x, y, w, h); sil.color = Color.black;
+                var col = Pic(s, Frames(who.Def.Id)[0], x, y, w, h); col.color = new Color(1, 1, 1, 0);
+                var label = Text(s, isNew ? $"<color=#e0a93a>새 동료!</color>\n{who.Def.Name}" : $"{who.Def.Name}\n<size={(got.Count == 1 ? 34 : 22)}><color=#b48cff>기억 조각 +10</color></size>",
+                    x - 40, y + h + 10, w + 80, 140, got.Count == 1 ? 52 : 26, Ink, TextAlignmentOptions.Center, true);
+                label.alpha = 0;
+                float at = Time.time + .8f + i * .25f;
+                var center = new Vector2(x + w / 2, -(y + h / 2));
+                later.Add((at, () => { if (col == null) return; col.color = Color.white; sil.color = new Color(0, 0, 0, 0); label.alpha = 1; Spark(center, isNew ? Gold : Hex("#b48cff"), isNew ? 30 : 12, isNew ? 380 : 220, 12, .8f); }));
+            }
+            Btn(s, "여관으로", 290, 1660, 500, 130, ShowBase, Hex("#a82337"), 48);
         }
 
         // ================================================================== 편성 (끌어서 놓기)
@@ -709,7 +802,7 @@ namespace DemonKing.View
 
         void Banner(string s, float life, bool big)
         {
-            var b = Box(fxRoot, 0, big ? 520 : 600, 1080, big ? 200 : 110, new Color(.05f, .04f, .08f, .85f));
+            var b = Box(fxRoot ? fxRoot : screen, 0, big ? 520 : 600, 1080, big ? 200 : 110, new Color(.05f, .04f, .08f, .85f));
             if (big) Box(b, 0, 0, 1080, 8, Gold);
             Text(b, s, 0, 0, 1080, big ? 200 : 110, big ? 60 : 44, Ink, TextAlignmentOptions.Center, true);
             var g = b.gameObject.AddComponent<CanvasGroup>();
@@ -806,6 +899,8 @@ namespace DemonKing.View
                 }
             }
             bool first = win && current == save.Stage;
+            var reward = win ? save.StageReward(current, first) : (0L, 0);
+            save.Gold += reward.Item1; save.Gems += reward.Item2;
             Companion joined = win ? save.FirstClear(current) : null;
             Persist.Save(save, seen);
             int cleared = current;
@@ -818,7 +913,7 @@ namespace DemonKing.View
             battle = null;
             var s = NewScreen();
             Text(s, win ? "승리!" : "패배", 0, 260, 1080, 160, 120, win ? Gold : Red, TextAlignmentOptions.Center, true);
-            Text(s, $"경험치 +{xp}", 0, 440, 1080, 60, 44, Ink, TextAlignmentOptions.Center);
+            Text(s, $"경험치 +{xp}" + (win ? $"   골드 +{reward.Item1}   소환석 +{reward.Item2}" : ""), 0, 440, 1080, 60, 40, Ink, TextAlignmentOptions.Center);
             Text(s, report.Count > 0 ? string.Join("\n", report) : "레벨이 오른 동료는 없어요", 80, 560, 920, 700, 32, Ink);
             Btn(s, "다음", 290, 1500, 500, 140, () => afterResult(), Hex("#a82337"), 52);
         }

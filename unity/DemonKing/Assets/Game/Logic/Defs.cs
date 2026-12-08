@@ -83,6 +83,12 @@ namespace DemonKing.Logic
             S("bless", "축복의 비", Effect.HealAll, 1.0f, 11, "동료 모두 회복");
             S("ward", "보호막", Effect.Shield, 1.4f, 8, "앞줄 동료에게 방어막");
             S("calm", "고요함", Effect.DefUp, 0.2f, 0, "방어 +20%", true);
+            S("aim", "조준 사격", Effect.Snipe, 2.0f, 6, "체력이 가장 적은 적을 쏴요");
+            S("volley", "화살비", Effect.Cleave, 0.8f, 9, "적 모두에게 화살");
+            S("eagle", "매의 눈", Effect.AtkUp, 0.2f, 0, "공격 +20%", true);
+            S("claw", "할퀴기", Effect.Strike, 1.6f, 4, "빠르게 할퀴어요");
+            S("pounce", "덮치기", Effect.Stun, 1.3f, 8, "덮쳐서 기절시켜요");
+            S("howl", "울부짖음", Effect.AtkUp, 0.3f, 0, "공격 +30%", true);
 
             Companions = new[]
             {
@@ -104,6 +110,13 @@ namespace DemonKing.Logic
                 U("sprite", "숲 정령", Race.Spirit, Job.Priest, Shard.None, 150, 20, 6, 1.5f, true,
                   new[] { (1, "mend"), (1, "calm"), (10, "ward"), (20, "bless"), (30, "focus") },
                   new SkillDef("u_sprite", "생명의 숲", Effect.HealAll, 2.4f, 0, "동료 모두 크게 회복")),
+                // ---- 모집(소환진)으로 만나는 동료
+                U("elf", "엘프 궁수", Race.Elf, Job.Archer, Shard.None, 150, 30, 5, 1.3f, true,
+                  new[] { (1, "aim"), (1, "eagle"), (10, "volley"), (20, "frost"), (30, "focus") },
+                  new SkillDef("u_elf", "천 개의 화살", Effect.Cleave, 2.4f, 0, "적 모두에게 화살비")),
+                U("wolf", "늑대 수인", Race.Beast, Job.Rogue, Shard.None, 200, 28, 8, 0.9f, false,
+                  new[] { (1, "claw"), (1, "howl"), (10, "pounce"), (20, "drain"), (30, "rage") },
+                  new SkillDef("u_wolf", "달밤의 사냥", Effect.Snipe, 4.2f, 0, "체력이 가장 적은 적을 물어뜯어요")),
             };
 
             Enemies = new Dictionary<string, UnitDef>
@@ -137,6 +150,9 @@ namespace DemonKing.Logic
             ("2-2 대장간 마당", 5, new[] { new[] { "archer", "bones", "archer" }, new[] { "golem" } }, 130),
             ("2-3 불꽃 속의 경비대장 (보스)", 6, new[] { new[] { "bones", "archer", "archer" }, new[] { "bosscaptain", "archer" } }, 170),
         };
+        /// <summary>Who can come out of the summoning circle (story companions too, once you could meet them).</summary>
+        public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf" };
+
         public static readonly string[] Chapters = { "1장 축제 끝난 왕도", "2장 불타는 대장간 거리" };
         public static int ChapterOf(int stage) => stage < 3 ? 0 : 1;
 

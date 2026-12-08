@@ -11,10 +11,11 @@ namespace DemonKing.View
     {
         const string Key = "demonking.save.v1";
 
-        [Serializable] class Mate { public string id; public int level, xp; public List<string> skills = new(), forgotten = new(), pending = new(); }
+        [Serializable] class Mate { public string id; public int level, xp, star = 1, memory; public List<string> skills = new(), forgotten = new(), pending = new(); }
         [Serializable] class Dto
         {
             public int stage, shards; public bool hasSeal; public int sealKind, sealValue;
+            public long gold; public int gems = 300, pity; public double idleSince = -1;
             public List<string> joined = new(), seen = new(); public List<int> party = new(); public List<Mate> mates = new();
         }
 
@@ -22,10 +23,10 @@ namespace DemonKing.View
         {
             try
             {
-                var d = new Dto { stage = s.Stage, shards = s.KingShards, hasSeal = s.Seal.HasValue, joined = s.Joined.ToList(), seen = seen.ToList(), party = s.Party.ToList() };
+                var d = new Dto { gold = s.Gold, gems = s.Gems, pity = s.Pity, idleSince = s.IdleSince, stage = s.Stage, shards = s.KingShards, hasSeal = s.Seal.HasValue, joined = s.Joined.ToList(), seen = seen.ToList(), party = s.Party.ToList() };
                 if (s.Seal.HasValue) { d.sealKind = s.Seal.Value.Kind; d.sealValue = s.Seal.Value.Value; }
                 foreach (var c in s.Roster)
-                    d.mates.Add(new Mate { id = c.Def.Id, level = c.Level, xp = c.Xp, skills = c.Skills.ToList(), forgotten = c.Forgotten.ToList(), pending = c.Pending.ToList() });
+                    d.mates.Add(new Mate { id = c.Def.Id, level = c.Level, xp = c.Xp, star = c.Star, memory = c.Memory, skills = c.Skills.ToList(), forgotten = c.Forgotten.ToList(), pending = c.Pending.ToList() });
                 PlayerPrefs.SetString(Key, JsonUtility.ToJson(d)); PlayerPrefs.Save();
             }
             catch (Exception e) { Debug.LogWarning("save failed: " + e.Message); }
@@ -39,14 +40,14 @@ namespace DemonKing.View
                 var json = PlayerPrefs.GetString(Key, "");
                 if (string.IsNullOrEmpty(json)) return false;
                 var d = JsonUtility.FromJson<Dto>(json);
-                s.Stage = d.stage; s.KingShards = d.shards;
+                s.Stage = d.stage; s.KingShards = d.shards; s.Gold = d.gold; s.Gems = d.gems; s.Pity = d.pity; s.IdleSince = d.idleSince;
                 s.Seal = !d.hasSeal ? null : d.sealKind == 0 ? new Tag((Race)d.sealValue) : d.sealKind == 1 ? new Tag((Job)d.sealValue) : new Tag((Shard)d.sealValue);
                 s.Joined.Clear(); foreach (var j in d.joined) s.Joined.Add(j);
                 for (int k = 0; k < Logic.Save.Slots; k++) s.Party[k] = k < d.party.Count && d.party[k] < s.Roster.Count ? d.party[k] : -1;
                 foreach (var m in d.mates)
                 {
                     var c = s.Roster.FirstOrDefault(x => x.Def.Id == m.id); if (c == null) continue;
-                    c.Level = m.level; c.Xp = m.xp;
+                    c.Level = m.level; c.Xp = m.xp; c.Star = Math.Max(1, m.star); c.Memory = m.memory;
                     c.Skills.Clear(); c.Skills.AddRange(m.skills.Where(Data.Skills.ContainsKey));
                     c.Forgotten.Clear(); foreach (var f in m.forgotten) c.Forgotten.Add(f);
                     c.Pending.Clear(); foreach (var p in m.pending) c.Pending.Enqueue(p);

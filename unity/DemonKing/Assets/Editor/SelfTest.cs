@@ -18,7 +18,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy();
             Bots();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
@@ -104,6 +104,29 @@ namespace DemonKing.EditorTools
             var b = new Battle(s, 1, 0);
             Check(b.Allies.Count == 4 && b.Allies.All(a => s.Party[a.Slot] == a.RosterIndex), "battle keeps each companion in its own slot");
             Check(!b.Allies.Any(a => a.Slot == 0), "nobody stands in the empty slot");
+        }
+
+        static void Economy()
+        {
+            var s = Save.NewStory(); s.Stage = 3; s.IdleSince = 0;
+            var p1 = s.IdlePending(3600); var p2 = s.IdlePending(100 * 3600);
+            Check(p1.gold > 0 && p2.secs == Save.IdleCap && p2.gold == (long)(s.IdleRate.gold * 12), "idle treasury fills for at most 12 hours");
+            int lv = s.Roster[0].Level; var got = s.ClaimIdle(5 * 3600);
+            Check(s.Gold == got.gold && s.Roster[0].Level > lv && s.IdlePending(5 * 3600).gold == 0, "claiming pays gold, levels companions, empties the treasury");
+            // pity: ten pulls always meet someone new while anyone is left
+            var rng = new System.Random(1); s.Gems = 100000;
+            bool ok = true;
+            for (int round = 0; round < 6 && s.NewChance > 0; round++)
+            {
+                int before = s.Joined.Count;
+                for (int i = 0; i < Save.PityAt; i++) s.Recruit(rng);
+                ok &= s.Joined.Count > before;
+            }
+            Check(ok, "every ten pulls bring at least one new companion");
+            var dup = s.Roster.First(c => s.Joined.Contains(c.Def.Id)); dup.Memory = 10; int st = dup.Star;
+            Check(dup.StarUp() && dup.Star == st + 1 && dup.Memory == 0, "ten memory pieces raise a star");
+            float a = new Companion(Data.Companions[0]).Scale; var b2 = new Companion(Data.Companions[0]) { Star = 2 };
+            Check(b2.Scale > a * 1.14f, "a star makes a companion about 15% stronger");
         }
 
         static void King()
