@@ -143,12 +143,12 @@ namespace DemonKing.EditorTools
         [MenuItem("DemonKing/Sweep")]
         public static void Sweep()
         {
-            var boss = Data.Enemies["bosscaptain"];
-            foreach (var hp in new[] { 1100, 1400, 1700 })
+            foreach (var iv in new[] { 1.4f, 2f })
             {
-                boss.Hp = hp;
-                Debug.Log($"SWEEP boss hp {hp}"); Bots();
+                Battle.BlockInterval = iv;
+                Debug.Log($"SWEEP block {iv}s"); Bots();
             }
+            Battle.BlockInterval = 1.4f;
             if (Application.isBatchMode) EditorApplication.Exit(0);
         }
 
@@ -183,20 +183,24 @@ namespace DemonKing.EditorTools
             if (b.KingReady) b.UseKing();
             if (b.Bar.Count == 0) return;
             if (mode == "auto") { b.UseBlock(0, true); return; }
-            // 직접 하는 사람처럼: 3연결은 바로, 동료가 위험하면 회복·방어막 블록을 바로,
-            // 2연결은 줄에 3개 이상일 때, 한 개짜리는 줄이 5개 이상 찼을 때 오래된 것부터
+            // 직접 하는 사람처럼: 캐릭터의 연결형에 맞춰 — 1연결형은 바로, 2연결형은 2개 모이면, 3연결형은 3개 모이면.
+            // 동료가 위험하면 회복·방어막 블록부터, 줄이 6개 이상 차면 오래된 것부터
             var groups = b.Groups();
-            var three = groups.FirstOrDefault(g => g.len == 3);
-            if (three.len == 3) { b.UseBlock(three.start); return; }
+            ChainKind KindOf((int start, int len) g) { var o = b.Allies.FirstOrDefault(a => a.Slot == b.Bar[g.start].Owner); return o?.Def.Ultimate.Chain ?? ChainKind.Quick; }
+            bool Alive((int start, int len) g) { var o = b.Allies.FirstOrDefault(a => a.Slot == b.Bar[g.start].Owner); return o != null && o.Alive; }
             if (b.Allies.Any(a => a.Alive && a.Hp < a.MaxHp * 0.5f))
             {
                 var save = groups.Where(g => { var o = b.Allies.FirstOrDefault(a => a.Slot == b.Bar[g.start].Owner); return o != null && o.Alive && (o.Def.Ultimate.Effect == Effect.HealAll || o.Def.Ultimate.Effect == Effect.Heal || o.Def.Ultimate.Effect == Effect.Shield); })
                                  .OrderByDescending(g => g.len).FirstOrDefault();
                 if (save.len > 0) { b.UseBlock(save.start); return; }
             }
-            var two = groups.FirstOrDefault(g => g.len == 2);
-            if (two.len == 2 && b.Bar.Count >= 3) { b.UseBlock(two.start); return; }
-            if (b.Bar.Count >= 5) b.UseBlock(0);
+            foreach (var g in groups)
+            {
+                if (!Alive(g)) { b.UseBlock(g.start); return; }   // 쓰러진 동료 블록은 치움
+                var k = KindOf(g);
+                if (k == ChainKind.Quick || (k == ChainKind.Pair && g.len >= 2) || g.len >= 3) { b.UseBlock(g.start); return; }
+            }
+            if (b.Bar.Count >= 6) b.UseBlock(0);
         }
     }
 }
