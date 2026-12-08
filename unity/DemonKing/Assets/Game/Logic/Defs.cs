@@ -126,7 +126,7 @@ namespace DemonKing.Logic
                 ["bones"] = U("bones", "해골 기사", Race.Undead, Job.Knight, Shard.None, 220, 16, 12, 1.8f, false, new (int, string)[0], null),
                 ["golem"] = U("golem", "불꽃 골렘", Race.Spirit, Job.Warrior, Shard.Fire, 1300, 30, 12, 1.6f, false, new (int, string)[0], null),
             };
-            Enemies["bosscaptain"] = U("bosscaptain", "불꽃에 휘둘린 경비대장", Race.Human, Job.Warrior, Shard.Fire, 1100, 28, 10, 1.2f, false, new (int, string)[0], null);
+            Enemies["bosscaptain"] = U("bosscaptain", "불꽃에 휘둘린 경비대장", Race.Human, Job.Warrior, Shard.Fire, 1300, 28, 10, 1.2f, false, new (int, string)[0], null);
             EnemySkills["bosscaptain"] = new[] { new SkillDef("e_blaze", "불꽃 베기", Effect.Burn, 1.5f, 7, ""), new SkillDef("e_whirl", "불길 휘두르기", Effect.Cleave, 0.9f, 10, "") };
             EnemySkills["golem"] = new[] { new SkillDef("e_quake", "땅 울림", Effect.Cleave, 1.1f, 9, "") };
             EnemySkills["archer"] = new[] { new SkillDef("e_volley", "집중 사격", Effect.Snipe, 1.6f, 8, "") };
