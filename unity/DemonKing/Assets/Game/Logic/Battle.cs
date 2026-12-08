@@ -49,10 +49,10 @@ namespace DemonKing.Logic
         public float BlockEvery => BlockInterval * Data.KingPassiveBlock * (Syn.Demon2 ? 0.9f : 1f);
         public bool KingReady => KingGauge >= Data.KingCharge;
 
-        public Battle(Save save, int seed = 1)
+        public Battle(Save save, int seed = 1, int stage = -1)
         {
             rng = new Random(seed);
-            Syn = save.Synergy; Stage = Data.Stages[Math.Min(save.Stage, Data.Stages.Length - 1)]; KingShards = save.KingShards;
+            Syn = save.Synergy; Stage = Data.Stages[Math.Min(stage >= 0 ? stage : save.Stage, Data.Stages.Length - 1)]; KingShards = save.KingShards;
             int slot = 0;
             foreach (var ri in save.Party)
             {
@@ -126,7 +126,7 @@ namespace DemonKing.Logic
             if (Enemies.All(e => !e.Alive))
             {
                 if (Wave + 1 >= Stage.waves.Length) Result = 1;
-                else { Wave++; waveDelay = 1.0f; }
+                else { Wave++; waveDelay = 1.6f; Events.Add(new BattleEvent { Kind = "cleared" }); }   // 다음 무리까지: 파티가 앞으로 나아가는 시간
             }
             if (Allies.All(a => !a.Alive) || Time >= TimeLimit) Result = -1;
         }
