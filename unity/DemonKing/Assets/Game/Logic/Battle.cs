@@ -53,11 +53,11 @@ namespace DemonKing.Logic
         {
             rng = new Random(seed);
             Syn = save.Synergy; Stage = Data.Stages[Math.Min(stage >= 0 ? stage : save.Stage, Data.Stages.Length - 1)]; KingShards = save.KingShards;
-            int slot = 0;
-            foreach (var ri in save.Party)
+            for (int slot = 0; slot < save.Party.Count; slot++)   // 칸 번호 그대로 (빈 칸은 -1)
             {
+                int ri = save.Party[slot]; if (ri < 0) continue;
                 var c = save.Roster[ri];
-                var f = Make(c.Def, 0, slot++, c.Scale, c.Skills.Select(id => Data.Skills[id]));
+                var f = Make(c.Def, 0, slot, c.Scale, c.Skills.Select(id => Data.Skills[id]));
                 f.RosterIndex = ri; Allies.Add(f);
             }
             KingGauge = Data.KingStart;

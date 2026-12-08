@@ -51,7 +51,12 @@ namespace DemonKing.Logic
             Skills[replaceIndex] = id;
         }
 
-        public float Scale => 1f + (Level - 1) * 0.02f;   // 능력치 성장 (Lv 300이면 약 7배)
+        public int Star = 1, Memory;                         // 별(★1~5)과 기억 조각(중복 모집으로 얻음)
+        public const int MaxStar = 5;
+        public static int MemoryToNext(int star) => star * 10;
+        public float Scale => (1f + (Level - 1) * 0.02f) * (1f + (Star - 1) * 0.15f);   // 레벨당 +2%, 별당 +15%
+        public bool CanStarUp => Star < MaxStar && Memory >= MemoryToNext(Star);
+        public bool StarUp() { if (!CanStarUp) return false; Memory -= MemoryToNext(Star); Star++; return true; }
     }
 
     /// <summary>A tag the synergies count: one of a race, a job or a shard.</summary>
@@ -105,7 +110,8 @@ namespace DemonKing.Logic
     public sealed class Save
     {
         public readonly List<Companion> Roster = Data.Companions.Select(d => new Companion(d)).ToList();
-        public readonly List<int> Party = new() { 0, 2, 3, 4, 5 };   // roster indices; 0-1 front, 2-4 back
+        public const int Slots = 5;
+        public readonly List<int> Party = new() { 0, 2, 3, 4, 5 };   // 칸 5개(0-1 앞줄, 2-4 뒷줄)에 놓인 동료 번호, 빈 칸은 -1
         public readonly HashSet<string> Joined = new(Data.Companions.Select(d => d.Id));   // 함께하는 동료
         public Tag? Seal = new Tag(Shard.Fire);                      // 되찾은 조각 1개 → 인장 1칸
         public int Stage;                                            // 다음에 깰 스테이지 (여기까지 열림)
@@ -118,8 +124,9 @@ namespace DemonKing.Logic
             var s = new Save { Seal = null, KingShards = 0 };
             s.Joined.Clear();
             foreach (var id in Story.StartWith) s.Joined.Add(id);
-            s.Party.Clear();
-            for (int i = 0; i < s.Roster.Count; i++) if (s.Joined.Contains(s.Roster[i].Def.Id)) s.Party.Add(i);
+            for (int k = 0; k < Slots; k++) s.Party[k] = -1;
+            int slot = 0;
+            for (int i = 0; i < s.Roster.Count; i++) if (s.Joined.Contains(s.Roster[i].Def.Id)) s.Party[slot++] = i;
             return s;
         }
 
@@ -133,16 +140,84 @@ namespace DemonKing.Logic
             {
                 int idx = Roster.FindIndex(c => c.Def.Id == id); joined = Roster[idx];
                 // 새 동료는 지금 파티 평균 레벨로 합류 (뒤처지지 않게)
-                int avg = (int)Party.Select(i => Roster[i].Level).DefaultIfEmpty(1).Average();
+                int avg = (int)PartyMembers.Select(c => c.Level).DefaultIfEmpty(1).Average();
                 joined.GainXp(Enumerable.Range(1, Math.Max(0, avg - 1)).Sum(Companion.XpToNext));
                 while (joined.Pending.Count > 0) joined.Resolve(-1);
-                if (Party.Count < 5) Party.Add(idx);
+                int empty = Party.IndexOf(-1); if (empty >= 0) Party[empty] = idx;   // 빈 칸이 있으면 바로 넣음
             }
             if (Story.ShardAfter.TryGetValue(stage, out var shard)) { KingShards++; Seal ??= new Tag(shard); }
             return joined;
         }
 
-        public IEnumerable<Companion> PartyMembers => Party.Select(i => Roster[i]);
+        // ---------------------------------------------------------------- 재화, 방치 보상, 모집
+        public long Gold;
+        public int Gems = 300;                       // 소환석 (시작 선물 300 = 모집 3번)
+        public double IdleSince = -1;                // 보물고가 쌓이기 시작한 때 (초, 화면이 넘겨 줌)
+        public int Pity;                             // 새 동료 없이 지나간 모집 수
+        public const int RecruitCost = 100, PityAt = 10;
+        public const double IdleCap = 12 * 3600;
+
+        /// <summary>Per hour, from how far the story has gone.</summary>
+        public (double gold, double xp, double gems) IdleRate => (60 + 30 * Stage, 30 + 15 * Stage, 20 + 4 * Stage);
+
+        public (long gold, int xp, int gems, double secs) IdlePending(double now)
+        {
+            if (IdleSince < 0) return (0, 0, 0, 0);
+            double t = Math.Min(IdleCap, Math.Max(0, now - IdleSince)), h = t / 3600;
+            var r = IdleRate;
+            return ((long)(r.gold * h), (int)(r.xp * h), (int)(r.gems * h), t);
+        }
+
+        /// <summary>Take what the treasury holds: gold and gems to the purse, xp to every companion who has joined.</summary>
+        public (long gold, int xp, int gems) ClaimIdle(double now)
+        {
+            var p = IdlePending(now);
+            Gold += p.gold; Gems += p.gems;
+            foreach (var c in Roster.Where(c => Joined.Contains(c.Def.Id))) c.GainXp(p.xp);
+            IdleSince = now;
+            return (p.gold, p.xp, p.gems);
+        }
+
+        /// <summary>Stage rewards: the first win gives gems, every win gives gold.</summary>
+        public (long gold, int gems) StageReward(int stage, bool first)
+            => (40L * Data.Stages[stage].level + (first ? 100 : 30), first ? 100 : 10);
+
+        /// <summary>One pull: a companion from the circle. Someone new joins; a duplicate turns into 10 memory pieces.
+        /// Every 10th pull without a newcomer is a newcomer for sure (while anyone is left to meet).</summary>
+        public (Companion who, bool isNew) Recruit(Random rng)
+        {
+            Gems -= RecruitCost;
+            var pool = Data.Recruitable.Select(id => Roster.First(c => c.Def.Id == id)).ToList();
+            var fresh = pool.Where(c => !Joined.Contains(c.Def.Id)).ToList();
+            Companion pick = Pity + 1 >= PityAt && fresh.Count > 0 ? fresh[rng.Next(fresh.Count)] : pool[rng.Next(pool.Count)];
+            bool isNew = Joined.Add(pick.Def.Id);
+            if (isNew)
+            {
+                Pity = 0;
+                int avg = (int)PartyMembers.Select(c => c.Level).DefaultIfEmpty(1).Average();
+                pick.GainXp(Enumerable.Range(1, Math.Max(0, avg - 1)).Sum(Companion.XpToNext));
+                while (pick.Pending.Count > 0) pick.Resolve(-1);
+                int empty = Party.IndexOf(-1); if (empty >= 0) Party[empty] = Roster.IndexOf(pick);
+            }
+            else { Pity++; pick.Memory += 10; }
+            return (pick, isNew);
+        }
+
+        /// <summary>The odds shown on the circle: each companion the same, a newcomer certain at the pity count.</summary>
+        public double NewChance => Data.Recruitable.Count(id => !Joined.Contains(id)) / (double)Data.Recruitable.Length;
+
+        public IEnumerable<Companion> PartyMembers => Party.Where(i => i >= 0).Select(i => Roster[i]);
+        public int PartyCount => Party.Count(i => i >= 0);
+
+        /// <summary>Put companion r into slot k: whoever is there moves to r's old slot (or out); r leaves any other slot. r = -1 empties k.</summary>
+        public void Place(int r, int k)
+        {
+            if (k < 0 || k >= Slots) return;
+            int from = r >= 0 ? Party.IndexOf(r) : -1, there = Party[k];
+            Party[k] = r;
+            if (from >= 0 && from != k) Party[from] = there;   // 칸끼리 옮기면 서로 자리 바꿈
+        }
+        public void Remove(int r) { int k = Party.IndexOf(r); if (k >= 0) Party[k] = -1; }
         public Synergies Synergy => Synergies.Of(PartyMembers.Select(c => c.Def), Seal);
     }
 }

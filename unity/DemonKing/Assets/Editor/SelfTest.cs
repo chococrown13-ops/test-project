@@ -18,7 +18,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy();
             Bots();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
@@ -84,14 +84,49 @@ namespace DemonKing.EditorTools
         static void StoryFlow()
         {
             var s = Save.NewStory();
-            Check(s.Joined.Count == 2 && s.Party.Count == 2 && s.KingShards == 0 && s.Seal == null, "story starts with two companions, no shard, no seal");
+            Check(s.Joined.Count == 2 && s.PartyCount == 2 && s.KingShards == 0 && s.Seal == null, "story starts with two companions, no shard, no seal");
             var j = s.FirstClear(0);
-            Check(j != null && j.Def.Id == "sprite" && s.Party.Count == 3 && s.Stage == 1, "clearing 1-1 brings the forest spirit");
+            Check(j != null && j.Def.Id == "sprite" && s.PartyCount == 3 && s.Stage == 1, "clearing 1-1 brings the forest spirit");
             Check(s.FirstClear(0) == null && s.Stage == 1, "replaying a cleared stage changes nothing");
             for (int k = 1; k < 5; k++) s.FirstClear(k);
             Check(s.Joined.Count == 5 && s.KingShards == 0, "before the boss: five companions, still no shard");
             var c = s.FirstClear(5);
             Check(c != null && c.Def.Id == "captain" && s.KingShards == 1 && s.Seal.HasValue, "beating the burning captain: he joins and the fire shard opens the seal");
+        }
+
+        static void Placement()
+        {
+            var s = new Save();   // party 0,2,3,4,5 in slots 0..4
+            s.Place(2, 4);        // captain from slot 1 to slot 4: swaps with whoever was there
+            Check(s.Party[4] == 2 && s.Party[1] == 5, "moving between slots swaps the two");
+            s.Remove(0); s.Place(1, 3);
+            Check(s.Party[0] == -1 && s.Party[3] == 1 && s.PartyCount == 4, "free placement: an empty front slot is fine");
+            var b = new Battle(s, 1, 0);
+            Check(b.Allies.Count == 4 && b.Allies.All(a => s.Party[a.Slot] == a.RosterIndex), "battle keeps each companion in its own slot");
+            Check(!b.Allies.Any(a => a.Slot == 0), "nobody stands in the empty slot");
+        }
+
+        static void Economy()
+        {
+            var s = Save.NewStory(); s.Stage = 3; s.IdleSince = 0;
+            var p1 = s.IdlePending(3600); var p2 = s.IdlePending(100 * 3600);
+            Check(p1.gold > 0 && p2.secs == Save.IdleCap && p2.gold == (long)(s.IdleRate.gold * 12), "idle treasury fills for at most 12 hours");
+            int lv = s.Roster[0].Level; var got = s.ClaimIdle(5 * 3600);
+            Check(s.Gold == got.gold && s.Roster[0].Level > lv && s.IdlePending(5 * 3600).gold == 0, "claiming pays gold, levels companions, empties the treasury");
+            // pity: ten pulls always meet someone new while anyone is left
+            var rng = new System.Random(1); s.Gems = 100000;
+            bool ok = true;
+            for (int round = 0; round < 6 && s.NewChance > 0; round++)
+            {
+                int before = s.Joined.Count;
+                for (int i = 0; i < Save.PityAt; i++) s.Recruit(rng);
+                ok &= s.Joined.Count > before;
+            }
+            Check(ok, "every ten pulls bring at least one new companion");
+            var dup = s.Roster.First(c => s.Joined.Contains(c.Def.Id)); dup.Memory = 10; int st = dup.Star;
+            Check(dup.StarUp() && dup.Star == st + 1 && dup.Memory == 0, "ten memory pieces raise a star");
+            float a = new Companion(Data.Companions[0]).Scale; var b2 = new Companion(Data.Companions[0]) { Star = 2 };
+            Check(b2.Scale > a * 1.14f, "a star makes a companion about 15% stronger");
         }
 
         static void King()

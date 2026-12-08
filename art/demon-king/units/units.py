@@ -197,8 +197,33 @@ def watcher(img, o):
     paint(img, ring, R['gold'])
     eyes(img, hx - 4, hx + 2, hy + 1, color='#3a6ab0', squint=o['hit'])
 
+def elf(img, o):
+    # 엘프 궁수: 긴 귀, 금발 포니테일, 초록 망토, 큰 활
+    b, dx = o['b'], o['dx']
+    paint(img, poly([(14 + dx, 26 + b), (22 + dx, 26 + b), (18 + dx, 46), (9 + dx, 46)]), R['leaf'])
+    hx, hy = body(img, o, 'skin', 'leaf', b=b, dx=dx)
+    paint(img, poly([(hx - 9, hy), (hx - 17, hy - 6), (hx - 10, hy + 3)]) | poly([(hx + 9, hy - 1), (hx + 16, hy - 7), (hx + 9, hy + 2)]), R['skin'])
+    paint(img, ellipse(hx, hy - 3, 11, 7) - rect(0, hy + 1, W, H), R['gold'])
+    paint(img, line([(hx - 9, hy - 3, 1.8), (hx - 14, hy + 4, 1.4), (hx - 12, hy + 10, .8)], 1), R['gold'])   # 포니테일
+    eyes(img, hx - 4, hx + 2, hy + 1, color='#2e6a3a', squint=o['hit'])
+    bx = 33 + dx + (2 if o['arm'] == 1 else 0)
+    paint(img, line([(bx, 22 + b, .8), (bx + 5, 33 + b, .8), (bx, 44 + b, .8)], 1), R['brown'])
+    if o['arm'] != 1: paint(img, line([(bx, 22 + b, .4), (bx - 4 if o['arm'] == -1 else bx, 33 + b, .4), (bx, 44 + b, .4)], 1), ['#e8e0d0'] * 3)
+
+def wolf(img, o):
+    # 늑대 수인: 회색 털, 뾰족 귀, 주둥이, 발톱
+    b, dx = o['b'], o['dx']
+    hx, hy = body(img, o, 'steel', 'leather', b=b, dx=dx, wide=1)
+    paint(img, poly([(hx - 8, hy - 4), (hx - 6, hy - 14), (hx - 2, hy - 6)]) | poly([(hx + 3, hy - 6), (hx + 7, hy - 14), (hx + 9, hy - 4)]), R['steel'])
+    paint(img, ellipse(hx + 5, hy + 4, 6, 4), R['bone'])                                   # 주둥이
+    img[hy + 2][hx + 9] = img[hy + 2][hx + 10] = '#2b2630'                                 # 코
+    eyes(img, hx - 4, hx + 1, hy - 1, color='#f0c020', squint=o['hit'])
+    tx, ty = weapon_swing(o['arm'], 31 + dx, 32 + b)
+    for k in range(3): paint(img, line([(tx - 2 + k * 2, ty, .5), (tx + k * 2, ty - 4, .4)], 1), R['bone'])   # 발톱
+    paint(img, ellipse(30 + dx, 34 + b, 3, 3), R['steel'])
+
 UNITS = {'guard': guard, 'dwarf': dwarf, 'captain': captain, 'mage': mage, 'imp': imp, 'sprite': sprite_,
-         'slime': slime, 'archer': archer, 'bones': bones, 'golem': golem, 'bosscaptain': bosscaptain, 'watcher': watcher}
+         'slime': slime, 'archer': archer, 'bones': bones, 'golem': golem, 'bosscaptain': bosscaptain, 'watcher': watcher, 'elf': elf, 'wolf': wolf}
 
 def frame(fn, pose):
     img = canvas(); fn(img, POSES[pose])
