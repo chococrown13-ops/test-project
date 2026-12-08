@@ -174,8 +174,31 @@ def golem(img, o):
     paint(img, ellipse(fx, 33 + b, 6, 6), R['rock'])                                           # fist
     paint(img, ellipse(fx, 33 + b, 2, 2), R['lava'])
 
+def bosscaptain(img, o):
+    # 불꽃 조각에 휘둘린 경비대장: 갑옷이 그을리고 불꽃이 번진 모습
+    captain(img, o)
+    for y in range(H):
+        for x in range(W):
+            c = img[y][x]
+            if c in R['steel']: img[y][x] = ['#3a1a16', '#6e2a1c', '#a8482a'][R['steel'].index(c)]
+            elif c in R['skin']: img[y][x] = ['#b0705a', '#d89a7a', '#f0c0a0'][R['skin'].index(c)]
+    b, dx = o['b'], o['dx']
+    for k in range(5): paint(img, ellipse(12 + k * 5 + dx, 24 + (k % 2) * 3 + b, 1.6, 2.4), R['flame'])
+    eyes(img, 18 + dx, 24 + dx, 16 + b, color='#ffb020', squint=o['hit'])
+
+def watcher(img, o):
+    # 여신의 감시자: 작은 천사 (후광, 날개, 하얀 옷)
+    b, dx = o['b'], o['dx']
+    paint(img, ellipse(10 + dx, 28 + b, 7, 10) | ellipse(34 + dx, 28 + b, 7, 10), R['dress'])
+    hx, hy = body(img, o, 'skin', 'dress', legs='dress', b=b, dx=dx)
+    paint(img, ellipse(hx, hy - 3, 11, 7) - rect(0, hy + 1, W, H), R['gold'])
+    paint(img, ellipse(hx - 9, hy + 3, 3, 6) | ellipse(hx + 9, hy + 3, 3, 6), R['gold'])
+    ring = ellipse(hx, hy - 12, 7, 2.2) - ellipse(hx, hy - 12, 5, 1.2)
+    paint(img, ring, R['gold'])
+    eyes(img, hx - 4, hx + 2, hy + 1, color='#3a6ab0', squint=o['hit'])
+
 UNITS = {'guard': guard, 'dwarf': dwarf, 'captain': captain, 'mage': mage, 'imp': imp, 'sprite': sprite_,
-         'slime': slime, 'archer': archer, 'bones': bones, 'golem': golem}
+         'slime': slime, 'archer': archer, 'bones': bones, 'golem': golem, 'bosscaptain': bosscaptain, 'watcher': watcher}
 
 def frame(fn, pose):
     img = canvas(); fn(img, POSES[pose])
@@ -197,6 +220,7 @@ if __name__ == '__main__':
         sh = Image.new('RGBA', (W * len(order), H))
         for i, p in enumerate(order): sh.paste(frame(fn, p), (i * W, 0))
         sh.save(f'{out}/{uid}.png'); sheets[uid] = sh
+        g = sh.convert('LA').convert('RGBA'); g.save(f'{out}/{uid}_gray.png')   # 합류 연출용 흑백
     S = 4
     prev = Image.new('RGBA', (W * 5 * S + 20, (H * S + 10) * len(sheets)), (28, 24, 36, 255))
     for r, (uid, sh) in enumerate(sheets.items()):

@@ -49,10 +49,10 @@ namespace DemonKing.Logic
         public float BlockEvery => BlockInterval * Data.KingPassiveBlock * (Syn.Demon2 ? 0.9f : 1f);
         public bool KingReady => KingGauge >= Data.KingCharge;
 
-        public Battle(Save save, int seed = 1)
+        public Battle(Save save, int seed = 1, int stage = -1)
         {
             rng = new Random(seed);
-            Syn = save.Synergy; Stage = Data.Stages[Math.Min(save.Stage, Data.Stages.Length - 1)]; KingShards = save.KingShards;
+            Syn = save.Synergy; Stage = Data.Stages[Math.Min(stage >= 0 ? stage : save.Stage, Data.Stages.Length - 1)]; KingShards = save.KingShards;
             int slot = 0;
             foreach (var ri in save.Party)
             {

@@ -1,4 +1,5 @@
 // 동료의 레벨, 배운 기술, 마왕 인장. 레벨이 오르면 기술 표에서 새 기술을 배우고, 칸(4)이 차 있으면 고르기를 기다린다.
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -105,9 +106,41 @@ namespace DemonKing.Logic
     {
         public readonly List<Companion> Roster = Data.Companions.Select(d => new Companion(d)).ToList();
         public readonly List<int> Party = new() { 0, 2, 3, 4, 5 };   // roster indices; 0-1 front, 2-4 back
+        public readonly HashSet<string> Joined = new(Data.Companions.Select(d => d.Id));   // 함께하는 동료
         public Tag? Seal = new Tag(Shard.Fire);                      // 되찾은 조각 1개 → 인장 1칸
-        public int Stage;
-        public int KingShards = 1;                                   // 불꽃 조각 1단계
+        public int Stage;                                            // 다음에 깰 스테이지 (여기까지 열림)
+        public int KingShards = 1;                                   // 되찾은 조각 수 (불꽃 = 1단계)
+        public bool IntroSeen;
+
+        /// <summary>The story start: two companions, no shard yet.</summary>
+        public static Save NewStory()
+        {
+            var s = new Save { Seal = null, KingShards = 0 };
+            s.Joined.Clear();
+            foreach (var id in Story.StartWith) s.Joined.Add(id);
+            s.Party.Clear();
+            for (int i = 0; i < s.Roster.Count; i++) if (s.Joined.Contains(s.Roster[i].Def.Id)) s.Party.Add(i);
+            return s;
+        }
+
+        /// <summary>A stage won for the first time: who joins, which shard comes back. Returns the companion who joined (or null).</summary>
+        public Companion FirstClear(int stage)
+        {
+            if (stage != Stage) return null;
+            Stage++;
+            Companion joined = null;
+            if (Story.JoinAfter.TryGetValue(stage, out var id) && Joined.Add(id))
+            {
+                int idx = Roster.FindIndex(c => c.Def.Id == id); joined = Roster[idx];
+                // 새 동료는 지금 파티 평균 레벨로 합류 (뒤처지지 않게)
+                int avg = (int)Party.Select(i => Roster[i].Level).DefaultIfEmpty(1).Average();
+                joined.GainXp(Enumerable.Range(1, Math.Max(0, avg - 1)).Sum(Companion.XpToNext));
+                while (joined.Pending.Count > 0) joined.Resolve(-1);
+                if (Party.Count < 5) Party.Add(idx);
+            }
+            if (Story.ShardAfter.TryGetValue(stage, out var shard)) { KingShards++; Seal ??= new Tag(shard); }
+            return joined;
+        }
 
         public IEnumerable<Companion> PartyMembers => Party.Select(i => Roster[i]);
         public Synergies Synergy => Synergies.Of(PartyMembers.Select(c => c.Def), Seal);

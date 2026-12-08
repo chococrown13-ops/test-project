@@ -18,7 +18,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow();
             Bots();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
@@ -74,16 +74,29 @@ namespace DemonKing.EditorTools
             var e = new Companion(Data.Companions[0]); e.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));
             Check(e.Level == 10 && e.Skills.Count == 3, "level 10 brings the third skill");
             // a battle that crosses a wave gap must show the new wave: Spawned changes when the new enemies appear
-            var b = new Battle(new Save { Stage = 2 }, 5); int sp = b.Spawned;
+            var b = new Battle(new Save(), 5, 4); int sp = b.Spawned;   // 2-2: 두 번째 무리가 골렘
             foreach (var x in b.Enemies) x.Hp = 0;
             b.Tick(); Check(b.Spawned == sp && b.Result == 0, "wave cleared: a short gap, no new enemies yet");
             for (int i = 0; i < 40; i++) b.Tick();
             Check(b.Spawned == sp + 1 && b.Enemies.Any(x => x.Def.Id == "golem" && x.Alive), "after the gap the boss wave is spawned");
         }
 
+        static void StoryFlow()
+        {
+            var s = Save.NewStory();
+            Check(s.Joined.Count == 2 && s.Party.Count == 2 && s.KingShards == 0 && s.Seal == null, "story starts with two companions, no shard, no seal");
+            var j = s.FirstClear(0);
+            Check(j != null && j.Def.Id == "sprite" && s.Party.Count == 3 && s.Stage == 1, "clearing 1-1 brings the forest spirit");
+            Check(s.FirstClear(0) == null && s.Stage == 1, "replaying a cleared stage changes nothing");
+            for (int k = 1; k < 5; k++) s.FirstClear(k);
+            Check(s.Joined.Count == 5 && s.KingShards == 0, "before the boss: five companions, still no shard");
+            var c = s.FirstClear(5);
+            Check(c != null && c.Def.Id == "captain" && s.KingShards == 1 && s.Seal.HasValue, "beating the burning captain: he joins and the fire shard opens the seal");
+        }
+
         static void King()
         {
-            var b = new Battle(new Save { Stage = 2 }, 2);
+            var b = new Battle(new Save(), 2, 5);
             Check(!b.UseKing(), "king can't fire before charging");
             for (int i = 0; i < (int)((Data.KingCharge - Data.KingStart) / Battle.Step) + 2; i++) b.Tick();
             Check(b.Result != 0 || b.KingReady, "king ready after 20 s");
@@ -112,10 +125,14 @@ namespace DemonKing.EditorTools
                     int wins = 0; float time = 0; int lost = 0;
                     for (int seed = 0; seed < 60; seed++)
                     {
-                        var s = new Save { Stage = stage };
-                        foreach (var c in s.Roster) c.GainXp(Data.Stages.Take(stage).Sum(x => x.xp));   // 앞 스테이지를 다 깬 만큼
+                        var s = Save.NewStory();
+                        for (int k = 0; k < stage; k++)   // 이야기대로 앞 스테이지를 한 번씩 깬 상태
+                        {
+                            foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp);
+                            s.FirstClear(k);
+                        }
                         while (s.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in s.Roster) c.Resolve(-1);
-                        var b = new Battle(s, seed + 100);
+                        var b = new Battle(s, seed + 100, stage);
                         while (b.Result == 0) { Play(b, mode); b.Tick(); }
                         if (b.Result == 1) wins++;
                         time += b.Time; lost += b.Allies.Count(a => !a.Alive);
