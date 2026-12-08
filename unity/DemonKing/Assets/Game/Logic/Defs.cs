@@ -126,7 +126,7 @@ namespace DemonKing.Logic
                 ["bones"] = U("bones", "해골 기사", Race.Undead, Job.Knight, Shard.None, 220, 16, 12, 1.8f, false, new (int, string)[0], null),
                 ["golem"] = U("golem", "불꽃 골렘", Race.Spirit, Job.Warrior, Shard.Fire, 1300, 30, 12, 1.6f, false, new (int, string)[0], null),
             };
-            Enemies["bosscaptain"] = U("bosscaptain", "불꽃에 휘둘린 경비대장", Race.Human, Job.Warrior, Shard.Fire, 950, 26, 10, 1.2f, false, new (int, string)[0], null);
+            Enemies["bosscaptain"] = U("bosscaptain", "불꽃에 휘둘린 경비대장", Race.Human, Job.Warrior, Shard.Fire, 1100, 28, 10, 1.2f, false, new (int, string)[0], null);
             EnemySkills["bosscaptain"] = new[] { new SkillDef("e_blaze", "불꽃 베기", Effect.Burn, 1.5f, 7, ""), new SkillDef("e_whirl", "불길 휘두르기", Effect.Cleave, 0.9f, 10, "") };
             EnemySkills["golem"] = new[] { new SkillDef("e_quake", "땅 울림", Effect.Cleave, 1.1f, 9, "") };
             EnemySkills["archer"] = new[] { new SkillDef("e_volley", "집중 사격", Effect.Snipe, 1.6f, 8, "") };
@@ -143,12 +143,12 @@ namespace DemonKing.Logic
         /// <summary>Stages: waves of enemy ids with a level that scales their stats. 1장 축제 끝난 왕도, 2장 불타는 대장간 거리.</summary>
         public static readonly (string name, int level, string[][] waves, int xp)[] Stages =
         {
-            ("1-1 축제 끝난 거리", 1, new[] { new[] { "slime", "slime" }, new[] { "slime", "archer" } }, 40),
-            ("1-2 뒷골목", 2, new[] { new[] { "slime", "archer", "slime" }, new[] { "bones", "slime" } }, 60),
-            ("1-3 왕도 성문", 3, new[] { new[] { "slime", "bones", "archer" }, new[] { "bones", "archer", "archer" } }, 80),
-            ("2-1 그을린 골목", 4, new[] { new[] { "bones", "slime", "archer" }, new[] { "bones", "archer", "archer", "slime" } }, 100),
-            ("2-2 대장간 마당", 5, new[] { new[] { "archer", "bones", "archer" }, new[] { "golem" } }, 130),
-            ("2-3 불꽃 속의 경비대장 (보스)", 6, new[] { new[] { "bones", "archer", "archer" }, new[] { "bosscaptain", "archer" } }, 170),
+            ("1-1 축제 끝난 거리", 1, new[] { new[] { "slime", "slime" }, new[] { "slime", "archer" } }, 50),
+            ("1-2 뒷골목", 2, new[] { new[] { "slime", "archer", "slime" }, new[] { "bones", "slime" } }, 80),
+            ("1-3 왕도 성문", 3, new[] { new[] { "slime", "bones", "archer" }, new[] { "bones", "archer", "archer" } }, 100),
+            ("2-1 그을린 골목", 4, new[] { new[] { "bones", "slime", "archer" }, new[] { "bones", "archer", "archer", "slime" } }, 130),
+            ("2-2 대장간 마당", 5, new[] { new[] { "archer", "bones", "archer" }, new[] { "golem" } }, 160),
+            ("2-3 불꽃 속의 경비대장 (보스)", 6, new[] { new[] { "bones", "archer", "archer" }, new[] { "bosscaptain", "archer" } }, 200),
         };
         /// <summary>Who can come out of the summoning circle (story companions too, once you could meet them).</summary>
         public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf" };
@@ -157,7 +157,7 @@ namespace DemonKing.Logic
         public static int ChapterOf(int stage) => stage < 3 ? 0 : 1;
 
         // ---- 마왕 (파티 밖)
-        public static float EnemyHpMul = 3f, EnemyAtkMul = 1.5f;   // 밸런스 손잡이 (봇으로 맞춤)
+        public static float EnemyHpMul = 2.7f, EnemyAtkMul = 1.35f;   // 밸런스 손잡이 (봇으로 맞춤)
         public const float KingCharge = 20f;          // 필살기 충전 초
         public const float KingStart = 10f;           // 전투 시작 때 이미 찬 양
         public const float KingPower = 2.2f;          // × 파티 평균 공격

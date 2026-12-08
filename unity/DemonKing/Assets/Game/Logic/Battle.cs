@@ -12,7 +12,7 @@ namespace DemonKing.Logic
         public float MaxHp, Hp, Atk, Def_; public float AtkTimer;
         public float Shield, BurnLeft, BurnDps, StunLeft;
         public readonly List<(SkillDef s, float cd)> Actives = new();
-        public float AtkUp, DefUp, Lifesteal, Thorns;
+        public float AtkUp, DefUp, Lifesteal, Thorns, Haste = 1, CdMul = 1, HealMul = 1;   // 시너지가 바꾸는 값
         public int RosterIndex = -1;
         public bool Alive => Hp > 0;
         public bool Front => Slot < 2;
@@ -68,9 +68,21 @@ namespace DemonKing.Logic
         {
             var f = new Fighter { Def = d, Side = side, Slot = slot, MaxHp = d.Hp * scale, Atk = d.Atk * scale, Def_ = d.Def * scale };
             f.Hp = f.MaxHp; f.AtkTimer = (float)rng.NextDouble() * d.AtkInterval;
+            if (side == 0 && Syn != null)   // 아군에게 시너지
+            {
+                if (Syn.Human2) f.DefUp += .10f;
+                if (Syn.Elf2 && d.Ranged) f.AtkUp += .15f;
+                if (Syn.Warrior2 && !d.Ranged) f.AtkUp += .15f;
+                if (Syn.Rogue2) f.AtkUp += .10f;
+                if (Syn.Beast2) f.Haste *= 1.15f;
+                if (Syn.Archer2 && d.Ranged) f.Haste *= 1.20f;
+                if (Syn.Mage2) f.CdMul = .85f;
+                if (Syn.Spirit2) f.HealMul += .30f;
+                if (Syn.Priest2) f.HealMul += .30f;
+            }
             foreach (var s in skills)
             {
-                if (!s.Passive) { f.Actives.Add((s, s.Cooldown * (0.5f + 0.3f * (float)rng.NextDouble()))); continue; }
+                if (!s.Passive) { f.Actives.Add((s, s.Cooldown * f.CdMul * (0.5f + 0.3f * (float)rng.NextDouble()))); continue; }
                 switch (s.Effect)
                 {
                     case Effect.AtkUp: f.AtkUp += s.Power; break;
@@ -148,14 +160,14 @@ namespace DemonKing.Logic
                 if (cd <= 0 && Foes(f).Any(e => e.Alive))
                 {
                     Cast(f, s, 1f, "skill");
-                    cd = s.Cooldown; f.AtkTimer = 0;
+                    cd = s.Cooldown * f.CdMul; f.AtkTimer = 0;
                     f.Actives[i] = (s, cd);
                     return;
                 }
                 f.Actives[i] = (s, cd);
             }
             f.AtkTimer += Step;
-            if (f.AtkTimer >= f.Def.AtkInterval)
+            if (f.AtkTimer >= f.Def.AtkInterval / f.Haste)
             {
                 f.AtkTimer = 0;
                 var t = PickTarget(f);
@@ -211,6 +223,7 @@ namespace DemonKing.Logic
 
         void Mend(Fighter f, float amount, bool show = true)
         {
+            amount *= f.HealMul;
             if (!f.Alive) return;
             float before = f.Hp; f.Hp = Math.Min(f.MaxHp, f.Hp + amount);
             if (show) Events.Add(new BattleEvent { Kind = "heal", Dst = f, Amount = f.Hp - before });
