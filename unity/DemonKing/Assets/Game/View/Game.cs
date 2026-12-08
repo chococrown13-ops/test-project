@@ -235,7 +235,11 @@ namespace DemonKing.View
                 if (syn.On(k)) { var b = Box(s, sx, 140, 170, 52, Hex("#3b2f52")); Text(b, Synergies.All[k].name, 0, 0, 170, 52, 28, Gold, TextAlignmentOptions.Center, true); sx += 182; }
 
             stage = Box(s, 0, 210, 1080, 980, Hex("#1b1724"), "stage");
-            Box(stage, 0, 760, 1080, 220, Hex("#241e2e"));   // 바닥
+            // 배경: 먼 기둥 실루엣(느리게)과 바닥 돌(빠르게). 웨이브 사이에 왼쪽으로 흘러 '앞으로 나아가는' 느낌
+            far = Box(stage, 0, 0, 1080, 760, new Color(0, 0, 0, 0), "far"); near = Box(stage, 0, 760, 1080, 220, Hex("#241e2e"), "ground");
+            for (int i = 0; i < 8; i++) { float h = 260 + (i * 137 % 5) * 60; Box(far, i * 180, 760 - h, 70, h, Hex("#221d2d")); Box(far, i * 180 - 10, 760 - h - 18, 90, 18, Hex("#2a2436")); }
+            for (int i = 0; i < 24; i++) Box(near, (i * 97) % 1200, 20 + (i * 53) % 170, 40 + (i * 31) % 50, 10, Hex("#2c2538"));
+            scroll = 0; advanceUntil = 0;
             foreach (var a in battle.Allies) views[a] = MakeUnit(a);
             fxRoot = Box(s, 0, 0, 1080, 1920, new Color(0, 0, 0, 0), "fx");
 
@@ -371,10 +375,13 @@ namespace DemonKing.View
                 }
                 float dir = f.Side == 0 ? 1 : -1;
                 // 근접은 노리는 적(앞줄이 먼저, 없으면 뒷줄) 바로 앞까지 걸어감: 뒷줄만 남아도 쫓아감
-                if (!f.Def.Ranged && f.Alive) { var foe = MeleeFoe(f); if (foe != null) { var fx = foe.Home.x; v.Target = new Vector2(f.Side == 0 ? Mathf.Clamp(fx - 170, 40, 700) : Mathf.Clamp(fx + 170, 220, 880), v.Target.y); } }   // 상대의 '자리'를 기준으로 (서로 쫓다 한쪽으로 밀리지 않게)
+                bool advancing = Time.time < advanceUntil;
+                if (advancing && f.Side == 0) v.Target = v.Home;
+                else if (!f.Def.Ranged && f.Alive) { var foe = MeleeFoe(f); if (foe != null) { var fx = foe.Home.x; v.Target = new Vector2(f.Side == 0 ? Mathf.Clamp(fx - 170, 40, 700) : Mathf.Clamp(fx + 170, 220, 880), v.Target.y); } }   // 상대의 '자리'를 기준으로 (서로 쫓다 한쪽으로 밀리지 않게)
                 var to = v.Target - v.Pos;
                 v.Walking = to.magnitude > 2 && f.Alive;
                 if (v.Walking) v.Pos += to.normalized * Mathf.Min(to.magnitude, 360 * Time.deltaTime);
+                if (advancing && f.Side == 0 && f.Alive && v.F != null) { v.Walking = true; }   // 제자리로 돌아가는 동안에도 앞을 보고 걸음 (바닥이 흘러서 앞으로 가는 것처럼)
                 float lunge = !f.Def.Ranged && now < v.AtkUntil ? Mathf.Sin(Mathf.Clamp01(1 - (v.AtkUntil - now) / .28f) * Mathf.PI) * 26 * dir : 0;   // 앞으로 찍고 돌아옴
                 float knock = v.Flash > 0 ? -10 * dir * v.Flash : 0;                                                                      // 맞으면 살짝 밀림
                 float bob = v.Walking ? Mathf.Abs(Mathf.Sin((now + v.Seed) * 14)) * -8 : 0;
@@ -385,6 +392,12 @@ namespace DemonKing.View
                 v.G.alpha = v.DeadAt < 0 ? 1 : Mathf.Clamp01(1 - (now - v.DeadAt) * 2);
                 if (v.G.alpha <= 0 && v.Rt.gameObject.activeSelf) v.Rt.gameObject.SetActive(false);
                 if (v.F != null && v.Walking) v.Body.sprite = v.F[(int)((now + v.Seed) * 8) % 2];
+            }
+            if (Time.time < advanceUntil)
+            {
+                scroll += 520 * Time.deltaTime;
+                foreach (RectTransform c in near) { var p0 = c.anchoredPosition; p0.x -= 520 * Time.deltaTime; if (p0.x < -100) p0.x += 1200; c.anchoredPosition = p0; }
+                foreach (RectTransform c in far) { var p0 = c.anchoredPosition; p0.x -= 120 * Time.deltaTime; if (p0.x < -120) p0.x += 1440; c.anchoredPosition = p0; }
             }
             for (int i = later.Count - 1; i >= 0; i--) if (Time.time >= later[i].at) { var a = later[i].act; later.RemoveAt(i); a(); }
             DrawBar();
@@ -467,6 +480,7 @@ namespace DemonKing.View
                         foreach (var en in battle.Enemies.Where(x => x.Alive && views.ContainsKey(x))) { var c0 = Center(views[en]); later.Add((Time.time + .5f, () => { Spark(c0, Hex("#d84a52"), 14, 220, 12); Spark(c0, Hex("#2a1020"), 8, 160, 14); Ring(c0, Hex("#d84a52"), 150); })); }
                         break;
                     case "wave": Banner($"웨이브 {e.Text}", 0.9f, false); break;
+                    case "cleared": advanceUntil = Time.time + 1.4f; break;
                 }
             }
             battle.Events.Clear();
@@ -491,6 +505,7 @@ namespace DemonKing.View
 
         // 마왕은 필살기를 쓸 때만 무대 가운데에 나타난다
         readonly List<(float at, Action act)> later = new();
+        RectTransform far, near; float scroll, advanceUntil;
 
         Vector2 Center(UnitView v) => v.Rt.anchoredPosition + new Vector2(80, -210 - 80);   // 무대 안 위치 → 화면 위치(몸 가운데)
 

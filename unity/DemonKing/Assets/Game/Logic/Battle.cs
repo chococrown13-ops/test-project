@@ -126,7 +126,7 @@ namespace DemonKing.Logic
             if (Enemies.All(e => !e.Alive))
             {
                 if (Wave + 1 >= Stage.waves.Length) Result = 1;
-                else { Wave++; waveDelay = 1.0f; }
+                else { Wave++; waveDelay = 1.6f; Events.Add(new BattleEvent { Kind = "cleared" }); }   // 다음 무리까지: 파티가 앞으로 나아가는 시간
             }
             if (Allies.All(a => !a.Alive) || Time >= TimeLimit) Result = -1;
         }
