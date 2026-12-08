@@ -218,7 +218,7 @@ namespace DemonKing.View
         Button autoBtn, speedBtn;
         int seed = 1;
 
-        sealed class UnitView { public RectTransform Rt; public RectTransform Hp, Shield; public TextMeshProUGUI Status, Name; public Image Body; public float Flash; public Sprite[] F; public float AtkUntil, HitUntil, Seed, DeadAt = -1; public Vector2 Pos, Target; public bool Walking; }
+        sealed class UnitView { public RectTransform Rt; public RectTransform Hp, Shield; public TextMeshProUGUI Status, Name; public Image Body; public float Flash; public Sprite[] F; public float AtkUntil, HitUntil, Seed, DeadAt = -1; public Vector2 Pos, Target, Home; public bool Walking; public CanvasGroup G; }
         sealed class Pop { public RectTransform Rt; public float Age, Life, Stop = 99f; public Vector2 From, Vel; public CanvasGroup G; }   // Stop: 이 시간 뒤엔 멈춤
 
         void StartBattle()
@@ -269,6 +269,15 @@ namespace DemonKing.View
             return new Vector2(x, y);
         }
 
+        /// <summary>The view of the enemy a melee unit goes for, as the rules pick it: the lowest front slot alive, else the lowest back slot.</summary>
+        UnitView MeleeFoe(Fighter f)
+        {
+            var foes = (f.Side == 0 ? battle.Enemies : battle.Allies).Where(e => e.Alive && views.ContainsKey(e)).ToList();
+            if (foes.Count == 0) return null;
+            var front = foes.Where(e => e.Front).ToList();
+            return views[(front.Count > 0 ? front : foes).OrderBy(e => e.Slot).First()];
+        }
+
         /// <summary>Where a unit fights from: melee units step out to the middle line, ranged ones keep their place (AFK style).</summary>
         Vector2 Engage(Fighter f)
         {
@@ -301,7 +310,7 @@ namespace DemonKing.View
             var sh = Box(rt, 10, 152, 0, 6, Blue);
             var status = Text(rt, "", -40, 172, 240, 30, 22, Hex("#ffb070"), TextAlignmentOptions.Center);
             var uv = new UnitView { Rt = rt, Hp = hp, Shield = sh, Status = status, Name = name, Body = body.GetComponent<Image>(), F = fr, Seed = UnityEngine.Random.value };
-            uv.Target = Engage(f);
+            uv.Target = uv.Home = Engage(f); uv.G = rt.gameObject.AddComponent<CanvasGroup>();
             uv.Pos = f.Side == 1 ? uv.Target + new Vector2(420, 0) : uv.Target - new Vector2(f.Def.Ranged ? 0 : 90, 0);   // 적은 오른쪽 밖에서 걸어 들어옴
             return uv;
         }
@@ -361,6 +370,8 @@ namespace DemonKing.View
                     v.Body.color = !f.Alive ? Hex("#2a2630") : Color.Lerp(baseC, Color.white, v.Flash);
                 }
                 float dir = f.Side == 0 ? 1 : -1;
+                // 근접은 노리는 적(앞줄이 먼저, 없으면 뒷줄) 바로 앞까지 걸어감: 뒷줄만 남아도 쫓아감
+                if (!f.Def.Ranged && f.Alive) { var foe = MeleeFoe(f); if (foe != null) { var fx = foe.Home.x; v.Target = new Vector2(f.Side == 0 ? Mathf.Clamp(fx - 170, 40, 700) : Mathf.Clamp(fx + 170, 220, 880), v.Target.y); } }   // 상대의 '자리'를 기준으로 (서로 쫓다 한쪽으로 밀리지 않게)
                 var to = v.Target - v.Pos;
                 v.Walking = to.magnitude > 2 && f.Alive;
                 if (v.Walking) v.Pos += to.normalized * Mathf.Min(to.magnitude, 360 * Time.deltaTime);
@@ -370,6 +381,9 @@ namespace DemonKing.View
                 if (!f.Alive && v.DeadAt < 0) v.DeadAt = now;
                 float fall = v.DeadAt >= 0 ? Mathf.Min(1, (now - v.DeadAt) * 3) * 18 : 0;
                 v.Rt.anchoredPosition = new Vector2(v.Pos.x + lunge + knock, -(v.Pos.y + bob + fall));
+                // 쓰러진 캐릭터는 0.5초 동안 흐려진 뒤 전투 화면에서 사라짐 (블록 줄에는 회색으로 남음)
+                v.G.alpha = v.DeadAt < 0 ? 1 : Mathf.Clamp01(1 - (now - v.DeadAt) * 2);
+                if (v.G.alpha <= 0 && v.Rt.gameObject.activeSelf) v.Rt.gameObject.SetActive(false);
                 if (v.F != null && v.Walking) v.Body.sprite = v.F[(int)((now + v.Seed) * 8) % 2];
             }
             for (int i = later.Count - 1; i >= 0; i--) if (Time.time >= later[i].at) { var a = later[i].act; later.RemoveAt(i); a(); }
