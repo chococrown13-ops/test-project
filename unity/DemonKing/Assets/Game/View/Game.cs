@@ -760,7 +760,6 @@ namespace DemonKing.View
             // 숲 던전: 가운데 숲길, 양옆 울창한 나무와 이끼 바위·무너진 돌기둥, 맨 위 덩굴 감긴 유적 문
             var trail = Box(stage, 380, 0, 320, 980, Hex("#d5c08c")); trail.SetSiblingIndex(0);
             Box(stage, 370, 0, 12, 980, Hex("#a9c97a")); Box(stage, 698, 0, 12, 980, Hex("#a9c97a"));
-            RuinGate(stage, 400, 0);
             far.SetAsLastSibling(); near.SetAsLastSibling();
             for (int i = 0; i < 6; i++)
             {
@@ -826,15 +825,6 @@ namespace DemonKing.View
             Box(parent, x, y + 10, 40, 90, Hex("#c9c3b4")); Box(parent, x - 6, y + 96, 52, 12, Hex("#b3ac9c")); Box(parent, x + 4, y, 22, 14, Hex("#c9c3b4"));
             Box(parent, x + 8, y + 20, 6, 60, Hex("#5fa548")); Box(parent, x + 24, y + 40, 6, 40, Hex("#5fa548"));
         }
-        /// <summary>The ruined gate deep in the forest, at the top of the trail (does not scroll).</summary>
-        void RuinGate(Transform parent, float x, float y)
-        {
-            var st = Hex("#c2bcae"); var dk = Hex("#a59e8e");
-            Box(parent, x, y, 60, 150, st); Box(parent, x + 220, y, 60, 150, st); Box(parent, x, y, 280, 40, dk);
-            Box(parent, x + 60, y + 40, 160, 110, Hex("#3e5a3a"));                         // 문 안쪽 어둠
-            for (int k = 0; k < 6; k++) Box(parent, x + 10 + k * 46, y + 34, 8, 30 + (k * 17) % 40, Hex("#5fa548"));   // 늘어진 덩굴
-        }
-
         /// <summary>A pixel tree at the roadside: trunk and three blobs of leaves.</summary>
         void Tree(Transform parent, float x, float y)
         {
@@ -850,7 +840,7 @@ namespace DemonKing.View
             bool ally = f.Side == 0; bool front = f.Front;
             int col = front ? f.Slot : f.Slot - 2;
             float cx = front ? 360 + col * 360 : 190 + col * 350;          // 몸 가운데 x
-            float y = ally ? (front ? 540 : 760) : (front ? 300 : 80);    // 칸 위쪽 y (무대 안)
+            float y = ally ? (front ? 620 : 800) : (front ? 200 : 30);     // 칸 위쪽 y (무대 안): 앞줄끼리 420 떨어져서 출발 → 가운데서 맞붙음
             return new Vector2(cx - 80, y);
         }
 
@@ -873,8 +863,8 @@ namespace DemonKing.View
             float x = mutual ? (v.Home.x + fv.Home.x) / 2 : fv.Home.x;
             var mates = (f.Side == 0 ? battle.Allies : battle.Enemies).Where(a => a.Alive && !a.Def.Ranged && MeleeFoe(a) == foe).OrderBy(a => a.Slot).ToList();
             if (mates.Count > 1) x += (mates.IndexOf(f) - (mates.Count - 1) / 2f) * 170;
-            float y = f.Side == 0 ? Mathf.Clamp(fv.Home.y + 200, 260, 760) : Mathf.Clamp(fv.Home.y - 200, 80, 560);
-            if (mutual) y = f.Side == 0 ? Mathf.Max(y, (v.Home.y + fv.Home.y) / 2 + 90) : Mathf.Min(y, (v.Home.y + fv.Home.y) / 2 - 90);
+            float y = f.Side == 0 ? Mathf.Clamp(fv.Home.y + 170, 200, 800) : Mathf.Clamp(fv.Home.y - 170, 30, 620);
+            if (mutual) y = f.Side == 0 ? Mathf.Max(y, (v.Home.y + fv.Home.y) / 2 + 75) : Mathf.Min(y, (v.Home.y + fv.Home.y) / 2 - 75);
             return new Vector2(Mathf.Clamp(x, 0, 920), y);
         }
 
