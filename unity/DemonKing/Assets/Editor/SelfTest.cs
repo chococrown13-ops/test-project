@@ -62,14 +62,15 @@ namespace DemonKing.EditorTools
 
         static void Learning()
         {
-            var c = new Companion(Data.Companions[0]);   // guard: bash, guard at 1; cover 10; thorn 20; whirl 30
+            var c = new Companion(Data.Companions[0]);   // guard: ultimate, guard at 1; bash 10; cover 20; thorn 30; whirl 40
             Check(c.Skills.Count == 2 && c.Skills[0] == c.Def.Ultimate.Id && !Data.Skills[c.Skills[0]].Passive && Data.Skills[c.Skills[1]].Passive, "level 1: one active (the signature ultimate) and one passive");
             c.GainXp(10000000);
-            Check(c.Skills.Count == 4 && c.Pending.Count == 1 && c.Pending.Peek() == "whirl", "fifth skill waits for a choice");
+            Check(c.Skills.Count == 4 && c.Pending.SequenceEqual(new[] { "thorn", "whirl" }), "fifth and sixth skills wait for a choice");
+            Check(c.Def.Learnset.Select(l => l.level).SequenceEqual(new[] { 1, 1, 10, 20, 30, 40 }) && c.Def.Learnset[2].skill == "bash", "the old level-1 active moved to 10, the rest one step later");
             c.Resolve(0);
-            Check(c.Skills[0] == "whirl" && c.Forgotten.Contains(c.Def.Ultimate.Id), "replace slot 0 → whirl, the old one forgotten");
-            var d = new Companion(Data.Companions[0]); d.GainXp(10000000); d.Resolve(-1);
-            Check(!d.Skills.Contains("whirl") && d.Forgotten.Contains("whirl"), "not learning keeps the four");
+            Check(c.Skills[0] == "thorn" && c.Forgotten.Contains(c.Def.Ultimate.Id) && c.Pending.Peek() == "whirl", "replace slot 0 → thorn, the old one forgotten");
+            var d = new Companion(Data.Companions[0]); d.GainXp(10000000); d.Resolve(-1); d.Resolve(-1);
+            Check(!d.Skills.Contains("whirl") && d.Forgotten.Contains("whirl") && d.Skills.Count == 4, "not learning keeps the four");
             Check(d.Level == Companion.MaxLevel, "level stops at 300");
             var e = new Companion(Data.Companions[0]); e.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));
             Check(e.Level == 10 && e.Skills.Count == 3, "level 10 brings the third skill");
@@ -162,7 +163,7 @@ namespace DemonKing.EditorTools
         static void OneActive()
         {
             var s = Save.NewStory(); var m = s.Roster.First(c => c.Def.Id == "mage");
-            m.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));   // Lv 10: 마력탄 + 마력 폭풍 (액티브 둘)
+            m.GainXp(Enumerable.Range(1, 19).Sum(Companion.XpToNext));   // Lv 20: 마력탄(Lv 10) + 마력 폭풍(Lv 20)
             Fighter F() => new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage");
             Check(F().Actives.Count == 0 && F().UltSkill == m.Def.Ultimate, "actives don't fire on their own; the ultimate starts as the signature one");
             m.Choose("storm");

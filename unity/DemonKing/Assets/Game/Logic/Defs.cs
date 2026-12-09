@@ -151,9 +151,11 @@ namespace DemonKing.Logic
             {
                 c.Title = Titles[c.Id];
                 // 고유 궁극기도 다른 액티브와 똑같이: Lv 1에 배우는 기술, 궁극기로 쓰면 위력 ×1.5 (예전 세기 그대로가 되게 위력을 나눔)
-                // Lv 1은 액티브 하나(고유 궁극기) + 패시브 하나만
+                // Lv 1은 액티브 하나(고유 궁극기) + 패시브 하나만. 빠진 Lv 1 기본 액티브는 Lv 10, 그 뒤 기술은 한 칸씩(10→20, 20→30, 30→40)
                 var u = c.Ultimate; u.Power /= ActiveAsUlt; u.Cooldown = 8; Skills[u.Id] = u;
-                c.Learnset = new[] { (1, u.Id) }.Concat(c.Learnset.Where(l => l.level > 1 || Skills[l.skill].Passive)).ToArray();
+                c.Learnset = new[] { (1, u.Id) }
+                    .Concat(c.Learnset.Select(l => l.level > 1 ? (l.level + 10, l.skill) : Skills[l.skill].Passive ? l : (10, l.skill)))
+                    .OrderBy(l => l.Item1).ToArray();
             }
 
             Enemies = new Dictionary<string, UnitDef>
@@ -282,7 +284,7 @@ namespace DemonKing.Logic
 
         public static string ChainName(ChainKind k) => k == ChainKind.Quick ? "1연결형" : k == ChainKind.Pair ? "2연결형" : "3연결형";
         public const float ActiveAsUlt = 1.5f;
-        public static float AllyAtk = 1.2f, AllyHp = 1.15f;   // 액티브가 스스로 안 나가는 만큼 동료 기본 힘을 올림 (봇으로 맞춤)   // 배운 액티브를 궁극기로 쓰면 위력 ×1.5 (연결 배율은 동료의 연결형대로)
+        public static float AllyAtk = 1.22f, AllyHp = 1.15f;   // 액티브가 스스로 안 나가는 만큼 동료 기본 힘을 올림 (봇으로 맞춤)   // 배운 액티브를 궁극기로 쓰면 위력 ×1.5 (연결 배율은 동료의 연결형대로)
         public static float Big3 = 6f;
         public static float[] ChainMul(SkillDef s) => s.Mul ?? ChainMul(s.Chain);
         public static float[] ChainMul(ChainKind k) => k == ChainKind.Quick ? new[] { 0, 1f, 1.8f, 2.5f } : k == ChainKind.Pair ? new[] { 0, 1f, 3.4f, 4.4f } : new[] { 0, 1f, 2.4f, Big3 };
