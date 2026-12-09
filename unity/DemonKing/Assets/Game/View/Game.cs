@@ -76,7 +76,9 @@ namespace DemonKing.View
             else if (url.Contains("debug=library")) { Skip(12); var g = save.Roster.First(c => c.Def.Id == "guard"); g.GainXp(Enumerable.Range(g.Level, 32 - g.Level).Sum(Companion.XpToNext)); while (g.Pending.Count > 0) g.Resolve(-1); save.Gold = 5000; seen.Add("tut:done"); ShowLibrary(g); }
             else if (url.Contains("debug=cave")) { Skip(Data.GearStage); seen.Add("tut:done"); ShowDungeon(); }
             else if (url.Contains("debug=evolve")) { Skip(6); var m = save.Roster.First(c => c.Def.Id == "mage"); m.GainXp(Enumerable.Range(1, 25).Sum(Companion.XpToNext)); while (m.Pending.Count > 0) m.Resolve(-1); m.Star = 2; save.Gold = 3000; seen.Add("tut:done"); Detail(m); }
-            else if (url.Contains("debug=scene")) { int ch = 0; int.TryParse(url.Substring(url.IndexOf("debug=scene") + 11, 1), out ch); Skip(new[] { 0, 3, 6, 21, 6 }[Math.Min(ch, 4)]); seen.Add("tut:done"); for (int k = 0; k < 12; k++) seen.Add("tut:" + new[] { "battle", "block", "chain", "king" }[k % 4]); if (ch == 4) dungeon = 1; current = new[] { 0, 3, 6, 21, 6 }[Math.Min(ch, 4)]; StartBattle(); }
+            else if (url.Contains("debug=scene")) { int ch = 0; int.TryParse(url.Substring(url.IndexOf("debug=scene") + 11, 1), out ch); int[] at = { 0, 3, 6, 21, 6, 36, 56 }; Skip(at[Math.Min(ch, 6)]); seen.Add("tut:done"); for (int k = 0; k < 12; k++) seen.Add("tut:" + new[] { "battle", "block", "chain", "king" }[k % 4]); if (ch == 4) dungeon = 1; current = at[Math.Min(ch, 6)]; StartBattle(); }
+            else if (url.Contains("debug=map4")) { Skip(40); seen.Add("tut:done"); ShowMap(); }
+            else if (url.Contains("debug=map5")) { Skip(60); seen.Add("tut:done"); ShowMap(); }
             else if (url.Contains("debug=frostfight")) { Skip(35); seen.Add("tut:done"); current = 35; StartBattle(); }
             else if (url.Contains("debug=frost")) { Skip(36); seen.Add("tut:done"); current = 35; ShowFormation(); }
             else if (url.Contains("debug=map")) { Skip(12); seen.Add("tut:done"); ShowMap(); }
@@ -267,7 +269,7 @@ namespace DemonKing.View
                 y += 96;
                 // ---- 그림 지도: 나무 액자, 장마다 땅, 흙길, 메달 표지, 이름표, 깃발, 빈 땅에 풍경
                 // 왕국 지도: 왕실 파랑 액자 + 금 테두리, 양피지, 얼룩, 금 모서리 장식
-                int th = Math.Min(ch, 2);
+                int th = Math.Min(ch, 4);
                 float py0 = y, ph = 1640 - y;
                 Box(s, 40, py0 - 8, 1000, ph + 16, Hex("#2f4f8a"));
                 Box(s, 50, py0 + 2, 980, ph - 4, Hex("#c9a24a"));
@@ -285,6 +287,8 @@ namespace DemonKing.View
                     1 => new[] { new Vector2(.12f, .93f), new Vector2(.42f, .95f), new Vector2(.72f, .88f), new Vector2(.88f, .74f), new Vector2(.66f, .63f), new Vector2(.36f, .67f), new Vector2(.13f, .56f), new Vector2(.20f, .38f), new Vector2(.48f, .45f), new Vector2(.78f, .41f), new Vector2(.88f, .23f), new Vector2(.64f, .11f), new Vector2(.36f, .15f), new Vector2(.13f, .08f) },
                     2 => Enumerable.Range(0, 14).Select(k => { float a = Mathf.PI / 2 + k / 13f * Mathf.PI * 1.8f, rr = .46f - .05f * k / 13f; return new Vector2(.5f + Mathf.Cos(a) * rr, .5f + Mathf.Sin(a) * rr * 1.02f); })
                            .Append(new Vector2(.5f, .5f)).ToArray(),   // 호수를 크게 한 바퀴 돌고, 얼음 다리를 건너 가운데 섬(보스)으로
+                    3 => new[] { new Vector2(.50f, .95f), new Vector2(.20f, .86f), new Vector2(.30f, .72f), new Vector2(.72f, .74f), new Vector2(.84f, .60f), new Vector2(.56f, .52f), new Vector2(.18f, .50f), new Vector2(.14f, .34f), new Vector2(.44f, .30f), new Vector2(.80f, .28f), new Vector2(.74f, .14f), new Vector2(.50f, .08f) },   // 산길을 지그재그로 올라 요새로
+                    4 => new[] { new Vector2(.10f, .94f), new Vector2(.50f, .91f), new Vector2(.86f, .83f), new Vector2(.82f, .67f), new Vector2(.46f, .64f), new Vector2(.14f, .55f), new Vector2(.20f, .39f), new Vector2(.56f, .40f), new Vector2(.86f, .31f), new Vector2(.78f, .15f), new Vector2(.46f, .11f), new Vector2(.18f, .07f) },   // 그림자 숲을 헤매다 마왕성으로
                     _ => new[] { new Vector2(.14f, .94f), new Vector2(.86f, .86f), new Vector2(.80f, .76f), new Vector2(.16f, .70f), new Vector2(.20f, .58f), new Vector2(.84f, .52f), new Vector2(.80f, .40f), new Vector2(.18f, .34f), new Vector2(.22f, .22f), new Vector2(.82f, .16f), new Vector2(.60f, .06f) },
                 };
                 var cp = ctrl.Select(v => new Vector2(60 + v.x * (PW - 120), 50 + v.y * (PH - 130))).ToList();
@@ -325,7 +329,9 @@ namespace DemonKing.View
                         {
                             case 0: if (hsh % 3 != 0) { deco.localScale = Vector3.one * .4f; House(deco, 0, 0, hsh % 2 == 0 ? Hex("#b8483f") : Hex("#3f6fb5")); } else MapTree(deco, 20, 30, Hex("#6f9a4a")); break;
                             case 1: if (hsh % 4 == 0) MapMountain(deco, 0, 20, false); else { MapTree(deco, 0, 30, Hex("#4f7a3a")); MapTree(deco, 34, 40, Hex("#5f8a44")); } break;
-                            default: if (hsh % 3 == 0) MapMountain(deco, 0, 20, true); else { MapTree(deco, 10, 30, Hex("#4a6a5a")); Box(deco, 10, 30, 30, 6, Color.white); } break;
+                            case 2: if (hsh % 3 == 0) MapMountain(deco, 0, 20, true); else { MapTree(deco, 10, 30, Hex("#4a6a5a")); Box(deco, 10, 30, 30, 6, Color.white); } break;
+                            case 3: if (hsh % 3 == 0) { MapMountain(deco, 0, 20, false); } else if (hsh % 3 == 1) { Box(deco, 10, 34, 50, 26, Hex("#a8a090")); for (int k = 0; k < 3; k++) Box(deco, 10 + k * 18, 26, 12, 10, Hex("#a8a090")); } else MapTree(deco, 20, 30, Hex("#6f8a4a")); break;   // 산, 성벽, 나무
+                            default: if (hsh % 3 == 0) { Box(deco, 20, 20, 16, 40, Hex("#8a7e98")); Box(deco, 40, 34, 12, 26, Hex("#8a7e98")); } else MapTree(deco, 10, 30, Hex("#5e4e7e")); break;   // 부서진 기둥, 그림자 나무
                         }
                     }
                 foreach (var cpos in new[] { new Vector2(880, ph - 110), new Vector2(90, ph - 110), new Vector2(880, 110) }) if (Clear(cpos, 70)) { Compass(paper, cpos); break; }                                                                             // 나침반
@@ -1012,13 +1018,13 @@ namespace DemonKing.View
         }
 
         // ---- 전투 배경: 장마다 다른 무대
-        static readonly Color[] SceneSky = { Hex("#e9eef6"), Hex("#f2e2cf"), Hex("#e3efd2"), Hex("#eef4fa"), Hex("#e6e0d6") };
-        static readonly Color[] SceneGround = { Hex("#9fd07a"), Hex("#d8bc90"), Hex("#8fc468"), Hex("#f4f8fc"), Hex("#bcae9a") };
+        static readonly Color[] SceneSky = { Hex("#e9eef6"), Hex("#f2e2cf"), Hex("#e3efd2"), Hex("#eef4fa"), Hex("#e6e0d6"), Hex("#e4ecf4"), Hex("#e8e2f0") };
+        static readonly Color[] SceneGround = { Hex("#9fd07a"), Hex("#d8bc90"), Hex("#8fc468"), Hex("#f4f8fc"), Hex("#bcae9a"), Hex("#b4c48c"), Hex("#8fa684") };
 
         void BuildScene(int theme)
         {
             // 가운데 길 (움직이지 않음)
-            Color[] path = { Hex("#e6d6a8"), Hex("#b89470"), Hex("#d5c08c"), Hex("#cfe4f2"), Hex("#a8987f") }, edge = { Hex("#cdb57c"), Hex("#8a6a4a"), Hex("#a9c97a"), Hex("#a8cce4"), Hex("#8e806a") };
+            Color[] path = { Hex("#e6d6a8"), Hex("#b89470"), Hex("#d5c08c"), Hex("#cfe4f2"), Hex("#a8987f"), Hex("#c8c0ae"), Hex("#a89cb8") }, edge = { Hex("#cdb57c"), Hex("#8a6a4a"), Hex("#a9c97a"), Hex("#a8cce4"), Hex("#8e806a"), Hex("#9c9484"), Hex("#7e6e98") };
             var road = Box(stage, 380, 0, 320, 980, path[theme]); road.SetSiblingIndex(0);
             Box(stage, 370, 0, 12, 980, edge[theme]); Box(stage, 698, 0, 12, 980, edge[theme]);
             far.SetAsLastSibling(); near.SetAsLastSibling();
@@ -1032,6 +1038,8 @@ namespace DemonKing.View
                     case 1: if (l) { House(far, 6, ly, Hex("#5a4038"), true); Forge(far, 960, ry); } else { Forge(far, 10, ly); House(far, 970, ry, Hex("#6a4a3a"), true); } break;
                     case 2: BigTree(far, -30, ly); BigTree(far, 960, ry); if (l) { Pillar(far, 120, ly + 120); MossRock(far, 900, ly + 40); } else { MossRock(far, 110, ly + 30); Pillar(far, 905, ly + 130); } break;
                     case 3: SnowPine(far, -10, ly); SnowPine(far, 970, ry); if (l) IceRock(far, 120, ly + 120); else IceRock(far, 900, ly + 120); break;
+                    case 5: Rampart(far, 0, ly, true); Rampart(far, 960, ry, false); if (l) Banner2(far, 150, ly + 40, Hex("#3f6fb5")); else Banner2(far, 900, ly + 40, Hex("#d9534a")); break;
+                    case 6: DuskTree(far, -30, ly); DuskTree(far, 960, ry); if (l) RuinPillar(far, 130, ly + 100); else RuinPillar(far, 905, ly + 110); break;
                     default: CaveWall(far, 0, ly, true); CaveWall(far, 980, ry, false); if (l) Crystal(far, 130, ly + 110, Hex("#b48cff")); else Crystal(far, 910, ly + 110, Hex("#7fd0ff")); break;
                 }
             }
@@ -1063,6 +1071,17 @@ namespace DemonKing.View
                         if (onPath) Box(near, gx, gy, 24, 6, Hex("#e8f4fc"));                                                                   // 얼음 결
                         else if (i % 3 == 0) { Box(near, gx, gy, 6, 6, Color.white); Box(near, gx - 4, gy + 2, 14, 2, Color.white); Box(near, gx + 2, gy - 4, 2, 14, Color.white); }   // 눈송이
                         else Box(near, gx, gy, 16, 8, Hex("#dce8f2"));
+                        break;
+                    case 5:
+                        if (onPath) { Box(near, gx, gy, 30, 14, Hex("#b8ae9a")); Box(near, gx + 32, gy, 26, 14, Hex("#d4cbb8")); }   // 포석
+                        else if (i % 4 == 0) Box(near, gx, gy, 16, 10, Hex("#9c9484"));                                                 // 돌무더기
+                        else Tuft(gx, gy, Hex("#8ea866"), Hex("#9cb874"));
+                        break;
+                    case 6:
+                        if (onPath) Box(near, gx, gy, 18, 8, Hex("#8e82a6"));
+                        else if (i % 5 == 0) { Box(near, gx + 4, gy + 8, 6, 10, Hex("#efe6f8")); Box(near, gx, gy, 14, 9, Hex("#b48cff")); }   // 빛나는 버섯
+                        else if (i % 5 == 1) Box(near, gx, gy, 6, 6, Hex("#d8c8ff"));                                                  // 반딧불
+                        else Tuft(gx, gy, Hex("#5e7a5a"), Hex("#6e8a66"));
                         break;
                     default:
                         if (onPath) Box(near, gx, gy, 14, 10, Hex("#8e806a"));
@@ -1135,6 +1154,33 @@ namespace DemonKing.View
             Box(parent, x, y + 20, 70, 40, Hex("#9aa39a")); Box(parent, x + 10, y + 6, 46, 22, Hex("#aeb6ad")); Box(parent, x + 6, y + 14, 40, 10, Hex("#6fae4c"));
         }
         /// <summary>A broken stone pillar with vines (old ruins in the woods).</summary>
+        /// <summary>국경 요새의 성벽 조각: 돌 블록과 성가퀴.</summary>
+        void Rampart(Transform parent, float x, float y, bool left)
+        {
+            float w = 130; float x0 = left ? x - 10 : x - 40;
+            Box(parent, x0, y + 40, w, 160, Hex("#b8b0a0"));
+            for (int k = 0; k < 4; k++) Box(parent, x0 + 4 + (k % 2) * 30, y + 52 + k * 36, 56, 28, k % 2 == 0 ? Hex("#a8a090") : Hex("#c8c0b0"));
+            for (int k = 0; k < 3; k++) Box(parent, x0 + k * 46, y + 18, 30, 26, Hex("#b8b0a0"));                                // 성가퀴
+            Box(parent, x0, y + 196, w, 8, Hex("#8e8676"));
+        }
+        /// <summary>왕국 깃발 (깃대 + 긴 깃발).</summary>
+        void Banner2(Transform parent, float x, float y, Color c)
+        {
+            Box(parent, x, y, 6, 120, Hex("#6b4a2b")); Box(parent, x + 6, y + 6, 40, 60, c); Box(parent, x + 6, y + 66, 20, 14, c); Box(parent, x + 18, y + 24, 14, 14, Hex("#e0b84a"));
+        }
+        /// <summary>그림자 숲의 나무: 보랏빛 잎, 검은 줄기.</summary>
+        void DuskTree(Transform parent, float x, float y)
+        {
+            Box(parent, x + 56, y + 110, 30, 110, Hex("#4a3a4a"));
+            Dot(parent, new Vector2(x + 70, y + 90), 70, Hex("#6a5a8a")); Dot(parent, new Vector2(x + 40, y + 120), 46, Hex("#7a6a9a")); Dot(parent, new Vector2(x + 100, y + 118), 44, Hex("#5e4e7e"));
+            Dot(parent, new Vector2(x + 60, y + 70), 8, Hex("#d8c8ff"));
+        }
+        /// <summary>부서진 마왕성 기둥.</summary>
+        void RuinPillar(Transform parent, float x, float y)
+        {
+            Box(parent, x, y + 30, 40, 80, Hex("#8a7e98")); Box(parent, x - 6, y + 106, 52, 12, Hex("#766a86")); Box(parent, x + 4, y + 14, 18, 18, Hex("#8a7e98")); Box(parent, x + 24, y + 22, 12, 10, Hex("#8a7e98"));
+            Box(parent, x + 12, y + 50, 6, 30, Hex("#b48cff"));
+        }
         void Pillar(Transform parent, float x, float y)
         {
             Box(parent, x, y + 10, 40, 90, Hex("#c9c3b4")); Box(parent, x - 6, y + 96, 52, 12, Hex("#b3ac9c")); Box(parent, x + 4, y, 22, 14, Hex("#c9c3b4"));

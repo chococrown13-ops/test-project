@@ -191,8 +191,10 @@ namespace DemonKing.EditorTools
         {
             var s = Save.NewStory();
             for (int k = 0; k < Data.Stages.Length; k++) s.FirstClear(k);
-            Check(Data.Stages.Length == 36 && Data.ChapterOf(5) == 0 && Data.ChapterOf(6) == 1 && Data.ChapterOf(35) == 2, "tutorial chapter of 6, then 15 stages a chapter");
-            Check(s.Joined.Contains("bear") && s.Joined.Contains("elder") && s.KingShards == 2, "chapters 2-3: the bear and the elder join, the frost shard comes back");
+            Check(Data.Stages.Length == 76 && Data.ChapterOf(5) == 0 && Data.ChapterOf(6) == 1 && Data.ChapterOf(35) == 2 && Data.ChapterOf(36) == 3 && Data.ChapterOf(55) == 3 && Data.ChapterOf(75) == 4 && Data.Chapters.Length == 5, "tutorial chapter of 6, 15 stages in chapters 2-3, 20 from chapter 4");
+            Check(s.Joined.Contains("bear") && s.Joined.Contains("elder") && s.Joined.Contains("veteran") && s.Joined.Contains("general") && s.KingShards == 3, "the bear, the elder, the veteran and the general join; three shards come back");
+            Check(Data.Stages[55].name.Contains("(보스)") && Data.Stages[75].name.Contains("(보스)") && Data.SceneOf(40) == 5 && Data.SceneOf(60) == 6, "chapters 4-5 end in a boss and have their own scenes");
+            Check(Story.Scenes.Keys.Where(k => k.Contains(":")).All(k => int.Parse(k.Substring(k.IndexOf(':') + 1)) < Data.Stages.Length) && Story.Scenes.Values.SelectMany(v => v).All(l => Story.Speaker.ContainsKey(l.who)), "every scene points at a real stage and a known speaker");
             Check(s.Seal == new Tag(Shard.Fire) && s.Seal2 == new Tag(Shard.Frost) && s.SealSlots == 2, "two shards open two seals");
             s.SetSeal(1, new Tag(Race.Demon)); Check(s.Seal2 == new Tag(Race.Demon), "a seal slot takes any tag");
             s.SetSeal(0, new Tag(Race.Demon)); Check(s.Seal == new Tag(Race.Demon) && s.Seal2 == null, "the same tag is never in both seals");
@@ -230,7 +232,7 @@ namespace DemonKing.EditorTools
         }
 
         static string[] BotModes = { "auto", "hand" };
-        static int[] BotStages = { 0, 1, 2, 3, 4, 5, 6, 10, 15, 19, 20, 21, 25, 30, 34, 35 };   // 1장 전부, 2·3장은 처음·강적·보스와 몇 곳
+        static int[] BotStages = { 0, 1, 2, 3, 4, 5, 6, 10, 15, 19, 20, 21, 25, 30, 34, 35, 36, 44, 49, 55, 56, 64, 69, 75 };   // 1장 전부, 2~5장은 처음·강적·보스와 몇 곳
         static void Bots()
         {
             foreach (var mode in BotModes)
@@ -247,8 +249,9 @@ namespace DemonKing.EditorTools
                         }
                         while (s.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in s.Roster) c.Resolve(-1);
                         // 3장부터 전용 무기: 장비 굴·소환·상점으로 3장 5번째쯤 한 명, 10번째쯤 세 명 (무기를 만들면 고유 궁극기)
-                        int armed = stage >= Data.GearStage + 9 ? 3 : stage >= Data.GearStage + 4 ? 1 : 0;
+                        int armed = stage >= 36 ? 5 : stage >= Data.GearStage + 9 ? 3 : stage >= Data.GearStage + 4 ? 1 : 0;   // 4장부터 파티 모두 무기
                         foreach (var c in s.PartyMembers.Take(armed)) { s.AddShards(c, Data.WeaponShards); s.Forge(c, GearSlot.Weapon); }
+                        foreach (var c in s.PartyMembers.Take(stage >= 56 ? 3 : 0)) { s.AddShards(c, Data.CharmShards); s.Forge(c, GearSlot.Charm); }   // 5장: 장신구 셋
                         var b = new Battle(s, seed + 100, stage);
                         while (b.Result == 0) { Play(b, mode); b.Tick(); }
                         if (b.Result == 1) wins++;
