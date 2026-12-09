@@ -197,15 +197,21 @@ namespace DemonKing.Logic
             return list.ToArray();
         }
 
+        /// <summary>장의 스테이지 수: 1장(튜토리얼) 6, 2·3장 15, 4장부터 20.</summary>
+        public static int ChapterLength(int ch) => ch == 0 ? TutorialStages : ch <= 2 ? 15 : 20;
+
         static void Chapter(List<(string, int, string[][], int)> list, int ch, float lv0, string[] names, string[] pool, string[] mini, string[] boss)
         {
+            if (names.Length != ChapterLength(ch - 1)) throw new Exception($"{ch}장은 {ChapterLength(ch - 1)}스테이지여야 함");
+            int last = names.Length - 1;
             for (int i = 0; i < names.Length; i++)
             {
                 int lv = (int)(lv0 + i * .5f), n = Math.Min(4, 3 + i / 6);   // 레벨은 두 스테이지마다 1, 적 수는 3→4
                 var w1 = new string[n]; var w2 = new string[n];
                 for (int k = 0; k < n; k++) { w1[k] = pool[(i + k) % pool.Length]; w2[k] = pool[(i * 2 + k + 1) % pool.Length]; }
-                string[][] waves = i == 14 ? new[] { w1, boss } : i == 4 || i == 9 ? new[] { w1, mini } : new[] { w1, w2 };
-                string tag = i == 14 ? " (보스)" : i == 4 || i == 9 ? " (강적)" : "";
+                bool isBoss = i == last, isElite = !isBoss && i % 5 == 4;   // 5번째마다 강적, 마지막은 보스
+                string[][] waves = isBoss ? new[] { w1, boss } : isElite ? new[] { w1, mini } : new[] { w1, w2 };
+                string tag = isBoss ? " (보스)" : isElite ? " (강적)" : "";
                 list.Add(($"{ch}-{i + 1} {names[i]}{tag}", lv, waves, 220 + 14 * (list.Count - 6)));
             }
         }
@@ -266,8 +272,12 @@ namespace DemonKing.Logic
         public static float[] ChainMul(ChainKind k) => k == ChainKind.Quick ? new[] { 0, 1f, 1.8f, 2.5f } : k == ChainKind.Pair ? new[] { 0, 1f, 3.4f, 4.4f } : new[] { 0, 1f, 2.4f, Big3 };
 
         public static readonly string[] Chapters = { "1장 축제 끝난 왕도 (튜토리얼)", "2장 엘프의 숲 변두리", "3장 얼어붙은 성수" };
-        public const int ChapterSize = 15;
-        public static int ChapterOf(int stage) => stage < TutorialStages ? 0 : 1 + (stage - TutorialStages) / ChapterSize;
+        public static int ChapterOf(int stage)
+        {
+            int ch = 0, start = 0;
+            while (stage >= start + ChapterLength(ch)) { start += ChapterLength(ch); ch++; }
+            return ch;
+        }
         /// <summary>전투 배경: 0 왕도, 1 대장간 거리, 2 엘프 숲, 3 얼어붙은 성수 (4 보물 동굴은 화면이 정함).</summary>
         public static int SceneOf(int stage) => stage < 3 ? 0 : stage < TutorialStages ? 1 : 1 + ChapterOf(stage);
 

@@ -203,27 +203,61 @@ namespace DemonKing.View
                 Text(s, Data.Chapters[ch], 72, y, 700, 70, 36, Ink, TextAlignmentOptions.Left, true);
                 Text(s, $"{done} / {idxs.Count}", 780, y, 230, 70, 32, done == idxs.Count ? Green : Dim, TextAlignmentOptions.Right);
                 y += 96;
-                bool big = idxs.Count <= 6;                         // 튜토리얼은 크게 2줄, 긴 장은 3칸씩 구불구불
-                int cols = big ? 2 : 3; float w = big ? 440 : 300, h = big ? 190 : 140, gx = big ? 480 : 322, gy = big ? 220 : 162;
+                var paper = Box(s, 48, y, 984, 1640 - y, Hex("#f8f1df"));   // 지도 종이
+                // 구불구불한 길: 줄마다 방향이 바뀌고, 표지 높이가 물결치며, 줄 끝은 U자로 돌아 내려감
+                int cols = idxs.Count <= 6 ? 3 : 4, rows = (idxs.Count + cols - 1) / cols;
+                float rowH = Mathf.Min(300, (1640 - y - 150) / Mathf.Max(1, rows - 1 + .6f)), left = 190, right = 890, top = y + 90;
+                var pts = new List<Vector2>();
                 for (int k = 0; k < idxs.Count; k++)
                 {
-                    int i = idxs[k], row = k / cols, col = row % 2 == 0 ? k % cols : cols - 1 - k % cols;   // 줄마다 방향이 바뀌는 길
-                    bool cleared = i < save.Stage, open = i <= save.Stage;
-                    var st = Data.Stages[i]; bool boss = st.name.Contains("(보스)"), elite = st.name.Contains("(강적)");
-                    float x = (big ? 60 : 56) + col * gx, yy = y + row * gy;
-                    var b = Btn(s, "", x, yy, w, h, () => { if (!open) return; current = i; ShowFormation(); },
-                        cleared ? Hex("#dbe7f6") : open ? Hex("#ffd9a0") : Hex("#e6e0d2"), 30);
-                    if (boss || elite) Box(b.transform, 0, 0, w, 8, boss ? Red : Gold);
-                    var label = st.name.Replace(" (보스)", "").Replace(" (강적)", "");
-                    Text(b.transform, label, 18, big ? 18 : 12, w - 30, big ? 90 : 76, big ? 34 : 26, open ? Ink : Dim, title: true);
-                    Text(b.transform, cleared ? "★ 깼음" : open ? "▶ 지금" : boss ? "보스" : elite ? "강적" : "잠김", 18, h - (big ? 56 : 46), w - 30, 40, big ? 28 : 24, cleared ? Green : open ? Gold : boss ? Red : Dim);
-                    if (Story.JoinAfter.TryGetValue(i, out var jid) && !save.Joined.Contains(jid) && open)
-                        Text(b.transform, "새 동료?", w - 150, h - (big ? 56 : 46), 132, 40, 22, Hex("#d9612b"), TextAlignmentOptions.Right, true);
+                    int row = k / cols, c = k % cols, col = row % 2 == 0 ? c : cols - 1 - c;
+                    pts.Add(new Vector2(left + (right - left) * col / (cols - 1), top + row * rowH + Mathf.Sin(k * 1.7f) * 26));
                 }
-                y += ((idxs.Count + cols - 1) / cols) * gy + 10;
+                var trail = Hex("#c9a46a");
+                for (int k = 0; k + 1 < pts.Count; k++)
+                {
+                    Vector2 a = pts[k], b = pts[k + 1];
+                    bool turn = k / cols != (k + 1) / cols;
+                    int steps = turn ? 16 : 12;
+                    for (int t = 1; t < steps; t++)
+                    {
+                        float u = t / (float)steps; Vector2 q;
+                        if (turn) { float side = a.x > 540 ? 1 : -1; q = new Vector2(a.x + side * Mathf.Sin(u * Mathf.PI) * 90, Mathf.Lerp(a.y, b.y, u)); }   // U자로 돌기
+                        else q = Vector2.Lerp(a, b, u) + new Vector2(0, Mathf.Sin(u * Mathf.PI) * 34 * (k % 2 == 0 ? 1 : -1));                         // 살짝 휘는 길
+                        bool walked = idxs[k + 1] <= save.Stage;
+                        Box(s, q.x - 7, q.y - 7, 14, 14, walked ? Hex("#e0a93a") : trail);
+                    }
+                }
+                // 길가 장식 (장에 맞게, 줄 사이 빈 곳에 작게)
+                for (int d = 0; d + 1 < rows; d++)
+                    foreach (var dx in new[] { 365f, 715f })
+                    {
+                        float ex = dx + (d % 2 == 0 ? -30 : 30), ey = top + d * rowH + rowH * .62f;
+                        if (ch == 0) { Box(s, ex, ey, 44, 22, Hex("#8cc864")); Box(s, ex + 8, ey - 10, 28, 14, Hex("#a6d880")); Box(s, ex + 14, ey - 4, 6, 6, Hex("#f2c14e")); }   // 꽃 덤불
+                        else if (ch == 1) { Box(s, ex + 18, ey + 10, 8, 16, Hex("#8a6038")); Box(s, ex, ey - 14, 44, 26, Hex("#4f9e44")); Box(s, ex + 8, ey - 26, 28, 16, Hex("#62b452")); }   // 작은 나무
+                        else { Box(s, ex, ey, 48, 18, Color.white); Box(s, ex + 8, ey - 10, 30, 12, Hex("#eef4fa")); Box(s, ex + 30, ey - 4, 6, 6, Hex("#9fd3f0")); }   // 눈 더미
+                    }
+                for (int k = 0; k < idxs.Count; k++)
+                {
+                    int i = idxs[k]; var st = Data.Stages[i];
+                    bool cleared = i < save.Stage, open = i <= save.Stage, boss = st.name.Contains("(보스)"), elite = st.name.Contains("(강적)"), now = i == save.Stage;
+                    float r = boss ? 74 : elite ? 64 : 56; var c0 = pts[k];
+                    if (boss || elite) Dot(s, c0, r + 10, boss ? Red : Gold);                                                   // 테두리
+                    if (now) Dot(s, c0, r + 18, new Color(1f, .7f, .2f, .35f));                                                // 지금 갈 곳: 빛
+                    var node = Dot(s, c0, r, cleared ? Hex("#7fb0e0") : open ? Hex("#f2a83f") : Hex("#d6cfc0"));
+                    var btn = node.gameObject.AddComponent<Button>(); node.GetComponent<Image>().raycastTarget = true;
+                    btn.onClick.AddListener(() => { if (!open) { Banner("앞 스테이지를 먼저 깨 주세요", .9f, false); return; } Sfx("click", .5f); current = i; ShowFormation(); });
+                    string num = st.name.Substring(0, st.name.IndexOf(' '));
+                    Text(node, num, 0, 0, r * 2, r * 2, boss ? 34 : 30, open ? Ink : Dim, TextAlignmentOptions.Center, true);
+                    var label = st.name.Substring(st.name.IndexOf(' ') + 1).Replace(" (보스)", "").Replace(" (강적)", "");
+                    Text(s, (cleared ? "<color=#3c9b3c>★</color> " : "") + label, c0.x - 120, c0.y + r + 4, 240, 60, 22, open ? Ink : Dim, TextAlignmentOptions.Top);
+                    if (Story.JoinAfter.TryGetValue(i, out var jid) && !save.Joined.Contains(jid) && open)
+                        Text(s, "새 동료?", c0.x - 60, c0.y - r - 34, 120, 30, 22, Hex("#d9612b"), TextAlignmentOptions.Center, true);
+                }
+                y = 1650;
             }
-            if (save.Stage >= Data.Stages.Length) { Text(s, "시험판 이야기는 여기까지예요. 다음 장은 곧!", 48, y, 984, 60, 32, Gold, TextAlignmentOptions.Center); y += 80; }
-            if (save.AutoUnlocked) Btn(s, $"보물 동굴  <size=28>(오늘 {save.DungeonLeft(Today)}번 · 전용 장비)</size>", 120, Mathf.Min(y, 1660), 840, 110, ShowDungeon, GearColor, 40);
+            if (save.Stage >= Data.Stages.Length) Text(s, "시험판 이야기는 여기까지예요. 다음 장은 곧!", 48, 1596, 984, 40, 28, Gold, TextAlignmentOptions.Center);
+            if (save.AutoUnlocked) Btn(s, $"보물 동굴  <size=28>(오늘 {save.DungeonLeft(Today)}번 · 전용 장비)</size>", 120, 1664, 840, 100, ShowDungeon, GearColor, 40);
             if (save.AutoUnlocked) Coach("done", "튜토리얼 끝!", "이제 전투에서 '자동'을 켤 수 있어요. 자동은 블록을 오는 대로 1연결로 쓰니, 센 적은 직접 연결을 모아 쓰는 게 더 빨라요.\n여관에서 모집·별 올리기를 하고, 동료 상세에서 진화도 해 보세요 (Lv 20·★2).", 48, 30, 984, 140);
             Btn(s, "처음부터", 760, 1790, 280, 90, () => { Persist.Clear(); save = Save.NewStory(); seen.Clear(); Talk("intro", ShowMap); }, Hex("#ece0c4"), 32);
         }
@@ -940,6 +974,19 @@ namespace DemonKing.View
         {
             Box(parent, x + 30, y + 110, 20, 50, Hex("#8a6038"));
             Box(parent, x, y + 40, 80, 80, Hex("#4f9a3c")); Box(parent, x + 10, y + 10, 60, 50, Hex("#62b04a")); Box(parent, x + 22, y, 36, 24, Hex("#78c45c"));
+        }
+
+        static Sprite circle;
+        /// <summary>A filled circle (map markers): a small round sprite made once.</summary>
+        RectTransform Dot(Transform parent, Vector2 centre, float r, Color c)
+        {
+            if (circle == null)
+            {
+                const int N = 64; var t = new Texture2D(N, N); var px = new Color[N * N];
+                for (int yy = 0; yy < N; yy++) for (int xx = 0; xx < N; xx++) { float dx = xx - N / 2f + .5f, dy = yy - N / 2f + .5f; px[yy * N + xx] = new Color(1, 1, 1, Mathf.Clamp01(N / 2f - Mathf.Sqrt(dx * dx + dy * dy))); }
+                t.SetPixels(px); t.Apply(); circle = Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(.5f, .5f));
+            }
+            var b = Box(parent, centre.x - r, centre.y - r, r * 2, r * 2, c, "dot"); b.GetComponent<Image>().sprite = circle; return b;
         }
 
         static void Label(Button b, string s) => b.GetComponentInChildren<TextMeshProUGUI>().text = s;
