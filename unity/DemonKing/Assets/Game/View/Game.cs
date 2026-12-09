@@ -749,11 +749,13 @@ namespace DemonKing.View
             else Text(s, $"{c.Def.Title}에서 진화했어요. 능력 ×{Data.EvolveScale}, 궁극기 ×{Data.EvolveUltMul}", 430, 430, 620, 60, 26, Hex("#d98a00"));
             var u = Box(s, 60, 520, 960, 250, Hex("#f6e2b8"));
             var ul = c.Def.Ultimate;
-            Text(u, $"궁극기  {ul.Name}  <size=28>{Data.ChainName(ul.Chain)}</size>", 30, 12, 900, 56, 40, Gold, title: true);
+            Text(u, $"궁극기  {ul.Name}  <size=28>{Data.ChainName(ul.Chain)}</size>", 30, 12, 700, 56, 40, Gold, title: true);
+            if (c.SignatureUlt) Text(u, "궁극기로 씀", 640, 14, 290, 50, 28, Gold, TextAlignmentOptions.Right, true);
+            else Btn(u, "궁극기로", 730, 10, 200, 60, () => { c.Choose(ul.Id); Persist.Save(save, seen); Sfx("tap", .5f); Detail(c); }, Hex("#ece0c4"), 26);
             Text(u, ul.Desc, 30, 70, 900, 40, 26, Dim);
             for (int i = 0; i < ul.Stacks.Length; i++)
                 Text(u, $"{i + 1}연결  {ul.Stacks[i]}", 30, 112 + i * 42, 900, 40, 28, i == (int)ul.Chain ? Hex("#d98a00") : Ink);
-            Text(s, "기술 표 (10레벨마다 새 기술) — 액티브는 하나만 전투에 써요, 패시브는 항상 켜짐", 60, 790, 960, 50, 28, Dim);
+            Text(s, "기술 표 (10레벨마다 새 기술). 액티브는 궁극기로 고를 수 있어요", 60, 790, 960, 50, 28, Dim);
             if (c.EvolveReady) Coach("evolve", "진화", $"Lv {Data.EvolveLevel}, 별 {Data.EvolveStar}개가 되면 골드 {Data.EvolveGold:N0}으로 진화할 수 있어요. 이름이 바뀌고 능력 ×{Data.EvolveScale}, 궁극기 ×{Data.EvolveUltMul}.", 420, 410, 620, 104);
             float y = 850;
             foreach (var (lv, id) in c.Def.Learnset)
@@ -763,10 +765,11 @@ namespace DemonKing.View
                 var row = Box(s, 60, y, 960, 140, have ? Hex("#d3e0f5") : Panel);
                 Text(row, $"Lv {lv}", 20, 16, 120, 50, 32, locked ? Dim : Gold, title: true);
                 Text(row, $"{k.Name}  <size=26><color=#7d6e57>{Kind(k)}</color></size>", 150, 12, 620, 60, 40, locked ? Dim : Ink, title: true);
-                Text(row, k.Desc, 150, 74, 780, 50, 28, Dim);
-                bool battleOne = have && !k.Passive && c.BattleActive == id;
-                if (have && !k.Passive && !battleOne) { var kid = id; Btn(row, "전투에 쓰기", 700, 14, 240, 64, () => { c.Choose(kid); Persist.Save(save, seen); Sfx("tap", .5f); Detail(c); }, Hex("#ece0c4"), 26); }
-                else Text(row, battleOne ? "전투에 씀" : have ? "항상 켜짐" : dropped ? "버림 (서고에서 다시)" : locked ? "잠김" : "", 640, 16, 300, 50, 28, battleOne ? Gold : have ? Green : Dim, TextAlignmentOptions.Right, battleOne);
+                var km = Data.ChainMul(c.Def.Ultimate.Chain);
+                Text(row, k.Desc + (!k.Passive ? $"  <color=#c27a10>궁극기로 쓰면 ×{Data.ActiveAsUlt * km[1]:0.#} / ×{Data.ActiveAsUlt * km[2]:0.#} / ×{Data.ActiveAsUlt * km[3]:0.#}</color>" : ""), 150, 74, 790, 50, 24, Dim);
+                bool asUlt = have && !k.Passive && c.UltChoice == k;
+                if (have && !k.Passive && !asUlt) { var kid = id; Btn(row, "궁극기로", 740, 14, 200, 60, () => { c.Choose(kid); Persist.Save(save, seen); Sfx("tap", .5f); Detail(c); }, Hex("#ece0c4"), 26); }
+                else Text(row, asUlt ? "궁극기로 씀" : have ? (k.Passive ? "항상 켜짐" : "") : dropped ? "버림 (서고에서 다시)" : locked ? "잠김" : "", 640, 16, 300, 50, 28, asUlt ? Gold : have ? Green : Dim, TextAlignmentOptions.Right, asUlt);
                 y += 156;
             }
 
@@ -1616,7 +1619,7 @@ namespace DemonKing.View
             Text(s, "버리거나 배우지 않은 기술은 나중에 거점 서고에서 다시 배울 수 있어요.", 60, 1590, 960, 80, 28, Dim, TextAlignmentOptions.Center);
         }
 
-        static string Kind(SkillDef s) => s.Passive ? "패시브" : $"액티브, {s.Cooldown:0}초마다";
+        static string Kind(SkillDef s) => s.Passive ? "패시브" : "액티브";
     }
 
     /// <summary>Lets a companion card or a filled slot be dragged onto the formation slots.</summary>

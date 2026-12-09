@@ -12,11 +12,12 @@ namespace DemonKing.Logic
         public readonly List<string> Skills = new();        // 최대 4
         public readonly Queue<string> Pending = new();       // 칸이 차서 고르기를 기다리는 새 기술
         public readonly HashSet<string> Forgotten = new();
-        /// <summary>전투에서 쓰는 액티브 기술 하나 (패시브는 배운 것 모두 항상 켜짐). 고른 게 없거나 버렸으면 처음 배운 액티브.</summary>
+        /// <summary>블록으로 쓰는 궁극기: 고유 궁극기(기본) 또는 배운 액티브 하나. 나머지 액티브는 전투에서 안 씀, 패시브는 모두 켜짐.</summary>
         public string Chosen;
-        public string BattleActive => Skills.Contains(Chosen ?? "") && !Data.Skills[Chosen].Passive ? Chosen : Skills.FirstOrDefault(id => !Data.Skills[id].Passive);
-        public IEnumerable<SkillDef> BattleSkills => Skills.Select(id => Data.Skills[id]).Where(k => k.Passive || k.Id == BattleActive);
-        public void Choose(string id) { if (Skills.Contains(id) && !Data.Skills[id].Passive) Chosen = id; }   // 버렸거나 배우지 않은 것 (서고에서 다시: M4)
+        public SkillDef UltChoice => !string.IsNullOrEmpty(Chosen) && Skills.Contains(Chosen) && !Data.Skills[Chosen].Passive ? Data.Skills[Chosen] : Def.Ultimate;
+        public bool SignatureUlt => UltChoice == Def.Ultimate;
+        public IEnumerable<SkillDef> BattleSkills => Skills.Select(id => Data.Skills[id]).Where(k => k.Passive);
+        public void Choose(string id) { if (id == Def.Ultimate.Id) Chosen = null; else if (Skills.Contains(id) && !Data.Skills[id].Passive) Chosen = id; }
         public const int Slots = 4;
         public const int MaxLevel = 300;
         public static int XpToNext(int level) => 20 + level * 10 + level * level / 8;   // 높은 레벨일수록 더 가파르게   // Lv 2까지 30, Lv 10까지 630, Lv 100까지 약 5만

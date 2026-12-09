@@ -13,7 +13,8 @@ namespace DemonKing.Logic
         public float Shield, BurnLeft, BurnDps, StunLeft;
         public readonly List<(SkillDef s, float cd)> Actives = new();
         public float AtkUp, DefUp, Lifesteal, Thorns, Haste = 1, CdMul = 1, HealMul = 1;
-        public float UltBonus, BlockWeight = 1, TeamHeal, KillHeal;   // 고유 장비   // 시너지가 바꾸는 값
+        public float UltBonus, BlockWeight = 1, TeamHeal, KillHeal;   // 고유 장비
+        public SkillDef UltSkill;   // 블록으로 쓰는 궁극기 (동료가 고른 것)   // 시너지가 바꾸는 값
         public int RosterIndex = -1;
         public string Name; public float UltMul = 1;   // 진화한 동료는 이름과 궁극기 위력이 바뀜
         public readonly List<(string k, float v, float left)> Buffs = new();   // 잠깐 걸리는 강화·약화: 키 "atk:지휘" 처럼 능력:출처
@@ -85,6 +86,8 @@ namespace DemonKing.Logic
                         case GearEffect.Lifesteal: f.Lifesteal += v; break;
                     }
                 }
+                f.Atk *= Data.AllyAtk; f.MaxHp *= Data.AllyHp; f.Hp = f.MaxHp;
+                f.UltSkill = c.UltChoice;
                 f.RosterIndex = ri; f.Name = c.Name; if (c.Evolved) f.UltMul = Data.EvolveUltMul; Allies.Add(f);
             }
             KingGauge = Math.Min(Data.KingCharge, Data.KingStart + kingBonus);
@@ -306,7 +309,8 @@ namespace DemonKing.Logic
             float p = s.Power * mul;
             // 연결 보너스 (궁극기만): 2연결은 한 명 노리는 기술이 한 명 더, 3연결은 적 모두에게. 회복은 방어막도, 방어막은 회복도, 광역은 불도
             bool ult = kind == "ult";
-            var kindOf = s.Chain;
+            var kindOf = ult ? f.Def.Ultimate.Chain : s.Chain;   // 연결형은 동료의 것
+            bool signature = ult && s == f.Def.Ultimate;          // 연결 보너스(덤 효과)는 고유 궁극기만
             // 한 명 노리는 궁극기가 몇 명을 맞히나: 2연결형은 2연결부터 한 명 더, 3연결형은 3연결이면 적 모두
             int spread = !ult ? 1 : kindOf == ChainKind.Pair && chain >= 2 ? 2 : kindOf == ChainKind.Big && chain >= 3 ? 99 : 1;
             bool big3 = ult && kindOf == ChainKind.Big && chain >= 3;
@@ -344,15 +348,15 @@ namespace DemonKing.Logic
                         {
                             t.Shield += f.Atk * p * 1.5f; Events.Add(new BattleEvent { Kind = "shield", Dst = t, Amount = f.Atk * p * 1.5f });
                             if (ult && chain >= 3) Mend(t, f.Atk * p * 0.5f);
-                            if (ult && f.Def.Id == "guard") AddBuff(t, "def:철벽", 0.3f, 4f);
+                            if (signature && f.Def.Id == "guard") AddBuff(t, "def:철벽", 0.3f, 4f);
                         }
                         break;
                     }
             }
             if (!ult) return;
-            // 동료별 연결 보너스 (블록 스킬 패시브)
+            // 동료별 연결 보너스 (고유 궁극기만)
             int kills = aliveBefore - foes.Count(e => e.Alive);
-            switch (f.Def.Id)
+            if (signature) switch (f.Def.Id)
             {
                 case "captain" when chain >= 2: foreach (var a in friends) AddBuff(a, "atk:돌진", 0.2f, 4f, a == f ? "공격↑" : null); break;
                 case "elf" when chain >= 2: foreach (var t in foes.Where(e => e.Alive)) AddBuff(t, "def:화살", -0.4f, 4f, "방어↓"); break;
@@ -395,7 +399,9 @@ namespace DemonKing.Logic
             if (owner == null || !owner.Alive) return true;   // a fallen ally's blocks are thrown away
             castingUlt = true; hitTier = len;
             float best = len == (int)owner.Def.Ultimate.Chain + 1 ? 1 + owner.UltBonus : 1;   // 고유 무기: 맞는 연결로 쓰면 더 셈
-            Cast(owner, owner.Def.Ultimate, Data.ChainMul(owner.Def.Ultimate)[len] * owner.UltMul * best, "ult", len);
+            var sk = owner.UltSkill ?? owner.Def.Ultimate;
+            float mul = sk == owner.Def.Ultimate ? Data.ChainMul(owner.Def.Ultimate)[len] : Data.ChainMul(owner.Def.Ultimate.Chain)[len] * Data.ActiveAsUlt;
+            Cast(owner, sk, mul * owner.UltMul * best, "ult", len);
             if (owner.TeamHeal > 0) foreach (var a in Allies.Where(a => a.Alive)) Mend(a, a.MaxHp * owner.TeamHeal);
             castingUlt = false; hitTier = 0;   // 캐릭터마다 좋아하는 연결 수가 다름
             return true;

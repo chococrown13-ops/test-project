@@ -163,11 +163,14 @@ namespace DemonKing.EditorTools
         {
             var s = Save.NewStory(); var m = s.Roster.First(c => c.Def.Id == "mage");
             m.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));   // Lv 10: 마력탄 + 마력 폭풍 (액티브 둘)
-            int Actives() => new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage").Actives.Count;
-            Check(m.Skills.Count(id => !Data.Skills[id].Passive) == 2 && Actives() == 1, "two actives learned, one goes into battle");
+            Fighter F() => new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage");
+            Check(F().Actives.Count == 0 && F().UltSkill == m.Def.Ultimate, "actives don't fire on their own; the ultimate starts as the signature one");
             m.Choose("storm");
-            Check(new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage").Actives[0].s.Id == "storm", "the chosen active is the one used");
-            Check(new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage").AtkUp > 0, "passives stay on");
+            var b = new Battle(s, 1, 0); var me = b.Allies.First(a => a.Def.Id == "mage");
+            b.Bar.Clear(); b.Bar.Add(new Block(me.Slot)); b.UseBlock(0);
+            Check(b.Events.Any(e => e.Kind == "ult" && e.Text == "마력 폭풍"), "a learned active chosen as the ultimate is what the block casts");
+            m.Choose(m.Def.Ultimate.Id); Check(m.SignatureUlt, "the signature ultimate can be chosen back");
+            Check(F().AtkUp > 0, "passives stay on");
         }
 
         static void Frost()
