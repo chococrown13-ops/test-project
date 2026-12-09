@@ -14,11 +14,12 @@ namespace DemonKing.Logic
         public readonly HashSet<string> Forgotten = new();
         /// <summary>블록으로 쓰는 궁극기: 고유 궁극기(기본) 또는 배운 액티브 하나. 나머지 액티브는 전투에서 안 씀, 패시브는 모두 켜짐.</summary>
         public string Chosen;
-        public SkillDef UltChoice => !string.IsNullOrEmpty(Chosen) && Skills.Contains(Chosen) && !Data.Skills[Chosen].Passive ? Data.Skills[Chosen] : Def.Ultimate;
+        public SkillDef UltChoice => !string.IsNullOrEmpty(Chosen) && Skills.Contains(Chosen) && !Data.Skills[Chosen].Passive ? Data.Skills[Chosen]
+            : Skills.Select(id => Data.Skills[id]).FirstOrDefault(k => !k.Passive) ?? Def.Ultimate;   // 안 골랐으면 처음 배운 액티브(보통 고유 궁극기)
         public bool SignatureUlt => UltChoice == Def.Ultimate;
         public IEnumerable<SkillDef> BattleSkills => Skills.Select(id => Data.Skills[id]).Where(k => k.Passive);
-        public void Choose(string id) { if (id == Def.Ultimate.Id) Chosen = null; else if (Skills.Contains(id) && !Data.Skills[id].Passive) Chosen = id; }
-        public const int Slots = 4;
+        public void Choose(string id) { if (Skills.Contains(id) && !Data.Skills[id].Passive) Chosen = id; }
+        public const int Slots = 5;   // 고유 궁극기도 기술 한 칸
         public const int MaxLevel = 300;
         public static int XpToNext(int level) => 20 + level * 10 + level * level / 8;   // 높은 레벨일수록 더 가파르게   // Lv 2까지 30, Lv 10까지 630, Lv 100까지 약 5만
 

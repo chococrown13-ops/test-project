@@ -53,6 +53,7 @@ namespace DemonKing.View
                     var c = s.Roster.FirstOrDefault(x => x.Def.Id == m.id); if (c == null) continue;
                     c.Level = m.level; c.Xp = m.xp; c.Star = Math.Max(1, m.star); c.Memory = m.memory; c.Evolved = m.evolved; c.Chosen = string.IsNullOrEmpty(m.chosen) ? null : m.chosen; c.GearRank[0] = Math.Clamp(m.weaponRank, 0, Data.GearMaxRank); c.GearPlus[0] = m.weaponPlus; c.GearRank[1] = Math.Clamp(m.charmRank, 0, Data.GearMaxRank); c.GearPlus[1] = m.charmPlus;
                     c.Skills.Clear(); c.Skills.AddRange(m.skills.Where(Data.Skills.ContainsKey));
+                    if (!c.Skills.Contains(c.Def.Ultimate.Id) && !m.forgotten.Contains(c.Def.Ultimate.Id)) c.Skills.Insert(0, c.Def.Ultimate.Id);   // 옛 저장: 고유 궁극기를 기술로
                     c.Forgotten.Clear(); foreach (var f in m.forgotten) c.Forgotten.Add(f);
                     c.Pending.Clear(); foreach (var p in m.pending) c.Pending.Enqueue(p);
                 }

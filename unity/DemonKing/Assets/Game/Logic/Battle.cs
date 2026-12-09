@@ -400,7 +400,7 @@ namespace DemonKing.Logic
             castingUlt = true; hitTier = len;
             float best = len == (int)owner.Def.Ultimate.Chain + 1 ? 1 + owner.UltBonus : 1;   // 고유 무기: 맞는 연결로 쓰면 더 셈
             var sk = owner.UltSkill ?? owner.Def.Ultimate;
-            float mul = sk == owner.Def.Ultimate ? Data.ChainMul(owner.Def.Ultimate)[len] : Data.ChainMul(owner.Def.Ultimate.Chain)[len] * Data.ActiveAsUlt;
+            float mul = Data.ChainMul(owner.Def.Ultimate.Chain)[len] * Data.ActiveAsUlt;   // 어떤 액티브든 같은 식: 위력 ×1.5 × 동료의 연결형 배율
             Cast(owner, sk, mul * owner.UltMul * best, "ult", len);
             if (owner.TeamHeal > 0) foreach (var a in Allies.Where(a => a.Alive)) Mend(a, a.MaxHp * owner.TeamHeal);
             castingUlt = false; hitTier = 0;   // 캐릭터마다 좋아하는 연결 수가 다름
