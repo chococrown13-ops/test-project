@@ -57,7 +57,9 @@ namespace DemonKing.Logic
         public float Scale => (1f + (Level - 1) * 0.02f) * (1f + (Star - 1) * 0.15f) * (Evolved ? Data.EvolveScale : 1f);   // 레벨당 +2%, 별당 +15%
         public bool CanStarUp => Star < MaxStar && Memory >= MemoryToNext(Star);
         public bool Evolved;
-        public string Name => Evolved && Data.EvolveNames.TryGetValue(Def.Id, out var n) ? n : Def.Name;
+        public string Name => Def.Name;
+        public string Title => Evolved ? Data.EvolveTitles[Def.Id] : Def.Title;
+        public string FullName => $"{Title} {Name}";
         public bool EvolveReady => !Evolved && Level >= Data.EvolveLevel && Star >= Data.EvolveStar;
         public bool StarUp() { if (!CanStarUp) return false; Memory -= MemoryToNext(Star); Star++; return true; }
     }

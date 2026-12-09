@@ -309,7 +309,7 @@ namespace DemonKing.View
                 var glow = Box(s, x - 10, y - 10, w + 20, h + 20, isNew ? new Color(1f, .8f, .3f, .35f) : new Color(.7f, .6f, 1f, .2f));
                 var sil = Pic(s, Gray(who.Def.Id), x, y, w, h); sil.color = Color.black;
                 var col = Pic(s, Frames(who.Def.Id)[0], x, y, w, h); col.color = new Color(1, 1, 1, 0);
-                var label = Text(s, isNew ? $"<color=#e0a93a>새 동료!</color>\n{who.Def.Name}" : $"{who.Name}\n<size={(got.Count == 1 ? 34 : 22)}><color=#b48cff>기억 조각 +10</color></size>",
+                var label = Text(s, isNew ? $"<color=#e0a93a>새 동료!</color>\n{who.FullName}" : $"{who.FullName}\n<size={(got.Count == 1 ? 34 : 22)}><color=#b48cff>기억 조각 +10</color></size>",
                     x - 40, y + h + 10, w + 80, 140, got.Count == 1 ? 52 : 26, Ink, TextAlignmentOptions.Center, true);
                 label.alpha = 0;
                 float at = Time.time + .8f + i * .25f;
@@ -391,9 +391,10 @@ namespace DemonKing.View
                 }, inParty ? Hex("#3b2f52") : Panel);
                 Box(card.transform, 0, 0, 12, cardH, JobColor(c.Def.Job));
                 var cf = Frames(c.Def.Id); if (cf != null) Pic(card.transform, cf[0], 22, 8, (cardH - 16) * .85f, cardH - 16);
-                Text(card.transform, $"{c.Name}  <size=22><color=#9b93a8>Lv {c.Level}</color></size>", 118, 8, 360, 44, 30, Ink, title: true);
-                Text(card.transform, $"{Names.Of(c.Def.Race)} · {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $" · <color=#ff8a5c>{Names.Of(c.Def.Shard)}</color>" : "") + (c.Def.Ranged ? " · 원거리" : " · 근접"), 118, 48, 360, 34, 22, Dim);
-                if (inParty) Text(card.transform, at < 2 ? "앞줄" : "뒷줄", 300, cardH - 46, 80, 32, 22, Gold, TextAlignmentOptions.Right);
+                Text(card.transform, $"{c.Name}  <size=22><color=#9b93a8>Lv {c.Level}</color></size>", 118, 4, 280, 40, 30, Ink, title: true);
+                Text(card.transform, c.Title, 118, 40, 280, 30, 21, Hex("#ffb36b"));
+                Text(card.transform, $"{Names.Of(c.Def.Race)} · {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $" · <color=#ff8a5c>{Names.Of(c.Def.Shard)}</color>" : "") + (c.Def.Ranged ? " · 원거리" : " · 근접"), 118, 68, 270, 30, 20, Dim);
+                if (inParty) Text(card.transform, at < 2 ? "앞줄" : "뒷줄", 380, 8, 88, 32, 24, Gold, TextAlignmentOptions.Right, true);
                 Btn(card.transform, "상세", 386, cardH - 52, 84, 44, () => Detail(c), Hex("#2a2436"), 24);
                 MakeDraggable(card.gameObject, i, false);
             }
@@ -403,7 +404,7 @@ namespace DemonKing.View
             if (current == 0) Coach("place", "영웅 배치", "동료를 끌어서 칸에 놓아요. 위 두 칸이 앞줄(적과 가까움), 아래 세 칸이 뒷줄이에요.\n튼튼한 근접 동료는 앞줄, 원거리·회복 동료는 뒷줄이 좋아요. 칸끼리 끌면 자리를 바꿔요.", 40, 232, 1000, 490);
             else if (current >= 2 && current < Data.TutorialStages) Coach("synergy", "시너지 (특성)", "같은 종족·직업·조각을 가진 동료가 2명이면 특성이 켜져요(노란 칩). 아래에 켜진 효과가 보여요.\n조각을 되찾으면 칩을 눌러 마왕 인장으로 +1을 줄 수도 있어요.", 40, 726, 1000, ey - 726);
             if (current >= 3 && current < Data.TutorialStages) Coach("chainkind", "동료마다 맞는 연결", "'상세'를 누르면 궁극기가 1·2·3연결 때 무엇을 하는지 보여요. 노란 줄이 그 동료에게 가장 잘 맞는 연결이에요.\n1연결형은 바로, 2연결형은 둘, 3연결형은 셋 모아서 쓰세요.", 40, ey, 1000, listH);
-            if (current == 5) Coach("combo", "조합", "보스전이에요. 조합을 생각해 보세요.\n· 앞줄 경비병·드워프가 버티고, 정령이 뒤에서 회복\n· 드워프 2·3연결로 약화를 쌓아 보스 공격을 줄이고\n· 마법사·임프는 3연결로 크게. 3연결을 쓰면 마왕이 동료 모두 공격 +35%\n· 마왕 필살기 뒤 5초는 동료 방어 +30%라 위험할 때 쓰기 좋아요", 40, 232, 1000, 490);
+            if (current == 5) Coach("combo", "조합", "보스전이에요. 조합을 생각해 보세요.\n· 앞줄 브로크·둠바르가 버티고, 모아가 뒤에서 회복\n· 둠바르 2·3연결로 약화를 쌓아 보스 공격을 줄이고\n· 루미·핌은 3연결로 크게. 3연결을 쓰면 마왕이 동료 모두 공격 +35%\n· 마왕 필살기 뒤 5초는 동료 방어 +30%라 위험할 때 쓰기 좋아요", 40, 232, 1000, 490);
 
             bool ready = save.PartyCount >= 1;
             Btn(s, ready ? $"출격! ({save.PartyCount}명)" : "동료를 칸에 놓아 주세요", 240, 1790, 600, 110, () =>
@@ -458,6 +459,7 @@ namespace DemonKing.View
             var fr = Frames(c.Def.Id);
             if (c.Evolved) Box(s, 70, 150, 310, 340, new Color(1f, .8f, .3f, .14f), "aura");   // 진화한 동료: 금빛
             if (fr != null) Pic(s, fr[0], 60, 120, 330, 390);
+            Text(s, c.Title, 430, 118, 620, 40, 30, Hex("#ffb36b"));
             Text(s, c.Name, 430, 150, 620, 80, 60, Gold, title: true);
             Text(s, $"Lv {c.Level} / {Companion.MaxLevel}   경험치 {c.Xp} / {Companion.XpToNext(c.Level)}", 430, 240, 620, 50, 32, Ink);
             Text(s, $"{Names.Of(c.Def.Race)} · {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $" · {Names.Of(c.Def.Shard)}" : "") + (c.Def.Ranged ? " · 원거리" : " · 근접"), 430, 300, 620, 50, 32, Dim);
@@ -475,10 +477,10 @@ namespace DemonKing.View
                         return;
                     }
                     Persist.Save(save, seen); Detail(c);
-                    Banner($"진화! {c.Name}", 1.6f, true);
+                    Banner($"진화! {c.FullName}", 1.6f, true);
                 }, can ? Hex("#a87a23") : Hex("#2a2436"), 34);
             }
-            else Text(s, $"{c.Def.Name}에서 진화 · 능력 ×{Data.EvolveScale} · 궁극기 ×{Data.EvolveUltMul}", 430, 430, 620, 60, 26, Hex("#ffd36b"));
+            else Text(s, $"{c.Def.Title}에서 진화 · 능력 ×{Data.EvolveScale} · 궁극기 ×{Data.EvolveUltMul}", 430, 430, 620, 60, 26, Hex("#ffd36b"));
             var u = Box(s, 60, 520, 960, 250, Hex("#3b2414"));
             var ul = c.Def.Ultimate;
             Text(u, $"궁극기  {ul.Name}  ·  {Data.ChainName(ul.Chain)}", 30, 12, 900, 56, 40, Gold, title: true);
@@ -542,7 +544,7 @@ namespace DemonKing.View
                 gray = Pic(s, Gray(c.Def.Id), 240, 420, 600, 708);
                 color.color = new Color(1, 1, 1, 0);
             }
-            var title = Text(s, $"{c.Def.Name} 합류!", 0, 1200, 1080, 110, 80, Gold, TextAlignmentOptions.Center, true);
+            var title = Text(s, $"{c.FullName} 합류!", 0, 1200, 1080, 110, 80, Gold, TextAlignmentOptions.Center, true);
             var sub = Text(s, $"{Names.Of(c.Def.Race)} · {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $" · {Names.Of(c.Def.Shard)}" : "") + $"   ·   궁극기 {c.Def.Ultimate.Name} ({Data.ChainName(c.Def.Ultimate.Chain)})", 0, 1320, 1080, 60, 34, Ink, TextAlignmentOptions.Center);
             title.alpha = 0; sub.alpha = 0;
             joinAnim = (Time.time, gray, color, title, sub);
