@@ -56,6 +56,9 @@ namespace DemonKing.Logic
         public static int MemoryToNext(int star) => star * 10;
         public float Scale => (1f + (Level - 1) * 0.02f) * (1f + (Star - 1) * 0.15f) * (Evolved ? Data.EvolveScale : 1f);   // 레벨당 +2%, 별당 +15%
         public bool CanStarUp => Star < MaxStar && Memory >= MemoryToNext(Star);
+        public readonly int[] GearRank = { 0, 0 }, GearPlus = { 0, 0 };   // 고유 장비 (무기, 장신구): 단계 ★0(없음)~5, 강화 +0~10
+        public GearDef GearOf(GearSlot g) => Data.Gear[Def.Id][(int)g];
+        public bool Has(GearSlot g) => GearRank[(int)g] > 0;
         public bool Evolved;
         public string Name => Def.Name;
         public string Title => Evolved ? Data.EvolveTitles[Def.Id] : Def.Title;
@@ -229,6 +232,67 @@ namespace DemonKing.Logic
         public double NewChance => Data.Recruitable.Count(id => !Joined.Contains(id)) / (double)Data.Recruitable.Length;
 
         public bool AutoUnlocked => Stage >= Data.TutorialStages;
+
+        // ---------------------------------------------------------------- 고유 장비: 던전·장비 소환·상점
+        public const int GearPullCost = 150;                         // 소환석
+        public static long GearUpCost(int plus) => 150L * (plus + 1);
+        public static long MaxRankGold => 1000;                       // 이미 ★5인 장비가 또 나오면 골드로
+
+        /// <summary>Give c their own gear: new = ★1, again = one more star, at ★5 it turns into gold. Returns (rank, gold paid instead).</summary>
+        public (int rank, long gold) GiveGear(Companion c, GearSlot g)
+        {
+            int k = (int)g;
+            if (c.GearRank[k] >= Data.GearMaxRank) { Gold += MaxRankGold; return (c.GearRank[k], MaxRankGold); }
+            c.GearRank[k]++; return (c.GearRank[k], 0);
+        }
+        public bool Strengthen(Companion c, GearSlot g)
+        {
+            int k = (int)g;
+            if (c.GearRank[k] == 0 || c.GearPlus[k] >= Data.GearMaxPlus || Gold < GearUpCost(c.GearPlus[k])) return false;
+            Gold -= GearUpCost(c.GearPlus[k]); c.GearPlus[k]++; return true;
+        }
+        IEnumerable<Companion> Owned => Roster.Where(c => Joined.Contains(c.Def.Id));
+        (Companion c, GearSlot g) RandomGear(Random rng) { var o = Owned.ToList(); return (o[rng.Next(o.Count)], rng.Next(2) == 0 ? GearSlot.Weapon : GearSlot.Charm); }
+
+        /// <summary>장비 소환: one random piece for a companion you have.</summary>
+        public (Companion c, GearSlot g, int rank, long gold) GearPull(Random rng)
+        {
+            Gems -= GearPullCost; var (c, g) = RandomGear(rng); var r = GiveGear(c, g); return (c, g, r.rank, r.gold);
+        }
+
+        // 보물 동굴: 하루 3번
+        public long DungeonDay = -1; public int DungeonRuns;
+        public int DungeonLeft(long day) => day == DungeonDay ? Math.Max(0, Data.DungeonRunsPerDay - DungeonRuns) : Data.DungeonRunsPerDay;
+        public void UseDungeon(long day) { if (day != DungeonDay) { DungeonDay = day; DungeonRuns = 0; } DungeonRuns++; }
+        public List<(Companion c, GearSlot g, int rank, long gold)> DungeonReward(int level, Random rng)
+        {
+            var list = new List<(Companion, GearSlot, int, long)>();
+            int n = level == 0 ? (rng.NextDouble() < .5 ? 1 : 0) : level;
+            for (int i = 0; i < n; i++) { var (c, g) = RandomGear(rng); var r = GiveGear(c, g); list.Add((c, g, r.rank, r.gold)); }
+            Gold += 150 + 150 * level;
+            return list;
+        }
+
+        // 상점: 매일 바뀌는 4칸 (동료 고유 장비), 칸마다 하루 한 번
+        public long ShopDay = -1; public int ShopBought;   // 산 칸 (비트)
+        public List<(Companion c, GearSlot g, long gold, int gems)> ShopOffers(long day)
+        {
+            var rng = new Random((int)(day % 100000) * 7919 + 13); var list = new List<(Companion, GearSlot, long, int)>();
+            for (int i = 0; i < 4; i++) { var (c, g) = RandomGear(rng); list.Add((c, g, i < 2 ? 2500L : 0, i < 2 ? 0 : 200)); }
+            return list;
+        }
+        public bool ShopSold(long day, int i) => day == ShopDay && (ShopBought & (1 << i)) != 0;
+        public (int rank, long gold)? Buy(long day, int i)
+        {
+            if (ShopSold(day, i)) return null;
+            var o = ShopOffers(day)[i];
+            if (Gold < o.gold || Gems < o.gems) return null;
+            Gold -= o.gold; Gems -= o.gems;
+            if (day != ShopDay) { ShopDay = day; ShopBought = 0; }
+            ShopBought |= 1 << i;
+            return GiveGear(o.c, o.g);
+        }
+
         public bool CanEvolve(Companion c) => c.EvolveReady && Gold >= Data.EvolveGold;
         public bool Evolve(Companion c) { if (!CanEvolve(c)) return false; Gold -= Data.EvolveGold; c.Evolved = true; return true; }
 

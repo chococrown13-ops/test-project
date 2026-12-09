@@ -18,7 +18,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve();
             Bots();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
@@ -129,6 +129,36 @@ namespace DemonKing.EditorTools
             Check(b2.Scale > a * 1.14f, "a star makes a companion about 15% stronger");
         }
 
+        static void Gear()
+        {
+            var s = Save.NewStory(); var guard = s.Roster.First(c => c.Def.Id == "guard");
+            float Power() { var f = new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "guard"); return f.Atk + f.MaxHp + f.Shield; }
+            float before = Power();
+            Check(s.GiveGear(guard, GearSlot.Weapon).rank == 1 && s.GiveGear(guard, GearSlot.Charm).rank == 1, "own gear comes at one star");
+            Check(Power() > before, "own gear makes its owner stronger (the guard's flask gives a shield)");
+            for (int i = 0; i < 4; i++) s.GiveGear(guard, GearSlot.Weapon);
+            long g0 = s.Gold; var r = s.GiveGear(guard, GearSlot.Weapon);
+            Check(guard.GearRank[0] == Data.GearMaxRank && r.gold > 0 && s.Gold > g0, "a sixth copy turns into gold");
+            s.Gold = 0; Check(!s.Strengthen(guard, GearSlot.Weapon), "strengthening needs gold");
+            s.Gold = 100000; Check(s.Strengthen(guard, GearSlot.Weapon) && guard.GearPlus[0] == 1, "gold strengthens it");
+            var rng = new System.Random(2); s.Gems = 1000; var pull = s.GearPull(rng);
+            Check(s.Gems == 1000 - Save.GearPullCost && s.Joined.Contains(pull.c.Def.Id), "a gear pull gives gear to someone you have");
+            long day = 20000; s.Gold = 100000;
+            Check(s.Buy(day, 0) != null && s.Buy(day, 0) == null && s.ShopSold(day, 0), "a shop slot sells once a day");
+            Check(s.DungeonLeft(day) == 3, "three cave runs a day"); s.UseDungeon(day); s.UseDungeon(day);
+            Check(s.DungeonLeft(day) == 1 && s.DungeonLeft(day + 1) == 3, "runs come back the next day");
+            Check(s.DungeonReward(2, rng).Count == 2, "the hard cave gives two pieces");
+        }
+
+        static void Evolve()
+        {
+            var s = Save.NewStory(); var m = s.Roster.First(c => c.Def.Id == "mage");
+            Check(!s.CanEvolve(m), "a new companion cannot evolve");
+            m.GainXp(Enumerable.Range(1, Data.EvolveLevel - 1).Sum(Companion.XpToNext)); m.Star = Data.EvolveStar; s.Gold = Data.EvolveGold;
+            float sc = m.Scale; string t = m.Title;
+            Check(s.Evolve(m) && m.Evolved && m.Scale > sc * 1.29f && m.Title != t && s.Gold == 0, "evolving costs gold, changes the title, makes it stronger");
+        }
+
         static void King()
         {
             var b = new Battle(new Save(), 2, 5);
@@ -143,9 +173,22 @@ namespace DemonKing.EditorTools
         [MenuItem("DemonKing/Sweep")]
         public static void Sweep()
         {
-            BotModes = new[] { "auto", "hand" };
-            Bots();
-            BotModes = new[] { "auto", "hand" };
+            // 보물 동굴: 튜토리얼(2-3)을 막 끝낸 파티로
+            foreach (var mode in new[] { "auto", "hand" })
+                for (int d = 0; d < Data.Dungeons.Length; d++)
+                {
+                    int wins = 0; float time = 0;
+                    for (int seed = 0; seed < 40; seed++)
+                    {
+                        var s = Save.NewStory();
+                        for (int k = 0; k < Data.TutorialStages; k++) { foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp); s.FirstClear(k); }
+                        while (s.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in s.Roster) c.Resolve(-1);
+                        var b = new Battle(s, seed + 7, 0, Data.Dungeons[d]);
+                        while (b.Result == 0) { Play(b, mode); b.Tick(); }
+                        if (b.Result == 1) wins++; time += b.Time;
+                    }
+                    Debug.Log($"CAVE {mode,-5} {Data.Dungeons[d].name}: win {wins * 100 / 40}%  avg {time / 40:0.0}s");
+                }
             if (Application.isBatchMode) EditorApplication.Exit(0);
         }
 

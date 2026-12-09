@@ -12,7 +12,8 @@ namespace DemonKing.Logic
         public float MaxHp, Hp, Atk, Def_; public float AtkTimer;
         public float Shield, BurnLeft, BurnDps, StunLeft;
         public readonly List<(SkillDef s, float cd)> Actives = new();
-        public float AtkUp, DefUp, Lifesteal, Thorns, Haste = 1, CdMul = 1, HealMul = 1;   // 시너지가 바꾸는 값
+        public float AtkUp, DefUp, Lifesteal, Thorns, Haste = 1, CdMul = 1, HealMul = 1;
+        public float UltBonus, BlockWeight = 1, TeamHeal, KillHeal;   // 고유 장비   // 시너지가 바꾸는 값
         public int RosterIndex = -1;
         public string Name; public float UltMul = 1;   // 진화한 동료는 이름과 궁극기 위력이 바뀜
         public readonly List<(string k, float v, float left)> Buffs = new();   // 잠깐 걸리는 강화·약화: 키 "atk:지휘" 처럼 능력:출처
@@ -47,7 +48,7 @@ namespace DemonKing.Logic
         public int Wave, Spawned; public float Time; public int Result;   // Result 0 진행, 1 승리, -1 패배 · Spawned: 적 무리가 나온 횟수(화면은 이것이 바뀔 때 적을 다시 그림)
         public float KingGauge; public readonly int KingShards;
         public readonly Dictionary<string, float> Dealt = new(), UltDealt = new();   // 동료별 준 피해 (밸런스 확인용)
-        bool castingUlt;
+        bool castingUlt; int hitTier;   // 맞는 소리·연출 세기: 0 보통, 1~3 궁극기 연결 수, 4 마왕
         public float TimeLeft => Math.Max(0, TimeLimit - Time);
         float blockTimer, waveDelay;
         readonly Random rng;
@@ -55,18 +56,37 @@ namespace DemonKing.Logic
         public float BlockEvery => BlockInterval * Data.KingPassiveBlock * (Syn.Demon2 ? 0.9f : 1f);
         public bool KingReady => KingGauge >= Data.KingCharge;
 
-        public Battle(Save save, int seed = 1, int stage = -1)
+        float kingBonus;
+        public Battle(Save save, int seed = 1, int stage = -1, (string name, int level, string[][] waves, int xp)? def = null)
         {
             rng = new Random(seed);
-            Syn = save.Synergy; Stage = Data.Stages[Math.Min(stage >= 0 ? stage : save.Stage, Data.Stages.Length - 1)]; KingShards = save.KingShards;
+            Syn = save.Synergy; Stage = def ?? Data.Stages[Math.Min(stage >= 0 ? stage : save.Stage, Data.Stages.Length - 1)]; KingShards = save.KingShards;
             for (int slot = 0; slot < save.Party.Count; slot++)   // 칸 번호 그대로 (빈 칸은 -1)
             {
                 int ri = save.Party[slot]; if (ri < 0) continue;
                 var c = save.Roster[ri];
                 var f = Make(c.Def, 0, slot, c.Scale, c.Skills.Select(id => Data.Skills[id]));
+                if (c.Has(GearSlot.Weapon))   // 고유 무기: 공격 + 맞는 연결 궁극기
+                { f.Atk *= 1 + Data.GearStat(c.GearRank[0], c.GearPlus[0]); f.UltBonus = Data.GearUltBonus(c.GearRank[0]); }
+                if (c.Has(GearSlot.Charm))    // 고유 장신구: 체력·방어 + 특수 효과
+                {
+                    float st = Data.GearStat(c.GearRank[1], c.GearPlus[1]); f.MaxHp *= 1 + st; f.Hp = f.MaxHp; f.Def_ *= 1 + st / 2;
+                    var e = c.GearOf(GearSlot.Charm).Effect; float v = Data.GearEffectValue(e, c.GearRank[1]);
+                    switch (e)
+                    {
+                        case GearEffect.StartShield: f.Shield += f.MaxHp * v; break;
+                        case GearEffect.Thorns: f.Thorns += v; break;
+                        case GearEffect.Haste: f.Haste *= 1 + v; break;
+                        case GearEffect.BlockBias: f.BlockWeight += v; break;
+                        case GearEffect.KingCharge: kingBonus += v; break;
+                        case GearEffect.TeamHeal: f.TeamHeal = v; break;
+                        case GearEffect.KillHeal: f.KillHeal = v; break;
+                        case GearEffect.Lifesteal: f.Lifesteal += v; break;
+                    }
+                }
                 f.RosterIndex = ri; f.Name = c.Name; if (c.Evolved) f.UltMul = Data.EvolveUltMul; Allies.Add(f);
             }
-            KingGauge = Data.KingStart;
+            KingGauge = Math.Min(Data.KingCharge, Data.KingStart + kingBonus);
             SpawnWave();
         }
 
@@ -133,7 +153,8 @@ namespace DemonKing.Logic
                 var alive = Allies.Where(a => a.Alive).ToList();
                 if (alive.Count > 0)
                 {
-                    int owner = alive[rng.Next(alive.Count)].Slot;
+                    float tw = alive.Sum(a => a.BlockWeight), pick = (float)rng.NextDouble() * tw; int owner = alive[^1].Slot;
+                    foreach (var a in alive) { pick -= a.BlockWeight; if (pick <= 0) { owner = a.Slot; break; } }
                     if (Bar.Count > 0 && rng.NextDouble() < SameOwnerBias && alive.Any(a => a.Slot == Bar[^1].Owner)) owner = Bar[^1].Owner;
                     Bar.Add(new Block(owner)); Events.Add(new BattleEvent { Kind = "block" });
                 }
@@ -214,13 +235,13 @@ namespace DemonKing.Logic
             if (dst.Shield > 0) { var a = Math.Min(dst.Shield, amount); dst.Shield -= a; amount -= a; }
             dst.Hp -= amount;
             if (src != null && src.Side == 0) { Dealt.TryGetValue(src.Def.Id, out var x); Dealt[src.Def.Id] = x + amount; if (castingUlt) { UltDealt.TryGetValue(src.Def.Id, out var y); UltDealt[src.Def.Id] = y + amount; } }
-            Events.Add(new BattleEvent { Kind = kind, Src = src, Dst = dst, Amount = amount });
+            Events.Add(new BattleEvent { Kind = kind, Src = src, Dst = dst, Amount = amount, Chain = hitTier });
             if (src != null && !dot)
             {
                 if (src.Lifesteal > 0) Mend(src, amount * src.Lifesteal, false);
                 if (dst.Thorns > 0 && !src.Def.Ranged && src.Alive) { src.Hp -= amount * dst.Thorns; if (src.Hp <= 0) Ko(src); }
             }
-            if (dst.Hp <= 0) Ko(dst);
+            if (dst.Hp <= 0) { Ko(dst); if (src != null && src.Alive && src.KillHeal > 0) Mend(src, src.MaxHp * src.KillHeal); }
         }
 
         void Ko(Fighter f)
@@ -369,9 +390,11 @@ namespace DemonKing.Logic
             var owner = Allies.FirstOrDefault(a => a.Slot == Bar[index].Owner);
             Bar.RemoveRange(s, len);
             if (owner == null || !owner.Alive) return true;   // a fallen ally's blocks are thrown away
-            castingUlt = true;
-            Cast(owner, owner.Def.Ultimate, Data.ChainMul(owner.Def.Ultimate)[len] * owner.UltMul, "ult", len);
-            castingUlt = false;   // 캐릭터마다 좋아하는 연결 수가 다름
+            castingUlt = true; hitTier = len;
+            float best = len == (int)owner.Def.Ultimate.Chain + 1 ? 1 + owner.UltBonus : 1;   // 고유 무기: 맞는 연결로 쓰면 더 셈
+            Cast(owner, owner.Def.Ultimate, Data.ChainMul(owner.Def.Ultimate)[len] * owner.UltMul * best, "ult", len);
+            if (owner.TeamHeal > 0) foreach (var a in Allies.Where(a => a.Alive)) Mend(a, a.MaxHp * owner.TeamHeal);
+            castingUlt = false; hitTier = 0;   // 캐릭터마다 좋아하는 연결 수가 다름
             return true;
         }
 
@@ -381,13 +404,14 @@ namespace DemonKing.Logic
             KingGauge = 0;
             Events.Add(new BattleEvent { Kind = "king", Text = "마왕의 일격" });
             foreach (var a in Allies.Where(a => a.Alive)) AddBuff(a, "def:군림", 0.3f, 5f);   // 군림
-            float atk = Allies.Average(a => a.Atk);
+            float atk = Allies.Average(a => a.Atk); hitTier = 4;
             foreach (var t in Enemies.Where(e => e.Alive).ToList())
             {
                 float d = atk * Data.KingPower * 60f / (60f + t.Def_);
                 Hurt(null, t, d, "hit");
                 if (KingShards >= 1 && t.Alive) Ignite(t, atk * 0.3f, 3f);   // 불꽃 조각: 맞은 적에게 화상
             }
+            hitTier = 0;
             return true;
         }
     }

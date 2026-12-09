@@ -1,4 +1,5 @@
 // 대타 용사는 마왕 M1: 표(동료, 기술, 적, 스테이지). 그림과 화면을 모르는 순수 데이터.
+using System;
 using System.Collections.Generic;
 
 namespace DemonKing.Logic
@@ -28,6 +29,18 @@ namespace DemonKing.Logic
 
     /// <summary>Which chain an ultimate likes: Quick 1연결형 (use as they come), Pair 2연결형, Big 3연결형.</summary>
     public enum ChainKind { Quick, Pair, Big }
+
+    /// <summary>장비 칸: 무기(공격 + 맞는 연결 궁극기 강화)와 장신구(체력·방어 + 특수 효과).</summary>
+    public enum GearSlot { Weapon, Charm }
+    /// <summary>장신구 특수 효과.</summary>
+    public enum GearEffect { StartShield, Thorns, Haste, BlockBias, KingCharge, TeamHeal, KillHeal, Lifesteal }
+
+    /// <summary>A companion's own piece of gear: only they can wear it.</summary>
+    public sealed class GearDef
+    {
+        public string Owner, Name, Flavor; public GearSlot Slot; public GearEffect Effect;
+        public GearDef(string owner, GearSlot slot, string name, string flavor, GearEffect e = GearEffect.StartShield) { Owner = owner; Slot = slot; Name = name; Flavor = flavor; Effect = e; }
+    }
 
     public sealed class SkillDef
     {
@@ -160,6 +173,52 @@ namespace DemonKing.Logic
             ("2-3 불꽃 속의 경비대장 (보스)", 6, new[] { new[] { "bones", "archer", "archer" }, new[] { "bosscaptain", "archer" } }, 200),
         };
         /// <summary>Who can come out of the summoning circle (story companions too, once you could meet them).</summary>
+        /// <summary>보물 동굴(던전): 하루 3번. 이기면 고유 장비 (쉬움 50%·보통 1개·어려움 2개).</summary>
+        public static readonly (string name, int level, string[][] waves, int xp)[] Dungeons =
+        {
+            ("보물 동굴 · 쉬움", 4, new[] { new[] { "slime", "slime", "archer" }, new[] { "bones", "slime", "archer" } }, 60),
+            ("보물 동굴 · 보통", 7, new[] { new[] { "bones", "archer", "archer" }, new[] { "bones", "bones", "archer" }, new[] { "golem" } }, 100),
+            ("보물 동굴 · 어려움", 10, new[] { new[] { "bones", "archer", "archer", "slime" }, new[] { "bones", "bones", "archer", "archer" }, new[] { "golem", "archer" } }, 150),
+        };
+        public const int DungeonRunsPerDay = 3;
+
+        /// <summary>Every companion's own weapon and charm.</summary>
+        public static readonly Dictionary<string, GearDef[]> Gear = new()
+        {
+            ["guard"] = new[] { new GearDef("guard", GearSlot.Weapon, "졸음 쫓는 방패검", "야근 내내 손에서 놓지 않은 검"), new GearDef("guard", GearSlot.Charm, "야근 보온병", "식지 않는 커피 한 병", GearEffect.StartShield) },
+            ["dwarf"] = new[] { new GearDef("dwarf", GearSlot.Weapon, "외상 사절 망치", "손잡이에 '현금만'이라고 새겨져 있다"), new GearDef("dwarf", GearSlot.Charm, "두꺼운 장부", "갚지 않은 이름이 빼곡하다", GearEffect.Thorns) },
+            ["captain"] = new[] { new GearDef("captain", GearSlot.Weapon, "감독관의 불꽃 지휘검", "조각의 불이 아직 남아 있다"), new GearDef("captain", GearSlot.Charm, "그을린 호루라기", "불면 모두가 서두른다", GearEffect.Haste) },
+            ["mage"] = new[] { new GearDef("mage", GearSlot.Weapon, "견습생의 별똥 지팡이", "직접 주운 별똥을 박았다"), new GearDef("mage", GearSlot.Charm, "주운 별조각 목걸이", "주인을 자꾸 부른다", GearEffect.BlockBias) },
+            ["imp"] = new[] { new GearDef("imp", GearSlot.Weapon, "마왕군 막내 단검", "카르녹스 님께 받은 첫 선물"), new GearDef("imp", GearSlot.Charm, "수로 쥐 방울", "울리면 마왕님이 돌아본다", GearEffect.KingCharge) },
+            ["sprite"] = new[] { new GearDef("sprite", GearSlot.Weapon, "새싹 물뿌리개", "닿는 곳마다 꽃이 핀다"), new GearDef("sprite", GearSlot.Charm, "꽃잎 머리핀", "향기가 상처를 달랜다", GearEffect.TeamHeal) },
+            ["elf"] = new[] { new GearDef("elf", GearSlot.Weapon, "백발백중(자칭) 활", "가끔은 진짜로 맞는다"), new GearDef("elf", GearSlot.Charm, "명중 기념 배지", "맞힐 때마다 힘이 난다", GearEffect.KillHeal) },
+            ["wolf"] = new[] { new GearDef("wolf", GearSlot.Weapon, "달빛 송곳니 너클", "보름달 밤에 빛난다"), new GearDef("wolf", GearSlot.Charm, "뼈다귀 목걸이", "먹을수록 배고프다", GearEffect.Lifesteal) },
+        };
+        public const int GearMaxRank = 5, GearMaxPlus = 10;
+        public static float GearStat(int rank, int plus) => rank <= 0 ? 0 : (.10f + .05f * (rank - 1)) * (1 + .1f * plus);   // 무기 공격·장신구 체력 +% (방어는 절반)
+        public static float GearUltBonus(int rank) => rank <= 0 ? 0 : .1f * rank;                                                // 맞는 연결로 쓰면 궁극기 +%
+        public static float GearEffectValue(GearEffect e, int rank) => e switch
+        {
+            GearEffect.StartShield => .15f + .05f * (rank - 1), GearEffect.Thorns => .10f + .04f * (rank - 1), GearEffect.Haste => .08f + .03f * (rank - 1),
+            GearEffect.BlockBias => .20f + .10f * (rank - 1), GearEffect.KingCharge => 2f + 1f * (rank - 1), GearEffect.TeamHeal => .03f + .01f * (rank - 1),
+            GearEffect.KillHeal => .08f + .03f * (rank - 1), _ => .06f + .02f * (rank - 1),
+        };
+        public static string GearEffectText(GearEffect e, int rank)
+        {
+            float v = GearEffectValue(e, Math.Max(1, rank));
+            return e switch
+            {
+                GearEffect.StartShield => $"전투 시작 때 최대 체력 {v * 100:0}% 방어막",
+                GearEffect.Thorns => $"근접 공격을 받으면 피해의 {v * 100:0}% 되돌림",
+                GearEffect.Haste => $"공격 속도 +{v * 100:0}%",
+                GearEffect.BlockBias => $"이 동료 블록이 {v * 100:0}% 더 자주 떨어짐",
+                GearEffect.KingCharge => $"마왕 필살기 충전 +{v:0}초로 시작",
+                GearEffect.TeamHeal => $"궁극기를 쓰면 동료 모두 최대 체력 {v * 100:0}% 회복",
+                GearEffect.KillHeal => $"적을 쓰러뜨리면 최대 체력 {v * 100:0}% 회복",
+                _ => $"준 피해의 {v * 100:0}% 흡혈",
+            };
+        }
+
         public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf" };
 
         public static string ChainName(ChainKind k) => k == ChainKind.Quick ? "1연결형" : k == ChainKind.Pair ? "2연결형" : "3연결형";
