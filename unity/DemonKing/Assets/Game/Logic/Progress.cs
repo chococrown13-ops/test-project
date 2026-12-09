@@ -56,34 +56,15 @@ namespace DemonKing.Logic
         public static int MemoryToNext(int star) => star * 10;
         public float Scale => (1f + (Level - 1) * 0.02f) * (1f + (Star - 1) * 0.15f) * (Evolved ? Data.EvolveScale : 1f);   // 레벨당 +2%, 별당 +15%
         public bool CanStarUp => Star < MaxStar && Memory >= MemoryToNext(Star);
-        public readonly int[] Gear = { -1, -1 };   // 장비 칸 (무기, 장신구): 가방 속 장비 번호(Uid), 없으면 -1
+        public readonly int[] GearRank = { 0, 0 }, GearPlus = { 0, 0 };   // 고유 장비 (무기, 장신구): 단계 ★0(없음)~5, 강화 +0~10
+        public GearDef GearOf(GearSlot g) => Data.Gear[Def.Id][(int)g];
+        public bool Has(GearSlot g) => GearRank[(int)g] > 0;
         public bool Evolved;
         public string Name => Def.Name;
         public string Title => Evolved ? Data.EvolveTitles[Def.Id] : Def.Title;
         public string FullName => $"{Title} {Name}";
         public bool EvolveReady => !Evolved && Level >= Data.EvolveLevel && Star >= Data.EvolveStar;
         public bool StarUp() { if (!CanStarUp) return false; Memory -= MemoryToNext(Star); Star++; return true; }
-    }
-
-    /// <summary>장비 칸: 무기(공격)와 장신구(체력·방어).</summary>
-    public enum GearSlot { Weapon, Charm }
-
-    /// <summary>One piece of gear: a slot, a grade (1 일반, 2 희귀, 3 영웅) and how far it has been strengthened (+0~+10).</summary>
-    public sealed class Item
-    {
-        public int Uid; public GearSlot Slot; public int Grade = 1, Plus;
-        public const int MaxPlus = 10;
-        static readonly string[][] names = { new[] { "투박한 쇠붙이", "달빛 강철", "용의 송곳니" }, new[] { "조약돌 부적", "은방울 목걸이", "별빛 반지" } };
-        static readonly float[] atk = { .08f, .14f, .22f }, hp = { .10f, .18f, .28f };
-        public string Name => names[(int)Slot][Grade - 1] + (Plus > 0 ? $" +{Plus}" : "");
-        public static string GradeName(int g) => g == 3 ? "영웅" : g == 2 ? "희귀" : "일반";
-        float Mul => 1 + .15f * Plus;
-        public float Atk => Slot == GearSlot.Weapon ? atk[Grade - 1] * Mul : 0;   // 공격 +%
-        public float Hp => Slot == GearSlot.Charm ? hp[Grade - 1] * Mul : 0;      // 체력 +%
-        public float Def => Slot == GearSlot.Charm ? hp[Grade - 1] * .5f * Mul : 0; // 방어 +%
-        public string Stat => Slot == GearSlot.Weapon ? $"공격 +{Atk * 100:0}%" : $"체력 +{Hp * 100:0}% · 방어 +{Def * 100:0}%";
-        public long UpCost => 80L * Grade * (Plus + 1);
-        public long SellPrice => 50L * Grade * (Plus + 1);
     }
 
     /// <summary>A tag the synergies count: one of a race, a job or a shard.</summary>
@@ -252,30 +233,66 @@ namespace DemonKing.Logic
 
         public bool AutoUnlocked => Stage >= Data.TutorialStages;
 
-        // ---------------------------------------------------------------- 장비
-        public readonly List<Item> Bag = new();
-        public int NextUid = 1;
-        public Item ItemOf(int uid) => uid < 0 ? null : Bag.FirstOrDefault(i => i.Uid == uid);
-        public Companion WornBy(Item it) => Roster.FirstOrDefault(c => c.Gear[(int)it.Slot] == it.Uid);
-        public Item Worn(Companion c, GearSlot slot) => ItemOf(c.Gear[(int)slot]);
+        // ---------------------------------------------------------------- 고유 장비: 던전·장비 소환·상점
+        public const int GearPullCost = 150;                         // 소환석
+        public static long GearUpCost(int plus) => 150L * (plus + 1);
+        public static long MaxRankGold => 1000;                       // 이미 ★5인 장비가 또 나오면 골드로
 
-        /// <summary>Stage drop: the first win always gives one, a replay 35%. Better grades further on the map.</summary>
-        public Item Drop(int stage, bool first, Random rng)
+        /// <summary>Give c their own gear: new = ★1, again = one more star, at ★5 it turns into gold. Returns (rank, gold paid instead).</summary>
+        public (int rank, long gold) GiveGear(Companion c, GearSlot g)
         {
-            if (!first && rng.NextDouble() >= .35) return null;
-            double r = rng.NextDouble(), p3 = .04 + .02 * stage, p2 = .22 + .05 * stage;
-            var it = new Item { Uid = NextUid++, Slot = rng.Next(2) == 0 ? GearSlot.Weapon : GearSlot.Charm, Grade = r < p3 ? 3 : r < p3 + p2 ? 2 : 1 };
-            Bag.Add(it); return it;
+            int k = (int)g;
+            if (c.GearRank[k] >= Data.GearMaxRank) { Gold += MaxRankGold; return (c.GearRank[k], MaxRankGold); }
+            c.GearRank[k]++; return (c.GearRank[k], 0);
+        }
+        public bool Strengthen(Companion c, GearSlot g)
+        {
+            int k = (int)g;
+            if (c.GearRank[k] == 0 || c.GearPlus[k] >= Data.GearMaxPlus || Gold < GearUpCost(c.GearPlus[k])) return false;
+            Gold -= GearUpCost(c.GearPlus[k]); c.GearPlus[k]++; return true;
+        }
+        IEnumerable<Companion> Owned => Roster.Where(c => Joined.Contains(c.Def.Id));
+        (Companion c, GearSlot g) RandomGear(Random rng) { var o = Owned.ToList(); return (o[rng.Next(o.Count)], rng.Next(2) == 0 ? GearSlot.Weapon : GearSlot.Charm); }
+
+        /// <summary>장비 소환: one random piece for a companion you have.</summary>
+        public (Companion c, GearSlot g, int rank, long gold) GearPull(Random rng)
+        {
+            Gems -= GearPullCost; var (c, g) = RandomGear(rng); var r = GiveGear(c, g); return (c, g, r.rank, r.gold);
         }
 
-        /// <summary>Put it on c (taking it off whoever wore it); null-item = take the slot off.</summary>
-        public void Equip(Companion c, GearSlot slot, Item it)
+        // 보물 동굴: 하루 3번
+        public long DungeonDay = -1; public int DungeonRuns;
+        public int DungeonLeft(long day) => day == DungeonDay ? Math.Max(0, Data.DungeonRunsPerDay - DungeonRuns) : Data.DungeonRunsPerDay;
+        public void UseDungeon(long day) { if (day != DungeonDay) { DungeonDay = day; DungeonRuns = 0; } DungeonRuns++; }
+        public List<(Companion c, GearSlot g, int rank, long gold)> DungeonReward(int level, Random rng)
         {
-            if (it != null) { var o = WornBy(it); if (o != null) o.Gear[(int)slot] = -1; }
-            c.Gear[(int)slot] = it?.Uid ?? -1;
+            var list = new List<(Companion, GearSlot, int, long)>();
+            int n = level == 0 ? (rng.NextDouble() < .5 ? 1 : 0) : level;
+            for (int i = 0; i < n; i++) { var (c, g) = RandomGear(rng); var r = GiveGear(c, g); list.Add((c, g, r.rank, r.gold)); }
+            Gold += 150 + 150 * level;
+            return list;
         }
-        public bool Strengthen(Item it) { if (it.Plus >= Item.MaxPlus || Gold < it.UpCost) return false; Gold -= it.UpCost; it.Plus++; return true; }
-        public void Sell(Item it) { var o = WornBy(it); if (o != null) o.Gear[(int)it.Slot] = -1; Gold += it.SellPrice; Bag.Remove(it); }
+
+        // 상점: 매일 바뀌는 4칸 (동료 고유 장비), 칸마다 하루 한 번
+        public long ShopDay = -1; public int ShopBought;   // 산 칸 (비트)
+        public List<(Companion c, GearSlot g, long gold, int gems)> ShopOffers(long day)
+        {
+            var rng = new Random((int)(day % 100000) * 7919 + 13); var list = new List<(Companion, GearSlot, long, int)>();
+            for (int i = 0; i < 4; i++) { var (c, g) = RandomGear(rng); list.Add((c, g, i < 2 ? 2500L : 0, i < 2 ? 0 : 200)); }
+            return list;
+        }
+        public bool ShopSold(long day, int i) => day == ShopDay && (ShopBought & (1 << i)) != 0;
+        public (int rank, long gold)? Buy(long day, int i)
+        {
+            if (ShopSold(day, i)) return null;
+            var o = ShopOffers(day)[i];
+            if (Gold < o.gold || Gems < o.gems) return null;
+            Gold -= o.gold; Gems -= o.gems;
+            if (day != ShopDay) { ShopDay = day; ShopBought = 0; }
+            ShopBought |= 1 << i;
+            return GiveGear(o.c, o.g);
+        }
+
         public bool CanEvolve(Companion c) => c.EvolveReady && Gold >= Data.EvolveGold;
         public bool Evolve(Companion c) { if (!CanEvolve(c)) return false; Gold -= Data.EvolveGold; c.Evolved = true; return true; }
 
