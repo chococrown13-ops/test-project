@@ -224,6 +224,12 @@ namespace DemonKing.Logic
             ("보물 동굴 · 어려움", 10, new[] { new[] { "bones", "archer", "archer", "slime" }, new[] { "bones", "bones", "archer", "archer" }, new[] { "golem", "archer" } }, 150),
         };
         public const int DungeonRunsPerDay = 3;
+        /// <summary>The cave grows with the story: +0.35 / +0.5 / +0.7 enemy levels per stage you have opened.</summary>
+        public static (string name, int level, string[][] waves, int xp) DungeonAt(int d, int progress)
+        {
+            var b = Dungeons[d]; float per = d == 0 ? .35f : d == 1 ? .5f : .7f;
+            return (b.name, b.level + (int)(progress * per), b.waves, b.xp + progress * 6);
+        }
 
         /// <summary>Every companion's own weapon and charm.</summary>
         public static readonly Dictionary<string, GearDef[]> Gear = new()

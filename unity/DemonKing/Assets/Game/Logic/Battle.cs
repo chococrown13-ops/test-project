@@ -38,6 +38,7 @@ namespace DemonKing.Logic
         public const int BarSize = 9;
         public static float BlockInterval = 1.4f;
         public const float TimeLimit = 90f;
+        public static float LateScale = 0.06f;   // 6레벨 뒤 적이 레벨당 강해지는 정도
         public static float SameOwnerBias = 0.5f;   // 방금 떨어진 블록과 같은 동료가 또 떨어질 확률 (연결이 생기게)
 
         public readonly List<Fighter> Allies = new(), Enemies = new();
@@ -53,7 +54,7 @@ namespace DemonKing.Logic
         float blockTimer, waveDelay;
         readonly Random rng;
 
-        public float BlockEvery => BlockInterval * Data.KingPassiveBlock * (Syn.Demon2 ? 0.9f : 1f);
+        public float BlockEvery => BlockInterval * Data.KingPassiveBlock * (1f - Syn.Val(0));
         public bool KingReady => KingGauge >= Data.KingCharge;
 
         float kingBonus;
@@ -96,15 +97,14 @@ namespace DemonKing.Logic
             f.Hp = f.MaxHp; f.AtkTimer = (float)rng.NextDouble() * d.AtkInterval;
             if (side == 0 && Syn != null)   // 아군에게 시너지
             {
-                if (Syn.Human2) f.DefUp += .10f;
-                if (Syn.Elf2 && d.Ranged) f.AtkUp += .15f;
-                if (Syn.Warrior2 && !d.Ranged) f.AtkUp += .15f;
-                if (Syn.Rogue2) f.AtkUp += .10f;
-                if (Syn.Beast2) f.Haste *= 1.15f;
-                if (Syn.Archer2 && d.Ranged) f.Haste *= 1.20f;
-                if (Syn.Mage2) f.CdMul = .85f;
-                if (Syn.Spirit2) f.HealMul += .30f;
-                if (Syn.Priest2) f.HealMul += .30f;
+                f.DefUp += Syn.Val(3);                         // 인간
+                if (d.Ranged) f.AtkUp += Syn.Val(4);           // 엘프
+                if (!d.Ranged) f.AtkUp += Syn.Val(7);          // 전사
+                f.AtkUp += Syn.Val(11);                        // 도적
+                f.Haste *= 1 + Syn.Val(5);                     // 짐승
+                if (d.Ranged) f.Haste *= 1 + Syn.Val(8);       // 궁수
+                f.CdMul = 1 - Syn.Val(9);                      // 마법사
+                f.HealMul += Syn.Val(6) + Syn.Val(10);         // 정령, 사제
                 if (Syn.Truce) { f.AtkUp += .08f; f.DefUp += .08f; }
             }
             foreach (var s in skills)
@@ -125,13 +125,14 @@ namespace DemonKing.Logic
         {
             Enemies.Clear(); Spawned++;
             var ids = Stage.waves[Wave];
-            float scale = 1f + (Math.Min(Stage.level, 6) - 1) * 0.12f + Math.Max(0, Stage.level - 6) * 0.06f;   // 3장부터는 완만하게 (동료는 레벨당 +2%라)
+            float scale = 1f + (Math.Min(Stage.level, 6) - 1) * 0.12f + Math.Max(0, Stage.level - 6) * LateScale;   // 3장부터는 완만하게 (동료는 레벨당 +2%라)
             for (int i = 0; i < ids.Length; i++)
             {
                 var d = Data.Enemies[ids[i]];
                 var sk = Data.EnemySkills.TryGetValue(d.Id, out var list) ? list : new SkillDef[0];
                 var e = Make(d, 1, d.Ranged ? 2 + i % 3 : i % 2, scale, sk);
                 e.MaxHp *= Data.EnemyHpMul; e.Hp = e.MaxHp; e.Atk *= Data.EnemyAtkMul;
+                if (Syn.Val(12) > 0) e.Haste *= 1 - Syn.Val(12);   // 서리: 적 공격 속도
                 Enemies.Add(e);
             }
             // a lone ranged wave still needs someone in front
@@ -203,7 +204,7 @@ namespace DemonKing.Logic
                 var t = PickTarget(f);
                 if (t == null) return;
                 Hurt(f, t, Damage(f, t, 1f), "hit");
-                if (f.Side == 0 && Syn.Fire2 && t.Alive) Ignite(t, f.Atk * 0.25f, 2f);
+                if (f.Side == 0 && Syn.Fire2 && t.Alive) Ignite(t, f.Atk * Syn.Val(2), 2f);
             }
         }
 
@@ -225,7 +226,7 @@ namespace DemonKing.Logic
             float atk = src.Atk * Math.Max(0.1f, 1 + src.AtkUp + src.Buff("atk"));
             float def = dst.Def_ * Math.Max(0f, 1 + dst.DefUp + dst.Buff("def"));
             float d = atk * power * 60f / (60f + def);
-            if (dst.Side == 0 && dst.Front && Syn.Knight2) d *= 0.85f;
+            if (dst.Side == 0 && dst.Front) d *= 1 - Syn.Val(1);
             if (src.Side == 0 && dst.BurnLeft > 0 && KingShards >= 1) d *= 1.10f;   // 불꽃 조각: 화상 걸린 적에게 +10%
             if (dst.Side == 0 && KingShards >= 2) d *= .95f;                            // 서리 조각: 파티가 받는 피해 −5%
             return d * (0.92f + 0.16f * (float)rng.NextDouble());

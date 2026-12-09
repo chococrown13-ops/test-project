@@ -18,7 +18,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers();
             Bots();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
@@ -177,11 +177,21 @@ namespace DemonKing.EditorTools
             Check(Data.Stages.Length == 36 && Data.ChapterOf(5) == 0 && Data.ChapterOf(6) == 1 && Data.ChapterOf(35) == 2, "tutorial chapter of 6, then 15 stages a chapter");
             Check(s.Joined.Contains("bear") && s.Joined.Contains("elder") && s.KingShards == 2, "chapters 2-3: the bear and the elder join, the frost shard comes back");
             Check(s.Seal == new Tag(Shard.Fire) && s.Seal2 == new Tag(Shard.Frost) && s.SealSlots == 2, "two shards open two seals");
-            s.ToggleSeal(new Tag(Race.Demon)); Check(s.Seal2 == new Tag(Race.Demon), "a third tag moves the second seal");
+            s.SetSeal(1, new Tag(Race.Demon)); Check(s.Seal2 == new Tag(Race.Demon), "a seal slot takes any tag");
+            s.SetSeal(0, new Tag(Race.Demon)); Check(s.Seal == new Tag(Race.Demon) && s.Seal2 == null, "the same tag is never in both seals");
             var syn = Synergies.Of(new[] { Data.Companions.First(c => c.Id == "guard"), Data.Companions.First(c => c.Id == "imp") }, null);
             Check(syn.Truce, "a human and a demon together make the truce");
             var b = new Battle(s, 3, 35); float g0 = b.KingGauge; b.KingGauge = Data.KingCharge; b.UseKing();
             Check(b.Enemies.Any(e => e.StunLeft > 0), "with the frost shard the king's blow freezes the strongest foe");
+        }
+
+        static void Tiers()
+        {
+            var g = Data.Companions.First(c => c.Id == "guard"); var d = Data.Companions.First(c => c.Id == "dwarf"); var m = Data.Companions.First(c => c.Id == "mage");
+            var two = Synergies.Of(new[] { g, d }, null); var three = Synergies.Of(new[] { g, d, m }, null);
+            Check(two.Tier(3) == 1 && three.Tier(3) == 2 && three.Val(3) > two.Val(3), "three humans are a stronger 인간 than two");
+            var five = Synergies.Of(new[] { g, d, m, Data.Companions.First(c => c.Id == "captain") }, new Tag(Race.Human));
+            Check(five.Tier(3) == Synergies.MaxTier, "four humans and a human seal reach the top tier");
         }
 
         static void King()
