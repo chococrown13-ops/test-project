@@ -199,60 +199,99 @@ namespace DemonKing.View
                 int ch = mapPage;
                 var idxs = Enumerable.Range(0, Data.Stages.Length).Where(i => Data.ChapterOf(i) == ch).ToList();
                 int done = idxs.Count(i => i < save.Stage);
-                Box(s, 48, y, 984, 70, Hex("#efe2c4"));
-                Text(s, Data.Chapters[ch], 72, y, 700, 70, 36, Ink, TextAlignmentOptions.Left, true);
-                Text(s, $"{done} / {idxs.Count}", 780, y, 230, 70, 32, done == idxs.Count ? Green : Dim, TextAlignmentOptions.Right);
+                Box(s, 36, y + 12, 34, 50, Hex("#24406f")); Box(s, 1010, y + 12, 34, 50, Hex("#24406f"));   // 리본 끝
+                Box(s, 60, y, 960, 70, Hex("#2f4f8a")); Box(s, 60, y, 960, 5, Hex("#e0b84a")); Box(s, 60, y + 65, 960, 5, Hex("#e0b84a"));
+                Text(s, Data.Chapters[ch], 90, y, 700, 70, 36, Color.white, TextAlignmentOptions.Left, true);
+                Text(s, $"{done} / {idxs.Count}", 760, y, 230, 70, 32, Hex("#fff3c8"), TextAlignmentOptions.Right, true);
                 y += 96;
-                var paper = Box(s, 48, y, 984, 1640 - y, Hex("#f8f1df"));   // 지도 종이
-                // 구불구불한 길: 줄마다 방향이 바뀌고, 표지 높이가 물결치며, 줄 끝은 U자로 돌아 내려감
+                // ---- 그림 지도: 나무 액자, 장마다 땅, 흙길, 메달 표지, 이름표, 깃발, 빈 땅에 풍경
+                // 왕국 지도: 왕실 파랑 액자 + 금 테두리, 양피지, 얼룩, 금 모서리 장식
+                int th = Math.Min(ch, 2);
+                float py0 = y, ph = 1640 - y;
+                Box(s, 40, py0 - 8, 1000, ph + 16, Hex("#2f4f8a"));
+                Box(s, 50, py0 + 2, 980, ph - 4, Hex("#c9a24a"));
+                var paper = Box(s, 58, py0 + 10, 964, ph - 20, Hex("#f3e4bf")); paper.gameObject.AddComponent<RectMask2D>();
+                Box(paper, 0, 0, 964, 14, Hex("#e6cf9c")); Box(paper, 0, ph - 34, 964, 14, Hex("#e6cf9c")); Box(paper, 0, 0, 14, ph - 20, Hex("#e6cf9c")); Box(paper, 950, 0, 14, ph - 20, Hex("#e6cf9c"));   // 바랜 가장자리
+                for (int k = 0; k < 7; k++) Dot(paper, new Vector2(90 + (k * 263) % 800, 60 + (k * 157) % (ph - 100)), 70 + (k * 37) % 60, Hex("#ecdcb2"));   // 얼룩
+                foreach (var (cx, cy) in new[] { (40f, py0 - 8), (1040f - 70, py0 - 8), (40f, py0 + ph - 62), (1040f - 70, py0 + ph - 62) })   // 금 모서리
+                { Box(s, cx, cy, 70, 12, Hex("#e0b84a")); Box(s, cx + (cx < 500 ? 0 : 58), cy, 12, 70, Hex("#e0b84a")); }
+
                 int cols = idxs.Count <= 6 ? 3 : 4, rows = (idxs.Count + cols - 1) / cols;
-                float rowH = Mathf.Min(300, (1640 - y - 150) / Mathf.Max(1, rows - 1 + .6f)), left = 190, right = 890, top = y + 90;
+                float rowH = Mathf.Min(300, (ph - 170) / Mathf.Max(1, rows - 1 + .6f)), left = 140, right = 820, top = 100;   // paper 안 좌표
                 var pts = new List<Vector2>();
                 for (int k = 0; k < idxs.Count; k++)
                 {
                     int row = k / cols, c = k % cols, col = row % 2 == 0 ? c : cols - 1 - c;
                     pts.Add(new Vector2(left + (right - left) * col / (cols - 1), top + row * rowH + Mathf.Sin(k * 1.7f) * 26));
                 }
-                var trail = Hex("#c9a46a");
+                // 길 모양 (촘촘한 점들)
+                var road = new List<Vector2>(); var walked = new List<bool>();
                 for (int k = 0; k + 1 < pts.Count; k++)
                 {
-                    Vector2 a = pts[k], b = pts[k + 1];
-                    bool turn = k / cols != (k + 1) / cols;
-                    int steps = turn ? 16 : 12;
-                    for (int t = 1; t < steps; t++)
+                    Vector2 a = pts[k], b = pts[k + 1]; bool turn = k / cols != (k + 1) / cols; int steps = turn ? 26 : 20;
+                    for (int t = 0; t < steps; t++)
                     {
-                        float u = t / (float)steps; Vector2 q;
-                        if (turn) { float side = a.x > 540 ? 1 : -1; q = new Vector2(a.x + side * Mathf.Sin(u * Mathf.PI) * 90, Mathf.Lerp(a.y, b.y, u)); }   // U자로 돌기
-                        else q = Vector2.Lerp(a, b, u) + new Vector2(0, Mathf.Sin(u * Mathf.PI) * 34 * (k % 2 == 0 ? 1 : -1));                         // 살짝 휘는 길
-                        bool walked = idxs[k + 1] <= save.Stage;
-                        Box(s, q.x - 7, q.y - 7, 14, 14, walked ? Hex("#e0a93a") : trail);
+                        float u = t / (float)steps;
+                        road.Add(turn ? new Vector2(a.x + (a.x > 480 ? 1 : -1) * Mathf.Sin(u * Mathf.PI) * 100, Mathf.Lerp(a.y, b.y, u))
+                                      : Vector2.Lerp(a, b, u) + new Vector2(0, Mathf.Sin(u * Mathf.PI) * 34 * (k % 2 == 0 ? 1 : -1)));
+                        walked.Add(idxs[k + 1] <= save.Stage);
                     }
                 }
-                // 길가 장식 (장에 맞게, 줄 사이 빈 곳에 작게)
-                for (int d = 0; d + 1 < rows; d++)
-                    foreach (var dx in new[] { 365f, 715f })
+                if (pts.Count > 0) { road.Add(pts[^1]); walked.Add(false); }
+                // 빈 땅에 풍경 (길·표지·이름표에서 떨어진 곳만)
+                bool Clear(Vector2 q, float rr) => road.All(r => (r - q).sqrMagnitude > rr * rr) && pts.All(n => (n - q).sqrMagnitude > (rr + 70) * (rr + 70)) && pts.All(n => Mathf.Abs(n.x - q.x) > 130 || q.y < n.y || q.y > n.y + 140);
+                int seed0 = ch * 97 + 13;
+                for (float gy = 40; gy < ph - 80; gy += 86)
+                    for (float gx = 30; gx < 930; gx += 92)
                     {
-                        float ex = dx + (d % 2 == 0 ? -30 : 30), ey = top + d * rowH + rowH * .62f;
-                        if (ch == 0) { Box(s, ex, ey, 44, 22, Hex("#8cc864")); Box(s, ex + 8, ey - 10, 28, 14, Hex("#a6d880")); Box(s, ex + 14, ey - 4, 6, 6, Hex("#f2c14e")); }   // 꽃 덤불
-                        else if (ch == 1) { Box(s, ex + 18, ey + 10, 8, 16, Hex("#8a6038")); Box(s, ex, ey - 14, 44, 26, Hex("#4f9e44")); Box(s, ex + 8, ey - 26, 28, 16, Hex("#62b452")); }   // 작은 나무
-                        else { Box(s, ex, ey, 48, 18, Color.white); Box(s, ex + 8, ey - 10, 30, 12, Hex("#eef4fa")); Box(s, ex + 30, ey - 4, 6, 6, Hex("#9fd3f0")); }   // 눈 더미
+                        int hsh = (int)(gx * 7 + gy * 13 + seed0) * 2654435 % 1000; if (hsh < 0) hsh += 1000;
+                        var q = new Vector2(gx + hsh % 30, gy + hsh / 10 % 24);
+                        if (hsh > 520 || !Clear(q, 62)) continue;
+                        var deco = Box(paper, q.x - 40, q.y - 40, 1, 1, new Color(0, 0, 0, 0), "deco");
+                        switch (th)   // 지도 기호처럼: 마을·나무·산
+                        {
+                            case 0: if (hsh % 3 != 0) { deco.localScale = Vector3.one * .4f; House(deco, 0, 0, hsh % 2 == 0 ? Hex("#b8483f") : Hex("#3f6fb5")); } else MapTree(deco, 20, 30, Hex("#6f9a4a")); break;
+                            case 1: if (hsh % 4 == 0) MapMountain(deco, 0, 20, false); else { MapTree(deco, 0, 30, Hex("#4f7a3a")); MapTree(deco, 34, 40, Hex("#5f8a44")); } break;
+                            default: if (hsh % 3 == 0) MapMountain(deco, 0, 20, true); else { MapTree(deco, 10, 30, Hex("#4a6a5a")); Box(deco, 10, 30, 30, 6, Color.white); } break;
+                        }
                     }
+                if (th == 2 && Clear(new Vector2(480, ph - 120), 90)) Dot(paper, new Vector2(480, ph - 120), 80, Hex("#bcd8e8"));   // 얼어붙은 호수
+                Compass(paper, new Vector2(880, ph - 110));                                                                             // 나침반
+                // 흙길: 테두리 → 길 → 지나온 곳 금빛
+                foreach (var q in road) Dot(paper, q, 22, Hex("#a8885a"));
+                foreach (var q in road) Dot(paper, q, 16, Hex("#fbf1d6"));
+                for (int k = 0; k < road.Count; k += 4) if (walked[k]) Dot(paper, road[k], 6, Hex("#e0a93a"));
+                // 표지
                 for (int k = 0; k < idxs.Count; k++)
                 {
                     int i = idxs[k]; var st = Data.Stages[i];
                     bool cleared = i < save.Stage, open = i <= save.Stage, boss = st.name.Contains("(보스)"), elite = st.name.Contains("(강적)"), now = i == save.Stage;
-                    float r = boss ? 74 : elite ? 64 : 56; var c0 = pts[k];
-                    if (boss || elite) Dot(s, c0, r + 10, boss ? Red : Gold);                                                   // 테두리
-                    if (now) Dot(s, c0, r + 18, new Color(1f, .7f, .2f, .35f));                                                // 지금 갈 곳: 빛
-                    var node = Dot(s, c0, r, cleared ? Hex("#7fb0e0") : open ? Hex("#f2a83f") : Hex("#d6cfc0"));
+                    float r = boss ? 66 : elite ? 58 : 50; var c0 = pts[k];
+                    Dot(paper, c0 + new Vector2(0, 8), r + 8, new Color(0, 0, 0, .18f));                                       // 그림자
+                    if (now) Dot(paper, c0, r + 24, new Color(1f, .75f, .25f, .35f));                                        // 빛
+                    Dot(paper, c0, r + 10, boss ? Hex("#8a1f28") : Hex("#8a6a2a"));                                            // 바깥 테 (어두운 금)
+                    Dot(paper, c0, r + 6, boss ? Red : Hex("#e0b84a"));                                                         // 금 테
+                    if (elite) Dot(paper, c0, r + 2, Hex("#fff0b0"));
+                    var node = Dot(paper, c0, r, cleared ? Hex("#3f6fb5") : open ? Hex("#f2a83f") : Hex("#cdbf9e"));
+                    Dot(node, new Vector2(r * .6f, r * .55f), r * .28f, new Color(1, 1, 1, .45f));                            // 광택
                     var btn = node.gameObject.AddComponent<Button>(); node.GetComponent<Image>().raycastTarget = true;
                     btn.onClick.AddListener(() => { if (!open) { Banner("앞 스테이지를 먼저 깨 주세요", .9f, false); return; } Sfx("click", .5f); current = i; ShowFormation(); });
                     string num = st.name.Substring(0, st.name.IndexOf(' '));
-                    Text(node, num, 0, 0, r * 2, r * 2, boss ? 34 : 30, open ? Ink : Dim, TextAlignmentOptions.Center, true);
+                    var nt = Text(paper, num, c0.x - 100, c0.y - 30, 200, 60, boss ? 32 : 28, cleared ? Color.white : open ? Ink : Hex("#8a7a5a"), TextAlignmentOptions.Center, true);
+                    nt.textWrappingMode = TextWrappingModes.NoWrap;   // 표지 가운데에 번호
                     var label = st.name.Substring(st.name.IndexOf(' ') + 1).Replace(" (보스)", "").Replace(" (강적)", "");
-                    Text(s, (cleared ? "<color=#3c9b3c>★</color> " : "") + label, c0.x - 120, c0.y + r + 4, 240, 60, 22, open ? Ink : Dim, TextAlignmentOptions.Top);
+                    string tagText = (cleared ? "★ " : "") + label; float lw = Mathf.Min(250, tagText.Length * 21 + 26);
+                    var tag = Box(paper, c0.x - lw / 2, c0.y + r + 10, lw, 34, new Color(1f, .98f, .92f, .92f));
+                    Text(tag, cleared ? $"<color=#c27a10>★</color> {label}" : label, 0, 0, lw, 34, 21, open ? Ink : Dim, TextAlignmentOptions.Center);
+                    if (boss || elite) { var rb = Box(paper, c0.x - 40, c0.y - r - 30, 80, 26, boss ? Red : Gold); Text(rb, boss ? "보스" : "강적", 0, 0, 80, 26, 20, Color.white, TextAlignmentOptions.Center, true); }
+                    if (now)
+                    {
+                        Box(paper, c0.x + r - 6, c0.y - r - 46, 5, 60, Hex("#6b4a2b"));                                    // 깃대
+                        Box(paper, c0.x + r - 1, c0.y - r - 46, 34, 22, Hex("#3f6fb5")); Box(paper, c0.x + r - 1, c0.y - r - 24, 20, 10, Hex("#3f6fb5"));   // 왕국 깃발
+                        Box(paper, c0.x + r + 10, c0.y - r - 40, 10, 10, Hex("#e0b84a"));
+                    }
                     if (Story.JoinAfter.TryGetValue(i, out var jid) && !save.Joined.Contains(jid) && open)
-                        Text(s, "새 동료?", c0.x - 60, c0.y - r - 34, 120, 30, 22, Hex("#d9612b"), TextAlignmentOptions.Center, true);
+                        Text(paper, "새 동료?", c0.x - 70, c0.y - r - (boss || elite ? 62 : 36), 140, 30, 22, Hex("#d9612b"), TextAlignmentOptions.Center, true);
                 }
                 y = 1650;
             }
@@ -974,6 +1013,22 @@ namespace DemonKing.View
         {
             Box(parent, x + 30, y + 110, 20, 50, Hex("#8a6038"));
             Box(parent, x, y + 40, 80, 80, Hex("#4f9a3c")); Box(parent, x + 10, y + 10, 60, 50, Hex("#62b04a")); Box(parent, x + 22, y, 36, 24, Hex("#78c45c"));
+        }
+
+        /// <summary>Map symbols: a little round tree, a mountain (snow-capped or not), a compass rose.</summary>
+        void MapTree(Transform p, float x, float y, Color c) { Box(p, x + 12, y + 26, 6, 12, Hex("#7a5a3a")); Dot(p, new Vector2(x + 15, y + 14), 16, c); }
+        void MapMountain(Transform p, float x, float y, bool snow)
+        {
+            var c = snow ? Hex("#9aa8b8") : Hex("#a89070");
+            for (int k = 0; k < 5; k++) Box(p, x + k * 9, y + 40 - k * 9, 90 - k * 18, 10, c);
+            if (snow) { Box(p, x + 27, y + 4, 36, 10, Color.white); Box(p, x + 36, y - 5, 18, 10, Color.white); }
+        }
+        void Compass(Transform p, Vector2 c)
+        {
+            Dot(p, c, 46, Hex("#e6cf9c")); Dot(p, c, 40, Hex("#f8ecc8"));
+            Box(p, c.x - 3, c.y - 38, 6, 76, Hex("#8a6a2a")); Box(p, c.x - 38, c.y - 3, 76, 6, Hex("#8a6a2a"));
+            Box(p, c.x - 6, c.y - 38, 12, 30, Hex("#c8423a"));
+            Text(p, "N", c.x - 20, c.y - 78, 40, 36, 26, Hex("#8a6a2a"), TextAlignmentOptions.Center, true);
         }
 
         static Sprite circle;
