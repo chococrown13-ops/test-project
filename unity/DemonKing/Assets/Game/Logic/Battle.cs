@@ -105,6 +105,7 @@ namespace DemonKing.Logic
                 if (Syn.Mage2) f.CdMul = .85f;
                 if (Syn.Spirit2) f.HealMul += .30f;
                 if (Syn.Priest2) f.HealMul += .30f;
+                if (Syn.Truce) { f.AtkUp += .08f; f.DefUp += .08f; }
             }
             foreach (var s in skills)
             {
@@ -124,7 +125,7 @@ namespace DemonKing.Logic
         {
             Enemies.Clear(); Spawned++;
             var ids = Stage.waves[Wave];
-            float scale = 1f + (Stage.level - 1) * 0.12f;
+            float scale = 1f + (Math.Min(Stage.level, 6) - 1) * 0.12f + Math.Max(0, Stage.level - 6) * 0.06f;   // 3장부터는 완만하게 (동료는 레벨당 +2%라)
             for (int i = 0; i < ids.Length; i++)
             {
                 var d = Data.Enemies[ids[i]];
@@ -226,6 +227,7 @@ namespace DemonKing.Logic
             float d = atk * power * 60f / (60f + def);
             if (dst.Side == 0 && dst.Front && Syn.Knight2) d *= 0.85f;
             if (src.Side == 0 && dst.BurnLeft > 0 && KingShards >= 1) d *= 1.10f;   // 불꽃 조각: 화상 걸린 적에게 +10%
+            if (dst.Side == 0 && KingShards >= 2) d *= .95f;                            // 서리 조각: 파티가 받는 피해 −5%
             return d * (0.92f + 0.16f * (float)rng.NextDouble());
         }
 
@@ -263,7 +265,7 @@ namespace DemonKing.Logic
         bool Stun(Fighter t, float secs)
         {
             if (!t.Alive) return false;
-            if (t.Def.Id == "golem" || t.Def.Id == "bosscaptain") secs *= 0.5f;   // 보스는 기절이 절반만
+            if (t.Def.Id == "golem" || t.Def.Id.StartsWith("boss")) secs *= 0.5f;   // 보스는 기절이 절반만
             t.StunLeft = Math.Max(t.StunLeft, secs);   // 겹쳐 걸면 더 긴 쪽만 (쌓이지 않음)
             return true;
         }
@@ -412,6 +414,7 @@ namespace DemonKing.Logic
                 if (KingShards >= 1 && t.Alive) Ignite(t, atk * 0.3f, 3f);   // 불꽃 조각: 맞은 적에게 화상
             }
             hitTier = 0;
+            if (KingShards >= 2) { var big = Enemies.Where(e => e.Alive).OrderByDescending(e => e.Hp).FirstOrDefault(); if (big != null && Stun(big, 2f)) Events.Add(new BattleEvent { Kind = "stun", Dst = big }); }   // 서리 조각: 가장 센 적 2초 얼림
             return true;
         }
     }

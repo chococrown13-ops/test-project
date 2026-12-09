@@ -137,12 +137,22 @@ namespace DemonKing.Logic
                 U("wolf", "가르", Race.Beast, Job.Rogue, Shard.None, 200, 28, 8, 0.9f, false,
                   new[] { (1, "claw"), (1, "howl"), (10, "pounce"), (20, "drain"), (30, "rage") },
                   new SkillDef("u_wolf", "달밤의 사냥", Effect.Snipe, 4.2f, 0, "체력이 가장 적은 적을 물어뜯어요") { Chain = ChainKind.Quick, Stacks = new[] { "가장 약한 적에게 ×1, 쓰러뜨리면 자기 블록 1개", "가장 약한 적에게 ×1.8, 쓰러뜨리면 자기 블록 1개", "가장 약한 적에게 ×2.5, 쓰러뜨리면 자기 블록 1개" } }),
+                // ---- 3·4장 서리 편
+                U("bear", "우르", Race.Beast, Job.Knight, Shard.None, 300, 18, 15, 1.5f, false,
+                  new[] { (1, "bash"), (1, "guard"), (10, "thorn"), (20, "cover"), (30, "rage") },
+                  new SkillDef("u_bear", "통나무 내려치기", Effect.Stun, 2.4f, 0, "앞의 적을 내려쳐 잠깐 기절") { Chain = ChainKind.Quick, Stacks = new[] { "한 적에게 ×1 + 짧은 기절", "한 적에게 ×1.8 + 기절", "한 적에게 ×2.5 + 긴 기절" } }),
+                U("elder", "엘레시아", Race.Elf, Job.Mage, Shard.Frost, 150, 36, 5, 1.6f, true,
+                  new[] { (1, "frost"), (1, "calm"), (10, "storm"), (20, "ward"), (30, "focus") },
+                  new SkillDef("u_elder", "얼음꽃 폭풍", Effect.Chill, 2.0f, 0, "약화: 5초간 공격 −25%, 3번 쌓이면 동상(공격 속도 −40%)") { Chain = ChainKind.Big, Stacks = new[] { "한 적에게 ×1 + 약화 1번", "한 적에게 ×2.4 + 약화 2번", "적 모두에게 ×6 + 모두 바로 동상" } }),
             };
 
             foreach (var c in Companions) c.Title = Titles[c.Id];
 
             Enemies = new Dictionary<string, UnitDef>
             {
+                ["thorn"] = U("thorn", "가시 덩굴", Race.Spirit, Job.Warrior, Shard.None, 170, 15, 8, 1.5f, false, new (int, string)[0], null),
+                ["frostwolf"] = U("frostwolf", "서리 늑대", Race.Beast, Job.Rogue, Shard.Frost, 120, 18, 4, 0.9f, false, new (int, string)[0], null),
+                ["wisp"] = U("wisp", "얼음 도깨비불", Race.Spirit, Job.Mage, Shard.Frost, 90, 20, 2, 1.7f, true, new (int, string)[0], null),
                 ["slime"] = U("slime", "물컹 슬라임", Race.Beast, Job.Warrior, Shard.None, 120, 14, 4, 1.4f, false, new (int, string)[0], null),
                 ["archer"] = U("archer", "고블린 궁수", Race.Beast, Job.Archer, Shard.None, 90, 18, 2, 1.6f, true, new (int, string)[0], null),
                 ["bones"] = U("bones", "해골 기사", Race.Undead, Job.Knight, Shard.None, 220, 16, 12, 1.8f, false, new (int, string)[0], null),
@@ -150,6 +160,9 @@ namespace DemonKing.Logic
             };
             Enemies["bosscaptain"] = U("bosscaptain", "불꽃에 휘둘린 경비대장", Race.Human, Job.Warrior, Shard.Fire, 1500, 28, 10, 1.2f, false, new (int, string)[0], null);
             EnemySkills["bosscaptain"] = new[] { new SkillDef("e_blaze", "불꽃 베기", Effect.Burn, 1.5f, 7, ""), new SkillDef("e_whirl", "불길 휘두르기", Effect.Cleave, 0.9f, 10, "") };
+            Enemies["bosselder"] = U("bosselder", "서리에 휘둘린 장로", Race.Elf, Job.Mage, Shard.Frost, 1300, 30, 10, 1.4f, true, new (int, string)[0], null);
+            EnemySkills["bosselder"] = new[] { new SkillDef("e_blizzard", "눈보라", Effect.Cleave, 1.0f, 9, ""), new SkillDef("e_freeze", "얼려 버리기", Effect.Chill, 1.6f, 6, "") };
+            EnemySkills["wisp"] = new[] { new SkillDef("e_chill", "냉기", Effect.Chill, 1.2f, 8, "") };
             EnemySkills["golem"] = new[] { new SkillDef("e_quake", "땅 울림", Effect.Cleave, 1.1f, 9, "") };
             EnemySkills["archer"] = new[] { new SkillDef("e_volley", "집중 사격", Effect.Snipe, 1.6f, 8, "") };
         }
@@ -171,6 +184,12 @@ namespace DemonKing.Logic
             ("2-1 그을린 골목", 4, new[] { new[] { "bones", "slime", "archer" }, new[] { "bones", "archer", "archer", "slime" } }, 130),
             ("2-2 대장간 마당", 5, new[] { new[] { "archer", "bones", "archer" }, new[] { "golem" } }, 160),
             ("2-3 불꽃 속의 경비대장 (보스)", 6, new[] { new[] { "bones", "archer", "archer" }, new[] { "bosscaptain", "archer" } }, 200),
+            ("3-1 숲 어귀", 7, new[] { new[] { "thorn", "thorn", "archer" }, new[] { "frostwolf", "thorn", "archer" } }, 230),
+            ("3-2 엘프의 경계선", 8, new[] { new[] { "frostwolf", "frostwolf", "wisp" }, new[] { "thorn", "frostwolf", "wisp", "archer" } }, 260),
+            ("3-3 서리 내린 오솔길", 9, new[] { new[] { "thorn", "wisp", "wisp" }, new[] { "frostwolf", "frostwolf", "thorn", "wisp" } }, 290),
+            ("4-1 얼어붙은 호숫가", 10, new[] { new[] { "frostwolf", "thorn", "wisp" }, new[] { "frostwolf", "frostwolf", "wisp", "wisp" } }, 330),
+            ("4-2 성수의 얼음 다리", 11, new[] { new[] { "thorn", "thorn", "wisp", "wisp" }, new[] { "frostwolf", "frostwolf", "frostwolf", "wisp" } }, 370),
+            ("4-3 얼음꽃 장로 (보스)", 12, new[] { new[] { "thorn", "frostwolf", "wisp" }, new[] { "thorn", "bosselder", "wisp" } }, 420),
         };
         /// <summary>Who can come out of the summoning circle (story companions too, once you could meet them).</summary>
         /// <summary>보물 동굴(던전): 하루 3번. 이기면 고유 장비 (쉬움 50%·보통 1개·어려움 2개).</summary>
@@ -192,6 +211,8 @@ namespace DemonKing.Logic
             ["imp"] = new[] { new GearDef("imp", GearSlot.Weapon, "마왕군 막내 단검", "카르녹스 님께 받은 첫 선물"), new GearDef("imp", GearSlot.Charm, "수로 쥐 방울", "울리면 마왕님이 돌아본다", GearEffect.KingCharge) },
             ["sprite"] = new[] { new GearDef("sprite", GearSlot.Weapon, "새싹 물뿌리개", "닿는 곳마다 꽃이 핀다"), new GearDef("sprite", GearSlot.Charm, "꽃잎 머리핀", "향기가 상처를 달랜다", GearEffect.TeamHeal) },
             ["elf"] = new[] { new GearDef("elf", GearSlot.Weapon, "백발백중(자칭) 활", "가끔은 진짜로 맞는다"), new GearDef("elf", GearSlot.Charm, "명중 기념 배지", "맞힐 때마다 힘이 난다", GearEffect.KillHeal) },
+            ["bear"] = new[] { new GearDef("bear", GearSlot.Weapon, "꿀 묻은 통나무", "핥으면 아직 달다"), new GearDef("bear", GearSlot.Charm, "낮잠 베개", "어디서든 잘 수 있다", GearEffect.StartShield) },
+            ["elder"] = new[] { new GearDef("elder", GearSlot.Weapon, "얼음꽃 지팡이", "녹지 않는 꽃이 핀다"), new GearDef("elder", GearSlot.Charm, "성수 이슬 목걸이", "시간이 천천히 흐른다", GearEffect.Haste) },
             ["wolf"] = new[] { new GearDef("wolf", GearSlot.Weapon, "달빛 송곳니 너클", "보름달 밤에 빛난다"), new GearDef("wolf", GearSlot.Charm, "뼈다귀 목걸이", "먹을수록 배고프다", GearEffect.Lifesteal) },
         };
         public const int GearMaxRank = 5, GearMaxPlus = 10;
@@ -226,8 +247,8 @@ namespace DemonKing.Logic
         public static float[] ChainMul(SkillDef s) => s.Mul ?? ChainMul(s.Chain);
         public static float[] ChainMul(ChainKind k) => k == ChainKind.Quick ? new[] { 0, 1f, 1.8f, 2.5f } : k == ChainKind.Pair ? new[] { 0, 1f, 3.4f, 4.4f } : new[] { 0, 1f, 2.4f, Big3 };
 
-        public static readonly string[] Chapters = { "1장 축제 끝난 왕도", "2장 불타는 대장간 거리" };
-        public static int ChapterOf(int stage) => stage < 3 ? 0 : 1;
+        public static readonly string[] Chapters = { "1장 축제 끝난 왕도", "2장 불타는 대장간 거리", "3장 엘프의 숲 변두리", "4장 얼어붙은 성수" };
+        public static int ChapterOf(int stage) => stage / 3;
 
         // ---- 마왕 (파티 밖)
         public static float EnemyHpMul = 3.0f, EnemyAtkMul = 1.55f;   // 밸런스 손잡이 (봇으로 맞춤)
@@ -240,12 +261,12 @@ namespace DemonKing.Logic
         public static readonly Dictionary<string, string> Titles = new()
         {
             ["guard"] = "야근 경비병", ["dwarf"] = "외상 사절", ["captain"] = "불꽃 감독관", ["mage"] = "방랑 견습생",
-            ["imp"] = "옛 마왕군 막내", ["sprite"] = "새싹 정령", ["elf"] = "백발백중(자칭)", ["wolf"] = "배고픈 사냥꾼",
+            ["imp"] = "옛 마왕군 막내", ["sprite"] = "새싹 정령", ["elf"] = "백발백중(자칭)", ["wolf"] = "배고픈 사냥꾼", ["bear"] = "졸린 숲지기", ["elder"] = "얼음꽃 장로",
         };
         public static readonly Dictionary<string, string> EvolveTitles = new()   // 진화하면 칭호가 바뀜
         {
             ["guard"] = "철벽의", ["dwarf"] = "명장", ["captain"] = "홍염 기사단장", ["mage"] = "대마법사",
-            ["imp"] = "그림자 도깨비 왕", ["sprite"] = "고목의", ["elf"] = "바람의 명사수", ["wolf"] = "은빛 늑대왕",
+            ["imp"] = "그림자 도깨비 왕", ["sprite"] = "고목의", ["elf"] = "바람의 명사수", ["wolf"] = "은빛 늑대왕", ["bear"] = "숲의 수호곰", ["elder"] = "만년설의 대장로",
         };
         public const string KingName = "카르녹스", WatcherName = "피오";
         public const int TutorialStages = 6;   // 1-1 ~ 2-3: 튜토리얼, 깨면 자동 전투가 열림

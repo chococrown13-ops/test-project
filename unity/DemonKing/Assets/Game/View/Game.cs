@@ -29,6 +29,7 @@ namespace DemonKing.View
 
         Save save = Save.NewStory();
         int dungeon = -1;                              // 보물 동굴 난이도 (-1 = 이야기 스테이지)
+        int mapPage = -1;                              // 지도에서 보는 쪽 (2장씩, -1 = 지금 갈 곳이 있는 쪽)
         static long Today => (long)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 86400);
         (string name, int level, string[][] waves, int xp) StageNow => dungeon >= 0 ? Data.Dungeons[dungeon] : Data.Stages[current];
         int current;                                   // 지금 고른 스테이지
@@ -71,6 +72,8 @@ namespace DemonKing.View
             else if (url.Contains("debug=tut")) { seen.Add("intro"); current = 0; ShowFormation(); }
             else if (url.Contains("debug=gear")) { Skip(6); var r = new System.Random(3); save.Gems = 2000; save.Gold = 9000; for (int k = 0; k < 6; k++) save.GearPull(r); seen.Add("tut:done"); Detail(save.Roster.First(c => c.Def.Id == "mage")); }
             else if (url.Contains("debug=evolve")) { Skip(6); var m = save.Roster.First(c => c.Def.Id == "mage"); m.GainXp(Enumerable.Range(1, 25).Sum(Companion.XpToNext)); while (m.Pending.Count > 0) m.Resolve(-1); m.Star = 2; save.Gold = 3000; seen.Add("tut:done"); Detail(m); }
+            else if (url.Contains("debug=frostfight")) { Skip(11); seen.Add("tut:done"); current = 11; StartBattle(); }
+            else if (url.Contains("debug=frost")) { Skip(12); seen.Add("tut:done"); current = 11; ShowFormation(); }
             else if (url.Contains("debug=join")) { Join(save.Roster.First(c => c.Def.Id == "captain"), ShowMap); }
             else if (url.Contains("debug=talk")) { Talk("intro", ShowMap); }
             else if (!seen.Contains("intro")) Talk("intro", ShowMap);
@@ -185,7 +188,15 @@ namespace DemonKing.View
             var full = save.IdlePending(Now());
             Btn(s, full.gold > 0 ? $"여관 (보물고 {full.gold:N0} 골드)" : "여관", 640, 40, 400, 90, ShowBase, Hex("#f6e2b8"), 32);
             float y = 210;
-            for (int ch = 0; ch < Data.Chapters.Length; ch++)
+            int pages = (Data.Chapters.Length + 1) / 2;
+            if (mapPage < 0) mapPage = Math.Min(pages - 1, Data.ChapterOf(Math.Min(save.Stage, Data.Stages.Length - 1)) / 2);
+            if (pages > 1)
+            {
+                Btn(s, "이전 장", 48, 1790, 200, 90, () => { mapPage = Math.Max(0, mapPage - 1); ShowMap(); }, mapPage > 0 ? (Color?)null : Hex("#e6e0d2"), 40);
+                Btn(s, "다음 장", 260, 1790, 200, 90, () => { mapPage = Math.Min(pages - 1, mapPage + 1); ShowMap(); }, mapPage < pages - 1 ? (Color?)null : Hex("#e6e0d2"), 40);
+                Text(s, $"{mapPage + 1} / {pages}", 476, 1790, 200, 90, 32, Dim, TextAlignmentOptions.Left);
+            }
+            for (int ch = mapPage * 2; ch < Math.Min(Data.Chapters.Length, mapPage * 2 + 2); ch++)
             {
                 Box(s, 48, y, 984, 64, Hex("#ece0c4"));
                 Text(s, Data.Chapters[ch], 72, y, 900, 64, 36, Ink, TextAlignmentOptions.Left, true);
@@ -436,21 +447,22 @@ namespace DemonKing.View
 
             // 특성(시너지): 파티(와 인장)가 가진 표시 전부. 2개가 되면 켜짐. 인장은 이 표시 중 하나를 +1
             var syn = save.Synergy;
-            Text(s, save.KingShards > 0 ? $"특성 — 칩을 누르면 마왕 인장({save.KingShards}칸)을 그 표시에 써요" : "특성 (2명이면 켜져요)", 48, 730, 984, 40, 26, Dim);
+            Text(s, save.KingShards > 0 ? $"특성 — 칩을 누르면 마왕 인장({save.SealSlots}칸)을 그 표시에 써요" : "특성 (2명이면 켜져요)", 48, 730, 984, 40, 26, Dim);
             var tags = syn.Present.OrderByDescending(t => syn.Count(t) >= 2).ThenBy(t => t.Kind).ThenBy(t => t.Value).ToList();
             for (int k = 0; k < tags.Count; k++)
             {
-                var t = tags[k]; int n = syn.Count(t); bool on = n >= 2; bool sealed_ = save.Seal.HasValue && save.Seal.Value == t;
+                var t = tags[k]; int n = syn.Count(t); bool on = n >= 2; bool sealed_ = save.Seal == t || (save.SealSlots >= 2 && save.Seal2 == t);
                 var chip = Btn(s, "", 48 + (k % 4) * 248, 774 + (k / 4) * 62, 236, 54, () =>
                 {
                     if (save.KingShards == 0) return;
-                    save.Seal = sealed_ ? (Tag?)null : t; ShowFormation();
+                    save.ToggleSeal(t); ShowFormation();
                 }, sealed_ ? Hex("#f2b8a8") : on ? Hex("#f5dc9a") : Panel, 26);
                 Text(chip.transform, $"{(sealed_ ? "인장 " : "")}{t} {n}/2", 0, 0, 236, 54, 28, on ? Gold : Dim, TextAlignmentOptions.Center, true);
             }
             int chipRows = Math.Max(1, (tags.Count + 3) / 4);
             float ey = 774 + chipRows * 62 + 4;
             var active = Enumerable.Range(0, Synergies.All.Length).Where(syn.On).Select(i => $"<color=#c27a10>{Synergies.All[i].name}</color> {Synergies.All[i].desc}").ToList();
+            if (syn.Truce) active.Insert(0, "<color=#3f6fb5>휴전</color> 인간과 마족이 함께: 동료 모두 공격·방어 +8%");
             Text(s, active.Count > 0 ? string.Join("\n", active) : "켜진 특성이 없어요. 같은 종족·직업·조각을 2명 모아 보세요.", 48, ey, 984, 34 * Math.Max(1, active.Count), 24, Ink);
             ey += 34 * Math.Max(1, active.Count) + 16;
 
@@ -754,6 +766,7 @@ namespace DemonKing.View
             var syn = battle.Syn; float sx = 40;
             for (int k = 0; k < Synergies.All.Length; k++)
                 if (syn.On(k)) { var b = Box(s, sx, 140, 170, 52, Hex("#d3e0f5")); Text(b, Synergies.All[k].name, 0, 0, 170, 52, 28, Gold, TextAlignmentOptions.Center, true); sx += 182; }
+            if (syn.Truce) { var b = Box(s, sx, 140, 170, 52, Hex("#d3e0f5")); Text(b, "휴전", 0, 0, 170, 52, 28, Hex("#3f6fb5"), TextAlignmentOptions.Center, true); }
 
             stage = Box(s, 0, 210, 1080, 980, Hex("#8fc468"), "stage");
             stage.gameObject.AddComponent<RectMask2D>();   // 풀포기·나무가 무대 밖(블록 줄)으로 넘치지 않게
@@ -1254,6 +1267,7 @@ namespace DemonKing.View
             var reward = win ? save.StageReward(current, first) : (0L, 0);
             save.Gold += reward.Item1; save.Gems += reward.Item2;
             Companion joined = win ? save.FirstClear(current) : null;
+            if (first) mapPage = -1;
             Persist.Save(save, seen);
             int cleared = current;
             afterResult = () =>

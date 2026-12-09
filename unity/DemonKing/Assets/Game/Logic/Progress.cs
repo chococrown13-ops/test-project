@@ -110,7 +110,7 @@ namespace DemonKing.Logic
         public readonly Dictionary<Tag, int> Counts = new();
         readonly bool[] on = new bool[All.Length];
 
-        public static Synergies Of(IEnumerable<UnitDef> party, Tag? seal)
+        public static Synergies Of(IEnumerable<UnitDef> party, Tag? seal, Tag? seal2 = null)
         {
             var s = new Synergies();
             void add(Tag t) { s.Counts.TryGetValue(t, out var n); s.Counts[t] = n + 1; }
@@ -120,6 +120,7 @@ namespace DemonKing.Logic
                 if (d.Shard != Shard.None) add(new Tag(d.Shard));
             }
             if (seal.HasValue) add(seal.Value);
+            if (seal2.HasValue && seal2 != seal) add(seal2.Value);
             for (int i = 0; i < All.Length; i++) s.on[i] = s.Count(All[i].tag) >= All[i].need;
             return s;
         }
@@ -131,6 +132,8 @@ namespace DemonKing.Logic
         public bool Human2 => Has(new Tag(Race.Human)); public bool Elf2 => Has(new Tag(Race.Elf));
         public bool Beast2 => Has(new Tag(Race.Beast)); public bool Spirit2 => Has(new Tag(Race.Spirit));
         public bool Warrior2 => Has(new Tag(Job.Warrior)); public bool Archer2 => Has(new Tag(Job.Archer));
+        /// <summary>휴전: 인간과 마족이 한 파티에 (인장으로 채워도 됨) → 동료 모두 공격·방어 +8%.</summary>
+        public bool Truce => Count(new Tag(Race.Human)) >= 1 && Count(new Tag(Race.Demon)) >= 1;
         public bool Mage2 => Has(new Tag(Job.Mage)); public bool Priest2 => Has(new Tag(Job.Priest)); public bool Rogue2 => Has(new Tag(Job.Rogue));
         /// <summary>The tags anyone in the party carries (and the seal), for the formation screen.</summary>
         public IEnumerable<Tag> Present => Counts.Keys;
@@ -144,6 +147,7 @@ namespace DemonKing.Logic
         public readonly List<int> Party = new() { 0, 2, 3, 4, 5 };   // 칸 5개(0-1 앞줄, 2-4 뒷줄)에 놓인 동료 번호, 빈 칸은 -1
         public readonly HashSet<string> Joined = new(Data.Companions.Select(d => d.Id));   // 함께하는 동료
         public Tag? Seal = new Tag(Shard.Fire);                      // 되찾은 조각 1개 → 인장 1칸
+        public Tag? Seal2;                                           // 조각 2개 → 인장 2칸
         public int Stage;                                            // 다음에 깰 스테이지 (여기까지 열림)
         public int KingShards = 1;                                   // 되찾은 조각 수 (불꽃 = 1단계)
         public bool IntroSeen;
@@ -175,7 +179,7 @@ namespace DemonKing.Logic
                 while (joined.Pending.Count > 0) joined.Resolve(-1);
                 int empty = Party.IndexOf(-1); if (empty >= 0) Party[empty] = idx;   // 빈 칸이 있으면 바로 넣음
             }
-            if (Story.ShardAfter.TryGetValue(stage, out var shard)) { KingShards++; Seal ??= new Tag(shard); }
+            if (Story.ShardAfter.TryGetValue(stage, out var shard)) { KingShards++; if (Seal == null) Seal = new Tag(shard); else if (KingShards >= 2 && Seal2 == null && Seal != new Tag(shard)) Seal2 = new Tag(shard); }
             return joined;
         }
 
@@ -313,6 +317,16 @@ namespace DemonKing.Logic
             if (from >= 0 && from != k) Party[from] = there;   // 칸끼리 옮기면 서로 자리 바꿈
         }
         public void Remove(int r) { int k = Party.IndexOf(r); if (k >= 0) Party[k] = -1; }
-        public Synergies Synergy => Synergies.Of(PartyMembers.Select(c => c.Def), Seal);
+        public Synergies Synergy => Synergies.Of(PartyMembers.Select(c => c.Def), Seal, KingShards >= 2 ? Seal2 : null);
+        public int SealSlots => Math.Min(KingShards, 2);
+        /// <summary>Tap a tag on the formation screen: take the seal off it, or put one on (an empty slot first, else the second slot moves).</summary>
+        public void ToggleSeal(Tag t)
+        {
+            if (Seal == t) { Seal = null; return; }
+            if (Seal2 == t) { Seal2 = null; return; }
+            if (SealSlots >= 1 && Seal == null) Seal = t;
+            else if (SealSlots >= 2) Seal2 = t;
+            else if (SealSlots >= 1) Seal = t;
+        }
     }
 }

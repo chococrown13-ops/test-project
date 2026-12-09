@@ -14,7 +14,7 @@ namespace DemonKing.View
         [Serializable] class Mate { public string id; public int level, xp, star = 1, memory, weaponRank, weaponPlus, charmRank, charmPlus; public bool evolved; public string chosen = ""; public List<string> skills = new(), forgotten = new(), pending = new(); }
         [Serializable] class Dto
         {
-            public int stage, shards; public bool hasSeal; public int sealKind, sealValue;
+            public int stage, shards; public bool hasSeal, hasSeal2; public int sealKind, sealValue, seal2Kind, seal2Value;
             public long gold; public int gems = 300, pity; public double idleSince = -1;
             public List<string> joined = new(), seen = new(); public List<int> party = new(); public List<Mate> mates = new();
             public long dungeonDay = -1, shopDay = -1; public int dungeonRuns, shopBought;
@@ -26,6 +26,7 @@ namespace DemonKing.View
             {
                 var d = new Dto { gold = s.Gold, gems = s.Gems, pity = s.Pity, idleSince = s.IdleSince, stage = s.Stage, shards = s.KingShards, hasSeal = s.Seal.HasValue, joined = s.Joined.ToList(), seen = seen.ToList(), party = s.Party.ToList() };
                 if (s.Seal.HasValue) { d.sealKind = s.Seal.Value.Kind; d.sealValue = s.Seal.Value.Value; }
+                if (s.Seal2.HasValue) { d.hasSeal2 = true; d.seal2Kind = s.Seal2.Value.Kind; d.seal2Value = s.Seal2.Value.Value; }
                 foreach (var c in s.Roster)
                     d.mates.Add(new Mate { id = c.Def.Id, level = c.Level, xp = c.Xp, star = c.Star, memory = c.Memory, evolved = c.Evolved, chosen = c.Chosen ?? "", weaponRank = c.GearRank[0], weaponPlus = c.GearPlus[0], charmRank = c.GearRank[1], charmPlus = c.GearPlus[1], skills = c.Skills.ToList(), forgotten = c.Forgotten.ToList(), pending = c.Pending.ToList() });
                 d.dungeonDay = s.DungeonDay; d.dungeonRuns = s.DungeonRuns; d.shopDay = s.ShopDay; d.shopBought = s.ShopBought;
@@ -44,6 +45,7 @@ namespace DemonKing.View
                 var d = JsonUtility.FromJson<Dto>(json);
                 s.Stage = d.stage; s.KingShards = d.shards; s.Gold = d.gold; s.Gems = d.gems; s.Pity = d.pity; s.IdleSince = d.idleSince;
                 s.Seal = !d.hasSeal ? null : d.sealKind == 0 ? new Tag((Race)d.sealValue) : d.sealKind == 1 ? new Tag((Job)d.sealValue) : new Tag((Shard)d.sealValue);
+                s.Seal2 = !d.hasSeal2 ? null : d.seal2Kind == 0 ? new Tag((Race)d.seal2Value) : d.seal2Kind == 1 ? new Tag((Job)d.seal2Value) : new Tag((Shard)d.seal2Value);
                 s.Joined.Clear(); foreach (var j in d.joined) s.Joined.Add(j);
                 for (int k = 0; k < Logic.Save.Slots; k++) s.Party[k] = k < d.party.Count && d.party[k] < s.Roster.Count ? d.party[k] : -1;
                 foreach (var m in d.mates)
