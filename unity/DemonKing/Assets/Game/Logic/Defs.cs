@@ -160,7 +160,7 @@ namespace DemonKing.Logic
             };
             Enemies["bosscaptain"] = U("bosscaptain", "불꽃에 휘둘린 경비대장", Race.Human, Job.Warrior, Shard.Fire, 1500, 28, 10, 1.2f, false, new (int, string)[0], null);
             EnemySkills["bosscaptain"] = new[] { new SkillDef("e_blaze", "불꽃 베기", Effect.Burn, 1.5f, 7, ""), new SkillDef("e_whirl", "불길 휘두르기", Effect.Cleave, 0.9f, 10, "") };
-            Enemies["bosselder"] = U("bosselder", "서리에 휘둘린 장로", Race.Elf, Job.Mage, Shard.Frost, 1300, 30, 10, 1.4f, true, new (int, string)[0], null);
+            Enemies["bosselder"] = U("bosselder", "서리에 휘둘린 장로", Race.Elf, Job.Mage, Shard.Frost, 1700, 30, 10, 1.4f, true, new (int, string)[0], null);
             EnemySkills["bosselder"] = new[] { new SkillDef("e_blizzard", "눈보라", Effect.Cleave, 1.0f, 9, ""), new SkillDef("e_freeze", "얼려 버리기", Effect.Chill, 1.6f, 6, "") };
             EnemySkills["wisp"] = new[] { new SkillDef("e_chill", "냉기", Effect.Chill, 1.2f, 8, "") };
             EnemySkills["golem"] = new[] { new SkillDef("e_quake", "땅 울림", Effect.Cleave, 1.1f, 9, "") };
@@ -176,21 +176,45 @@ namespace DemonKing.Logic
 
         /// <summary>Stages: waves of enemy ids with a level that scales their stats.</summary>
         /// <summary>Stages: waves of enemy ids with a level that scales their stats. 1장 축제 끝난 왕도, 2장 불타는 대장간 거리.</summary>
-        public static readonly (string name, int level, string[][] waves, int xp)[] Stages =
+        public static readonly (string name, int level, string[][] waves, int xp)[] Stages = BuildStages();
+
+        /// <summary>1장 튜토리얼 6스테이지(손으로), 2장부터 장마다 15스테이지 (5·10번째 중간 보스, 15번째 장 보스).</summary>
+        static (string, int, string[][], int)[] BuildStages()
         {
-            ("1-1 축제 끝난 거리", 1, new[] { new[] { "slime", "slime" }, new[] { "slime", "archer" } }, 50),
-            ("1-2 뒷골목", 2, new[] { new[] { "slime", "archer", "slime" }, new[] { "bones", "slime" } }, 80),
-            ("1-3 왕도 성문", 3, new[] { new[] { "slime", "bones", "archer" }, new[] { "bones", "archer", "archer" } }, 100),
-            ("2-1 그을린 골목", 4, new[] { new[] { "bones", "slime", "archer" }, new[] { "bones", "archer", "archer", "slime" } }, 130),
-            ("2-2 대장간 마당", 5, new[] { new[] { "archer", "bones", "archer" }, new[] { "golem" } }, 160),
-            ("2-3 불꽃 속의 경비대장 (보스)", 6, new[] { new[] { "bones", "archer", "archer" }, new[] { "bosscaptain", "archer" } }, 200),
-            ("3-1 숲 어귀", 7, new[] { new[] { "thorn", "thorn", "archer" }, new[] { "frostwolf", "thorn", "archer" } }, 230),
-            ("3-2 엘프의 경계선", 8, new[] { new[] { "frostwolf", "frostwolf", "wisp" }, new[] { "thorn", "frostwolf", "wisp", "archer" } }, 260),
-            ("3-3 서리 내린 오솔길", 9, new[] { new[] { "thorn", "wisp", "wisp" }, new[] { "frostwolf", "frostwolf", "thorn", "wisp" } }, 290),
-            ("4-1 얼어붙은 호숫가", 10, new[] { new[] { "frostwolf", "thorn", "wisp" }, new[] { "frostwolf", "frostwolf", "wisp", "wisp" } }, 330),
-            ("4-2 성수의 얼음 다리", 11, new[] { new[] { "thorn", "thorn", "wisp", "wisp" }, new[] { "frostwolf", "frostwolf", "frostwolf", "wisp" } }, 370),
-            ("4-3 얼음꽃 장로 (보스)", 12, new[] { new[] { "thorn", "frostwolf", "wisp" }, new[] { "thorn", "bosselder", "wisp" } }, 420),
-        };
+            var list = new List<(string, int, string[][], int)>
+            {
+                ("1-1 축제 끝난 거리", 1, new[] { new[] { "slime", "slime" }, new[] { "slime", "archer" } }, 50),
+                ("1-2 뒷골목", 2, new[] { new[] { "slime", "archer", "slime" }, new[] { "bones", "slime" } }, 80),
+                ("1-3 왕도 성문", 3, new[] { new[] { "slime", "bones", "archer" }, new[] { "bones", "archer", "archer" } }, 100),
+                ("1-4 그을린 골목", 4, new[] { new[] { "bones", "slime", "archer" }, new[] { "bones", "archer", "archer", "slime" } }, 130),
+                ("1-5 대장간 마당", 5, new[] { new[] { "archer", "bones", "archer" }, new[] { "golem" } }, 160),
+                ("1-6 불꽃 속의 경비대장 (보스)", 6, new[] { new[] { "bones", "archer", "archer" }, new[] { "bosscaptain", "archer" } }, 200),
+            };
+            Chapter(list, 2, 7f, new[] { "숲 어귀", "이끼 낀 다리", "버섯 들판", "엘프의 경계선", "가시덤불 문지기", "옛 사냥길", "쓰러진 거목", "반딧불 늪", "잠든 곰의 굴", "뿌리 동굴 앞", "엘프 감시탑", "안개 낀 오솔길", "덩굴 폐허", "서리 내린 오솔길", "숲의 수문장" },
+                new[] { "thorn", "archer", "bones", "frostwolf" }, new[] { "golem" }, new[] { "thorn", "golem", "archer", "archer" });   // 숲의 수문장
+            Chapter(list, 3, 14f, new[] { "얼어붙은 호숫가", "눈 덮인 갈대밭", "얼음 동굴 입구", "서리 늑대 굴", "얼음 거인의 발자국", "성수의 얼음 다리", "고드름 회랑", "눈보라 언덕", "얼어붙은 사당", "서리 늑대 무리", "얼음꽃 정원", "푸른 수정 호수", "멈춘 폭포", "성수의 문", "얼음꽃 장로" },
+                new[] { "frostwolf", "wisp", "thorn" }, new[] { "frostwolf", "frostwolf", "frostwolf", "frostwolf" }, new[] { "thorn", "bosselder", "wisp" });
+            return list.ToArray();
+        }
+
+        /// <summary>장의 스테이지 수: 1장(튜토리얼) 6, 2·3장 15, 4장부터 20.</summary>
+        public static int ChapterLength(int ch) => ch == 0 ? TutorialStages : ch <= 2 ? 15 : 20;
+
+        static void Chapter(List<(string, int, string[][], int)> list, int ch, float lv0, string[] names, string[] pool, string[] mini, string[] boss)
+        {
+            if (names.Length != ChapterLength(ch - 1)) throw new Exception($"{ch}장은 {ChapterLength(ch - 1)}스테이지여야 함");
+            int last = names.Length - 1;
+            for (int i = 0; i < names.Length; i++)
+            {
+                int lv = (int)(lv0 + i * .5f), n = Math.Min(4, 3 + i / 6);   // 레벨은 두 스테이지마다 1, 적 수는 3→4
+                var w1 = new string[n]; var w2 = new string[n];
+                for (int k = 0; k < n; k++) { w1[k] = pool[(i + k) % pool.Length]; w2[k] = pool[(i * 2 + k + 1) % pool.Length]; }
+                bool isBoss = i == last, isElite = !isBoss && i % 5 == 4;   // 5번째마다 강적, 마지막은 보스
+                string[][] waves = isBoss ? new[] { w1, boss } : isElite ? new[] { w1, mini } : new[] { w1, w2 };
+                string tag = isBoss ? " (보스)" : isElite ? " (강적)" : "";
+                list.Add(($"{ch}-{i + 1} {names[i]}{tag}", lv, waves, 220 + 14 * (list.Count - 6)));
+            }
+        }
         /// <summary>Who can come out of the summoning circle (story companions too, once you could meet them).</summary>
         /// <summary>보물 동굴(던전): 하루 3번. 이기면 고유 장비 (쉬움 50%·보통 1개·어려움 2개).</summary>
         public static readonly (string name, int level, string[][] waves, int xp)[] Dungeons =
@@ -247,8 +271,15 @@ namespace DemonKing.Logic
         public static float[] ChainMul(SkillDef s) => s.Mul ?? ChainMul(s.Chain);
         public static float[] ChainMul(ChainKind k) => k == ChainKind.Quick ? new[] { 0, 1f, 1.8f, 2.5f } : k == ChainKind.Pair ? new[] { 0, 1f, 3.4f, 4.4f } : new[] { 0, 1f, 2.4f, Big3 };
 
-        public static readonly string[] Chapters = { "1장 축제 끝난 왕도", "2장 불타는 대장간 거리", "3장 엘프의 숲 변두리", "4장 얼어붙은 성수" };
-        public static int ChapterOf(int stage) => stage / 3;
+        public static readonly string[] Chapters = { "1장 축제 끝난 왕도 (튜토리얼)", "2장 엘프의 숲 변두리", "3장 얼어붙은 성수" };
+        public static int ChapterOf(int stage)
+        {
+            int ch = 0, start = 0;
+            while (stage >= start + ChapterLength(ch)) { start += ChapterLength(ch); ch++; }
+            return ch;
+        }
+        /// <summary>전투 배경: 0 왕도, 1 대장간 거리, 2 엘프 숲, 3 얼어붙은 성수 (4 보물 동굴은 화면이 정함).</summary>
+        public static int SceneOf(int stage) => stage < 3 ? 0 : stage < TutorialStages ? 1 : 1 + ChapterOf(stage);
 
         // ---- 마왕 (파티 밖)
         public static float EnemyHpMul = 3.0f, EnemyAtkMul = 1.55f;   // 밸런스 손잡이 (봇으로 맞춤)

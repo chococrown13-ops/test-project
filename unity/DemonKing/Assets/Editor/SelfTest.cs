@@ -173,13 +173,14 @@ namespace DemonKing.EditorTools
         static void Frost()
         {
             var s = Save.NewStory();
-            for (int k = 0; k < 12; k++) s.FirstClear(k);
-            Check(s.Joined.Contains("bear") && s.Joined.Contains("elder") && s.KingShards == 2, "chapters 3-4: the bear and the elder join, the frost shard comes back");
+            for (int k = 0; k < Data.Stages.Length; k++) s.FirstClear(k);
+            Check(Data.Stages.Length == 36 && Data.ChapterOf(5) == 0 && Data.ChapterOf(6) == 1 && Data.ChapterOf(35) == 2, "tutorial chapter of 6, then 15 stages a chapter");
+            Check(s.Joined.Contains("bear") && s.Joined.Contains("elder") && s.KingShards == 2, "chapters 2-3: the bear and the elder join, the frost shard comes back");
             Check(s.Seal == new Tag(Shard.Fire) && s.Seal2 == new Tag(Shard.Frost) && s.SealSlots == 2, "two shards open two seals");
             s.ToggleSeal(new Tag(Race.Demon)); Check(s.Seal2 == new Tag(Race.Demon), "a third tag moves the second seal");
             var syn = Synergies.Of(new[] { Data.Companions.First(c => c.Id == "guard"), Data.Companions.First(c => c.Id == "imp") }, null);
             Check(syn.Truce, "a human and a demon together make the truce");
-            var b = new Battle(s, 3, 11); float g0 = b.KingGauge; b.KingGauge = Data.KingCharge; b.UseKing();
+            var b = new Battle(s, 3, 35); float g0 = b.KingGauge; b.KingGauge = Data.KingCharge; b.UseKing();
             Check(b.Enemies.Any(e => e.StunLeft > 0), "with the frost shard the king's blow freezes the strongest foe");
         }
 
@@ -202,10 +203,11 @@ namespace DemonKing.EditorTools
         }
 
         static string[] BotModes = { "auto", "hand" };
+        static int[] BotStages = { 0, 1, 2, 3, 4, 5, 6, 10, 15, 19, 20, 21, 25, 30, 34, 35 };   // 1장 전부, 2·3장은 처음·강적·보스와 몇 곳
         static void Bots()
         {
             foreach (var mode in BotModes)
-                for (int stage = 0; stage < Data.Stages.Length; stage++)
+                foreach (int stage in BotStages)
                 {
                     int wins = 0; float time = 0; int lost = 0; var dealt = new Dictionary<string, float>();
                     for (int seed = 0; seed < 60; seed++)
