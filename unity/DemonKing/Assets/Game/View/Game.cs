@@ -569,7 +569,7 @@ namespace DemonKing.View
             Text(u, ul.Desc, 30, 70, 900, 40, 26, Dim);
             for (int i = 0; i < ul.Stacks.Length; i++)
                 Text(u, $"{i + 1}연결  {ul.Stacks[i]}", 30, 112 + i * 42, 900, 40, 28, i == (int)ul.Chain ? Hex("#d98a00") : Ink);
-            Text(s, "기술 표 (10레벨마다 새 기술)", 60, 790, 960, 50, 34, Dim);
+            Text(s, "기술 표 (10레벨마다 새 기술) — 액티브는 하나만 전투에 써요, 패시브는 항상 켜짐", 60, 790, 960, 50, 28, Dim);
             if (c.EvolveReady) Coach("evolve", "진화", $"Lv {Data.EvolveLevel}·★{Data.EvolveStar}가 되면 골드 {Data.EvolveGold:N0}으로 진화할 수 있어요. 이름이 바뀌고 능력 ×{Data.EvolveScale}, 궁극기 ×{Data.EvolveUltMul}.", 420, 410, 620, 104);
             float y = 850;
             foreach (var (lv, id) in c.Def.Learnset)
@@ -580,7 +580,9 @@ namespace DemonKing.View
                 Text(row, $"Lv {lv}", 20, 16, 120, 50, 32, locked ? Dim : Gold, title: true);
                 Text(row, $"{k.Name}  <size=26><color=#7d6e57>{Kind(k)}</color></size>", 150, 12, 620, 60, 40, locked ? Dim : Ink, title: true);
                 Text(row, k.Desc, 150, 74, 780, 50, 28, Dim);
-                Text(row, have ? "사용 중" : dropped ? "버림 (서고에서 다시)" : locked ? "잠김" : "", 640, 16, 300, 50, 28, have ? Green : Dim, TextAlignmentOptions.Right);
+                bool battleOne = have && !k.Passive && c.BattleActive == id;
+                if (have && !k.Passive && !battleOne) { var kid = id; Btn(row, "전투에 쓰기", 700, 14, 240, 64, () => { c.Choose(kid); Persist.Save(save, seen); Sfx("tap", .5f); Detail(c); }, Hex("#ece0c4"), 26); }
+                else Text(row, battleOne ? "전투에 씀" : have ? "항상 켜짐" : dropped ? "버림 (서고에서 다시)" : locked ? "잠김" : "", 640, 16, 300, 50, 28, battleOne ? Gold : have ? Green : Dim, TextAlignmentOptions.Right, battleOne);
                 y += 156;
             }
 

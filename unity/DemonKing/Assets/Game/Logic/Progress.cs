@@ -11,7 +11,12 @@ namespace DemonKing.Logic
         public int Level = 1, Xp;
         public readonly List<string> Skills = new();        // 최대 4
         public readonly Queue<string> Pending = new();       // 칸이 차서 고르기를 기다리는 새 기술
-        public readonly HashSet<string> Forgotten = new();   // 버렸거나 배우지 않은 것 (서고에서 다시: M4)
+        public readonly HashSet<string> Forgotten = new();
+        /// <summary>전투에서 쓰는 액티브 기술 하나 (패시브는 배운 것 모두 항상 켜짐). 고른 게 없거나 버렸으면 처음 배운 액티브.</summary>
+        public string Chosen;
+        public string BattleActive => Skills.Contains(Chosen ?? "") && !Data.Skills[Chosen].Passive ? Chosen : Skills.FirstOrDefault(id => !Data.Skills[id].Passive);
+        public IEnumerable<SkillDef> BattleSkills => Skills.Select(id => Data.Skills[id]).Where(k => k.Passive || k.Id == BattleActive);
+        public void Choose(string id) { if (Skills.Contains(id) && !Data.Skills[id].Passive) Chosen = id; }   // 버렸거나 배우지 않은 것 (서고에서 다시: M4)
         public const int Slots = 4;
         public const int MaxLevel = 300;
         public static int XpToNext(int level) => 20 + level * 10;   // Lv 2까지 30, Lv 10까지 630, Lv 100까지 약 5만

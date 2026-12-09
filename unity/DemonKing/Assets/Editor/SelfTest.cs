@@ -18,7 +18,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive();
             Bots();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
@@ -157,6 +157,17 @@ namespace DemonKing.EditorTools
             m.GainXp(Enumerable.Range(1, Data.EvolveLevel - 1).Sum(Companion.XpToNext)); m.Star = Data.EvolveStar; s.Gold = Data.EvolveGold;
             float sc = m.Scale; string t = m.Title;
             Check(s.Evolve(m) && m.Evolved && m.Scale > sc * 1.29f && m.Title != t && s.Gold == 0, "evolving costs gold, changes the title, makes it stronger");
+        }
+
+        static void OneActive()
+        {
+            var s = Save.NewStory(); var m = s.Roster.First(c => c.Def.Id == "mage");
+            m.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));   // Lv 10: 마력탄 + 마력 폭풍 (액티브 둘)
+            int Actives() => new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage").Actives.Count;
+            Check(m.Skills.Count(id => !Data.Skills[id].Passive) == 2 && Actives() == 1, "two actives learned, one goes into battle");
+            m.Choose("storm");
+            Check(new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage").Actives[0].s.Id == "storm", "the chosen active is the one used");
+            Check(new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage").AtkUp > 0, "passives stay on");
         }
 
         static void King()

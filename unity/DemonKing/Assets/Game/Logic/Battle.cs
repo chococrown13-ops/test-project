@@ -65,7 +65,7 @@ namespace DemonKing.Logic
             {
                 int ri = save.Party[slot]; if (ri < 0) continue;
                 var c = save.Roster[ri];
-                var f = Make(c.Def, 0, slot, c.Scale, c.Skills.Select(id => Data.Skills[id]));
+                var f = Make(c.Def, 0, slot, c.Scale, c.BattleSkills);   // 액티브는 고른 하나만, 패시브는 모두
                 if (c.Has(GearSlot.Weapon))   // 고유 무기: 공격 + 맞는 연결 궁극기
                 { f.Atk *= 1 + Data.GearStat(c.GearRank[0], c.GearPlus[0]); f.UltBonus = Data.GearUltBonus(c.GearRank[0]); }
                 if (c.Has(GearSlot.Charm))    // 고유 장신구: 체력·방어 + 특수 효과
