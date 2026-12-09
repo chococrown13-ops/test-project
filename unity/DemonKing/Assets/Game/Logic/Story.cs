@@ -7,13 +7,13 @@ namespace DemonKing.Logic
     public static class Story
     {
         public static readonly string[] StartWith = { "guard", "mage" };
-        public static readonly Dictionary<int, string> JoinAfter = new() { [0] = "sprite", [1] = "dwarf", [2] = "imp", [5] = "captain" };
-        public static readonly Dictionary<int, Shard> ShardAfter = new() { [5] = Shard.Fire };
+        public static readonly Dictionary<int, string> JoinAfter = new() { [0] = "sprite", [1] = "dwarf", [2] = "imp", [5] = "captain", [7] = "bear", [11] = "elder" };
+        public static readonly Dictionary<int, Shard> ShardAfter = new() { [5] = Shard.Fire, [11] = Shard.Frost };
 
         public static readonly Dictionary<string, string> Speaker = new()
         {
             ["king"] = "마왕 카르녹스", ["watcher"] = "감시자 피오", ["guard"] = "브로크", ["mage"] = "루미", ["sprite"] = "모아",
-            ["dwarf"] = "둠바르", ["imp"] = "핌", ["captain"] = "이그나", ["bosscaptain"] = "이그나",
+            ["dwarf"] = "둠바르", ["imp"] = "핌", ["captain"] = "이그나", ["bosscaptain"] = "이그나", ["bear"] = "우르", ["elder"] = "엘레시아", ["bosselder"] = "엘레시아",
         };
 
         /// <summary>Scenes: "intro" before the first stage, "before:N" before stage N the first time, "after:N" when it is first won.</summary>
@@ -61,6 +61,38 @@ namespace DemonKing.Logic
                 ("captain", "빚을 졌군. 경비대장 이그나의 검, 이제 너를 위해 쓰겠다."),
                 ("watcher", "불꽃 조각을 되찾았어요! 마왕 인장 한 칸이 열렸어요."),
                 ("king", "이제 하나. 남은 건 넷이다."),
+            },
+            ["after:6"] = new[]
+            {
+                ("watcher", "숲 안쪽은 엘프들 땅이에요. 인간도 마족도 반기지 않는대요."),
+                ("king", "반기든 말든. 이 숲에서 서리 조각 냄새가 난다."),
+                ("imp", "카르녹스 님… 엘프랑 마족은 옛날에 크게 싸웠대요. 저 들키면 혼나요."),
+            },
+            ["after:7"] = new[]
+            {
+                ("bear", "흐아암… 누가 내 낮잠 자리를 이렇게 시끄럽게 하나 했더니."),
+                ("bear", "숲지기 우르다. 늑대들이 얼어붙어서 사납게 굴어. 장로님이 이상해지신 뒤로."),
+                ("king", "그럼 같이 가지, 곰."),
+                ("bear", "…자다 깨서 따라가는 거다. 꿀은 챙겨 줘."),
+            },
+            ["after:8"] = new[]
+            {
+                ("watcher", "길이 점점 얼어붙어요. 한여름인데…"),
+                ("bear", "성수 쪽이다. 장로님이 계신 곳."),
+            },
+            ["before:11"] = new[]
+            {
+                ("bosselder", "인간도… 마족도… 이 숲에 들이지 않겠다. 모두 얼어붙어라."),
+                ("king", "그 냉기, 내 조각이다. 돌려받으마."),
+            },
+            ["after:11"] = new[]
+            {
+                ("elder", "…내가 숲을 얼리고 있었구나. 미안하다, 아이들아."),
+                ("king", "조각이 홀린 거다. 장로 탓만은 아니야."),
+                ("elder", "얼음꽃 장로 엘레시아. 마족과 함께 걷는 건 처음이지만… 이 빚은 갚겠다."),
+                ("watcher", "서리 조각을 되찾았어요! 마왕 인장이 한 칸 더 열렸어요."),
+                ("imp", "인간이랑 마족이랑 엘프가 한 편이라니… 이게 '휴전'인가요?"),
+                ("king", "이제 둘. 남은 건 셋이다."),
             },
         };
     }

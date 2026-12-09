@@ -19,6 +19,9 @@ R = {  # 재질 램프 (어둠, 가운데, 밝음)
     'bone': ['#a8a090', '#dcd6c4', '#fffaee'], 'armor_d': ['#1e1a24', '#353042', '#544c66'], 'rust': ['#5a3020', '#8a4a2a', '#b8703c'],
     'rock': ['#3a2c28', '#5e4a40', '#86706a'], 'lava': ['#b02a10', '#f06a1a', '#ffd060'], 'boot': ['#241b1a', '#3d2c27', '#5a443a'],
     'cloth': ['#5a4a3a', '#8a7458', '#b8a080'],
+    'fur': ['#4a2e18', '#7a5030', '#a8784a'], 'muzzle': ['#a8885a', '#d8bc8c', '#f4e2c0'], 'ice': ['#3a7aa8', '#8cc8ec', '#e8f8ff'],
+    'frost': ['#2a4a7a', '#4a78b8', '#9cc4ec'], 'silver': ['#8a96a8', '#c8d2e0', '#ffffff'], 'vine': ['#2a4a1e', '#3f6e2a', '#6aa040'],
+    'thorn': ['#5a3a20', '#8a5a30', '#c08a50'], 'wolfi': ['#6a7a90', '#a8b8cc', '#e8f0fa'], 'wisp': ['#4a9ad0', '#9ad8f8', '#ffffff'],
 }
 EYE = '#2b2630'
 
@@ -222,8 +225,79 @@ def wolf(img, o):
     for k in range(3): paint(img, line([(tx - 2 + k * 2, ty, .5), (tx + k * 2, ty - 4, .4)], 1), R['bone'])   # 발톱
     paint(img, ellipse(30 + dx, 34 + b, 3, 3), R['steel'])
 
+def bear(img, o):
+    # 졸린 숲지기 곰 수인 우르: 둥근 귀, 큰 몸, 졸린 눈, 통나무 몽둥이
+    b, dx = o['b'], o['dx']
+    hx, hy = body(img, o, 'fur', 'leaf', b=b, dx=dx, wide=2)
+    paint(img, ellipse(hx - 8, hy - 8, 3.5, 3.5) | ellipse(hx + 7, hy - 8, 3.5, 3.5), R['fur'])   # 귀
+    paint(img, ellipse(hx + 3, hy + 4, 5, 3.5), R['muzzle'])
+    img[hy + 2][hx + 6] = img[hy + 2][hx + 7] = '#2b2630'
+    eyes(img, hx - 5, hx + 1, hy - 1, squint=True)                                         # 늘 졸린 눈
+    tx, ty = weapon_swing(o['arm'], 32 + dx, 30 + b)
+    paint(img, line([(29 + dx, 42 + b, 1.6), (tx, ty, 2.2)], 1), R['thorn'])                # 통나무
+    paint(img, ellipse(tx, ty, 2.4, 2.4), R['muzzle'])
+
+def elder(img, o):
+    # 얼음꽃 장로 엘레시아: 긴 은발, 긴 귀, 서리 로브, 얼음꽃 지팡이
+    b, dx = o['b'], o['dx']
+    paint(img, poly([(14 + dx, 26 + b), (31 + dx, 26 + b), (34 + dx, 48), (11 + dx, 48)]), R['frost'])   # 긴 로브
+    hx, hy = body(img, o, 'skin', 'frost', legs='frost', b=b, dx=dx)
+    paint(img, poly([(hx - 9, hy), (hx - 17, hy - 6), (hx - 10, hy + 3)]) | poly([(hx + 9, hy - 1), (hx + 16, hy - 7), (hx + 9, hy + 2)]), R['skin'])
+    paint(img, ellipse(hx, hy - 3, 11, 7) - rect(0, hy + 1, W, H), R['silver'])
+    paint(img, rect(hx - 11, hy - 1, 4, 16) | rect(hx + 7, hy - 1, 3, 12), R['silver'])      # 늘어진 은발
+    paint(img, rect(hx - 6, hy - 9, 12, 2), R['ice'])                                       # 얼음 관
+    paint(img, rect(hx - 7, 25 + b, 14, 3), R['silver'])                                    # 은빛 옷깃
+    eyes(img, hx - 4, hx + 2, hy + 1, color='#3a7ab0', squint=o['hit'])
+    tx, ty = weapon_swing(o['arm'], 33 + dx, 28 + b)
+    paint(img, line([(31 + dx, 47, .8), (tx, ty, .8)], 1), R['silver'])
+    for k in range(4): paint(img, ellipse(tx + (-2, 2, 0, 0)[k], ty + (0, 0, -2, 2)[k] - 1, 1.6, 1.6), R['ice'])   # 얼음꽃
+
+def thorn(img, o):
+    # 가시 덩굴: 덩굴 몸통, 가시, 붉은 눈
+    b, dx = o['b'], o['dx']
+    paint(img, ellipse(22 + dx, 36 + b, 12, 12) | rect(12 + dx, 40, 20, 9), R['vine'])
+    for (x, y) in ((10, 30), (34, 28), (16, 24), (28, 22), (22, 46), (36, 40)):
+        paint(img, poly([(x + dx - 2, y + b), (x + dx + 2, y + b), (x + dx, y + b - 4)]), R['thorn'])
+    tx, ty = weapon_swing(o['arm'], 32 + dx, 34 + b)
+    paint(img, line([(28 + dx, 36 + b, 1.2), (tx, ty, .8)], 1), R['vine'])                   # 채찍 덩굴
+    eyes(img, 18 + dx, 24 + dx, 33 + b, color='#e04040', squint=o['hit'])
+
+def frostwolf(img, o):
+    # 서리 늑대: 네발, 하얀 털, 얼음 갈기
+    b, dx = o['b'], o['dx']
+    paint(img, ellipse(20 + dx, 36 + b, 13, 7), R['wolfi'])                                  # 몸
+    for x in (10, 16, 24, 30): paint(img, rect(x + dx, 40 + b, 3, 8 - b), R['wolfi'])        # 다리
+    lunge = 4 if o['arm'] == 1 else -2 if o['arm'] == -1 else 0
+    paint(img, ellipse(33 + dx + lunge, 29 + b, 7, 6), R['wolfi'])                           # 머리
+    paint(img, poly([(30 + dx + lunge, 25 + b), (32 + dx + lunge, 18 + b), (35 + dx + lunge, 24 + b)]), R['wolfi'])
+    paint(img, ellipse(39 + dx + lunge, 31 + b, 3.5, 2.5), R['silver'])
+    for k in range(4): paint(img, poly([(14 + k * 5 + dx, 30 + b), (17 + k * 5 + dx, 30 + b), (15 + k * 5 + dx, 25 + b)]), R['ice'])   # 얼음 갈기
+    eyes(img, 33 + dx + lunge, 40, 27 + b, color='#40b0f0', squint=o['hit'], h=1)
+
+def wisp(img, o):
+    # 얼음 도깨비불: 떠 있는 차가운 불꽃
+    b, dx = o['b'], o['dx']
+    yy = 30 + b * 2
+    paint(img, ellipse(22 + dx, yy, 9, 10), R['wisp'])
+    paint(img, poly([(14 + dx, yy - 4), (22 + dx, yy - 20), (30 + dx, yy - 4)]), R['wisp'])
+    paint(img, ellipse(22 + dx, yy + 2, 5, 5), ['#bfe8ff', '#ffffff', '#ffffff'])
+    eyes(img, 18 + dx, 24 + dx, yy, color='#2a5a8a', squint=o['hit'])
+
+def bosselder(img, o):
+    # 서리 조각에 휘둘린 장로: 차갑게 질린 얼굴, 얼음 조각이 둘러쌈
+    elder(img, o)
+    for y in range(H):
+        for x in range(W):
+            c = img[y][x]
+            if c in R['frost']: img[y][x] = ['#1a2440', '#2c3a6a', '#4a5e9a'][R['frost'].index(c)]
+            elif c in R['skin']: img[y][x] = ['#8aa0b8', '#b8cce0', '#e0ecf8'][R['skin'].index(c)]
+    b, dx = o['b'], o['dx']
+    for k in range(5): paint(img, poly([(8 + k * 7 + dx, 22 + (k % 2) * 4 + b), (11 + k * 7 + dx, 22 + (k % 2) * 4 + b), (9 + k * 7 + dx, 16 + (k % 2) * 4 + b)]), R['ice'])
+    eyes(img, 18 + dx, 24 + dx, 16 + b, color='#60d0ff', squint=o['hit'])
+
 UNITS = {'guard': guard, 'dwarf': dwarf, 'captain': captain, 'mage': mage, 'imp': imp, 'sprite': sprite_,
-         'slime': slime, 'archer': archer, 'bones': bones, 'golem': golem, 'bosscaptain': bosscaptain, 'watcher': watcher, 'elf': elf, 'wolf': wolf}
+         'slime': slime, 'archer': archer, 'bones': bones, 'golem': golem, 'bosscaptain': bosscaptain, 'watcher': watcher, 'elf': elf, 'wolf': wolf,
+         'bear': bear, 'elder': elder, 'thorn': thorn, 'frostwolf': frostwolf, 'wisp': wisp, 'bosselder': bosselder}
 
 def frame(fn, pose):
     img = canvas(); fn(img, POSES[pose])

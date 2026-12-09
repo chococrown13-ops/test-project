@@ -18,7 +18,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost();
             Bots();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
@@ -159,6 +159,30 @@ namespace DemonKing.EditorTools
             Check(s.Evolve(m) && m.Evolved && m.Scale > sc * 1.29f && m.Title != t && s.Gold == 0, "evolving costs gold, changes the title, makes it stronger");
         }
 
+        static void OneActive()
+        {
+            var s = Save.NewStory(); var m = s.Roster.First(c => c.Def.Id == "mage");
+            m.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));   // Lv 10: 마력탄 + 마력 폭풍 (액티브 둘)
+            int Actives() => new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage").Actives.Count;
+            Check(m.Skills.Count(id => !Data.Skills[id].Passive) == 2 && Actives() == 1, "two actives learned, one goes into battle");
+            m.Choose("storm");
+            Check(new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage").Actives[0].s.Id == "storm", "the chosen active is the one used");
+            Check(new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage").AtkUp > 0, "passives stay on");
+        }
+
+        static void Frost()
+        {
+            var s = Save.NewStory();
+            for (int k = 0; k < 12; k++) s.FirstClear(k);
+            Check(s.Joined.Contains("bear") && s.Joined.Contains("elder") && s.KingShards == 2, "chapters 3-4: the bear and the elder join, the frost shard comes back");
+            Check(s.Seal == new Tag(Shard.Fire) && s.Seal2 == new Tag(Shard.Frost) && s.SealSlots == 2, "two shards open two seals");
+            s.ToggleSeal(new Tag(Race.Demon)); Check(s.Seal2 == new Tag(Race.Demon), "a third tag moves the second seal");
+            var syn = Synergies.Of(new[] { Data.Companions.First(c => c.Id == "guard"), Data.Companions.First(c => c.Id == "imp") }, null);
+            Check(syn.Truce, "a human and a demon together make the truce");
+            var b = new Battle(s, 3, 11); float g0 = b.KingGauge; b.KingGauge = Data.KingCharge; b.UseKing();
+            Check(b.Enemies.Any(e => e.StunLeft > 0), "with the frost shard the king's blow freezes the strongest foe");
+        }
+
         static void King()
         {
             var b = new Battle(new Save(), 2, 5);
@@ -172,23 +196,8 @@ namespace DemonKing.EditorTools
         // ------------------------------------------------------------------ bots
         [MenuItem("DemonKing/Sweep")]
         public static void Sweep()
-        {
-            // 보물 동굴: 튜토리얼(2-3)을 막 끝낸 파티로
-            foreach (var mode in new[] { "auto", "hand" })
-                for (int d = 0; d < Data.Dungeons.Length; d++)
-                {
-                    int wins = 0; float time = 0;
-                    for (int seed = 0; seed < 40; seed++)
-                    {
-                        var s = Save.NewStory();
-                        for (int k = 0; k < Data.TutorialStages; k++) { foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp); s.FirstClear(k); }
-                        while (s.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in s.Roster) c.Resolve(-1);
-                        var b = new Battle(s, seed + 7, 0, Data.Dungeons[d]);
-                        while (b.Result == 0) { Play(b, mode); b.Tick(); }
-                        if (b.Result == 1) wins++; time += b.Time;
-                    }
-                    Debug.Log($"CAVE {mode,-5} {Data.Dungeons[d].name}: win {wins * 100 / 40}%  avg {time / 40:0.0}s");
-                }
+            {
+            Bots();
             if (Application.isBatchMode) EditorApplication.Exit(0);
         }
 
