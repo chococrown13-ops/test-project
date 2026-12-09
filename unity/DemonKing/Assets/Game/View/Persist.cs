@@ -11,7 +11,7 @@ namespace DemonKing.View
     {
         const string Key = "demonking.save.v1";
 
-        [Serializable] class Mate { public string id; public int level, xp, star = 1, memory; public List<string> skills = new(), forgotten = new(), pending = new(); }
+        [Serializable] class Mate { public string id; public int level, xp, star = 1, memory; public bool evolved; public List<string> skills = new(), forgotten = new(), pending = new(); }
         [Serializable] class Dto
         {
             public int stage, shards; public bool hasSeal; public int sealKind, sealValue;
@@ -26,7 +26,7 @@ namespace DemonKing.View
                 var d = new Dto { gold = s.Gold, gems = s.Gems, pity = s.Pity, idleSince = s.IdleSince, stage = s.Stage, shards = s.KingShards, hasSeal = s.Seal.HasValue, joined = s.Joined.ToList(), seen = seen.ToList(), party = s.Party.ToList() };
                 if (s.Seal.HasValue) { d.sealKind = s.Seal.Value.Kind; d.sealValue = s.Seal.Value.Value; }
                 foreach (var c in s.Roster)
-                    d.mates.Add(new Mate { id = c.Def.Id, level = c.Level, xp = c.Xp, star = c.Star, memory = c.Memory, skills = c.Skills.ToList(), forgotten = c.Forgotten.ToList(), pending = c.Pending.ToList() });
+                    d.mates.Add(new Mate { id = c.Def.Id, level = c.Level, xp = c.Xp, star = c.Star, memory = c.Memory, evolved = c.Evolved, skills = c.Skills.ToList(), forgotten = c.Forgotten.ToList(), pending = c.Pending.ToList() });
                 PlayerPrefs.SetString(Key, JsonUtility.ToJson(d)); PlayerPrefs.Save();
             }
             catch (Exception e) { Debug.LogWarning("save failed: " + e.Message); }
@@ -47,7 +47,7 @@ namespace DemonKing.View
                 foreach (var m in d.mates)
                 {
                     var c = s.Roster.FirstOrDefault(x => x.Def.Id == m.id); if (c == null) continue;
-                    c.Level = m.level; c.Xp = m.xp; c.Star = Math.Max(1, m.star); c.Memory = m.memory;
+                    c.Level = m.level; c.Xp = m.xp; c.Star = Math.Max(1, m.star); c.Memory = m.memory; c.Evolved = m.evolved;
                     c.Skills.Clear(); c.Skills.AddRange(m.skills.Where(Data.Skills.ContainsKey));
                     c.Forgotten.Clear(); foreach (var f in m.forgotten) c.Forgotten.Add(f);
                     c.Pending.Clear(); foreach (var p in m.pending) c.Pending.Enqueue(p);
