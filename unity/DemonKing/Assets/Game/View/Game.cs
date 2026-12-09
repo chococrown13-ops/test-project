@@ -72,9 +72,10 @@ namespace DemonKing.View
             else if (url.Contains("debug=tut")) { seen.Add("intro"); current = 0; ShowFormation(); }
             else if (url.Contains("debug=gear")) { Skip(6); var r = new System.Random(3); save.Gems = 2000; save.Gold = 9000; for (int k = 0; k < 6; k++) save.GearPull(r); seen.Add("tut:done"); Detail(save.Roster.First(c => c.Def.Id == "mage")); }
             else if (url.Contains("debug=evolve")) { Skip(6); var m = save.Roster.First(c => c.Def.Id == "mage"); m.GainXp(Enumerable.Range(1, 25).Sum(Companion.XpToNext)); while (m.Pending.Count > 0) m.Resolve(-1); m.Star = 2; save.Gold = 3000; seen.Add("tut:done"); Detail(m); }
-            else if (url.Contains("debug=scene")) { int ch = 0; int.TryParse(url.Substring(url.IndexOf("debug=scene") + 11, 1), out ch); Skip(Math.Min(ch * 3, 11)); seen.Add("tut:done"); for (int k = 0; k < 12; k++) seen.Add("tut:" + new[] { "battle", "block", "chain", "king" }[k % 4]); if (ch == 4) dungeon = 1; current = Math.Min(ch, 3) * 3; StartBattle(); }
-            else if (url.Contains("debug=frostfight")) { Skip(11); seen.Add("tut:done"); current = 11; StartBattle(); }
-            else if (url.Contains("debug=frost")) { Skip(12); seen.Add("tut:done"); current = 11; ShowFormation(); }
+            else if (url.Contains("debug=scene")) { int ch = 0; int.TryParse(url.Substring(url.IndexOf("debug=scene") + 11, 1), out ch); Skip(new[] { 0, 3, 6, 21, 6 }[Math.Min(ch, 4)]); seen.Add("tut:done"); for (int k = 0; k < 12; k++) seen.Add("tut:" + new[] { "battle", "block", "chain", "king" }[k % 4]); if (ch == 4) dungeon = 1; current = new[] { 0, 3, 6, 21, 6 }[Math.Min(ch, 4)]; StartBattle(); }
+            else if (url.Contains("debug=frostfight")) { Skip(35); seen.Add("tut:done"); current = 35; StartBattle(); }
+            else if (url.Contains("debug=frost")) { Skip(36); seen.Add("tut:done"); current = 35; ShowFormation(); }
+            else if (url.Contains("debug=map")) { Skip(12); seen.Add("tut:done"); ShowMap(); }
             else if (url.Contains("debug=join")) { Join(save.Roster.First(c => c.Def.Id == "captain"), ShowMap); }
             else if (url.Contains("debug=talk")) { Talk("intro", ShowMap); }
             else if (!seen.Contains("intro")) Talk("intro", ShowMap);
@@ -189,35 +190,37 @@ namespace DemonKing.View
             var full = save.IdlePending(Now());
             Btn(s, full.gold > 0 ? $"여관 (보물고 {full.gold:N0} 골드)" : "여관", 640, 40, 400, 90, ShowBase, Hex("#f6e2b8"), 32);
             float y = 210;
-            int pages = (Data.Chapters.Length + 1) / 2;
-            if (mapPage < 0) mapPage = Math.Min(pages - 1, Data.ChapterOf(Math.Min(save.Stage, Data.Stages.Length - 1)) / 2);
-            if (pages > 1)
+            int pages = Data.Chapters.Length;   // 한 장에 한 쪽
+            if (mapPage < 0) mapPage = Data.ChapterOf(Math.Min(save.Stage, Data.Stages.Length - 1));
+            Btn(s, "이전 장", 48, 1790, 200, 90, () => { mapPage = Math.Max(0, mapPage - 1); ShowMap(); }, mapPage > 0 ? (Color?)null : Hex("#e6e0d2"), 40);
+            Btn(s, "다음 장", 260, 1790, 200, 90, () => { mapPage = Math.Min(pages - 1, mapPage + 1); ShowMap(); }, mapPage < pages - 1 ? (Color?)null : Hex("#e6e0d2"), 40);
+            Text(s, $"{mapPage + 1} / {pages}", 476, 1790, 200, 90, 32, Dim, TextAlignmentOptions.Left);
             {
-                Btn(s, "이전 장", 48, 1790, 200, 90, () => { mapPage = Math.Max(0, mapPage - 1); ShowMap(); }, mapPage > 0 ? (Color?)null : Hex("#e6e0d2"), 40);
-                Btn(s, "다음 장", 260, 1790, 200, 90, () => { mapPage = Math.Min(pages - 1, mapPage + 1); ShowMap(); }, mapPage < pages - 1 ? (Color?)null : Hex("#e6e0d2"), 40);
-                Text(s, $"{mapPage + 1} / {pages}", 476, 1790, 200, 90, 32, Dim, TextAlignmentOptions.Left);
-            }
-            for (int ch = mapPage * 2; ch < Math.Min(Data.Chapters.Length, mapPage * 2 + 2); ch++)
-            {
-                Box(s, 48, y, 984, 64, Hex("#ece0c4"));
-                Text(s, Data.Chapters[ch], 72, y, 900, 64, 36, Ink, TextAlignmentOptions.Left, true);
-                y += 90;
+                int ch = mapPage;
                 var idxs = Enumerable.Range(0, Data.Stages.Length).Where(i => Data.ChapterOf(i) == ch).ToList();
+                int done = idxs.Count(i => i < save.Stage);
+                Box(s, 48, y, 984, 70, Hex("#efe2c4"));
+                Text(s, Data.Chapters[ch], 72, y, 700, 70, 36, Ink, TextAlignmentOptions.Left, true);
+                Text(s, $"{done} / {idxs.Count}", 780, y, 230, 70, 32, done == idxs.Count ? Green : Dim, TextAlignmentOptions.Right);
+                y += 96;
+                bool big = idxs.Count <= 6;                         // 튜토리얼은 크게 2줄, 긴 장은 3칸씩 구불구불
+                int cols = big ? 2 : 3; float w = big ? 440 : 300, h = big ? 190 : 140, gx = big ? 480 : 322, gy = big ? 220 : 162;
                 for (int k = 0; k < idxs.Count; k++)
                 {
-                    int i = idxs[k];
+                    int i = idxs[k], row = k / cols, col = row % 2 == 0 ? k % cols : cols - 1 - k % cols;   // 줄마다 방향이 바뀌는 길
                     bool cleared = i < save.Stage, open = i <= save.Stage;
-                    float x = 120 + (k % 2) * 420;
-                    var st = Data.Stages[i];
-                    var b = Btn(s, "", x, y, 420, 150, () => { if (!open) return; current = i; ShowFormation(); },
-                        cleared ? Hex("#dbe7f6") : open ? Hex("#ffd9a0") : Hex("#e6e0d2"));
-                    Text(b.transform, st.name, 24, 16, 380, 60, 34, open ? Ink : Dim, title: true);
-                    Text(b.transform, cleared ? "★ 깼음 · 다시 하기" : open ? "▶ 지금 갈 곳" : "잠김", 24, 82, 380, 50, 28, cleared ? Green : open ? Gold : Dim);
+                    var st = Data.Stages[i]; bool boss = st.name.Contains("(보스)"), elite = st.name.Contains("(강적)");
+                    float x = (big ? 60 : 56) + col * gx, yy = y + row * gy;
+                    var b = Btn(s, "", x, yy, w, h, () => { if (!open) return; current = i; ShowFormation(); },
+                        cleared ? Hex("#dbe7f6") : open ? Hex("#ffd9a0") : Hex("#e6e0d2"), 30);
+                    if (boss || elite) Box(b.transform, 0, 0, w, 8, boss ? Red : Gold);
+                    var label = st.name.Replace(" (보스)", "").Replace(" (강적)", "");
+                    Text(b.transform, label, 18, big ? 18 : 12, w - 30, big ? 90 : 76, big ? 34 : 26, open ? Ink : Dim, title: true);
+                    Text(b.transform, cleared ? "★ 깼음" : open ? "▶ 지금" : boss ? "보스" : elite ? "강적" : "잠김", 18, h - (big ? 56 : 46), w - 30, 40, big ? 28 : 24, cleared ? Green : open ? Gold : boss ? Red : Dim);
                     if (Story.JoinAfter.TryGetValue(i, out var jid) && !save.Joined.Contains(jid) && open)
-                        Text(b.transform, "새 동료?", 260, 82, 140, 50, 26, Hex("#d9612b"), TextAlignmentOptions.Right, true);
-                    y += 180;
+                        Text(b.transform, "새 동료?", w - 150, h - (big ? 56 : 46), 132, 40, 22, Hex("#d9612b"), TextAlignmentOptions.Right, true);
                 }
-                y += 20;
+                y += ((idxs.Count + cols - 1) / cols) * gy + 10;
             }
             if (save.Stage >= Data.Stages.Length) { Text(s, "시험판 이야기는 여기까지예요. 다음 장은 곧!", 48, y, 984, 60, 32, Gold, TextAlignmentOptions.Center); y += 80; }
             if (save.AutoUnlocked) Btn(s, $"보물 동굴  <size=28>(오늘 {save.DungeonLeft(Today)}번 · 전용 장비)</size>", 120, Mathf.Min(y, 1660), 840, 110, ShowDungeon, GearColor, 40);
@@ -759,7 +762,7 @@ namespace DemonKing.View
         {
             battle = new Battle(save, seed++, current, dungeon >= 0 ? Data.Dungeons[dungeon] : null);
             views.Clear(); pops.Clear(); shownWave = -1; acc = 0;
-            int theme = dungeon >= 0 ? 4 : Data.ChapterOf(current);   // 0 왕도, 1 대장간 거리, 2 엘프의 숲, 3 얼어붙은 성수, 4 보물 동굴
+            int theme = dungeon >= 0 ? 4 : Data.SceneOf(current);   // 0 왕도, 1 대장간 거리, 2 엘프의 숲, 3 얼어붙은 성수, 4 보물 동굴
             var s = NewScreen(false); s.GetComponent<Image>().color = SceneSky[theme];
             Text(s, battle.Stage.name, 40, 30, 760, 60, 44, Gold, title: true);
             waveText = Text(s, $"웨이브 1 / {battle.Stage.waves.Length}", 40, 88, 500, 44, 30, Dim);

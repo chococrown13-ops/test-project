@@ -7,8 +7,8 @@ namespace DemonKing.Logic
     public static class Story
     {
         public static readonly string[] StartWith = { "guard", "mage" };
-        public static readonly Dictionary<int, string> JoinAfter = new() { [0] = "sprite", [1] = "dwarf", [2] = "imp", [5] = "captain", [7] = "bear", [11] = "elder" };
-        public static readonly Dictionary<int, Shard> ShardAfter = new() { [5] = Shard.Fire, [11] = Shard.Frost };
+        public static readonly Dictionary<int, string> JoinAfter = new() { [0] = "sprite", [1] = "dwarf", [2] = "imp", [5] = "captain", [14] = "bear", [35] = "elder" };
+        public static readonly Dictionary<int, Shard> ShardAfter = new() { [5] = Shard.Fire, [35] = Shard.Frost };
 
         public static readonly Dictionary<string, string> Speaker = new()
         {
@@ -68,24 +68,24 @@ namespace DemonKing.Logic
                 ("king", "반기든 말든. 이 숲에서 서리 조각 냄새가 난다."),
                 ("imp", "카르녹스 님… 엘프랑 마족은 옛날에 크게 싸웠대요. 저 들키면 혼나요."),
             },
-            ["after:7"] = new[]
+            ["after:14"] = new[]
             {
                 ("bear", "흐아암… 누가 내 낮잠 자리를 이렇게 시끄럽게 하나 했더니."),
                 ("bear", "숲지기 우르다. 늑대들이 얼어붙어서 사납게 굴어. 장로님이 이상해지신 뒤로."),
                 ("king", "그럼 같이 가지, 곰."),
                 ("bear", "…자다 깨서 따라가는 거다. 꿀은 챙겨 줘."),
             },
-            ["after:8"] = new[]
+            ["after:20"] = new[]
             {
                 ("watcher", "길이 점점 얼어붙어요. 한여름인데…"),
                 ("bear", "성수 쪽이다. 장로님이 계신 곳."),
             },
-            ["before:11"] = new[]
+            ["before:35"] = new[]
             {
                 ("bosselder", "인간도… 마족도… 이 숲에 들이지 않겠다. 모두 얼어붙어라."),
                 ("king", "그 냉기, 내 조각이다. 돌려받으마."),
             },
-            ["after:11"] = new[]
+            ["after:35"] = new[]
             {
                 ("elder", "…내가 숲을 얼리고 있었구나. 미안하다, 아이들아."),
                 ("king", "조각이 홀린 거다. 장로 탓만은 아니야."),

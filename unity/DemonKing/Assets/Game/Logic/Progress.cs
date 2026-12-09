@@ -179,7 +179,7 @@ namespace DemonKing.Logic
                 while (joined.Pending.Count > 0) joined.Resolve(-1);
                 int empty = Party.IndexOf(-1); if (empty >= 0) Party[empty] = idx;   // 빈 칸이 있으면 바로 넣음
             }
-            if (Story.ShardAfter.TryGetValue(stage, out var shard)) { KingShards++; if (Seal == null) Seal = new Tag(shard); else if (KingShards >= 2 && Seal2 == null && Seal != new Tag(shard)) Seal2 = new Tag(shard); }
+            if (Story.ShardAfter.TryGetValue(stage, out var shard) && KingShards < Story.ShardAfter.Keys.Count(k => k <= stage)) { KingShards++; if (Seal == null) Seal = new Tag(shard); else if (KingShards >= 2 && Seal2 == null && Seal != new Tag(shard)) Seal2 = new Tag(shard); }
             return joined;
         }
 
