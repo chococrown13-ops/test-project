@@ -219,9 +219,9 @@ namespace DemonKing.Logic
         /// <summary>보물 동굴(던전): 하루 3번. 이기면 고유 장비 (쉬움 50%·보통 1개·어려움 2개).</summary>
         public static readonly (string name, int level, string[][] waves, int xp)[] Dungeons =
         {
-            ("보물 동굴 · 쉬움", 4, new[] { new[] { "slime", "slime", "archer" }, new[] { "bones", "slime", "archer" } }, 60),
-            ("보물 동굴 · 보통", 7, new[] { new[] { "bones", "archer", "archer" }, new[] { "bones", "bones", "archer" }, new[] { "golem" } }, 100),
-            ("보물 동굴 · 어려움", 10, new[] { new[] { "bones", "archer", "archer", "slime" }, new[] { "bones", "bones", "archer", "archer" }, new[] { "golem", "archer" } }, 150),
+            ("보물 동굴 (쉬움)", 4, new[] { new[] { "slime", "slime", "archer" }, new[] { "bones", "slime", "archer" } }, 60),
+            ("보물 동굴 (보통)", 7, new[] { new[] { "bones", "archer", "archer" }, new[] { "bones", "bones", "archer" }, new[] { "golem" } }, 100),
+            ("보물 동굴 (어려움)", 10, new[] { new[] { "bones", "archer", "archer", "slime" }, new[] { "bones", "bones", "archer", "archer" }, new[] { "golem", "archer" } }, 150),
         };
         public const int DungeonRunsPerDay = 3;
         /// <summary>The cave grows with the story: +0.35 / +0.5 / +0.7 enemy levels per stage you have opened.</summary>
