@@ -216,30 +216,42 @@ namespace DemonKing.View
                 foreach (var (cx, cy) in new[] { (40f, py0 - 8), (1040f - 70, py0 - 8), (40f, py0 + ph - 62), (1040f - 70, py0 + ph - 62) })   // 금 모서리
                 { Box(s, cx, cy, 70, 12, Hex("#e0b84a")); Box(s, cx + (cx < 500 ? 0 : 58), cy, 12, 70, Hex("#e0b84a")); }
 
-                int cols = idxs.Count <= 6 ? 3 : 4, rows = (idxs.Count + cols - 1) / cols;
-                float rowH = Mathf.Min(300, (ph - 170) / Mathf.Max(1, rows - 1 + .6f)), left = 140, right = 820, top = 100;   // paper 안 좌표
-                var pts = new List<Vector2>();
-                for (int k = 0; k < idxs.Count; k++)
+                // 장마다 다른 길 모양: 조절점을 부드러운 곡선(캣멀롬)으로 잇고, 길이를 고르게 나눠 표지를 놓음
+                float PW = 964, PH = ph - 20;
+                Vector2[] ctrl = ch switch
                 {
-                    int row = k / cols, c = k % cols, col = row % 2 == 0 ? c : cols - 1 - c;
-                    pts.Add(new Vector2(left + (right - left) * col / (cols - 1), top + row * rowH + Mathf.Sin(k * 1.7f) * 26));
-                }
-                // 길 모양 (촘촘한 점들)
-                var road = new List<Vector2>(); var walked = new List<bool>();
-                for (int k = 0; k + 1 < pts.Count; k++)
+                    0 => new[] { new Vector2(.16f, .90f), new Vector2(.46f, .84f), new Vector2(.78f, .70f), new Vector2(.66f, .52f), new Vector2(.30f, .44f), new Vector2(.28f, .24f), new Vector2(.58f, .14f), new Vector2(.80f, .10f) },
+                    1 => new[] { new Vector2(.12f, .93f), new Vector2(.42f, .95f), new Vector2(.72f, .88f), new Vector2(.88f, .74f), new Vector2(.66f, .63f), new Vector2(.36f, .67f), new Vector2(.13f, .56f), new Vector2(.20f, .38f), new Vector2(.48f, .45f), new Vector2(.78f, .41f), new Vector2(.88f, .23f), new Vector2(.64f, .11f), new Vector2(.36f, .15f), new Vector2(.13f, .08f) },
+                    2 => Enumerable.Range(0, 14).Select(k => { float a = Mathf.PI / 2 + k / 13f * Mathf.PI * 1.8f, rr = .46f - .05f * k / 13f; return new Vector2(.5f + Mathf.Cos(a) * rr, .5f + Mathf.Sin(a) * rr * 1.02f); })
+                           .Append(new Vector2(.5f, .5f)).ToArray(),   // 호수를 크게 한 바퀴 돌고, 얼음 다리를 건너 가운데 섬(보스)으로
+                    _ => new[] { new Vector2(.14f, .94f), new Vector2(.86f, .86f), new Vector2(.80f, .76f), new Vector2(.16f, .70f), new Vector2(.20f, .58f), new Vector2(.84f, .52f), new Vector2(.80f, .40f), new Vector2(.18f, .34f), new Vector2(.22f, .22f), new Vector2(.82f, .16f), new Vector2(.60f, .06f) },
+                };
+                var cp = ctrl.Select(v => new Vector2(60 + v.x * (PW - 120), 50 + v.y * (PH - 130))).ToList();
+                var road = new List<Vector2>();
+                for (int k = 0; k + 1 < cp.Count; k++)
                 {
-                    Vector2 a = pts[k], b = pts[k + 1]; bool turn = k / cols != (k + 1) / cols; int steps = turn ? 26 : 20;
-                    for (int t = 0; t < steps; t++)
+                    Vector2 p0 = cp[Math.Max(0, k - 1)], p1 = cp[k], p2 = cp[k + 1], p3 = cp[Math.Min(cp.Count - 1, k + 2)];
+                    for (int t = 0; t < 30; t++)
                     {
-                        float u = t / (float)steps;
-                        road.Add(turn ? new Vector2(a.x + (a.x > 480 ? 1 : -1) * Mathf.Sin(u * Mathf.PI) * 100, Mathf.Lerp(a.y, b.y, u))
-                                      : Vector2.Lerp(a, b, u) + new Vector2(0, Mathf.Sin(u * Mathf.PI) * 34 * (k % 2 == 0 ? 1 : -1)));
-                        walked.Add(idxs[k + 1] <= save.Stage);
+                        float u = t / 30f, u2 = u * u, u3 = u2 * u;
+                        road.Add(.5f * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3));
                     }
                 }
-                if (pts.Count > 0) { road.Add(pts[^1]); walked.Add(false); }
+                road.Add(cp[^1]);
+                var cum = new List<float> { 0 }; for (int k = 1; k < road.Count; k++) cum.Add(cum[k - 1] + (road[k] - road[k - 1]).magnitude);
+                float total = cum[^1];
+                var pts = new List<Vector2>(); var at = new List<int>();
+                for (int k = 0; k < idxs.Count; k++)
+                {
+                    float want = total * k / Mathf.Max(1, idxs.Count - 1); int m = cum.FindIndex(c => c >= want); if (m < 0) m = road.Count - 1;
+                    pts.Add(road[m]); at.Add(m);
+                }
+                int reached = idxs.Count(i => i <= save.Stage) - 1;                                       // 지나온 곳까지 금빛
+                var walked = road.Select((q, m) => reached >= 0 && m <= at[Math.Max(0, Math.Min(reached, at.Count - 1))]).ToList();
+                var lakeC = new Vector2(60 + .5f * (PW - 120), 50 + .5f * (PH - 130));
+                if (ch == 2) { Dot(paper, lakeC, 250, Hex("#bcd8e8")); Dot(paper, lakeC, 110, Hex("#eaf3fa")); }   // 얼어붙은 호수와 가운데 섬
                 // 빈 땅에 풍경 (길·표지·이름표에서 떨어진 곳만)
-                bool Clear(Vector2 q, float rr) => road.All(r => (r - q).sqrMagnitude > rr * rr) && pts.All(n => (n - q).sqrMagnitude > (rr + 70) * (rr + 70)) && pts.All(n => Mathf.Abs(n.x - q.x) > 130 || q.y < n.y || q.y > n.y + 140);
+                bool Clear(Vector2 q, float rr) => (ch != 2 || (q - lakeC).magnitude > 250 + rr * .5f) && road.All(r => (r - q).sqrMagnitude > rr * rr) && pts.All(n => (n - q).sqrMagnitude > (rr + 70) * (rr + 70)) && pts.All(n => Mathf.Abs(n.x - q.x) > 130 || q.y < n.y || q.y > n.y + 140);
                 int seed0 = ch * 97 + 13;
                 for (float gy = 40; gy < ph - 80; gy += 86)
                     for (float gx = 30; gx < 930; gx += 92)
@@ -255,8 +267,7 @@ namespace DemonKing.View
                             default: if (hsh % 3 == 0) MapMountain(deco, 0, 20, true); else { MapTree(deco, 10, 30, Hex("#4a6a5a")); Box(deco, 10, 30, 30, 6, Color.white); } break;
                         }
                     }
-                if (th == 2 && Clear(new Vector2(480, ph - 120), 90)) Dot(paper, new Vector2(480, ph - 120), 80, Hex("#bcd8e8"));   // 얼어붙은 호수
-                Compass(paper, new Vector2(880, ph - 110));                                                                             // 나침반
+                foreach (var cpos in new[] { new Vector2(880, ph - 110), new Vector2(90, ph - 110), new Vector2(880, 110) }) if (Clear(cpos, 70)) { Compass(paper, cpos); break; }                                                                             // 나침반
                 // 흙길: 테두리 → 길 → 지나온 곳 금빛
                 foreach (var q in road) Dot(paper, q, 22, Hex("#a8885a"));
                 foreach (var q in road) Dot(paper, q, 16, Hex("#fbf1d6"));
@@ -281,7 +292,8 @@ namespace DemonKing.View
                     nt.textWrappingMode = TextWrappingModes.NoWrap;   // 표지 가운데에 번호
                     var label = st.name.Substring(st.name.IndexOf(' ') + 1).Replace(" (보스)", "").Replace(" (강적)", "");
                     string tagText = (cleared ? "★ " : "") + label; float lw = Mathf.Min(250, tagText.Length * 21 + 26);
-                    var tag = Box(paper, c0.x - lw / 2, c0.y + r + 10, lw, 34, new Color(1f, .98f, .92f, .92f));
+                    float ty = c0.y + r + 44 > PH - 20 ? c0.y - r - 46 : c0.y + r + 10;                                       // 아래에 자리가 없으면 위에
+                    var tag = Box(paper, Mathf.Clamp(c0.x - lw / 2, 4, PW - lw - 4), ty, lw, 34, new Color(1f, .98f, .92f, .92f));
                     Text(tag, cleared ? $"<color=#c27a10>★</color> {label}" : label, 0, 0, lw, 34, 21, open ? Ink : Dim, TextAlignmentOptions.Center);
                     if (boss || elite) { var rb = Box(paper, c0.x - 40, c0.y - r - 30, 80, 26, boss ? Red : Gold); Text(rb, boss ? "보스" : "강적", 0, 0, 80, 26, 20, Color.white, TextAlignmentOptions.Center, true); }
                     if (now)
