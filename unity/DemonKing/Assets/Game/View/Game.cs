@@ -62,6 +62,7 @@ namespace DemonKing.View
             if (kingSprite == null) { var t = Resources.Load<Texture2D>("Art/demonking"); if (t) { t.filterMode = FilterMode.Point; kingSprite = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f)); } }
             // 시험용: 주소 끝에 ?debug=learn 이면 경험치를 미리 줘서 '기술 배우기' 창부터 보여 줌
             var url = Application.absoluteURL;
+            promo = url.Contains("promo");   // 홍보 영상 녹화용: 동료 레벨을 올리고 자동 전투를 켬
             if (url.Contains("debug=")) Persist.Clear();   // 시험용 주소는 저장을 건드리지 않고 새로 시작
             else if (Persist.Load(save, seen)) { }
             if (url.Contains("debug=learn")) { save = new Save(); foreach (var c in save.Roster) c.GainXp(Enumerable.Range(1, 29).Sum(Companion.XpToNext)); NextLearn(); }
@@ -87,8 +88,10 @@ namespace DemonKing.View
         {
             save = Save.NewStory(); seen.Add("intro");
             for (int k = 0; k < n; k++) { foreach (var c in save.PartyMembers) c.GainXp(Data.Stages[k].xp); save.FirstClear(k); seen.Add($"after:{k}"); }
+            if (promo) foreach (var c in save.Roster) c.GainXp(Enumerable.Range(c.Level, 24).Sum(Companion.XpToNext));
             while (save.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in save.Roster) c.Resolve(-1);
         }
+        bool promo;
 
         // ---- 픽셀 스프라이트: Art/units/<id>.png 에 44×52 프레임 5개 (대기0, 대기1, 공격 준비, 공격, 피격)
         const int FW = 44, FH = 52;
@@ -963,7 +966,7 @@ namespace DemonKing.View
             var kb = king.gameObject.AddComponent<Button>(); king.GetComponent<Image>().raycastTarget = true;
             kb.onClick.AddListener(() => { if (battle != null && battle.UseKing()) Drain(); });
 
-            if (!save.AutoUnlocked) auto = false;
+            if (promo) auto = true; else if (!save.AutoUnlocked) auto = false;
             autoBtn = Btn(s, "자동 끔", 40, 1480, 300, 110, () =>
             {
                 if (!save.AutoUnlocked) { Banner("2-3을 깨면 자동 전투가 열려요", 1.2f, false); return; }
@@ -971,7 +974,7 @@ namespace DemonKing.View
             }, save.AutoUnlocked ? (Color?)null : Hex("#e6e0d2"));
             speedBtn = Btn(s, "×1", 370, 1480, 200, 110, () => { speed = speed == 1 ? 2 : 1; Label(speedBtn, speed == 1 ? "×1" : "×2"); });
             Btn(s, "그만두기", 760, 1480, 280, 110, ShowMap, Hex("#ece0c4"));
-            Label(autoBtn, !save.AutoUnlocked ? "자동 (잠김)" : auto ? "자동 켬" : "자동 끔"); Label(speedBtn, speed == 1 ? "×1" : "×2");
+            Label(autoBtn, !save.AutoUnlocked && !promo ? "자동 (잠김)" : auto ? "자동 켬" : "자동 끔"); Label(speedBtn, speed == 1 ? "×1" : "×2");
         }
 
         // ---- 전투 배경: 장마다 다른 무대
