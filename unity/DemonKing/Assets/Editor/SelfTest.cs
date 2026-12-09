@@ -18,7 +18,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers();
             Bots();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
@@ -62,14 +62,15 @@ namespace DemonKing.EditorTools
 
         static void Learning()
         {
-            var c = new Companion(Data.Companions[0]);   // guard: bash, guard at 1; cover 10; thorn 20; whirl 30
-            Check(c.Skills.Count == 2, "two skills at level 1");
+            var c = new Companion(Data.Companions[0]);   // guard: ultimate, guard at 1; bash 10; cover 20; thorn 30; whirl 40
+            Check(c.Skills.Count == 2 && c.Skills[0] == c.Def.Ultimate.Id && !Data.Skills[c.Skills[0]].Passive && Data.Skills[c.Skills[1]].Passive, "level 1: one active (the signature ultimate) and one passive");
             c.GainXp(10000000);
-            Check(c.Skills.Count == 4 && c.Pending.Count == 1 && c.Pending.Peek() == "whirl", "fifth skill waits for a choice");
+            Check(c.Skills.Count == 4 && c.Pending.SequenceEqual(new[] { "thorn", "whirl" }), "fifth and sixth skills wait for a choice");
+            Check(c.Def.Learnset.Select(l => l.level).SequenceEqual(new[] { 1, 1, 10, 20, 30, 40 }) && c.Def.Learnset[2].skill == "bash", "the old level-1 active moved to 10, the rest one step later");
             c.Resolve(0);
-            Check(c.Skills[0] == "whirl" && c.Forgotten.Contains("bash"), "replace slot 0 → whirl, bash forgotten");
-            var d = new Companion(Data.Companions[0]); d.GainXp(10000000); d.Resolve(-1);
-            Check(!d.Skills.Contains("whirl") && d.Forgotten.Contains("whirl"), "not learning keeps the four");
+            Check(c.Skills[0] == "thorn" && c.Forgotten.Contains(c.Def.Ultimate.Id) && c.Pending.Peek() == "whirl", "replace slot 0 → thorn, the old one forgotten");
+            var d = new Companion(Data.Companions[0]); d.GainXp(10000000); d.Resolve(-1); d.Resolve(-1);
+            Check(!d.Skills.Contains("whirl") && d.Forgotten.Contains("whirl") && d.Skills.Count == 4, "not learning keeps the four");
             Check(d.Level == Companion.MaxLevel, "level stops at 300");
             var e = new Companion(Data.Companions[0]); e.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));
             Check(e.Level == 10 && e.Skills.Count == 3, "level 10 brings the third skill");
@@ -162,12 +163,15 @@ namespace DemonKing.EditorTools
         static void OneActive()
         {
             var s = Save.NewStory(); var m = s.Roster.First(c => c.Def.Id == "mage");
-            m.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));   // Lv 10: 마력탄 + 마력 폭풍 (액티브 둘)
-            int Actives() => new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage").Actives.Count;
-            Check(m.Skills.Count(id => !Data.Skills[id].Passive) == 2 && Actives() == 1, "two actives learned, one goes into battle");
+            m.GainXp(Enumerable.Range(1, 19).Sum(Companion.XpToNext));   // Lv 20: 마력탄(Lv 10) + 마력 폭풍(Lv 20)
+            Fighter F() => new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage");
+            Check(F().Actives.Count == 0 && F().UltSkill == m.Def.Ultimate, "actives don't fire on their own; the ultimate starts as the signature one");
             m.Choose("storm");
-            Check(new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage").Actives[0].s.Id == "storm", "the chosen active is the one used");
-            Check(new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage").AtkUp > 0, "passives stay on");
+            var b = new Battle(s, 1, 0); var me = b.Allies.First(a => a.Def.Id == "mage");
+            b.Bar.Clear(); b.Bar.Add(new Block(me.Slot)); b.UseBlock(0);
+            Check(b.Events.Any(e => e.Kind == "ult" && e.Text == "마력 폭풍"), "a learned active chosen as the ultimate is what the block casts");
+            m.Choose(m.Def.Ultimate.Id); Check(m.SignatureUlt && m.Skills.Contains(m.Def.Ultimate.Id), "the signature ultimate is an ordinary learned skill and can be chosen back");
+            Check(F().AtkUp > 0, "passives stay on");
         }
 
         static void Frost()
@@ -177,11 +181,21 @@ namespace DemonKing.EditorTools
             Check(Data.Stages.Length == 36 && Data.ChapterOf(5) == 0 && Data.ChapterOf(6) == 1 && Data.ChapterOf(35) == 2, "tutorial chapter of 6, then 15 stages a chapter");
             Check(s.Joined.Contains("bear") && s.Joined.Contains("elder") && s.KingShards == 2, "chapters 2-3: the bear and the elder join, the frost shard comes back");
             Check(s.Seal == new Tag(Shard.Fire) && s.Seal2 == new Tag(Shard.Frost) && s.SealSlots == 2, "two shards open two seals");
-            s.ToggleSeal(new Tag(Race.Demon)); Check(s.Seal2 == new Tag(Race.Demon), "a third tag moves the second seal");
+            s.SetSeal(1, new Tag(Race.Demon)); Check(s.Seal2 == new Tag(Race.Demon), "a seal slot takes any tag");
+            s.SetSeal(0, new Tag(Race.Demon)); Check(s.Seal == new Tag(Race.Demon) && s.Seal2 == null, "the same tag is never in both seals");
             var syn = Synergies.Of(new[] { Data.Companions.First(c => c.Id == "guard"), Data.Companions.First(c => c.Id == "imp") }, null);
             Check(syn.Truce, "a human and a demon together make the truce");
             var b = new Battle(s, 3, 35); float g0 = b.KingGauge; b.KingGauge = Data.KingCharge; b.UseKing();
             Check(b.Enemies.Any(e => e.StunLeft > 0), "with the frost shard the king's blow freezes the strongest foe");
+        }
+
+        static void Tiers()
+        {
+            var g = Data.Companions.First(c => c.Id == "guard"); var d = Data.Companions.First(c => c.Id == "dwarf"); var m = Data.Companions.First(c => c.Id == "mage");
+            var two = Synergies.Of(new[] { g, d }, null); var three = Synergies.Of(new[] { g, d, m }, null);
+            Check(two.Tier(3) == 1 && three.Tier(3) == 2 && three.Val(3) > two.Val(3), "three humans are a stronger 인간 than two");
+            var five = Synergies.Of(new[] { g, d, m, Data.Companions.First(c => c.Id == "captain") }, new Tag(Race.Human));
+            Check(five.Tier(3) == Synergies.MaxTier, "four humans and a human seal reach the top tier");
         }
 
         static void King()

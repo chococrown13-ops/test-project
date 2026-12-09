@@ -1,6 +1,7 @@
 // 대타 용사는 마왕 M1: 표(동료, 기술, 적, 스테이지). 그림과 화면을 모르는 순수 데이터.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DemonKing.Logic
 {
@@ -123,7 +124,7 @@ namespace DemonKing.Logic
                   new SkillDef("u_captain", "불꽃 돌진", Effect.Burn, 3.6f, 0, "한 적을 크게 불태워요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 ×1 불꽃", "두 적에게 ×3.4 불꽃, 4초간 동료 모두 공격 +20%", "두 적에게 ×4.4 불꽃, 4초간 동료 모두 공격 +20%" } }),
                 U("mage", "루미", Race.Human, Job.Mage, Shard.None, 140, 34, 4, 1.6f, true,
                   new[] { (1, "bolt"), (1, "focus"), (10, "storm"), (20, "frost"), (30, "calm") },
-                  new SkillDef("u_mage", "유성", Effect.Cleave, 1.8f, 0, "적 모두에게 큰 피해") { Chain = ChainKind.Big, Mul = new[] { 0, 1f, 2.2f, 6f }, Stacks = new[] { "적 모두에게 ×1", "적 모두에게 ×2.2", "적 모두에게 ×6 + 불, 다른 동료 블록 1개 생김" } }),
+                  new SkillDef("u_mage", "유성", Effect.Cleave, 1.8f, 0, "적 모두에게 큰 피해") { Chain = ChainKind.Big, Stacks = new[] { "적 모두에게 ×1", "적 모두에게 ×2.4", "적 모두에게 ×6 + 불, 다른 동료 블록 1개 생김" } }),
                 U("imp", "핌", Race.Demon, Job.Rogue, Shard.None, 160, 30, 6, 1.0f, true,
                   new[] { (1, "stab"), (1, "drain"), (10, "poison"), (20, "smoke"), (30, "rage") },
                   new SkillDef("u_imp", "그림자 난도질", Effect.Snipe, 4.0f, 0, "체력이 가장 적은 적에게 큰 피해") { Chain = ChainKind.Big, Stacks = new[] { "가장 약한 적에게 ×1", "가장 약한 적에게 ×2.4", "적 모두에게 ×6, 쓰러뜨린 적마다 마왕 충전 +4초" } }),
@@ -146,7 +147,16 @@ namespace DemonKing.Logic
                   new SkillDef("u_elder", "얼음꽃 폭풍", Effect.Chill, 2.0f, 0, "약화: 5초간 공격 −25%, 3번 쌓이면 동상(공격 속도 −40%)") { Chain = ChainKind.Big, Stacks = new[] { "한 적에게 ×1 + 약화 1번", "한 적에게 ×2.4 + 약화 2번", "적 모두에게 ×6 + 모두 바로 동상" } }),
             };
 
-            foreach (var c in Companions) c.Title = Titles[c.Id];
+            foreach (var c in Companions)
+            {
+                c.Title = Titles[c.Id];
+                // 고유 궁극기도 다른 액티브와 똑같이: Lv 1에 배우는 기술, 궁극기로 쓰면 위력 ×1.5 (예전 세기 그대로가 되게 위력을 나눔)
+                // Lv 1은 액티브 하나(고유 궁극기) + 패시브 하나만. 빠진 Lv 1 기본 액티브는 Lv 10, 그 뒤 기술은 한 칸씩(10→20, 20→30, 30→40)
+                var u = c.Ultimate; u.Power /= ActiveAsUlt; u.Cooldown = 8; Skills[u.Id] = u;
+                c.Learnset = new[] { (1, u.Id) }
+                    .Concat(c.Learnset.Select(l => l.level > 1 ? (l.level + 10, l.skill) : Skills[l.skill].Passive ? l : (10, l.skill)))
+                    .OrderBy(l => l.Item1).ToArray();
+            }
 
             Enemies = new Dictionary<string, UnitDef>
             {
@@ -219,11 +229,17 @@ namespace DemonKing.Logic
         /// <summary>보물 동굴(던전): 하루 3번. 이기면 고유 장비 (쉬움 50%·보통 1개·어려움 2개).</summary>
         public static readonly (string name, int level, string[][] waves, int xp)[] Dungeons =
         {
-            ("보물 동굴 · 쉬움", 4, new[] { new[] { "slime", "slime", "archer" }, new[] { "bones", "slime", "archer" } }, 60),
-            ("보물 동굴 · 보통", 7, new[] { new[] { "bones", "archer", "archer" }, new[] { "bones", "bones", "archer" }, new[] { "golem" } }, 100),
-            ("보물 동굴 · 어려움", 10, new[] { new[] { "bones", "archer", "archer", "slime" }, new[] { "bones", "bones", "archer", "archer" }, new[] { "golem", "archer" } }, 150),
+            ("보물 동굴 (쉬움)", 4, new[] { new[] { "slime", "slime", "archer" }, new[] { "bones", "slime", "archer" } }, 60),
+            ("보물 동굴 (보통)", 7, new[] { new[] { "bones", "archer", "archer" }, new[] { "bones", "bones", "archer" }, new[] { "golem" } }, 100),
+            ("보물 동굴 (어려움)", 10, new[] { new[] { "bones", "archer", "archer", "slime" }, new[] { "bones", "bones", "archer", "archer" }, new[] { "golem", "archer" } }, 150),
         };
         public const int DungeonRunsPerDay = 3;
+        /// <summary>The cave grows with the story: +0.35 / +0.5 / +0.7 enemy levels per stage you have opened.</summary>
+        public static (string name, int level, string[][] waves, int xp) DungeonAt(int d, int progress)
+        {
+            var b = Dungeons[d]; float per = d == 0 ? .35f : d == 1 ? .5f : .7f;
+            return (b.name, b.level + (int)(progress * per), b.waves, b.xp + progress * 6);
+        }
 
         /// <summary>Every companion's own weapon and charm.</summary>
         public static readonly Dictionary<string, GearDef[]> Gear = new()
@@ -267,6 +283,8 @@ namespace DemonKing.Logic
         public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf" };
 
         public static string ChainName(ChainKind k) => k == ChainKind.Quick ? "1연결형" : k == ChainKind.Pair ? "2연결형" : "3연결형";
+        public const float ActiveAsUlt = 1.5f;
+        public static float AllyAtk = 1.22f, AllyHp = 1.15f;   // 액티브가 스스로 안 나가는 만큼 동료 기본 힘을 올림 (봇으로 맞춤)   // 배운 액티브를 궁극기로 쓰면 위력 ×1.5 (연결 배율은 동료의 연결형대로)
         public static float Big3 = 6f;
         public static float[] ChainMul(SkillDef s) => s.Mul ?? ChainMul(s.Chain);
         public static float[] ChainMul(ChainKind k) => k == ChainKind.Quick ? new[] { 0, 1f, 1.8f, 2.5f } : k == ChainKind.Pair ? new[] { 0, 1f, 3.4f, 4.4f } : new[] { 0, 1f, 2.4f, Big3 };

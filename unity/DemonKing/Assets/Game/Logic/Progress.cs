@@ -12,14 +12,16 @@ namespace DemonKing.Logic
         public readonly List<string> Skills = new();        // 최대 4
         public readonly Queue<string> Pending = new();       // 칸이 차서 고르기를 기다리는 새 기술
         public readonly HashSet<string> Forgotten = new();
-        /// <summary>전투에서 쓰는 액티브 기술 하나 (패시브는 배운 것 모두 항상 켜짐). 고른 게 없거나 버렸으면 처음 배운 액티브.</summary>
+        /// <summary>블록으로 쓰는 궁극기: 고유 궁극기(기본) 또는 배운 액티브 하나. 나머지 액티브는 전투에서 안 씀, 패시브는 모두 켜짐.</summary>
         public string Chosen;
-        public string BattleActive => Skills.Contains(Chosen ?? "") && !Data.Skills[Chosen].Passive ? Chosen : Skills.FirstOrDefault(id => !Data.Skills[id].Passive);
-        public IEnumerable<SkillDef> BattleSkills => Skills.Select(id => Data.Skills[id]).Where(k => k.Passive || k.Id == BattleActive);
-        public void Choose(string id) { if (Skills.Contains(id) && !Data.Skills[id].Passive) Chosen = id; }   // 버렸거나 배우지 않은 것 (서고에서 다시: M4)
+        public SkillDef UltChoice => !string.IsNullOrEmpty(Chosen) && Skills.Contains(Chosen) && !Data.Skills[Chosen].Passive ? Data.Skills[Chosen]
+            : Skills.Select(id => Data.Skills[id]).FirstOrDefault(k => !k.Passive) ?? Def.Ultimate;   // 안 골랐으면 처음 배운 액티브(보통 고유 궁극기)
+        public bool SignatureUlt => UltChoice == Def.Ultimate;
+        public IEnumerable<SkillDef> BattleSkills => Skills.Select(id => Data.Skills[id]).Where(k => k.Passive);
+        public void Choose(string id) { if (Skills.Contains(id) && !Data.Skills[id].Passive) Chosen = id; }
         public const int Slots = 4;
         public const int MaxLevel = 300;
-        public static int XpToNext(int level) => 20 + level * 10;   // Lv 2까지 30, Lv 10까지 630, Lv 100까지 약 5만
+        public static int XpToNext(int level) => 20 + level * 10 + level * level / 8;   // 높은 레벨일수록 더 가파르게   // Lv 2까지 30, Lv 10까지 630, Lv 100까지 약 5만
 
         public Companion(UnitDef def)
         {
@@ -91,24 +93,27 @@ namespace DemonKing.Logic
     public sealed class Synergies
     {
         /// <summary>Every synergy: two of the same race, job or shard in the party (the seal counts as one more).</summary>
-        public static readonly (Tag tag, int need, string name, string desc)[] All =
+        /// <summary>Every synergy: 2·3·4·5 of the same race, job or shard (the seals count) → tier 1~4. desc has {0} for the value.</summary>
+        public static readonly (Tag tag, int need, string name, string desc, float[] vals)[] All =
         {
-            (new Tag(Race.Demon), 2, "마족 2", "궁극기 블록이 10% 더 자주 떨어져요"),
-            (new Tag(Job.Knight), 2, "기사 2", "앞줄 동료가 받는 피해 −15%"),
-            (new Tag(Shard.Fire), 2, "불꽃 2", "일반 공격이 적을 2초 동안 불태워요"),
-            (new Tag(Race.Human), 2, "인간 2", "동료 모두 방어 +10%"),
-            (new Tag(Race.Elf), 2, "엘프 2", "원거리 동료 공격 +15%"),
-            (new Tag(Race.Beast), 2, "짐승 2", "동료 모두 공격 속도 +15%"),
-            (new Tag(Race.Spirit), 2, "정령 2", "동료가 받는 회복 +30%"),
-            (new Tag(Job.Warrior), 2, "전사 2", "근접 동료 공격 +15%"),
-            (new Tag(Job.Archer), 2, "궁수 2", "원거리 동료 공격 속도 +20%"),
-            (new Tag(Job.Mage), 2, "마법사 2", "동료 기술 대기 시간 −15%"),
-            (new Tag(Job.Priest), 2, "사제 2", "동료가 받는 회복 +30%"),
-            (new Tag(Job.Rogue), 2, "도적 2", "동료 모두 공격 +10%"),
+            (new Tag(Race.Demon), 2, "마족", "궁극기 블록이 {0}% 더 자주 떨어져요", new[] { 10f, 15, 20, 25 }),
+            (new Tag(Job.Knight), 2, "기사", "앞줄 동료가 받는 피해 −{0}%", new[] { 15f, 22, 29, 36 }),
+            (new Tag(Shard.Fire), 2, "불꽃", "일반 공격이 적을 2초 동안 불태워요 (공격의 {0}%씩)", new[] { 25f, 35, 45, 55 }),
+            (new Tag(Race.Human), 2, "인간", "동료 모두 방어 +{0}%", new[] { 10f, 18, 26, 35 }),
+            (new Tag(Race.Elf), 2, "엘프", "원거리 동료 공격 +{0}%", new[] { 15f, 25, 35, 45 }),
+            (new Tag(Race.Beast), 2, "짐승", "동료 모두 공격 속도 +{0}%", new[] { 15f, 22, 30, 38 }),
+            (new Tag(Race.Spirit), 2, "정령", "동료가 받는 회복 +{0}%", new[] { 30f, 45, 60, 75 }),
+            (new Tag(Job.Warrior), 2, "전사", "근접 동료 공격 +{0}%", new[] { 15f, 25, 35, 45 }),
+            (new Tag(Job.Archer), 2, "궁수", "원거리 동료 공격 속도 +{0}%", new[] { 20f, 28, 36, 45 }),
+            (new Tag(Job.Mage), 2, "마법사", "동료 기술 대기 시간 −{0}%", new[] { 15f, 20, 25, 30 }),
+            (new Tag(Job.Priest), 2, "사제", "동료가 받는 회복 +{0}%", new[] { 30f, 45, 60, 75 }),
+            (new Tag(Job.Rogue), 2, "도적", "동료 모두 공격 +{0}%", new[] { 10f, 16, 22, 28 }),
+            (new Tag(Shard.Frost), 2, "서리", "적 모두 공격 속도 −{0}%", new[] { 10f, 15, 20, 25 }),
         };
+        public const int MaxTier = 4;   // 2·3·4·5명
 
         public readonly Dictionary<Tag, int> Counts = new();
-        readonly bool[] on = new bool[All.Length];
+        readonly int[] tier = new int[All.Length];
 
         public static Synergies Of(IEnumerable<UnitDef> party, Tag? seal, Tag? seal2 = null)
         {
@@ -121,14 +126,19 @@ namespace DemonKing.Logic
             }
             if (seal.HasValue) add(seal.Value);
             if (seal2.HasValue && seal2 != seal) add(seal2.Value);
-            for (int i = 0; i < All.Length; i++) s.on[i] = s.Count(All[i].tag) >= All[i].need;
+            for (int i = 0; i < All.Length; i++) s.tier[i] = Math.Clamp(s.Count(All[i].tag) - 1, 0, MaxTier);
             return s;
         }
 
         public int Count(Tag t) => Counts.TryGetValue(t, out var n) ? n : 0;
-        public bool On(int i) => on[i];
-        bool Has(Tag t) { int i = Array.FindIndex(All, x => x.tag == t); return i >= 0 && on[i]; }
-        public bool Demon2 => on[0]; public bool Knight2 => on[1]; public bool Fire2 => on[2];
+        public bool On(int i) => tier[i] > 0;
+        /// <summary>0 = off, 1~4 = 2·3·4·5명.</summary>
+        public int Tier(int i) => tier[i];
+        /// <summary>The value now (as a share: 0.15 = 15%), 0 when off.</summary>
+        public float Val(int i) => tier[i] == 0 ? 0 : All[i].vals[tier[i] - 1] / 100f;
+        public static string Desc(int i, int t) => string.Format(All[i].desc, All[i].vals[Math.Clamp(t, 1, MaxTier) - 1]);
+        bool Has(Tag t) { int i = Array.FindIndex(All, x => x.tag == t); return i >= 0 && tier[i] > 0; }
+        public bool Demon2 => tier[0] > 0; public bool Knight2 => tier[1] > 0; public bool Fire2 => tier[2] > 0;
         public bool Human2 => Has(new Tag(Race.Human)); public bool Elf2 => Has(new Tag(Race.Elf));
         public bool Beast2 => Has(new Tag(Race.Beast)); public bool Spirit2 => Has(new Tag(Race.Spirit));
         public bool Warrior2 => Has(new Tag(Job.Warrior)); public bool Archer2 => Has(new Tag(Job.Archer));
@@ -192,7 +202,7 @@ namespace DemonKing.Logic
         public const double IdleCap = 12 * 3600;
 
         /// <summary>Per hour, from how far the story has gone.</summary>
-        public (double gold, double xp, double gems) IdleRate => (60 + 30 * Stage, 30 + 15 * Stage, 20 + 4 * Stage);
+        public (double gold, double xp, double gems) IdleRate => (60 + 30 * Stage, 15 + 6 * Stage, 20 + 4 * Stage);
 
         public (long gold, int xp, int gems, double secs) IdlePending(double now)
         {
@@ -320,6 +330,12 @@ namespace DemonKing.Logic
         public Synergies Synergy => Synergies.Of(PartyMembers.Select(c => c.Def), Seal, KingShards >= 2 ? Seal2 : null);
         public int SealSlots => Math.Min(KingShards, 2);
         /// <summary>Tap a tag on the formation screen: take the seal off it, or put one on (an empty slot first, else the second slot moves).</summary>
+        /// <summary>Set seal slot 0 or 1 to a tag (or empty); the same tag can't be in both.</summary>
+        public void SetSeal(int slot, Tag? t)
+        {
+            if (slot == 0) { Seal = t; if (t.HasValue && Seal2 == t) Seal2 = null; }
+            else if (SealSlots >= 2) { Seal2 = t; if (t.HasValue && Seal == t) Seal = null; }
+        }
         public void ToggleSeal(Tag t)
         {
             if (Seal == t) { Seal = null; return; }

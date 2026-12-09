@@ -13,7 +13,8 @@ namespace DemonKing.Logic
         public float Shield, BurnLeft, BurnDps, StunLeft;
         public readonly List<(SkillDef s, float cd)> Actives = new();
         public float AtkUp, DefUp, Lifesteal, Thorns, Haste = 1, CdMul = 1, HealMul = 1;
-        public float UltBonus, BlockWeight = 1, TeamHeal, KillHeal;   // 고유 장비   // 시너지가 바꾸는 값
+        public float UltBonus, BlockWeight = 1, TeamHeal, KillHeal;   // 고유 장비
+        public SkillDef UltSkill;   // 블록으로 쓰는 궁극기 (동료가 고른 것)   // 시너지가 바꾸는 값
         public int RosterIndex = -1;
         public string Name; public float UltMul = 1;   // 진화한 동료는 이름과 궁극기 위력이 바뀜
         public readonly List<(string k, float v, float left)> Buffs = new();   // 잠깐 걸리는 강화·약화: 키 "atk:지휘" 처럼 능력:출처
@@ -38,6 +39,7 @@ namespace DemonKing.Logic
         public const int BarSize = 9;
         public static float BlockInterval = 1.4f;
         public const float TimeLimit = 90f;
+        public static float LateScale = 0.06f;   // 6레벨 뒤 적이 레벨당 강해지는 정도
         public static float SameOwnerBias = 0.5f;   // 방금 떨어진 블록과 같은 동료가 또 떨어질 확률 (연결이 생기게)
 
         public readonly List<Fighter> Allies = new(), Enemies = new();
@@ -53,7 +55,7 @@ namespace DemonKing.Logic
         float blockTimer, waveDelay;
         readonly Random rng;
 
-        public float BlockEvery => BlockInterval * Data.KingPassiveBlock * (Syn.Demon2 ? 0.9f : 1f);
+        public float BlockEvery => BlockInterval * Data.KingPassiveBlock * (1f - Syn.Val(0));
         public bool KingReady => KingGauge >= Data.KingCharge;
 
         float kingBonus;
@@ -84,6 +86,8 @@ namespace DemonKing.Logic
                         case GearEffect.Lifesteal: f.Lifesteal += v; break;
                     }
                 }
+                f.Atk *= Data.AllyAtk; f.MaxHp *= Data.AllyHp; f.Hp = f.MaxHp;
+                f.UltSkill = c.UltChoice;
                 f.RosterIndex = ri; f.Name = c.Name; if (c.Evolved) f.UltMul = Data.EvolveUltMul; Allies.Add(f);
             }
             KingGauge = Math.Min(Data.KingCharge, Data.KingStart + kingBonus);
@@ -96,15 +100,14 @@ namespace DemonKing.Logic
             f.Hp = f.MaxHp; f.AtkTimer = (float)rng.NextDouble() * d.AtkInterval;
             if (side == 0 && Syn != null)   // 아군에게 시너지
             {
-                if (Syn.Human2) f.DefUp += .10f;
-                if (Syn.Elf2 && d.Ranged) f.AtkUp += .15f;
-                if (Syn.Warrior2 && !d.Ranged) f.AtkUp += .15f;
-                if (Syn.Rogue2) f.AtkUp += .10f;
-                if (Syn.Beast2) f.Haste *= 1.15f;
-                if (Syn.Archer2 && d.Ranged) f.Haste *= 1.20f;
-                if (Syn.Mage2) f.CdMul = .85f;
-                if (Syn.Spirit2) f.HealMul += .30f;
-                if (Syn.Priest2) f.HealMul += .30f;
+                f.DefUp += Syn.Val(3);                         // 인간
+                if (d.Ranged) f.AtkUp += Syn.Val(4);           // 엘프
+                if (!d.Ranged) f.AtkUp += Syn.Val(7);          // 전사
+                f.AtkUp += Syn.Val(11);                        // 도적
+                f.Haste *= 1 + Syn.Val(5);                     // 짐승
+                if (d.Ranged) f.Haste *= 1 + Syn.Val(8);       // 궁수
+                f.CdMul = 1 - Syn.Val(9);                      // 마법사
+                f.HealMul += Syn.Val(6) + Syn.Val(10);         // 정령, 사제
                 if (Syn.Truce) { f.AtkUp += .08f; f.DefUp += .08f; }
             }
             foreach (var s in skills)
@@ -125,13 +128,14 @@ namespace DemonKing.Logic
         {
             Enemies.Clear(); Spawned++;
             var ids = Stage.waves[Wave];
-            float scale = 1f + (Math.Min(Stage.level, 6) - 1) * 0.12f + Math.Max(0, Stage.level - 6) * 0.06f;   // 3장부터는 완만하게 (동료는 레벨당 +2%라)
+            float scale = 1f + (Math.Min(Stage.level, 6) - 1) * 0.12f + Math.Max(0, Stage.level - 6) * LateScale;   // 3장부터는 완만하게 (동료는 레벨당 +2%라)
             for (int i = 0; i < ids.Length; i++)
             {
                 var d = Data.Enemies[ids[i]];
                 var sk = Data.EnemySkills.TryGetValue(d.Id, out var list) ? list : new SkillDef[0];
                 var e = Make(d, 1, d.Ranged ? 2 + i % 3 : i % 2, scale, sk);
                 e.MaxHp *= Data.EnemyHpMul; e.Hp = e.MaxHp; e.Atk *= Data.EnemyAtkMul;
+                if (Syn.Val(12) > 0) e.Haste *= 1 - Syn.Val(12);   // 서리: 적 공격 속도
                 Enemies.Add(e);
             }
             // a lone ranged wave still needs someone in front
@@ -203,7 +207,7 @@ namespace DemonKing.Logic
                 var t = PickTarget(f);
                 if (t == null) return;
                 Hurt(f, t, Damage(f, t, 1f), "hit");
-                if (f.Side == 0 && Syn.Fire2 && t.Alive) Ignite(t, f.Atk * 0.25f, 2f);
+                if (f.Side == 0 && Syn.Fire2 && t.Alive) Ignite(t, f.Atk * Syn.Val(2), 2f);
             }
         }
 
@@ -225,7 +229,7 @@ namespace DemonKing.Logic
             float atk = src.Atk * Math.Max(0.1f, 1 + src.AtkUp + src.Buff("atk"));
             float def = dst.Def_ * Math.Max(0f, 1 + dst.DefUp + dst.Buff("def"));
             float d = atk * power * 60f / (60f + def);
-            if (dst.Side == 0 && dst.Front && Syn.Knight2) d *= 0.85f;
+            if (dst.Side == 0 && dst.Front) d *= 1 - Syn.Val(1);
             if (src.Side == 0 && dst.BurnLeft > 0 && KingShards >= 1) d *= 1.10f;   // 불꽃 조각: 화상 걸린 적에게 +10%
             if (dst.Side == 0 && KingShards >= 2) d *= .95f;                            // 서리 조각: 파티가 받는 피해 −5%
             return d * (0.92f + 0.16f * (float)rng.NextDouble());
@@ -305,7 +309,8 @@ namespace DemonKing.Logic
             float p = s.Power * mul;
             // 연결 보너스 (궁극기만): 2연결은 한 명 노리는 기술이 한 명 더, 3연결은 적 모두에게. 회복은 방어막도, 방어막은 회복도, 광역은 불도
             bool ult = kind == "ult";
-            var kindOf = s.Chain;
+            var kindOf = ult ? f.Def.Ultimate.Chain : s.Chain;   // 연결형은 동료의 것
+            bool signature = ult && s == f.Def.Ultimate;          // 연결 보너스(덤 효과)는 고유 궁극기만
             // 한 명 노리는 궁극기가 몇 명을 맞히나: 2연결형은 2연결부터 한 명 더, 3연결형은 3연결이면 적 모두
             int spread = !ult ? 1 : kindOf == ChainKind.Pair && chain >= 2 ? 2 : kindOf == ChainKind.Big && chain >= 3 ? 99 : 1;
             bool big3 = ult && kindOf == ChainKind.Big && chain >= 3;
@@ -343,15 +348,15 @@ namespace DemonKing.Logic
                         {
                             t.Shield += f.Atk * p * 1.5f; Events.Add(new BattleEvent { Kind = "shield", Dst = t, Amount = f.Atk * p * 1.5f });
                             if (ult && chain >= 3) Mend(t, f.Atk * p * 0.5f);
-                            if (ult && f.Def.Id == "guard") AddBuff(t, "def:철벽", 0.3f, 4f);
+                            if (signature && f.Def.Id == "guard") AddBuff(t, "def:철벽", 0.3f, 4f);
                         }
                         break;
                     }
             }
             if (!ult) return;
-            // 동료별 연결 보너스 (블록 스킬 패시브)
+            // 동료별 연결 보너스 (고유 궁극기만)
             int kills = aliveBefore - foes.Count(e => e.Alive);
-            switch (f.Def.Id)
+            if (signature) switch (f.Def.Id)
             {
                 case "captain" when chain >= 2: foreach (var a in friends) AddBuff(a, "atk:돌진", 0.2f, 4f, a == f ? "공격↑" : null); break;
                 case "elf" when chain >= 2: foreach (var t in foes.Where(e => e.Alive)) AddBuff(t, "def:화살", -0.4f, 4f, "방어↓"); break;
@@ -394,7 +399,9 @@ namespace DemonKing.Logic
             if (owner == null || !owner.Alive) return true;   // a fallen ally's blocks are thrown away
             castingUlt = true; hitTier = len;
             float best = len == (int)owner.Def.Ultimate.Chain + 1 ? 1 + owner.UltBonus : 1;   // 고유 무기: 맞는 연결로 쓰면 더 셈
-            Cast(owner, owner.Def.Ultimate, Data.ChainMul(owner.Def.Ultimate)[len] * owner.UltMul * best, "ult", len);
+            var sk = owner.UltSkill ?? owner.Def.Ultimate;
+            float mul = Data.ChainMul(owner.Def.Ultimate.Chain)[len] * Data.ActiveAsUlt;   // 어떤 액티브든 같은 식: 위력 ×1.5 × 동료의 연결형 배율
+            Cast(owner, sk, mul * owner.UltMul * best, "ult", len);
             if (owner.TeamHeal > 0) foreach (var a in Allies.Where(a => a.Alive)) Mend(a, a.MaxHp * owner.TeamHeal);
             castingUlt = false; hitTier = 0;   // 캐릭터마다 좋아하는 연결 수가 다름
             return true;
