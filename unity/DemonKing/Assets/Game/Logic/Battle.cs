@@ -47,7 +47,7 @@ namespace DemonKing.Logic
         public int Wave, Spawned; public float Time; public int Result;   // Result 0 진행, 1 승리, -1 패배 · Spawned: 적 무리가 나온 횟수(화면은 이것이 바뀔 때 적을 다시 그림)
         public float KingGauge; public readonly int KingShards;
         public readonly Dictionary<string, float> Dealt = new(), UltDealt = new();   // 동료별 준 피해 (밸런스 확인용)
-        bool castingUlt;
+        bool castingUlt; int hitTier;   // 맞는 소리·연출 세기: 0 보통, 1~3 궁극기 연결 수, 4 마왕
         public float TimeLeft => Math.Max(0, TimeLimit - Time);
         float blockTimer, waveDelay;
         readonly Random rng;
@@ -64,6 +64,11 @@ namespace DemonKing.Logic
                 int ri = save.Party[slot]; if (ri < 0) continue;
                 var c = save.Roster[ri];
                 var f = Make(c.Def, 0, slot, c.Scale, c.Skills.Select(id => Data.Skills[id]));
+                foreach (GearSlot g in new[] { GearSlot.Weapon, GearSlot.Charm })   // 장비
+                {
+                    var it = save.Worn(c, g); if (it == null) continue;
+                    f.Atk *= 1 + it.Atk; f.MaxHp *= 1 + it.Hp; f.Hp = f.MaxHp; f.Def_ *= 1 + it.Def;
+                }
                 f.RosterIndex = ri; f.Name = c.Name; if (c.Evolved) f.UltMul = Data.EvolveUltMul; Allies.Add(f);
             }
             KingGauge = Data.KingStart;
@@ -214,7 +219,7 @@ namespace DemonKing.Logic
             if (dst.Shield > 0) { var a = Math.Min(dst.Shield, amount); dst.Shield -= a; amount -= a; }
             dst.Hp -= amount;
             if (src != null && src.Side == 0) { Dealt.TryGetValue(src.Def.Id, out var x); Dealt[src.Def.Id] = x + amount; if (castingUlt) { UltDealt.TryGetValue(src.Def.Id, out var y); UltDealt[src.Def.Id] = y + amount; } }
-            Events.Add(new BattleEvent { Kind = kind, Src = src, Dst = dst, Amount = amount });
+            Events.Add(new BattleEvent { Kind = kind, Src = src, Dst = dst, Amount = amount, Chain = hitTier });
             if (src != null && !dot)
             {
                 if (src.Lifesteal > 0) Mend(src, amount * src.Lifesteal, false);
@@ -369,9 +374,9 @@ namespace DemonKing.Logic
             var owner = Allies.FirstOrDefault(a => a.Slot == Bar[index].Owner);
             Bar.RemoveRange(s, len);
             if (owner == null || !owner.Alive) return true;   // a fallen ally's blocks are thrown away
-            castingUlt = true;
+            castingUlt = true; hitTier = len;
             Cast(owner, owner.Def.Ultimate, Data.ChainMul(owner.Def.Ultimate)[len] * owner.UltMul, "ult", len);
-            castingUlt = false;   // 캐릭터마다 좋아하는 연결 수가 다름
+            castingUlt = false; hitTier = 0;   // 캐릭터마다 좋아하는 연결 수가 다름
             return true;
         }
 
@@ -381,13 +386,14 @@ namespace DemonKing.Logic
             KingGauge = 0;
             Events.Add(new BattleEvent { Kind = "king", Text = "마왕의 일격" });
             foreach (var a in Allies.Where(a => a.Alive)) AddBuff(a, "def:군림", 0.3f, 5f);   // 군림
-            float atk = Allies.Average(a => a.Atk);
+            float atk = Allies.Average(a => a.Atk); hitTier = 4;
             foreach (var t in Enemies.Where(e => e.Alive).ToList())
             {
                 float d = atk * Data.KingPower * 60f / (60f + t.Def_);
                 Hurt(null, t, d, "hit");
                 if (KingShards >= 1 && t.Alive) Ignite(t, atk * 0.3f, 3f);   // 불꽃 조각: 맞은 적에게 화상
             }
+            hitTier = 0;
             return true;
         }
     }

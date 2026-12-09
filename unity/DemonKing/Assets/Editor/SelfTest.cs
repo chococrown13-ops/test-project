@@ -18,7 +18,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve();
             Bots();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
@@ -127,6 +127,31 @@ namespace DemonKing.EditorTools
             Check(dup.StarUp() && dup.Star == st + 1 && dup.Memory == 0, "ten memory pieces raise a star");
             float a = new Companion(Data.Companions[0]).Scale; var b2 = new Companion(Data.Companions[0]) { Star = 2 };
             Check(b2.Scale > a * 1.14f, "a star makes a companion about 15% stronger");
+        }
+
+        static void Gear()
+        {
+            var s = Save.NewStory(); var rng = new System.Random(5);
+            Check(s.Drop(0, true, rng) != null && s.Bag.Count == 1, "a first win always drops gear");
+            var it = s.Bag[0]; var guard = s.Roster.First(c => c.Def.Id == "guard");
+            float before = new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "guard").Atk + new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "guard").MaxHp;
+            s.Equip(guard, it.Slot, it);
+            float after = new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "guard").Atk + new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "guard").MaxHp;
+            Check(after > before, "worn gear makes the wearer stronger in battle");
+            var mage = s.Roster.First(c => c.Def.Id == "mage"); s.Equip(mage, it.Slot, it);
+            Check(guard.Gear[(int)it.Slot] == -1 && mage.Gear[(int)it.Slot] == it.Uid, "gear moves to its new wearer");
+            s.Gold = 0; Check(!s.Strengthen(it), "strengthening needs gold");
+            s.Gold = 10000; float st = it.Atk + it.Hp; Check(s.Strengthen(it) && it.Plus == 1 && it.Atk + it.Hp > st, "strengthening raises the stats");
+            long g = s.Gold; s.Sell(it); Check(s.Bag.Count == 0 && mage.Gear[(int)it.Slot] == -1 && s.Gold > g, "selling pays gold and takes it off");
+        }
+
+        static void Evolve()
+        {
+            var s = Save.NewStory(); var m = s.Roster.First(c => c.Def.Id == "mage");
+            Check(!s.CanEvolve(m), "a new companion cannot evolve");
+            m.GainXp(Enumerable.Range(1, Data.EvolveLevel - 1).Sum(Companion.XpToNext)); m.Star = Data.EvolveStar; s.Gold = Data.EvolveGold;
+            float sc = m.Scale; string t = m.Title;
+            Check(s.Evolve(m) && m.Evolved && m.Scale > sc * 1.29f && m.Title != t && s.Gold == 0, "evolving costs gold, changes the title, makes it stronger");
         }
 
         static void King()
