@@ -19,7 +19,7 @@ namespace DemonKing.Logic
         public bool SignatureUlt => UltChoice == Def.Ultimate;
         public IEnumerable<SkillDef> BattleSkills => Skills.Select(id => Data.Skills[id]).Where(k => k.Passive);
         public void Choose(string id) { if (Skills.Contains(id) && !Data.Skills[id].Passive) Chosen = id; }
-        public const int Slots = 5;   // 고유 궁극기도 기술 한 칸
+        public const int Slots = 4;
         public const int MaxLevel = 300;
         public static int XpToNext(int level) => 20 + level * 10 + level * level / 8;   // 높은 레벨일수록 더 가파르게   // Lv 2까지 30, Lv 10까지 630, Lv 100까지 약 5만
 

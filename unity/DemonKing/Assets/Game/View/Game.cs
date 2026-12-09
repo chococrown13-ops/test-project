@@ -1614,8 +1614,8 @@ namespace DemonKing.View
                 Text(b.transform, k.Desc, 30, 78, 900, 60, 28, Dim);
                 Text(b.transform, "버리고 배우기", 640, 16, 300, 60, 32, Red, TextAlignmentOptions.Right, true);
             }
-            Btn(s, $"'{nu.Name}' 배우지 않기", 190, 1440, 700, 120, () => { c.Resolve(-1); NextLearn(); }, Hex("#ece0c4"), 42);
-            Text(s, "버리거나 배우지 않은 기술은 나중에 거점 서고에서 다시 배울 수 있어요.", 60, 1590, 960, 80, 28, Dim, TextAlignmentOptions.Center);
+            Btn(s, $"'{nu.Name}' 배우지 않기", 190, 640 + Companion.Slots * 160, 700, 120, () => { c.Resolve(-1); NextLearn(); }, Hex("#ece0c4"), 42);
+            Text(s, "버리거나 배우지 않은 기술은 나중에 거점 서고에서 다시 배울 수 있어요.", 60, 790 + Companion.Slots * 160, 960, 80, 28, Dim, TextAlignmentOptions.Center);
         }
 
         static string Kind(SkillDef s) => s.Passive ? "패시브" : "액티브";

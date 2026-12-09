@@ -63,16 +63,16 @@ namespace DemonKing.EditorTools
         static void Learning()
         {
             var c = new Companion(Data.Companions[0]);   // guard: bash, guard at 1; cover 10; thorn 20; whirl 30
-            Check(c.Skills.Count == 3 && c.Skills[0] == c.Def.Ultimate.Id, "three skills at level 1: the signature ultimate and two more");
+            Check(c.Skills.Count == 2 && c.Skills[0] == c.Def.Ultimate.Id && !Data.Skills[c.Skills[0]].Passive && Data.Skills[c.Skills[1]].Passive, "level 1: one active (the signature ultimate) and one passive");
             c.GainXp(10000000);
-            Check(c.Skills.Count == 5 && c.Pending.Count == 1 && c.Pending.Peek() == "whirl", "sixth skill waits for a choice");
+            Check(c.Skills.Count == 4 && c.Pending.Count == 1 && c.Pending.Peek() == "whirl", "fifth skill waits for a choice");
             c.Resolve(0);
             Check(c.Skills[0] == "whirl" && c.Forgotten.Contains(c.Def.Ultimate.Id), "replace slot 0 → whirl, the old one forgotten");
             var d = new Companion(Data.Companions[0]); d.GainXp(10000000); d.Resolve(-1);
-            Check(!d.Skills.Contains("whirl") && d.Forgotten.Contains("whirl"), "not learning keeps the five");
+            Check(!d.Skills.Contains("whirl") && d.Forgotten.Contains("whirl"), "not learning keeps the four");
             Check(d.Level == Companion.MaxLevel, "level stops at 300");
             var e = new Companion(Data.Companions[0]); e.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));
-            Check(e.Level == 10 && e.Skills.Count == 4, "level 10 brings another skill");
+            Check(e.Level == 10 && e.Skills.Count == 3, "level 10 brings the third skill");
             // a battle that crosses a wave gap must show the new wave: Spawned changes when the new enemies appear
             var b = new Battle(new Save(), 5, 4); int sp = b.Spawned;   // 2-2: 두 번째 무리가 골렘
             foreach (var x in b.Enemies) x.Hp = 0;

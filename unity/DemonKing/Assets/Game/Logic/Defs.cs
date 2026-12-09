@@ -151,8 +151,9 @@ namespace DemonKing.Logic
             {
                 c.Title = Titles[c.Id];
                 // 고유 궁극기도 다른 액티브와 똑같이: Lv 1에 배우는 기술, 궁극기로 쓰면 위력 ×1.5 (예전 세기 그대로가 되게 위력을 나눔)
+                // Lv 1은 액티브 하나(고유 궁극기) + 패시브 하나만
                 var u = c.Ultimate; u.Power /= ActiveAsUlt; u.Cooldown = 8; Skills[u.Id] = u;
-                c.Learnset = new[] { (1, u.Id) }.Concat(c.Learnset).ToArray();
+                c.Learnset = new[] { (1, u.Id) }.Concat(c.Learnset.Where(l => l.level > 1 || Skills[l.skill].Passive)).ToArray();
             }
 
             Enemies = new Dictionary<string, UnitDef>
