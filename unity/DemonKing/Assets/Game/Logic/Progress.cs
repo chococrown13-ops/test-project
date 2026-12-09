@@ -54,8 +54,11 @@ namespace DemonKing.Logic
         public int Star = 1, Memory;                         // 별(★1~5)과 기억 조각(중복 모집으로 얻음)
         public const int MaxStar = 5;
         public static int MemoryToNext(int star) => star * 10;
-        public float Scale => (1f + (Level - 1) * 0.02f) * (1f + (Star - 1) * 0.15f);   // 레벨당 +2%, 별당 +15%
+        public float Scale => (1f + (Level - 1) * 0.02f) * (1f + (Star - 1) * 0.15f) * (Evolved ? Data.EvolveScale : 1f);   // 레벨당 +2%, 별당 +15%
         public bool CanStarUp => Star < MaxStar && Memory >= MemoryToNext(Star);
+        public bool Evolved;
+        public string Name => Evolved && Data.EvolveNames.TryGetValue(Def.Id, out var n) ? n : Def.Name;
+        public bool EvolveReady => !Evolved && Level >= Data.EvolveLevel && Star >= Data.EvolveStar;
         public bool StarUp() { if (!CanStarUp) return false; Memory -= MemoryToNext(Star); Star++; return true; }
     }
 
@@ -222,6 +225,10 @@ namespace DemonKing.Logic
 
         /// <summary>The odds shown on the circle: each companion the same, a newcomer certain at the pity count.</summary>
         public double NewChance => Data.Recruitable.Count(id => !Joined.Contains(id)) / (double)Data.Recruitable.Length;
+
+        public bool AutoUnlocked => Stage >= Data.TutorialStages;
+        public bool CanEvolve(Companion c) => c.EvolveReady && Gold >= Data.EvolveGold;
+        public bool Evolve(Companion c) { if (!CanEvolve(c)) return false; Gold -= Data.EvolveGold; c.Evolved = true; return true; }
 
         public IEnumerable<Companion> PartyMembers => Party.Where(i => i >= 0).Select(i => Roster[i]);
         public int PartyCount => Party.Count(i => i >= 0);

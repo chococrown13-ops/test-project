@@ -143,18 +143,19 @@ namespace DemonKing.EditorTools
         [MenuItem("DemonKing/Sweep")]
         public static void Sweep()
         {
-            var boss = Data.Enemies["bosscaptain"];
-            foreach (var hp in new[] { 1900, 2300 }) { boss.Hp = hp; Debug.Log($"SWEEP boss {hp}"); Bots(); }
-            boss.Hp = 1500;
+            BotModes = new[] { "auto", "hand" };
+            Bots();
+            BotModes = new[] { "auto", "hand" };
             if (Application.isBatchMode) EditorApplication.Exit(0);
         }
 
+        static string[] BotModes = { "auto", "hand" };
         static void Bots()
         {
-            foreach (var mode in new[] { "auto", "hand" })
+            foreach (var mode in BotModes)
                 for (int stage = 0; stage < Data.Stages.Length; stage++)
                 {
-                    int wins = 0; float time = 0; int lost = 0;
+                    int wins = 0; float time = 0; int lost = 0; var dealt = new Dictionary<string, float>();
                     for (int seed = 0; seed < 60; seed++)
                     {
                         var s = Save.NewStory();
@@ -168,8 +169,9 @@ namespace DemonKing.EditorTools
                         while (b.Result == 0) { Play(b, mode); b.Tick(); }
                         if (b.Result == 1) wins++;
                         time += b.Time; lost += b.Allies.Count(a => !a.Alive);
+                        foreach (var kv in b.Dealt) { dealt.TryGetValue(kv.Key, out var x); dealt[kv.Key] = x + kv.Value; }
                     }
-                    Debug.Log($"BOT {mode,-5} stage {stage + 1}: win {wins * 100 / 60}%  avg {time / 60:0.0}s  fallen {lost / 60f:0.00}");
+                    Debug.Log($"BOT {mode,-5} stage {stage + 1}: win {wins * 100 / 60}%  avg {time / 60:0.0}s  fallen {lost / 60f:0.00}  share " + string.Join(" ", dealt.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value * 100 / dealt.Values.Sum():0}%")));
                 }
         }
 
@@ -185,17 +187,18 @@ namespace DemonKing.EditorTools
             var groups = b.Groups();
             ChainKind KindOf((int start, int len) g) { var o = b.Allies.FirstOrDefault(a => a.Slot == b.Bar[g.start].Owner); return o?.Def.Ultimate.Chain ?? ChainKind.Quick; }
             bool Alive((int start, int len) g) { var o = b.Allies.FirstOrDefault(a => a.Slot == b.Bar[g.start].Owner); return o != null && o.Alive; }
-            if (b.Allies.Any(a => a.Alive && a.Hp < a.MaxHp * 0.5f))
+            if (mode != "noHeal" && b.Allies.Any(a => a.Alive && a.Hp < a.MaxHp * 0.5f))
             {
                 var save = groups.Where(g => { var o = b.Allies.FirstOrDefault(a => a.Slot == b.Bar[g.start].Owner); return o != null && o.Alive && (o.Def.Ultimate.Effect == Effect.HealAll || o.Def.Ultimate.Effect == Effect.Heal || o.Def.Ultimate.Effect == Effect.Shield); })
                                  .OrderByDescending(g => g.len).FirstOrDefault();
                 if (save.len > 0) { b.UseBlock(save.start); return; }
             }
+            bool danger = mode == "hand" && b.Allies.Any(a => a.Alive && a.Hp < a.MaxHp * 0.6f);   // 위험하면 연결을 기다리지 않음
             foreach (var g in groups)
             {
                 if (!Alive(g)) { b.UseBlock(g.start); return; }   // 쓰러진 동료 블록은 치움
                 var k = KindOf(g);
-                if (k == ChainKind.Quick || (k == ChainKind.Pair && g.len >= 2) || g.len >= 3) { b.UseBlock(g.start); return; }
+                if (k == ChainKind.Quick || (k == ChainKind.Pair && (g.len >= 2 || mode == "noPair")) || g.len >= 3 || (mode == "noBig" && k == ChainKind.Big) || danger) { b.UseBlock(g.start); return; }
             }
             if (b.Bar.Count >= 6) b.UseBlock(0);
         }

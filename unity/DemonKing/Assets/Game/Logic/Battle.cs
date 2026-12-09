@@ -14,6 +14,7 @@ namespace DemonKing.Logic
         public readonly List<(SkillDef s, float cd)> Actives = new();
         public float AtkUp, DefUp, Lifesteal, Thorns, Haste = 1, CdMul = 1, HealMul = 1;   // 시너지가 바꾸는 값
         public int RosterIndex = -1;
+        public string Name; public float UltMul = 1;   // 진화한 동료는 이름과 궁극기 위력이 바뀜
         public readonly List<(string k, float v, float left)> Buffs = new();   // 잠깐 걸리는 강화·약화: 키 "atk:지휘" 처럼 능력:출처
         public int ChillStacks; public float ChillWindow;                       // 약화가 10초 안에 3번 쌓이면 동상
         public float Buff(string stat) { float t = 0; foreach (var b in Buffs) if (b.k.StartsWith(stat + ":")) t += b.v; return t; }
@@ -35,7 +36,7 @@ namespace DemonKing.Logic
         public const float Step = 0.05f;
         public const int BarSize = 9;
         public static float BlockInterval = 1.4f;
-        public const float TimeLimit = 120f;
+        public const float TimeLimit = 90f;
         public static float SameOwnerBias = 0.5f;   // 방금 떨어진 블록과 같은 동료가 또 떨어질 확률 (연결이 생기게)
 
         public readonly List<Fighter> Allies = new(), Enemies = new();
@@ -45,6 +46,9 @@ namespace DemonKing.Logic
         public readonly (string name, int level, string[][] waves, int xp) Stage;
         public int Wave, Spawned; public float Time; public int Result;   // Result 0 진행, 1 승리, -1 패배 · Spawned: 적 무리가 나온 횟수(화면은 이것이 바뀔 때 적을 다시 그림)
         public float KingGauge; public readonly int KingShards;
+        public readonly Dictionary<string, float> Dealt = new(), UltDealt = new();   // 동료별 준 피해 (밸런스 확인용)
+        bool castingUlt;
+        public float TimeLeft => Math.Max(0, TimeLimit - Time);
         float blockTimer, waveDelay;
         readonly Random rng;
 
@@ -60,7 +64,7 @@ namespace DemonKing.Logic
                 int ri = save.Party[slot]; if (ri < 0) continue;
                 var c = save.Roster[ri];
                 var f = Make(c.Def, 0, slot, c.Scale, c.Skills.Select(id => Data.Skills[id]));
-                f.RosterIndex = ri; Allies.Add(f);
+                f.RosterIndex = ri; f.Name = c.Name; if (c.Evolved) f.UltMul = Data.EvolveUltMul; Allies.Add(f);
             }
             KingGauge = Data.KingStart;
             SpawnWave();
@@ -68,7 +72,7 @@ namespace DemonKing.Logic
 
         Fighter Make(UnitDef d, int side, int slot, float scale, IEnumerable<SkillDef> skills)
         {
-            var f = new Fighter { Def = d, Side = side, Slot = slot, MaxHp = d.Hp * scale, Atk = d.Atk * scale, Def_ = d.Def * scale };
+            var f = new Fighter { Name = d.Name, Def = d, Side = side, Slot = slot, MaxHp = d.Hp * scale, Atk = d.Atk * scale, Def_ = d.Def * scale };
             f.Hp = f.MaxHp; f.AtkTimer = (float)rng.NextDouble() * d.AtkInterval;
             if (side == 0 && Syn != null)   // 아군에게 시너지
             {
@@ -209,6 +213,7 @@ namespace DemonKing.Logic
             if (!dst.Alive) return;
             if (dst.Shield > 0) { var a = Math.Min(dst.Shield, amount); dst.Shield -= a; amount -= a; }
             dst.Hp -= amount;
+            if (src != null && src.Side == 0) { Dealt.TryGetValue(src.Def.Id, out var x); Dealt[src.Def.Id] = x + amount; if (castingUlt) { UltDealt.TryGetValue(src.Def.Id, out var y); UltDealt[src.Def.Id] = y + amount; } }
             Events.Add(new BattleEvent { Kind = kind, Src = src, Dst = dst, Amount = amount });
             if (src != null && !dot)
             {
@@ -301,7 +306,7 @@ namespace DemonKing.Logic
                     foreach (var t in Single(PickTarget(f)))
                     { Hurt(f, t, Damage(f, t, p), "hit"); if (Stun(t, ult ? 0.8f + 0.7f * chain : 1.0f)) Events.Add(new BattleEvent { Kind = "stun", Dst = t }); }
                     break;
-                case Effect.Chill: foreach (var t in Single(PickTarget(f))) { Hurt(f, t, Damage(f, t, p), "hit"); Chill(t); } break;
+                case Effect.Chill: foreach (var t in Single(PickTarget(f))) { Hurt(f, t, Damage(f, t, p), "hit"); for (int c = 0; c < (ult ? chain : 1); c++) Chill(t); } break;   // 연결 수만큼 약화가 쌓임 (3번이면 동상)
                 case Effect.Heal: { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p); break; }
                 case Effect.HealAll:
                     foreach (var t in friends) { Mend(t, f.Atk * p); if (ult && chain >= 3) { t.Shield += f.Atk * p * 0.6f; Events.Add(new BattleEvent { Kind = "shield", Dst = t }); } }
@@ -327,13 +332,13 @@ namespace DemonKing.Logic
             {
                 case "captain" when chain >= 2: foreach (var a in friends) AddBuff(a, "atk:돌진", 0.2f, 4f, a == f ? "공격↑" : null); break;
                 case "elf" when chain >= 2: foreach (var t in foes.Where(e => e.Alive)) AddBuff(t, "def:화살", -0.4f, 4f, "방어↓"); break;
-                case "mage" when chain >= 3: AddBlocks(f.Slot, 2); break;
+                case "mage" when chain >= 3: { var others = friends.Where(x => x != f).ToList(); if (others.Count > 0) AddBlocks(others[rng.Next(others.Count)].Slot, 1); break; }
                 case "imp" when chain >= 3 && kills > 0: KingGauge = Math.Min(Data.KingCharge, KingGauge + 4f * kills); break;
                 case "sprite": { var others = friends.Where(a => a != f).ToList(); if (others.Count > 0) AddBlocks(others[rng.Next(others.Count)].Slot, 1); break; }
                 case "wolf" when kills > 0: AddBlocks(f.Slot, 1); break;
             }
-            // 마왕(챔피언) 지휘: 3연결이면 동료 모두 공격 +25%
-            if (chain >= 3) foreach (var a in friends) AddBuff(a, "atk:지휘", 0.25f, 3f, a == f ? "마왕의 지휘" : null);
+            // 마왕 지휘: 3연결이면 동료 모두 공격 +35%
+            if (chain >= 3) foreach (var a in friends) AddBuff(a, "atk:지휘", 0.35f, 3f, a == f ? "마왕의 지휘" : null);
         }
 
         // ------------------------------------------------------------------ the bar and the king (player input)
@@ -364,7 +369,9 @@ namespace DemonKing.Logic
             var owner = Allies.FirstOrDefault(a => a.Slot == Bar[index].Owner);
             Bar.RemoveRange(s, len);
             if (owner == null || !owner.Alive) return true;   // a fallen ally's blocks are thrown away
-            Cast(owner, owner.Def.Ultimate, Data.ChainMul(owner.Def.Ultimate.Chain)[len], "ult", len);   // 캐릭터마다 좋아하는 연결 수가 다름
+            castingUlt = true;
+            Cast(owner, owner.Def.Ultimate, Data.ChainMul(owner.Def.Ultimate)[len] * owner.UltMul, "ult", len);
+            castingUlt = false;   // 캐릭터마다 좋아하는 연결 수가 다름
             return true;
         }
 
