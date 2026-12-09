@@ -17,19 +17,21 @@ namespace DemonKing.View
             public int ver, stage, shards; public bool hasSeal, hasSeal2; public int sealKind, sealValue, seal2Kind, seal2Value;
             public long gold; public int gems = 300, pity; public double idleSince = -1;
             public List<string> joined = new(), seen = new(); public List<int> party = new(); public List<Mate> mates = new();
-            public long dungeonDay = -1, shopDay = -1; public int dungeonRuns, shopBought;
+            public long dungeonDay = -1, shopDay = -1; public int dungeonRuns, shopBought, potions; public int[] caveRuns = new int[3];
+            public List<string> shardIds = new(); public List<int> shardCounts = new();
         }
 
         public static void Save(Save s, HashSet<string> seen)
         {
             try
             {
-                var d = new Dto { ver = 2, gold = s.Gold, gems = s.Gems, pity = s.Pity, idleSince = s.IdleSince, stage = s.Stage, shards = s.KingShards, hasSeal = s.Seal.HasValue, joined = s.Joined.ToList(), seen = seen.ToList(), party = s.Party.ToList() };
+                var d = new Dto { ver = 3, gold = s.Gold, gems = s.Gems, pity = s.Pity, idleSince = s.IdleSince, stage = s.Stage, shards = s.KingShards, hasSeal = s.Seal.HasValue, joined = s.Joined.ToList(), seen = seen.ToList(), party = s.Party.ToList() };
                 if (s.Seal.HasValue) { d.sealKind = s.Seal.Value.Kind; d.sealValue = s.Seal.Value.Value; }
                 if (s.Seal2.HasValue) { d.hasSeal2 = true; d.seal2Kind = s.Seal2.Value.Kind; d.seal2Value = s.Seal2.Value.Value; }
                 foreach (var c in s.Roster)
                     d.mates.Add(new Mate { id = c.Def.Id, level = c.Level, xp = c.Xp, star = c.Star, memory = c.Memory, evolved = c.Evolved, chosen = c.Chosen ?? "", weaponRank = c.GearRank[0], weaponPlus = c.GearPlus[0], charmRank = c.GearRank[1], charmPlus = c.GearPlus[1], skills = c.Skills.ToList(), forgotten = c.Forgotten.ToList(), pending = c.Pending.ToList() });
-                d.dungeonDay = s.DungeonDay; d.dungeonRuns = s.DungeonRuns; d.shopDay = s.ShopDay; d.shopBought = s.ShopBought;
+                d.dungeonDay = s.DungeonDay; d.caveRuns = s.DungeonRuns.ToArray(); d.shopDay = s.ShopDay; d.shopBought = s.ShopBought; d.potions = s.XpPotions;
+                foreach (var kv in s.GearShards) { d.shardIds.Add(kv.Key); d.shardCounts.Add(kv.Value); }
                 PlayerPrefs.SetString(Key, JsonUtility.ToJson(d)); PlayerPrefs.Save();
             }
             catch (Exception e) { Debug.LogWarning("save failed: " + e.Message); }
@@ -43,7 +45,8 @@ namespace DemonKing.View
                 var json = PlayerPrefs.GetString(Key, "");
                 if (string.IsNullOrEmpty(json)) return false;
                 var d = JsonUtility.FromJson<Dto>(json);
-                s.Stage = d.ver >= 2 || d.stage <= Data.TutorialStages ? d.stage : Math.Min(Data.Stages.Length, Data.TutorialStages + (d.stage - Data.TutorialStages) * 5);   // 옛 저장(장마다 3스테이지) → 장마다 15 s.KingShards = d.shards; s.Gold = d.gold; s.Gems = d.gems; s.Pity = d.pity; s.IdleSince = d.idleSince;
+                s.Stage = d.ver >= 2 || d.stage <= Data.TutorialStages ? d.stage : Math.Min(Data.Stages.Length, Data.TutorialStages + (d.stage - Data.TutorialStages) * 5);   // 옛 저장(장마다 3스테이지) → 장마다 15
+                s.KingShards = d.shards; s.Gold = d.gold; s.Gems = d.gems; s.Pity = d.pity; s.IdleSince = d.idleSince;
                 s.Seal = !d.hasSeal ? null : d.sealKind == 0 ? new Tag((Race)d.sealValue) : d.sealKind == 1 ? new Tag((Job)d.sealValue) : new Tag((Shard)d.sealValue);
                 s.Seal2 = !d.hasSeal2 ? null : d.seal2Kind == 0 ? new Tag((Race)d.seal2Value) : d.seal2Kind == 1 ? new Tag((Job)d.seal2Value) : new Tag((Shard)d.seal2Value);
                 s.Joined.Clear(); foreach (var j in d.joined) s.Joined.Add(j);
@@ -54,18 +57,17 @@ namespace DemonKing.View
                     c.Level = m.level; c.Xp = m.xp; c.Star = Math.Max(1, m.star); c.Memory = m.memory; c.Evolved = m.evolved; c.Chosen = string.IsNullOrEmpty(m.chosen) ? null : m.chosen; c.GearRank[0] = Math.Clamp(m.weaponRank, 0, Data.GearMaxRank); c.GearPlus[0] = m.weaponPlus; c.GearRank[1] = Math.Clamp(m.charmRank, 0, Data.GearMaxRank); c.GearPlus[1] = m.charmPlus;
                     c.Skills.Clear(); c.Skills.AddRange(m.skills.Where(Data.Skills.ContainsKey));
                     c.Forgotten.Clear(); foreach (var f in m.forgotten) c.Forgotten.Add(f);
-                    if (!c.Skills.Contains(c.Def.Ultimate.Id) && !m.forgotten.Contains(c.Def.Ultimate.Id))
-                    {   // 옛 저장: 고유 궁극기를 기술로. 칸이 넘치면 이제 표에 없는 Lv 1 기본 액티브를 서고로 보냄
-                        c.Skills.Insert(0, c.Def.Ultimate.Id);
-                        while (c.Skills.Count > Companion.Slots)
-                        {
-                            var old = c.Skills.LastOrDefault(id => !c.Def.Learnset.Any(l => l.skill == id)) ?? c.Skills[c.Skills.Count - 1];
-                            c.Skills.Remove(old); if (!c.Forgotten.Contains(old)) c.Forgotten.Add(old);
-                        }
+                    if (d.ver < 3)
+                    {   // 고유 궁극기는 이제 기술 칸이 아니라 전용 무기로 열림: 칸에서 빼고, 비면 Lv 1 기본 기술을 돌려줌
+                        c.Skills.Remove(c.Def.Ultimate.Id); c.Forgotten.Remove(c.Def.Ultimate.Id);
+                        foreach (var (lv, id) in c.Def.Learnset)
+                            if (lv <= c.Level && c.Skills.Count < Companion.Slots && !c.Skills.Contains(id)) { c.Skills.Add(id); c.Forgotten.Remove(id); }
                     }
                     c.Pending.Clear(); foreach (var p in m.pending) c.Pending.Enqueue(p);
                 }
-                s.DungeonDay = d.dungeonDay; s.DungeonRuns = d.dungeonRuns; s.ShopDay = d.shopDay; s.ShopBought = d.shopBought;
+                s.DungeonDay = d.dungeonDay; for (int k = 0; k < 3; k++) s.DungeonRuns[k] = d.caveRuns != null && k < d.caveRuns.Length ? d.caveRuns[k] : 0;
+                s.ShopDay = d.ver >= 3 ? d.shopDay : -1; s.ShopBought = d.shopBought; s.XpPotions = d.potions;
+                s.GearShards.Clear(); for (int k = 0; k < d.shardIds.Count && k < d.shardCounts.Count; k++) s.GearShards[d.shardIds[k]] = d.shardCounts[k];
                 seen.Clear(); foreach (var k in d.seen) seen.Add(k);
                 return true;
             }

@@ -84,6 +84,7 @@ namespace DemonKing.Logic
         // ---- 일반 기술 (액티브와 패시브)
         static Data()
         {
+            S("smash", "힘껏 치기", Effect.Strike, 1.0f, 6, "앞의 적을 힘껏 쳐요");
             S("bash", "방패 치기", Effect.Stun, 1.0f, 7, "앞의 적을 쳐서 1.5초 기절시켜요");
             S("guard", "굳건한 자세", Effect.DefUp, 0.35f, 0, "방어 +35%", true);
             S("cover", "대신 막기", Effect.Shield, 1.6f, 9, "앞줄 동료에게 방어막");
@@ -150,12 +151,9 @@ namespace DemonKing.Logic
             foreach (var c in Companions)
             {
                 c.Title = Titles[c.Id];
-                // 고유 궁극기도 다른 액티브와 똑같이: Lv 1에 배우는 기술, 궁극기로 쓰면 위력 ×1.5 (예전 세기 그대로가 되게 위력을 나눔)
-                // Lv 1은 액티브 하나(고유 궁극기) + 패시브 하나만. 빠진 Lv 1 기본 액티브는 Lv 10, 그 뒤 기술은 한 칸씩(10→20, 20→30, 30→40)
+                // 고유 궁극기도 다른 액티브와 같은 식(위력 ×1.5 × 연결형 배율, 예전 세기 그대로가 되게 위력을 나눔).
+                // 기술 칸은 쓰지 않고, 전용 무기를 얻으면 궁극기로 고를 수 있어요.
                 var u = c.Ultimate; u.Power /= ActiveAsUlt; u.Cooldown = 8; Skills[u.Id] = u;
-                c.Learnset = new[] { (1, u.Id) }
-                    .Concat(c.Learnset.Select(l => l.level > 1 ? (l.level + 10, l.skill) : Skills[l.skill].Passive ? l : (10, l.skill)))
-                    .OrderBy(l => l.Item1).ToArray();
             }
 
             Enemies = new Dictionary<string, UnitDef>
@@ -226,14 +224,23 @@ namespace DemonKing.Logic
             }
         }
         /// <summary>Who can come out of the summoning circle (story companions too, once you could meet them).</summary>
-        /// <summary>보물 동굴(던전): 하루 3번. 이기면 고유 장비 (쉬움 50%·보통 1개·어려움 2개).</summary>
+        /// <summary>보물 동굴(던전): 굴 셋, 굴마다 하루 2번. 골드 굴 = 골드, 수련 굴 = 경험치 물약, 장비 굴(3장부터) = 장비 조각.</summary>
         public static readonly (string name, int level, string[][] waves, int xp)[] Dungeons =
         {
-            ("보물 동굴 (쉬움)", 4, new[] { new[] { "slime", "slime", "archer" }, new[] { "bones", "slime", "archer" } }, 60),
-            ("보물 동굴 (보통)", 7, new[] { new[] { "bones", "archer", "archer" }, new[] { "bones", "bones", "archer" }, new[] { "golem" } }, 100),
-            ("보물 동굴 (어려움)", 10, new[] { new[] { "bones", "archer", "archer", "slime" }, new[] { "bones", "bones", "archer", "archer" }, new[] { "golem", "archer" } }, 150),
+            ("골드 굴", 4, new[] { new[] { "slime", "slime", "archer" }, new[] { "bones", "slime", "archer" } }, 60),
+            ("수련 굴", 7, new[] { new[] { "bones", "archer", "archer" }, new[] { "bones", "bones", "archer" }, new[] { "golem" } }, 100),
+            ("장비 굴", 10, new[] { new[] { "bones", "archer", "archer", "slime" }, new[] { "bones", "bones", "archer", "archer" }, new[] { "golem", "archer" } }, 150),
         };
-        public const int DungeonRunsPerDay = 3;
+        public const int DungeonRunsPerDay = 2;   // 굴마다
+        /// <summary>전용 장비가 열리는 곳: 3장 첫 스테이지 (2장을 깨면). 동굴 장비 굴·장비 소환·상점 조각도 이때부터.</summary>
+        public static int GearStage => ChapterLength(0) + ChapterLength(1);
+        public const int WeaponShards = 40, CharmShards = 60;
+        public static int PotionXp(int stage) => 300 + 20 * stage;
+        /// <summary>서고에서 다시 배우는 값: 기술 표 레벨이 높을수록 비쌈.</summary>
+        public static long RelearnCost(int level) => 300 + 60L * level;
+        public static long CaveGold(int stage) => 600 + 80L * stage;
+        /// <summary>액티브가 하나도 없을 때 블록으로 쓰는 기본 기술.</summary>
+        public const string FallbackUlt = "smash";
         /// <summary>The cave grows with the story: +0.35 / +0.5 / +0.7 enemy levels per stage you have opened.</summary>
         public static (string name, int level, string[][] waves, int xp) DungeonAt(int d, int progress)
         {
@@ -283,7 +290,7 @@ namespace DemonKing.Logic
         public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf" };
 
         public static string ChainName(ChainKind k) => k == ChainKind.Quick ? "1연결형" : k == ChainKind.Pair ? "2연결형" : "3연결형";
-        public const float ActiveAsUlt = 1.5f;
+        public const float ActiveAsUlt = 1.9f;
         public static float AllyAtk = 1.22f, AllyHp = 1.15f;   // 액티브가 스스로 안 나가는 만큼 동료 기본 힘을 올림 (봇으로 맞춤)   // 배운 액티브를 궁극기로 쓰면 위력 ×1.5 (연결 배율은 동료의 연결형대로)
         public static float Big3 = 6f;
         public static float[] ChainMul(SkillDef s) => s.Mul ?? ChainMul(s.Chain);
@@ -300,7 +307,7 @@ namespace DemonKing.Logic
         public static int SceneOf(int stage) => stage < 3 ? 0 : stage < TutorialStages ? 1 : 1 + ChapterOf(stage);
 
         // ---- 마왕 (파티 밖)
-        public static float EnemyHpMul = 3.0f, EnemyAtkMul = 1.55f;   // 밸런스 손잡이 (봇으로 맞춤)
+        public static float EnemyHpMul = 3.0f, EnemyAtkMul = 1.55f, BossAtk = 0.8f, BossHp = 0.95f;   // 밸런스 손잡이 (봇으로 맞춤)
         public const float KingCharge = 20f;          // 필살기 충전 초
         public const float KingStart = 10f;           // 전투 시작 때 이미 찬 양
         public const float KingPower = 2.2f;          // × 파티 평균 공격
