@@ -33,6 +33,7 @@ namespace DemonKing.EditorTools
             PlayerSettings.WebGL.decompressionFallback = true;
             PlayerSettings.WebGL.template = "PROJECT:DemonKing";
             PlayerSettings.WebGL.dataCaching = true;
+            PlayerSettings.WebGL.nameFilesAsHashes = true;   // 버전마다 파일 이름이 달라서, 브라우저에 남은 옛 데이터와 새 코드가 섞이지 않음
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.FullWithoutStacktrace;
             PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.WebGL, ManagedStrippingLevel.Low);
             var outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", OUT));

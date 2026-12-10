@@ -40,7 +40,13 @@
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
     }, function (p) { document.getElementById('bar').style.width = Math.round(p * 100) + '%'; })
       .then(function (u) { window.unityInstance = u; document.getElementById('loading').remove(); canvas.focus(); })
-      .catch(function (e) { document.getElementById('msg').textContent = '불러오지 못했어요: ' + e; });
+      .catch(function (e) {
+        document.getElementById('msg').innerHTML = '불러오지 못했어요.<br><small>' + e + '</small><br><button id="retry" style="margin-top:14px;padding:10px 22px;font-size:16px;border-radius:10px;border:0;background:#f2a83f;color:#3a2a1c">다시 불러오기</button>';
+        document.getElementById('retry').onclick = function () {   // 브라우저에 남은 옛 게임 데이터를 지우고 다시
+          try { indexedDB.deleteDatabase('UnityCache'); } catch (x) {}
+          location.reload();
+        };
+      });
   </script>
 </body>
 </html>
