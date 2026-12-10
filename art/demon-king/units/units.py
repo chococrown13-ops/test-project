@@ -455,9 +455,9 @@ def cat(img, o):
     b, dx = o['b'], o['dx']
     hx, hy = body(img, o, 'orange', 'hood', b=b, dx=dx)
     paint(img, poly([(hx - 9, hy - 3), (hx - 7, hy - 13), (hx - 2, hy - 6)]) | poly([(hx + 2, hy - 6), (hx + 7, hy - 13), (hx + 9, hy - 3)]), R['orange'])
-    paint(img, ellipse(hx + 3, hy + 4, 4, 3), R['bone'])
-    img[hy + 3][hx + 5] = '#e07080'
-    eyes(img, hx - 4, hx + 2, hy, color='#3aa04a', squint=o['hit'])
+    paint(img, ellipse(hx + 1, hy + 5, 3.5, 2.5), R['bone'])                               # 주둥이 (눈 아래)
+    img[hy + 3][hx + 1] = img[hy + 3][hx + 2] = '#e07080'                                    # 코
+    eyes(img, hx - 5, hx + 3, hy - 1, color='#3aa04a', squint=o['hit'])
     for k in range(4): paint(img, rect(15 + k * 4 + dx, 25 + b, 4, 3), R['red'] if k % 2 == 0 else R['bone'])   # 줄무늬 목도리
     paint(img, line([(12 + dx, 40, .8), (6 + dx, 34 - b, .8), (8 + dx, 28, .6)], 1), R['orange'])   # 꼬리
     tx, ty = weapon_swing(o['arm'], 31 + dx, 34 + b)
