@@ -57,6 +57,7 @@ namespace DemonKing.Logic
 
         public float BlockEvery => BlockInterval * Data.KingPassiveBlock * (1f - Syn.Val(0));
         public bool KingReady => KingGauge >= Data.KingCharge;
+        float kingMul = 1;
 
         float kingBonus;
         public Battle(Save save, int seed = 1, int stage = -1, (string name, int level, string[][] waves, int xp)? def = null)
@@ -90,6 +91,7 @@ namespace DemonKing.Logic
                 f.UltSkill = c.UltChoice;
                 f.RosterIndex = ri; f.Name = c.Name; if (c.Evolved) f.UltMul = Data.EvolveUltMul; Allies.Add(f);
             }
+            kingBonus += Data.ThroneCharge * save.Facility[3]; kingMul = 1 + Data.ThronePower * save.Facility[3];   // 마왕성 옥좌
             KingGauge = Math.Min(Data.KingCharge, Data.KingStart + kingBonus);
             SpawnWave();
         }
@@ -422,7 +424,7 @@ namespace DemonKing.Logic
             float atk = Allies.Average(a => a.Atk); hitTier = 4;
             foreach (var t in Enemies.Where(e => e.Alive).ToList())
             {
-                float d = atk * Data.KingPower * 60f / (60f + t.Def_);
+                float d = atk * Data.KingPower * kingMul * 60f / (60f + t.Def_);
                 Hurt(null, t, d, "hit");
                 if (KingShards >= 1 && t.Alive) Ignite(t, atk * 0.3f, 3f);   // 불꽃 조각: 맞은 적에게 화상
             }

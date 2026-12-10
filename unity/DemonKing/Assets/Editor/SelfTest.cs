@@ -18,7 +18,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle();
             Bots();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
@@ -228,8 +228,53 @@ namespace DemonKing.EditorTools
         [MenuItem("DemonKing/Sweep")]
         public static void Sweep()
             {
-            Bots();
+            Mates();
             if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
+        /// <summary>폐허 마왕성: 5장을 깨면 열리고, 시설이 보상·강화·경험치·마왕의 일격을 바꿈.</summary>
+        static void Castle()
+        {
+            var s = Save.NewStory(); s.Gold = 1000000; s.IdleSince = 0;
+            Check(!s.CastleOpen && !s.Upgrade(0), "the castle is closed before chapter 5 is won");
+            for (int k = 0; k < Data.CastleStage; k++) s.FirstClear(k);
+            Check(s.CastleOpen, "winning chapter 5 opens the castle");
+            var rate0 = s.IdleRate.gold; long cost0 = s.StrengthenCost(4);
+            float King() { var b = new Battle(s, 1, 0); return b.KingGauge; }
+            float k0 = King();
+            for (int f = 0; f < 4; f++) Check(s.Upgrade(f) && s.Facility[f] == 1, $"{Data.FacilityNames[f]} goes up a level for gold");
+            Check(s.IdleRate.gold > rate0 && s.IdleCapNow > Save.IdleCap, "the treasury pays more and holds longer");
+            Check(s.StrengthenCost(4) < cost0, "the forge makes strengthening cheaper");
+            Check(s.BenchXp(100) == 20 && s.Bench.Any(), "the training ground gives the bench some xp");
+            Check(King() > k0, "the throne starts the king's strike fuller");
+            for (int i = 0; i < 10; i++) s.Upgrade(0);
+            Check(s.Facility[0] == Data.FacilityMax, "facilities stop at level 5");
+        }
+
+        /// <summary>동료 비교: 4장 일반·보스에서 한 칸만 바꿔 넣고 60판씩 (같은 레벨, 모두 무기).</summary>
+        static void Mates()
+        {
+            foreach (int stage in new[] { 49, 55 })
+                foreach (var d in Data.Companions)
+                {
+                    int wins = 0; float share = 0;
+                    for (int seed = 0; seed < 60; seed++)
+                    {
+                        var s = Save.NewStory();
+                        for (int k = 0; k < stage; k++) { foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp); s.FirstClear(k); }
+                        int lv = s.PartyMembers.First().Level;
+                        foreach (var c in s.Roster) { s.Joined.Add(c.Def.Id); if (c.Level < lv) c.GainXp(Enumerable.Range(c.Level, lv - c.Level).Sum(Companion.XpToNext)); while (c.Pending.Count > 0) c.Resolve(-1); s.AddShards(c, Data.WeaponShards); s.Forge(c, GearSlot.Weapon); }
+                        int R(string id) => s.Roster.FindIndex(c => c.Def.Id == id);
+                        var team = d.Ranged ? new[] { "guard", "dwarf", "mage", "sprite", d.Id } : new[] { "guard", d.Id, "mage", "sprite", "imp" };
+                        if (team.Distinct().Count() < 5) team = d.Ranged ? new[] { "guard", "dwarf", "mage", "sprite", "imp" } : new[] { "guard", "dwarf", "mage", "sprite", "imp" };
+                        for (int k = 0; k < 5; k++) s.Party[k] = R(team[k]);
+                        var b = new Battle(s, seed + 300, stage);
+                        while (b.Result == 0) { Play(b, "hand"); b.Tick(); }
+                        if (b.Result == 1) wins++;
+                        float all = b.Dealt.Values.Sum(); if (all > 0 && b.Dealt.TryGetValue(d.Id, out var x)) share += x / all;
+                    }
+                    Debug.Log($"MATE stage {stage + 1} {d.Id,-8} win {wins * 100 / 60}%  share {share * 100 / 60:0}%");
+                }
         }
 
         static string[] BotModes = { "auto", "hand" };

@@ -218,12 +218,13 @@ namespace DemonKing.Logic
         public const double IdleCap = 12 * 3600;
 
         /// <summary>Per hour, from how far the story has gone.</summary>
-        public (double gold, double xp, double gems) IdleRate => (60 + 30 * Stage, 15 + 6 * Stage, 20 + 4 * Stage);
+        public (double gold, double xp, double gems) IdleRate { get { double m = 1 + Data.TreasuryRate * Facility[0]; return ((60 + 30 * Stage) * m, (15 + 6 * Stage) * m, (20 + 4 * Stage) * m); } }
+        public double IdleCapNow => IdleCap + Facility[0] * Data.TreasuryHours * 3600;
 
         public (long gold, int xp, int gems, double secs) IdlePending(double now)
         {
             if (IdleSince < 0) return (0, 0, 0, 0);
-            double t = Math.Min(IdleCap, Math.Max(0, now - IdleSince)), h = t / 3600;
+            double t = Math.Min(IdleCapNow, Math.Max(0, now - IdleSince)), h = t / 3600;
             var r = IdleRate;
             return ((long)(r.gold * h), (int)(r.xp * h), (int)(r.gems * h), t);
         }
@@ -276,6 +277,21 @@ namespace DemonKing.Logic
         public void AddShards(Companion c, int n) => GearShards[c.Def.Id] = ShardsOf(c) + n;
         public const int GearPullCost = 150, GearPullShards = 6;       // 소환석 150 → 조각 6개
         public static long GearUpCost(int plus) => 150L * (plus + 1);
+        /// <summary>대장간 단계마다 강화 비용 −10%.</summary>
+        public long StrengthenCost(int plus) => (long)Math.Round(GearUpCost(plus) * (1 - Data.ForgeDiscount * Facility[1]));
+
+        // ---------------------------------------------------------------- 폐허 마왕성 거점 (5장을 깨면): 시설 넷, 골드로 올림
+        public bool CastleOpen => Stage >= Data.CastleStage;
+        public readonly int[] Facility = new int[4];   // 0 보물고, 1 대장간, 2 훈련장, 3 옥좌 (0~5)
+        public static long FacilityCost(int level) => 3000L * (level + 1) * (level + 1);
+        public bool Upgrade(int f)
+        {
+            if (!CastleOpen || Facility[f] >= Data.FacilityMax || Gold < FacilityCost(Facility[f])) return false;
+            Gold -= FacilityCost(Facility[f]); Facility[f]++; return true;
+        }
+        /// <summary>훈련장: 파티 밖 동료도 싸움 경험치의 20%×단계를 받음.</summary>
+        public IEnumerable<Companion> Bench => Owned.Where(c => !PartyMembers.Contains(c));
+        public int BenchXp(int xp) => (int)(xp * Data.TrainingShare * Facility[2]);
         /// <summary>조각이 얼마나 있어야 하나: 만들기(무기 40, 장신구 60), 별 올리기(★n → ★n+1, 20×n).</summary>
         public static int ShardsNeeded(GearSlot g, int rank) => rank == 0 ? (g == GearSlot.Weapon ? Data.WeaponShards : Data.CharmShards) : 20 * rank;
         /// <summary>장신구는 무기를 먼저 만들어야 해요.</summary>
@@ -295,8 +311,8 @@ namespace DemonKing.Logic
         public bool Strengthen(Companion c, GearSlot g)
         {
             int k = (int)g;
-            if (c.GearRank[k] == 0 || c.GearPlus[k] >= Data.GearMaxPlus || Gold < GearUpCost(c.GearPlus[k])) return false;
-            Gold -= GearUpCost(c.GearPlus[k]); c.GearPlus[k]++; return true;
+            if (c.GearRank[k] == 0 || c.GearPlus[k] >= Data.GearMaxPlus || Gold < StrengthenCost(c.GearPlus[k])) return false;
+            Gold -= StrengthenCost(c.GearPlus[k]); c.GearPlus[k]++; return true;
         }
         public IEnumerable<Companion> Owned => Roster.Where(c => Joined.Contains(c.Def.Id));
         Companion RandomOwned(Random rng) { var o = Owned.ToList(); return o[rng.Next(o.Count)]; }
