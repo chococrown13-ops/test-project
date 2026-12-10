@@ -62,14 +62,16 @@ namespace DemonKing.EditorTools
 
         static void Learning()
         {
-            var c = new Companion(Data.Companions[0]);   // guard: ultimate, guard at 1; bash 10; cover 20; thorn 30; whirl 40
-            Check(c.Skills.Count == 2 && c.Skills[0] == c.Def.Ultimate.Id && !Data.Skills[c.Skills[0]].Passive && Data.Skills[c.Skills[1]].Passive, "level 1: one active (the signature ultimate) and one passive");
+            var c = new Companion(Data.Companions[0]);   // guard: bash, guard at 1; cover 10; thorn 20; whirl 30
+            Check(c.Skills.SequenceEqual(new[] { "bash", "guard" }) && !c.Skills.Contains(c.Def.Ultimate.Id), "level 1: one active and one passive; the signature ultimate takes no slot");
             c.GainXp(10000000);
-            Check(c.Skills.Count == 4 && c.Pending.SequenceEqual(new[] { "thorn", "whirl" }), "fifth and sixth skills wait for a choice");
-            Check(c.Def.Learnset.Select(l => l.level).SequenceEqual(new[] { 1, 1, 10, 20, 30, 40 }) && c.Def.Learnset[2].skill == "bash", "the old level-1 active moved to 10, the rest one step later");
+            Check(c.Skills.Count == 4 && c.Pending.Count == 1 && c.Pending.Peek() == "whirl", "fifth skill waits for a choice");
             c.Resolve(0);
-            Check(c.Skills[0] == "thorn" && c.Forgotten.Contains(c.Def.Ultimate.Id) && c.Pending.Peek() == "whirl", "replace slot 0 → thorn, the old one forgotten");
-            var d = new Companion(Data.Companions[0]); d.GainXp(10000000); d.Resolve(-1); d.Resolve(-1);
+            Check(c.Skills[0] == "whirl" && c.Forgotten.Contains("bash"), "replace slot 0 → whirl, bash forgotten");
+            // 서고: 버린 기술을 다시 배움 (칸이 차 있으면 바꿀 칸을 골라야 함)
+            Check(c.Relearnable.Any(l => l.skill == "bash") && !c.Relearn("bash", -1) && c.Relearn("bash", 1) && c.Skills[1] == "bash" && c.Forgotten.Contains("guard") && !c.Forgotten.Contains("bash"), "the library brings a dropped skill back in place of another");
+            Check(!c.Relearnable.Any(l => l.level > c.Level), "the library only has skills from levels already passed");
+            var d = new Companion(Data.Companions[0]); d.GainXp(10000000); d.Resolve(-1);
             Check(!d.Skills.Contains("whirl") && d.Forgotten.Contains("whirl") && d.Skills.Count == 4, "not learning keeps the four");
             Check(d.Level == Companion.MaxLevel, "level stops at 300");
             var e = new Companion(Data.Companions[0]); e.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));
@@ -135,20 +137,28 @@ namespace DemonKing.EditorTools
             var s = Save.NewStory(); var guard = s.Roster.First(c => c.Def.Id == "guard");
             float Power() { var f = new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "guard"); return f.Atk + f.MaxHp + f.Shield; }
             float before = Power();
-            Check(s.GiveGear(guard, GearSlot.Weapon).rank == 1 && s.GiveGear(guard, GearSlot.Charm).rank == 1, "own gear comes at one star");
+            s.AddShards(guard, 500);
+            Check(!s.GearOpen && !s.Forge(guard, GearSlot.Weapon), "own gear is locked before chapter 3");
+            s.Stage = Data.GearStage;
+            Check(!s.Forge(guard, GearSlot.Charm), "the charm needs the weapon first");
+            Check(s.Forge(guard, GearSlot.Weapon) && s.Forge(guard, GearSlot.Charm) && guard.GearRank[0] == 1 && guard.GearRank[1] == 1 && s.ShardsOf(guard) == 500 - Data.WeaponShards - Data.CharmShards, "shards make the weapon, then the charm");
             Check(Power() > before, "own gear makes its owner stronger (the guard's flask gives a shield)");
-            for (int i = 0; i < 4; i++) s.GiveGear(guard, GearSlot.Weapon);
-            long g0 = s.Gold; var r = s.GiveGear(guard, GearSlot.Weapon);
-            Check(guard.GearRank[0] == Data.GearMaxRank && r.gold > 0 && s.Gold > g0, "a sixth copy turns into gold");
+            Check(s.Forge(guard, GearSlot.Weapon) && guard.GearRank[0] == 2 && s.ShardsOf(guard) == 500 - 100 - 20, "more shards raise the star");
             s.Gold = 0; Check(!s.Strengthen(guard, GearSlot.Weapon), "strengthening needs gold");
             s.Gold = 100000; Check(s.Strengthen(guard, GearSlot.Weapon) && guard.GearPlus[0] == 1, "gold strengthens it");
             var rng = new System.Random(2); s.Gems = 1000; var pull = s.GearPull(rng);
-            Check(s.Gems == 1000 - Save.GearPullCost && s.Joined.Contains(pull.c.Def.Id), "a gear pull gives gear to someone you have");
-            long day = 20000; s.Gold = 100000;
-            Check(s.Buy(day, 0) != null && s.Buy(day, 0) == null && s.ShopSold(day, 0), "a shop slot sells once a day");
-            Check(s.DungeonLeft(day) == 3, "three cave runs a day"); s.UseDungeon(day); s.UseDungeon(day);
-            Check(s.DungeonLeft(day) == 1 && s.DungeonLeft(day + 1) == 3, "runs come back the next day");
-            Check(s.DungeonReward(2, rng).Count == 2, "the hard cave gives two pieces");
+            Check(s.Gems == 1000 - Save.GearPullCost && s.Joined.Contains(pull.c.Def.Id) && pull.shards == Save.GearPullShards, "a gear pull gives shards to someone you have");
+            long day = 20000; s.Gold = 100000; int pots = s.XpPotions;
+            Check(s.Buy(day, 0) && !s.Buy(day, 0) && s.ShopSold(day, 0) && s.XpPotions == pots + 3, "a shop slot sells once a day");
+            Check(s.DungeonLeft(day, 0) == 2 && s.DungeonLeft(day) == 6, "two runs a day in each cave"); s.UseDungeon(day, 0); s.UseDungeon(day, 0);
+            Check(s.DungeonLeft(day, 0) == 0 && s.DungeonLeft(day, 1) == 2 && s.DungeonLeft(day + 1, 0) == 2, "runs come back the next day");
+            var fresh = Save.NewStory(); fresh.Stage = 8;
+            Check(!fresh.DungeonOpen(2) && fresh.DungeonLeft(day) == 4, "the gear cave opens with chapter 3");
+            long g1 = s.Gold; s.DungeonReward(0, rng); Check(s.Gold > g1, "the gold cave pays gold");
+            int p1 = s.XpPotions; s.DungeonReward(1, rng); Check(s.XpPotions > p1, "the training cave gives potions");
+            int sh = s.GearShards.Values.Sum(); Check(s.DungeonReward(2, rng).Count(x => x.c != null) == 2 && s.GearShards.Values.Sum() > sh, "the gear cave gives shards to two of the party");
+            var m = s.Roster.First(c => c.Def.Id == "mage"); int lv = m.Level; s.XpPotions = 1;
+            Check(s.UsePotion(m) && m.Level > lv && s.XpPotions == 0 && !s.UsePotion(m), "a potion gives a companion xp");
         }
 
         static void Evolve()
@@ -163,14 +173,17 @@ namespace DemonKing.EditorTools
         static void OneActive()
         {
             var s = Save.NewStory(); var m = s.Roster.First(c => c.Def.Id == "mage");
-            m.GainXp(Enumerable.Range(1, 19).Sum(Companion.XpToNext));   // Lv 20: 마력탄(Lv 10) + 마력 폭풍(Lv 20)
+            m.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));   // Lv 10: 마력탄 + 마력 폭풍 (액티브 둘)
             Fighter F() => new Battle(s, 1, 0).Allies.First(a => a.Def.Id == "mage");
-            Check(F().Actives.Count == 0 && F().UltSkill == m.Def.Ultimate, "actives don't fire on their own; the ultimate starts as the signature one");
+            Check(F().Actives.Count == 0 && F().UltSkill == Data.Skills["bolt"], "actives don't fire on their own; the ultimate starts as the first active");
             m.Choose("storm");
             var b = new Battle(s, 1, 0); var me = b.Allies.First(a => a.Def.Id == "mage");
             b.Bar.Clear(); b.Bar.Add(new Block(me.Slot)); b.UseBlock(0);
             Check(b.Events.Any(e => e.Kind == "ult" && e.Text == "마력 폭풍"), "a learned active chosen as the ultimate is what the block casts");
-            m.Choose(m.Def.Ultimate.Id); Check(m.SignatureUlt && m.Skills.Contains(m.Def.Ultimate.Id), "the signature ultimate is an ordinary learned skill and can be chosen back");
+            m.Choose(m.Def.Ultimate.Id); Check(!m.SignatureUlt, "the signature ultimate is locked without the weapon");
+            s.Stage = Data.GearStage; s.AddShards(m, Data.WeaponShards); s.Forge(m, GearSlot.Weapon);
+            Check(m.SignatureUlt && !m.Skills.Contains(m.Def.Ultimate.Id), "making the weapon opens the signature ultimate (it takes no skill slot)");
+            m.Choose("bolt"); Check(m.UltChoice.Id == "bolt", "an active can still be chosen after that");
             Check(F().AtkUp > 0, "passives stay on");
         }
 
@@ -178,8 +191,11 @@ namespace DemonKing.EditorTools
         {
             var s = Save.NewStory();
             for (int k = 0; k < Data.Stages.Length; k++) s.FirstClear(k);
-            Check(Data.Stages.Length == 36 && Data.ChapterOf(5) == 0 && Data.ChapterOf(6) == 1 && Data.ChapterOf(35) == 2, "tutorial chapter of 6, then 15 stages a chapter");
-            Check(s.Joined.Contains("bear") && s.Joined.Contains("elder") && s.KingShards == 2, "chapters 2-3: the bear and the elder join, the frost shard comes back");
+            Check(Data.Stages.Length == 76 && Data.ChapterOf(5) == 0 && Data.ChapterOf(6) == 1 && Data.ChapterOf(35) == 2 && Data.ChapterOf(36) == 3 && Data.ChapterOf(55) == 3 && Data.ChapterOf(75) == 4 && Data.Chapters.Length == 5, "tutorial chapter of 6, 15 stages in chapters 2-3, 20 from chapter 4");
+            Check(s.Joined.Contains("bear") && s.Joined.Contains("elder") && s.Joined.Contains("veteran") && s.Joined.Contains("general") && s.KingShards == 3, "the bear, the elder, the veteran and the general join; three shards come back");
+            Check(Data.SummonOnly.All(id => Data.Recruitable.Contains(id) && !Story.JoinAfter.ContainsValue(id) && !Story.StartWith.Contains(id)) && !Data.SummonOnly.Any(id => s.Joined.Contains(id)) && Data.SummonOnly.Length >= 5, "summon-only companions never join through the story");
+            Check(Data.Stages[55].name.Contains("(보스)") && Data.Stages[75].name.Contains("(보스)") && Data.SceneOf(40) == 5 && Data.SceneOf(60) == 6, "chapters 4-5 end in a boss and have their own scenes");
+            Check(Story.Scenes.Keys.Where(k => k.Contains(":")).All(k => int.Parse(k.Substring(k.IndexOf(':') + 1)) < Data.Stages.Length) && Story.Scenes.Values.SelectMany(v => v).All(l => Story.Speaker.ContainsKey(l.who)), "every scene points at a real stage and a known speaker");
             Check(s.Seal == new Tag(Shard.Fire) && s.Seal2 == new Tag(Shard.Frost) && s.SealSlots == 2, "two shards open two seals");
             s.SetSeal(1, new Tag(Race.Demon)); Check(s.Seal2 == new Tag(Race.Demon), "a seal slot takes any tag");
             s.SetSeal(0, new Tag(Race.Demon)); Check(s.Seal == new Tag(Race.Demon) && s.Seal2 == null, "the same tag is never in both seals");
@@ -217,7 +233,7 @@ namespace DemonKing.EditorTools
         }
 
         static string[] BotModes = { "auto", "hand" };
-        static int[] BotStages = { 0, 1, 2, 3, 4, 5, 6, 10, 15, 19, 20, 21, 25, 30, 34, 35 };   // 1장 전부, 2·3장은 처음·강적·보스와 몇 곳
+        static int[] BotStages = { 0, 1, 2, 3, 4, 5, 6, 10, 15, 19, 20, 21, 25, 30, 34, 35, 36, 44, 49, 55, 56, 64, 69, 75 };   // 1장 전부, 2~5장은 처음·강적·보스와 몇 곳
         static void Bots()
         {
             foreach (var mode in BotModes)
@@ -233,6 +249,10 @@ namespace DemonKing.EditorTools
                             s.FirstClear(k);
                         }
                         while (s.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in s.Roster) c.Resolve(-1);
+                        // 3장부터 전용 무기: 장비 굴·소환·상점으로 3장 5번째쯤 한 명, 10번째쯤 세 명 (무기를 만들면 고유 궁극기)
+                        int armed = stage >= 36 ? 5 : stage >= Data.GearStage + 9 ? 3 : stage >= Data.GearStage + 4 ? 1 : 0;   // 4장부터 파티 모두 무기
+                        foreach (var c in s.PartyMembers.Take(armed)) { s.AddShards(c, Data.WeaponShards); s.Forge(c, GearSlot.Weapon); }
+                        foreach (var c in s.PartyMembers.Take(stage >= 56 ? 3 : 0)) { s.AddShards(c, Data.CharmShards); s.Forge(c, GearSlot.Charm); }   // 5장: 장신구 셋
                         var b = new Battle(s, seed + 100, stage);
                         while (b.Result == 0) { Play(b, mode); b.Tick(); }
                         if (b.Result == 1) wins++;

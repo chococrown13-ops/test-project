@@ -12,13 +12,28 @@ namespace DemonKing.Logic
         public readonly List<string> Skills = new();        // 최대 4
         public readonly Queue<string> Pending = new();       // 칸이 차서 고르기를 기다리는 새 기술
         public readonly HashSet<string> Forgotten = new();
-        /// <summary>블록으로 쓰는 궁극기: 고유 궁극기(기본) 또는 배운 액티브 하나. 나머지 액티브는 전투에서 안 씀, 패시브는 모두 켜짐.</summary>
+        /// <summary>블록으로 쓰는 궁극기: 배운 액티브 하나, 또는 전용 무기를 얻으면 고유 궁극기. 나머지 액티브는 전투에서 안 씀, 패시브는 모두 켜짐.</summary>
         public string Chosen;
-        public SkillDef UltChoice => !string.IsNullOrEmpty(Chosen) && Skills.Contains(Chosen) && !Data.Skills[Chosen].Passive ? Data.Skills[Chosen]
-            : Skills.Select(id => Data.Skills[id]).FirstOrDefault(k => !k.Passive) ?? Def.Ultimate;   // 안 골랐으면 처음 배운 액티브(보통 고유 궁극기)
+        /// <summary>고유 궁극기는 기술 칸을 쓰지 않고, 전용 무기를 얻으면 궁극기로 고를 수 있어요.</summary>
+        public bool SignatureOpen => GearRank[0] > 0;
+        public bool CanUlt(string id) => id == Def.Ultimate.Id ? SignatureOpen : Skills.Contains(id) && !Data.Skills[id].Passive;
+        public SkillDef UltChoice => !string.IsNullOrEmpty(Chosen) && CanUlt(Chosen) ? Data.Skills[Chosen]
+            : SignatureOpen ? Def.Ultimate
+            : Skills.Select(id => Data.Skills[id]).FirstOrDefault(k => !k.Passive) ?? Data.Skills[Data.FallbackUlt];   // 안 골랐으면 고유 궁극기(열렸으면), 아니면 처음 배운 액티브
         public bool SignatureUlt => UltChoice == Def.Ultimate;
         public IEnumerable<SkillDef> BattleSkills => Skills.Select(id => Data.Skills[id]).Where(k => k.Passive);
-        public void Choose(string id) { if (Skills.Contains(id) && !Data.Skills[id].Passive) Chosen = id; }
+        public void Choose(string id) { if (CanUlt(id)) Chosen = id; }
+        /// <summary>서고: 기술 표에서 이미 지난 레벨의 기술 중 지금 없는 것 (버렸거나 배우지 않은 것).</summary>
+        public IEnumerable<(int level, string skill)> Relearnable => Def.Learnset.Where(l => l.level <= Level && !Skills.Contains(l.skill) && !Pending.Contains(l.skill));
+        /// <summary>서고에서 배우기: 빈 칸이 있으면 replace = -1, 아니면 바꿀 칸.</summary>
+        public bool Relearn(string id, int replace)
+        {
+            if (!Relearnable.Any(l => l.skill == id)) return false;
+            if (Skills.Count < Slots) Skills.Add(id);
+            else if (replace >= 0 && replace < Skills.Count) { Forgotten.Add(Skills[replace]); if (Chosen == Skills[replace]) Chosen = null; Skills[replace] = id; }
+            else return false;
+            Forgotten.Remove(id); return true;
+        }
         public const int Slots = 4;
         public const int MaxLevel = 300;
         public static int XpToNext(int level) => 20 + level * 10 + level * level / 8;   // 높은 레벨일수록 더 가파르게   // Lv 2까지 30, Lv 10까지 630, Lv 100까지 약 5만
@@ -55,6 +70,7 @@ namespace DemonKing.Logic
             var id = Pending.Dequeue();
             if (replaceIndex < 0 || replaceIndex >= Skills.Count) { Forgotten.Add(id); return; }
             Forgotten.Add(Skills[replaceIndex]);
+            if (Chosen == Skills[replaceIndex]) Chosen = null;
             Skills[replaceIndex] = id;
         }
 
@@ -252,17 +268,29 @@ namespace DemonKing.Logic
 
         public bool AutoUnlocked => Stage >= Data.TutorialStages;
 
-        // ---------------------------------------------------------------- 고유 장비: 던전·장비 소환·상점
-        public const int GearPullCost = 150;                         // 소환석
+        // ---------------------------------------------------------------- 고유 장비: 조각을 모아 만들고 별을 올림 (3장부터)
+        public bool GearOpen => Stage >= Data.GearStage;
+        public readonly Dictionary<string, int> GearShards = new();   // 동료별 장비 조각
+        public int XpPotions;                                          // 경험치 물약
+        public int ShardsOf(Companion c) => GearShards.TryGetValue(c.Def.Id, out var n) ? n : 0;
+        public void AddShards(Companion c, int n) => GearShards[c.Def.Id] = ShardsOf(c) + n;
+        public const int GearPullCost = 150, GearPullShards = 6;       // 소환석 150 → 조각 6개
         public static long GearUpCost(int plus) => 150L * (plus + 1);
-        public static long MaxRankGold => 1000;                       // 이미 ★5인 장비가 또 나오면 골드로
-
-        /// <summary>Give c their own gear: new = ★1, again = one more star, at ★5 it turns into gold. Returns (rank, gold paid instead).</summary>
-        public (int rank, long gold) GiveGear(Companion c, GearSlot g)
+        /// <summary>조각이 얼마나 있어야 하나: 만들기(무기 40, 장신구 60), 별 올리기(★n → ★n+1, 20×n).</summary>
+        public static int ShardsNeeded(GearSlot g, int rank) => rank == 0 ? (g == GearSlot.Weapon ? Data.WeaponShards : Data.CharmShards) : 20 * rank;
+        /// <summary>장신구는 무기를 먼저 만들어야 해요.</summary>
+        public bool CanForge(Companion c, GearSlot g)
         {
-            int k = (int)g;
-            if (c.GearRank[k] >= Data.GearMaxRank) { Gold += MaxRankGold; return (c.GearRank[k], MaxRankGold); }
-            c.GearRank[k]++; return (c.GearRank[k], 0);
+            int rk = c.GearRank[(int)g];
+            return GearOpen && rk < Data.GearMaxRank && (g == GearSlot.Weapon || c.GearRank[0] > 0) && ShardsOf(c) >= ShardsNeeded(g, rk);
+        }
+        /// <summary>Make the piece (★0 → ★1) or raise its star with shards.</summary>
+        public bool Forge(Companion c, GearSlot g)
+        {
+            if (!CanForge(c, g)) return false;
+            int k = (int)g; GearShards[c.Def.Id] = ShardsOf(c) - ShardsNeeded(g, c.GearRank[k]); c.GearRank[k]++;
+            if (g == GearSlot.Weapon && c.GearRank[k] == 1) c.Chosen = c.Def.Ultimate.Id;   // 무기를 만들면 고유 궁극기를 바로 씀
+            return true;
         }
         public bool Strengthen(Companion c, GearSlot g)
         {
@@ -270,46 +298,59 @@ namespace DemonKing.Logic
             if (c.GearRank[k] == 0 || c.GearPlus[k] >= Data.GearMaxPlus || Gold < GearUpCost(c.GearPlus[k])) return false;
             Gold -= GearUpCost(c.GearPlus[k]); c.GearPlus[k]++; return true;
         }
-        IEnumerable<Companion> Owned => Roster.Where(c => Joined.Contains(c.Def.Id));
-        (Companion c, GearSlot g) RandomGear(Random rng) { var o = Owned.ToList(); return (o[rng.Next(o.Count)], rng.Next(2) == 0 ? GearSlot.Weapon : GearSlot.Charm); }
+        public IEnumerable<Companion> Owned => Roster.Where(c => Joined.Contains(c.Def.Id));
+        Companion RandomOwned(Random rng) { var o = Owned.ToList(); return o[rng.Next(o.Count)]; }
 
-        /// <summary>장비 소환: one random piece for a companion you have.</summary>
-        public (Companion c, GearSlot g, int rank, long gold) GearPull(Random rng)
+        /// <summary>장비 소환: 내 동료 한 명의 장비 조각 6개.</summary>
+        public (Companion c, int shards) GearPull(Random rng)
         {
-            Gems -= GearPullCost; var (c, g) = RandomGear(rng); var r = GiveGear(c, g); return (c, g, r.rank, r.gold);
+            Gems -= GearPullCost; var c = RandomOwned(rng); AddShards(c, GearPullShards); return (c, GearPullShards);
         }
 
-        // 보물 동굴: 하루 3번
-        public long DungeonDay = -1; public int DungeonRuns;
-        public int DungeonLeft(long day) => day == DungeonDay ? Math.Max(0, Data.DungeonRunsPerDay - DungeonRuns) : Data.DungeonRunsPerDay;
-        public void UseDungeon(long day) { if (day != DungeonDay) { DungeonDay = day; DungeonRuns = 0; } DungeonRuns++; }
-        public List<(Companion c, GearSlot g, int rank, long gold)> DungeonReward(int level, Random rng)
+        /// <summary>경험치 물약 하나: 동료 한 명에게 경험치.</summary>
+        public bool UsePotion(Companion c) { if (XpPotions <= 0 || c.Level >= Companion.MaxLevel) return false; XpPotions--; c.GainXp(Data.PotionXp(Stage)); return true; }
+
+        // 보물 동굴: 굴마다 하루 2번 (골드 굴, 수련 굴, 장비 굴은 3장부터)
+        public long DungeonDay = -1; public readonly int[] DungeonRuns = new int[3];
+        public int DungeonLeft(long day, int d) => day == DungeonDay ? Math.Max(0, Data.DungeonRunsPerDay - DungeonRuns[d]) : Data.DungeonRunsPerDay;
+        public int DungeonLeft(long day) => Enumerable.Range(0, 3).Where(DungeonOpen).Sum(d => DungeonLeft(day, d));
+        public bool DungeonOpen(int d) => d < 2 || GearOpen;
+        public void UseDungeon(long day, int d) { if (day != DungeonDay) { DungeonDay = day; Array.Clear(DungeonRuns, 0, 3); } DungeonRuns[d]++; }
+        /// <summary>A cave won: gold (골드 굴), potions (수련 굴) or shards for two of the party (장비 굴). Lines for the result screen.</summary>
+        public List<(Companion c, string line)> DungeonReward(int d, Random rng)
         {
-            var list = new List<(Companion, GearSlot, int, long)>();
-            int n = level == 0 ? (rng.NextDouble() < .5 ? 1 : 0) : level;
-            for (int i = 0; i < n; i++) { var (c, g) = RandomGear(rng); var r = GiveGear(c, g); list.Add((c, g, r.rank, r.gold)); }
-            Gold += 150 + 150 * level;
+            var list = new List<(Companion, string)>();
+            if (d == 0) { long g = Data.CaveGold(Stage); Gold += g; list.Add((null, $"골드 +{g:N0}")); }
+            else if (d == 1) { int n = 3 + rng.Next(2) + Stage / 12; XpPotions += n; list.Add((null, $"경험치 물약 +{n}")); }
+            else
+            {
+                var party = PartyMembers.ToList();
+                foreach (var c in party.OrderBy(_ => rng.Next()).Take(2)) { int n = 3 + rng.Next(3); AddShards(c, n); list.Add((c, $"{c.Name}의 장비 조각 +{n}")); }
+                Gold += 200; list.Add((null, "골드 +200"));
+            }
             return list;
         }
 
-        // 상점: 매일 바뀌는 4칸 (동료 고유 장비), 칸마다 하루 한 번
+        // 상점: 매일 바뀌는 4칸, 칸마다 하루 한 번. 물약 2칸(골드) + 장비 조각 2칸(소환석, 3장부터)
         public long ShopDay = -1; public int ShopBought;   // 산 칸 (비트)
-        public List<(Companion c, GearSlot g, long gold, int gems)> ShopOffers(long day)
+        public List<(Companion c, int count, long gold, int gems)> ShopOffers(long day)
         {
-            var rng = new Random((int)(day % 100000) * 7919 + 13); var list = new List<(Companion, GearSlot, long, int)>();
-            for (int i = 0; i < 4; i++) { var (c, g) = RandomGear(rng); list.Add((c, g, i < 2 ? 2500L : 0, i < 2 ? 0 : 200)); }
+            var rng = new Random((int)(day % 100000) * 7919 + 13); var list = new List<(Companion, int, long, int)>();
+            list.Add((null, 3, 1200L, 0)); list.Add((null, 6, 2200L, 0));
+            for (int i = 0; i < 2; i++) list.Add(GearOpen ? (RandomOwned(rng), 8, 0L, 200) : ((Companion)null, 10, 0L, 150));
             return list;
         }
         public bool ShopSold(long day, int i) => day == ShopDay && (ShopBought & (1 << i)) != 0;
-        public (int rank, long gold)? Buy(long day, int i)
+        public bool Buy(long day, int i)
         {
-            if (ShopSold(day, i)) return null;
+            if (ShopSold(day, i)) return false;
             var o = ShopOffers(day)[i];
-            if (Gold < o.gold || Gems < o.gems) return null;
+            if (Gold < o.gold || Gems < o.gems) return false;
             Gold -= o.gold; Gems -= o.gems;
             if (day != ShopDay) { ShopDay = day; ShopBought = 0; }
             ShopBought |= 1 << i;
-            return GiveGear(o.c, o.g);
+            if (o.c != null) AddShards(o.c, o.count); else XpPotions += o.count;
+            return true;
         }
 
         public bool CanEvolve(Companion c) => c.EvolveReady && Gold >= Data.EvolveGold;

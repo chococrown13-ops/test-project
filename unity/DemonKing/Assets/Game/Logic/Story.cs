@@ -7,13 +7,14 @@ namespace DemonKing.Logic
     public static class Story
     {
         public static readonly string[] StartWith = { "guard", "mage" };
-        public static readonly Dictionary<int, string> JoinAfter = new() { [0] = "sprite", [1] = "dwarf", [2] = "imp", [5] = "captain", [14] = "bear", [35] = "elder" };
-        public static readonly Dictionary<int, Shard> ShardAfter = new() { [5] = Shard.Fire, [35] = Shard.Frost };
+        public static readonly Dictionary<int, string> JoinAfter = new() { [0] = "sprite", [1] = "dwarf", [2] = "imp", [5] = "captain", [14] = "bear", [35] = "elder", [55] = "veteran", [75] = "general" };
+        public static readonly Dictionary<int, Shard> ShardAfter = new() { [5] = Shard.Fire, [35] = Shard.Frost, [75] = Shard.Shadow };
 
         public static readonly Dictionary<string, string> Speaker = new()
         {
             ["king"] = "마왕 카르녹스", ["watcher"] = "감시자 피오", ["guard"] = "브로크", ["mage"] = "루미", ["sprite"] = "모아",
             ["dwarf"] = "둠바르", ["imp"] = "핌", ["captain"] = "이그나", ["bosscaptain"] = "이그나", ["bear"] = "우르", ["elder"] = "엘레시아", ["bosselder"] = "엘레시아",
+            ["veteran"] = "베른", ["bard"] = "리라", ["ghost"] = "부우", ["cat"] = "미야", ["bossbandit"] = "산적 두목", ["bandit"] = "국경 산적", ["general"] = "모르가", ["bossgeneral"] = "모르가", ["remnant"] = "마왕군 잔당",
         };
 
         /// <summary>Scenes: "intro" before the first stage, "before:N" before stage N the first time, "after:N" when it is first won.</summary>
@@ -93,6 +94,60 @@ namespace DemonKing.Logic
                 ("watcher", "서리 조각을 되찾았어요! 마왕 인장이 한 칸 더 열렸어요."),
                 ("imp", "인간이랑 마족이랑 엘프가 한 편이라니… 이게 '휴전'인가요?"),
                 ("king", "이제 둘. 남은 건 셋이다."),
+            },
+            // ---- 4장 국경 요새 (쉬어 가는 장): 용사 파티 옛 동료의 증언
+            ["before:36"] = new[]
+            {
+                ("watcher", "왕국 북쪽 끝, 국경 요새예요. 저 너머가 옛 마왕령이고요."),
+                ("king", "…내 땅이었지."),
+                ("imp", "카르녹스 님, 요새 깃발이 내려가 있어요! 산적들이 차지했나 봐요."),
+                ("elder", "용사가 사라지니 국경을 지키던 이들도 흩어졌겠지."),
+            },
+            ["after:45"] = new[]
+            {
+                ("bandit", "두목님한테 혼난다! 이 꼬마, 대체 뭐야?!"),
+                ("king", "꼬마가 아니라 대타 용사다. 두목에게 그렇게 전해."),
+            },
+            ["before:55"] = new[]
+            {
+                ("bossbandit", "용사도 없는 왕국 따위! 이 국경은 이제 우리 거다!"),
+                ("king", "용사는 없어도 대타는 있다."),
+            },
+            ["after:55"] = new[]
+            {
+                ("veteran", "…산적을 몰아내 줘서 고맙다. 나는 베른. 한때 용사 파티의 대검사였지."),
+                ("king", "용사의 동료라. 그럼 나를 알아보겠군."),
+                ("veteran", "알다마다. 그런데 이상하게 미움이 안 생기는군. 그날 밤 이야기를 해 주마."),
+                ("veteran", "축제가 끝난 밤, 용사는 북쪽 하늘을 오래 보더니 혼자 국경을 넘었다. '끝난 게 아니야'라는 말만 남기고."),
+                ("watcher", "북쪽이면… 옛 마왕성 쪽이잖아요?"),
+                ("veteran", "은퇴는 미뤄야겠군. 이 대검, 아직 녹슬지 않았다."),
+            },
+            // ---- 5장 그림자 숲길·폐허 마왕성 (그림자 조각)
+            ["before:56"] = new[]
+            {
+                ("imp", "카르녹스 님의 성으로 가는 길이에요! 그런데 숲이 온통 그림자투성이예요."),
+                ("king", "그림자 조각이다. 내 성에서 냄새가 난다."),
+                ("veteran", "용사도 이 길을 지나갔을 거다. 발자국이라도 찾으면 좋겠군."),
+            },
+            ["after:60"] = new[]
+            {
+                ("remnant", "배신자 카르녹스! 용사 편에 붙은 마왕 따위!"),
+                ("king", "편이 아니다. 계약이다."),
+                ("imp", "다들 그림자 조각에 홀린 거예요. 예전엔 착한 형들이었는데…"),
+            },
+            ["before:75"] = new[]
+            {
+                ("bossgeneral", "폐하가… 용사의 개가 되셨다니. 이 성은 제가 지키겠습니다."),
+                ("king", "모르가. 그 그림자는 네 것이 아니다."),
+            },
+            ["after:75"] = new[]
+            {
+                ("general", "…폐하. 그림자 속에서 폐하의 목소리를 들었습니다."),
+                ("king", "장군. 다시 내 곁에 서라."),
+                ("general", "옛 마왕군 장군 모르가. 이 창을 다시 폐하께 바칩니다."),
+                ("watcher", "그림자 조각을 되찾았어요! 이제 셋이에요."),
+                ("veteran", "마왕에 마왕군에 용사의 동료라… 용사가 보면 웃겠군."),
+                ("king", "이제 셋. 남은 건 둘이다. 그리고 용사 녀석도 찾아야지."),
             },
         };
     }

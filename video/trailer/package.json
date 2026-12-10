@@ -4,7 +4,8 @@
   "scripts": {
     "clips": "node clips.mjs",
     "studio": "remotion studio src/index.ts",
-    "render": "remotion render src/index.ts Trailer out/trailer.mp4 --browser-executable=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell"
+    "render": "remotion render src/index.ts Trailer out/trailer.mp4 --browser-executable=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell",
+    "render:dk": "remotion render src/index.ts DemonKing out/demonking-promo.mp4 --browser-executable=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell"
   },
   "dependencies": {
     "@fontsource/noto-sans-kr": "5.2.8",

@@ -135,6 +135,7 @@ namespace DemonKing.Logic
                 var sk = Data.EnemySkills.TryGetValue(d.Id, out var list) ? list : new SkillDef[0];
                 var e = Make(d, 1, d.Ranged ? 2 + i % 3 : i % 2, scale, sk);
                 e.MaxHp *= Data.EnemyHpMul; e.Hp = e.MaxHp; e.Atk *= Data.EnemyAtkMul;
+                if (Wave == Stage.waves.Length - 1 && Stage.name.Contains("(보스)")) { bool tut = Stage.level <= Data.TutorialStages; e.Atk *= tut ? Data.BossAtk * .9f : Data.BossAtk; e.MaxHp *= tut ? Data.BossHp * .9f : Data.BossHp; e.Hp = e.MaxHp; }   // 장 보스 무리: 고유 궁극기 없이도 깰 수 있게
                 if (Syn.Val(12) > 0) e.Haste *= 1 - Syn.Val(12);   // 서리: 적 공격 속도
                 Enemies.Add(e);
             }
@@ -364,6 +365,11 @@ namespace DemonKing.Logic
                 case "imp" when chain >= 3 && kills > 0: KingGauge = Math.Min(Data.KingCharge, KingGauge + 4f * kills); break;
                 case "sprite": { var others = friends.Where(a => a != f).ToList(); if (others.Count > 0) AddBlocks(others[rng.Next(others.Count)].Slot, 1); break; }
                 case "wolf" when kills > 0: AddBlocks(f.Slot, 1); break;
+                case "bard" when chain >= 2: foreach (var a in friends) AddBuff(a, "atk:노래", 0.25f, 4f, a == f ? "공격↑" : null); break;
+                case "ghost" when chain >= 3: f.Shield += f.MaxHp * 0.3f; Events.Add(new BattleEvent { Kind = "shield", Dst = f, Amount = f.MaxHp * 0.3f }); break;
+                case "cat" when chain >= 2: AddBuff(f, "atk:냥", 0.3f, 4f, "공격↑"); break;
+                case "veteran" when chain >= 2: AddBuff(f, "atk:일섬", 0.4f, 4f, "공격↑"); break;
+                case "general" when chain >= 3: foreach (var t in foes.Where(e => e.Alive)) AddBuff(t, "atk:군기", -0.3f, 4f, "공격↓"); break;
             }
             // 마왕 지휘: 3연결이면 동료 모두 공격 +35%
             if (chain >= 3) foreach (var a in friends) AddBuff(a, "atk:지휘", 0.35f, 3f, a == f ? "마왕의 지휘" : null);

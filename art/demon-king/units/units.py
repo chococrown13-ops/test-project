@@ -22,6 +22,9 @@ R = {  # 재질 램프 (어둠, 가운데, 밝음)
     'fur': ['#4a2e18', '#7a5030', '#a8784a'], 'muzzle': ['#a8885a', '#d8bc8c', '#f4e2c0'], 'ice': ['#3a7aa8', '#8cc8ec', '#e8f8ff'],
     'frost': ['#2a4a7a', '#4a78b8', '#9cc4ec'], 'silver': ['#8a96a8', '#c8d2e0', '#ffffff'], 'vine': ['#2a4a1e', '#3f6e2a', '#6aa040'],
     'thorn': ['#5a3a20', '#8a5a30', '#c08a50'], 'wolfi': ['#6a7a90', '#a8b8cc', '#e8f0fa'], 'wisp': ['#4a9ad0', '#9ad8f8', '#ffffff'],
+    'grey': ['#6a6a70', '#a8a8b0', '#e4e4ea'], 'shadow': ['#1e1430', '#3a2658', '#6a4a9a'], 'glow': ['#6a3ab0', '#a070f0', '#e0c8ff'],
+    'bandana': ['#7a1a1a', '#b83030', '#e86050'], 'sheet': ['#b8c4d8', '#e4ecf6', '#ffffff'], 'orange': ['#a8541e', '#e8893a', '#ffc070'],
+    'teal': ['#1e6a6a', '#2fa0a0', '#7ad8d0'], 'ogre': ['#4a5a3a', '#6e8458', '#9cb07a'], 'bat': ['#2a1e3a', '#4a3666', '#7a5e9a'],
 }
 EYE = '#2b2630'
 
@@ -295,9 +298,177 @@ def bosselder(img, o):
     for k in range(5): paint(img, poly([(8 + k * 7 + dx, 22 + (k % 2) * 4 + b), (11 + k * 7 + dx, 22 + (k % 2) * 4 + b), (9 + k * 7 + dx, 16 + (k % 2) * 4 + b)]), R['ice'])
     eyes(img, 18 + dx, 24 + dx, 16 + b, color='#60d0ff', squint=o['hit'])
 
+
+# ---------------------------------------------------------------- 4장 국경 요새, 5장 그림자 숲길·폐허 마왕성
+def veteran(img, o):
+    # 은퇴한 대검사 베른: 회색 머리와 수염, 뺨의 흉터, 낡은 갑옷과 갈색 망토, 커다란 대검
+    b, dx = o['b'], o['dx']
+    paint(img, poly([(13 + dx, 26 + b), (24 + dx, 26 + b), (21 + dx, 47), (9 + dx, 47)]), R['leather'])   # 망토
+    hx, hy = body(img, o, 'skin', 'steel', b=b, dx=dx, wide=1)
+    paint(img, ellipse(hx, hy - 4, 10, 6) - rect(0, hy - 2, W, H), R['grey'])                # 짧은 회색 머리
+    paint(img, poly([(hx - 8, hy + 3), (hx + 8, hy + 3), (hx + 5, hy + 10), (hx, hy + 12), (hx - 5, hy + 10)]), R['grey'])   # 수염
+    eyes(img, hx - 4, hx + 2, hy, squint=o['hit'])
+    paint(img, line([(hx + 5, hy - 3, .5), (hx + 7, hy + 2, .5)], 1), ['#a85a4a'] * 3)        # 흉터
+    paint(img, rect(18 + dx, 31 + b, 10, 3), R['leather'])                                     # 허리띠
+    tx, ty = weapon_swing(o['arm'], 33 + dx, 28 + b)
+    paint(img, line([(29 + dx, 40 + b, 1.4), (tx, ty, 1.2)], 1), R['silver'])                # 대검 날
+    paint(img, rect(27 + dx, 37 + b, 7, 2), R['gold'])                                          # 손잡이 가드
+
+def general(img, o):
+    # 옛 마왕군 장군 모르가: 뿔 달린 검은 투구, 그림자 갑옷, 보라 망토, 큰 방패
+    b, dx = o['b'], o['dx']
+    paint(img, poly([(13 + dx, 26 + b), (25 + dx, 26 + b), (22 + dx, 48), (8 + dx, 48)]), R['purple'])   # 망토
+    hx, hy = body(img, o, 'skin_g', 'armor_d', b=b, dx=dx, wide=2)
+    paint(img, ellipse(hx, hy - 1, 11, 9) - ellipse(hx + 3, hy + 3, 7, 4), R['armor_d'])      # 투구 (얼굴 틈)
+    paint(img, line([(hx - 7, hy - 6, 1.4), (hx - 12, hy - 13, .6)], 1) | line([(hx + 7, hy - 6, 1.4), (hx + 11, hy - 14, .6)], 1), R['bone'])   # 뿔
+    eyes(img, hx, hx + 5, hy + 2, color='#c080ff', squint=o['hit'], h=1)
+    tx, ty = weapon_swing(o['arm'], 32 + dx, 28 + b)
+    paint(img, line([(30 + dx, 44 + b, .8), (tx, ty, .8)], 1), R['armor_d'])                 # 창
+    paint(img, poly([(tx - 2, ty + 2), (tx + 3, ty - 3), (tx + 1, ty + 4)]), R['glow'])
+    paint(img, poly([(6 + dx, 27 + b), (16 + dx, 27 + b), (16 + dx, 40 + b), (11 + dx, 45 + b), (6 + dx, 40 + b)]), R['shadow'])   # 방패
+    paint(img, ellipse(11 + dx, 34 + b, 2.2, 2.2), R['glow'])
+
+def bandit(img, o):
+    # 국경 산적 칼잡이: 붉은 두건, 가죽 조끼, 굽은 칼
+    b, dx = o['b'], o['dx']
+    hx, hy = body(img, o, 'skin', 'leather', b=b, dx=dx)
+    paint(img, ellipse(hx, hy - 4, 10, 6) - rect(0, hy - 2, W, H), R['bandana'])
+    paint(img, poly([(hx - 10, hy - 4), (hx - 15, hy), (hx - 10, hy + 1)]), R['bandana'])      # 두건 꼬리
+    eyes(img, hx - 4, hx + 2, hy + 1, squint=o['hit'])
+    paint(img, rect(hx - 4, hy + 5, 8, 1), R['hairb'])                                          # 콧수염
+    tx, ty = weapon_swing(o['arm'], 32 + dx, 30 + b)
+    paint(img, line([(30 + dx, 37 + b, .9), ((30 + dx + tx) // 2 + 2, (37 + b + ty) // 2, 1.1), (tx, ty, .6)], 1), R['dagger'])
+
+def crossbow(img, o):
+    # 산적 석궁수: 두건 망토, 석궁
+    b, dx = o['b'], o['dx']
+    hx, hy = body(img, o, 'skin', 'cloth', b=b, dx=dx)
+    paint(img, ellipse(hx, hy - 1, 11, 10) - ellipse(hx + 2, hy + 3, 8, 7), R['leather'])     # 두건
+    eyes(img, hx - 3, hx + 3, hy + 2, squint=o['hit'])
+    pull = -1 if o['arm'] == -1 else 0
+    paint(img, rect(26 + dx + pull, 32 + b, 12, 2), R['brown'])                                 # 석궁 몸
+    paint(img, line([(36 + dx + pull, 27 + b, .6), (36 + dx + pull, 38 + b, .6)], 1), R['steel'])   # 활 날개
+    if o["arm"] == 1: paint(img, rect(min(38 + dx, W - 5), 32 + b, 4, 1), R["silver"])                # 화살
+
+def ogre(img, o):
+    # 바위 오우거: 큰 회녹색 몸, 작은 머리, 몽둥이
+    b, dx = o['b'], o['dx']
+    paint(img, ellipse(22 + dx, 33 + b, 16, 14) | rect(10 + dx, 40, 24, 9), R['ogre'])
+    paint(img, rect(12 + dx, 38 + b, 20, 5), R['leather'])                                      # 허리 천
+    paint(img, ellipse(23 + dx, 17 + b, 8, 7), R['ogre'])
+    paint(img, poly([(19 + dx, 22 + b), (20 + dx, 19 + b), (21 + dx, 22 + b)]) | poly([(26 + dx, 22 + b), (27 + dx, 19 + b), (28 + dx, 22 + b)]), R['bone'])   # 엄니
+    eyes(img, 20 + dx, 25 + dx, 15 + b, color='#c04020', squint=o['hit'])
+    tx, ty = weapon_swing(o['arm'], 36 + dx, 30 + b)
+    paint(img, line([(34 + dx, 40 + b, 1.6), (tx, ty, 2.6)], 1), R['brown'])                 # 몽둥이
+
+def bossbandit(img, o):
+    # 국경 산적 두목: 금 귀걸이, 안대, 두 자루 칼, 더 짙은 두건
+    bandit(img, o)
+    b, dx = o['b'], o['dx']
+    for y in range(H):
+        for x in range(W):
+            c = img[y][x]
+            if c in R['bandana']: img[y][x] = ['#3a0a14', '#6a1426', '#a02a3a'][R['bandana'].index(c)]
+            elif c in R['leather']: img[y][x] = ['#2a1a12', '#4a3020', '#6a4a30'][R['leather'].index(c)]
+    hx, hy = 22 + dx, 15 + b
+    paint(img, rect(hx - 5, hy, 4, 3), ['#1a1418'] * 3); paint(img, line([(hx - 9, hy - 2, .4), (hx + 1, hy - 1, .4)], 1), ['#1a1418'] * 3)   # 안대
+    paint(img, ellipse(hx + 9, hy + 4, 1.2, 1.2), R['gold'])
+    paint(img, line([(14 + dx, 36 + b, .8), (6 + dx, 26 + b, .6)], 1), R['dagger'])          # 왼손 칼
+
+def remnant(img, o):
+    # 마왕군 잔당: 초록 피부, 찌그러진 투구, 녹슨 창
+    b, dx = o['b'], o['dx']
+    hx, hy = body(img, o, 'skin_g', 'armor_d', b=b + 1, dx=dx, short=1)
+    paint(img, ellipse(hx, hy - 4, 10, 6) - rect(0, hy - 2, W, H), R['rust'])
+    paint(img, poly([(hx - 10, hy - 1), (hx - 14, hy - 5), (hx - 9, hy - 3)]) | poly([(hx + 9, hy - 2), (hx + 13, hy - 6), (hx + 8, hy - 3)]), R['skin_g'])   # 뾰족 귀
+    eyes(img, hx - 4, hx + 2, hy + 1, color='#f0c020', squint=o['hit'])
+    tx, ty = weapon_swing(o['arm'], 32 + dx, 30 + b)
+    paint(img, line([(29 + dx, 42 + b, .8), (tx, ty, .7)], 1), R['rust'])
+    paint(img, poly([(tx - 2, ty + 2), (tx + 2, ty - 2), (tx + 1, ty + 3)]), R['steel'])
+
+def shade(img, o):
+    # 그림자 박쥐: 날개를 퍼덕이는 보라색 박쥐
+    b, dx = o['b'], o['dx']
+    yy = 26 + b * 2; up = -5 if b else 0
+    paint(img, poly([(20 + dx, yy), (4 + dx, yy - 8 + up), (8 + dx, yy + 4), (12 + dx, yy + 1), (16 + dx, yy + 7)]), R['bat'])   # 왼 날개
+    paint(img, poly([(24 + dx, yy), (40 + dx, yy - 8 + up), (36 + dx, yy + 4), (32 + dx, yy + 1), (28 + dx, yy + 7)]), R['bat'])
+    paint(img, ellipse(22 + dx, yy + 2, 6, 7), R['shadow'])
+    paint(img, poly([(17 + dx, yy - 4), (18 + dx, yy - 10), (20 + dx, yy - 4)]) | poly([(24 + dx, yy - 4), (26 + dx, yy - 10), (27 + dx, yy - 4)]), R['shadow'])
+    eyes(img, 19 + dx, 24 + dx, yy, color='#ff6080', squint=o['hit'], h=1)
+
+def darkknight(img, o):
+    # 그림자 기사: 검은 판금, 보라 눈빛, 큰 검
+    b, dx = o['b'], o['dx']
+    hx, hy = body(img, o, 'armor_d', 'armor_d', b=b, dx=dx, wide=2)
+    paint(img, ellipse(hx, hy - 1, 10, 9), R['armor_d'])
+    paint(img, rect(hx - 6, hy + 1, 12, 2), ['#120c18'] * 3)                                    # 투구 틈
+    img[hy + 1][hx - 3] = img[hy + 1][hx + 3] = '#c080ff'
+    paint(img, rect(hx - 1, hy - 12, 2, 4), R['glow'])
+    for k in range(3): paint(img, ellipse(14 + k * 7 + dx, 24 + b - (k % 2) * 2, 1.4, 2), R['glow'])   # 그림자 불씨
+    tx, ty = weapon_swing(o['arm'], 33 + dx, 28 + b)
+    paint(img, line([(29 + dx, 40 + b, 1.4), (tx, ty, 1.1)], 1), R['shadow'])
+    paint(img, rect(27 + dx, 37 + b, 7, 2), R['glow'])
+
+def bossgeneral(img, o):
+    # 그림자 조각에 휘둘린 장군: 그림자 불꽃이 감싼 모르가
+    general(img, o)
+    for y in range(H):
+        for x in range(W):
+            c = img[y][x]
+            if c in R['purple']: img[y][x] = ['#14081e', '#2a1040', '#4a2070'][R['purple'].index(c)]
+            elif c in R['skin_g']: img[y][x] = ['#3a3a4a', '#5a5a6e', '#8a8aa0'][R['skin_g'].index(c)]
+    b, dx = o['b'], o['dx']
+    for k in range(5): paint(img, ellipse(10 + k * 6 + dx, 22 + (k % 2) * 3 + b, 1.6, 2.6), R['glow'])
+
+
+# ---------------------------------------------------------------- 소환진에서만 만나는 동료
+def bard(img, o):
+    # 떠돌이 음유시인 리라: 긴 귀, 깃털 달린 청록 모자, 망토, 류트
+    b, dx = o['b'], o['dx']
+    paint(img, poly([(14 + dx, 26 + b), (22 + dx, 26 + b), (18 + dx, 46), (9 + dx, 46)]), R['teal'])
+    hx, hy = body(img, o, 'skin', 'teal', b=b, dx=dx)
+    paint(img, poly([(hx - 9, hy), (hx - 16, hy - 5), (hx - 10, hy + 3)]) | poly([(hx + 9, hy - 1), (hx + 15, hy - 6), (hx + 9, hy + 2)]), R['skin'])
+    paint(img, ellipse(hx, hy - 3, 11, 7) - rect(0, hy + 1, W, H), R['hairb'])
+    paint(img, ellipse(hx, hy - 6, 12, 3) | ellipse(hx - 1, hy - 9, 7, 4), R['teal'])     # 모자
+    paint(img, line([(hx + 4, hy - 10, 1.2), (hx + 12, hy - 16, .5)], 1), R['flower'])    # 깃털
+    eyes(img, hx - 4, hx + 2, hy + 1, squint=o['hit'] or o['arm'] == 1)
+    lx = 30 + dx + (1 if o['arm'] == 1 else 0)
+    paint(img, ellipse(lx, 36 + b, 5, 4), R['brown'])                                         # 류트 몸통
+    paint(img, line([(lx + 2, 34 + b, .7), (lx + 9, 26 + b, .6)], 1), R['leather'])
+    img[36 + b][lx] = '#2b2630'
+    if o['arm'] == 1: paint(img, rect(min(lx + 8, W - 3), 20 + b, 2, 2) | rect(min(lx + 10, W - 3), 16 + b, 2, 2), R['gold'])   # 음표
+
+def ghost(img, o):
+    # 겁 많은 유령 기사 부우: 하얀 천 몸, 작은 투구, 떠 있음, 녹슨 검
+    b, dx = o['b'], o['dx']
+    yy = 2 * b
+    paint(img, ellipse(22 + dx, 26 + yy, 12, 13) | poly([(10 + dx, 26 + yy), (34 + dx, 26 + yy), (36 + dx, 44 + yy), (31 + dx, 41 + yy), (27 + dx, 45 + yy), (22 + dx, 41 + yy), (17 + dx, 45 + yy), (13 + dx, 41 + yy), (8 + dx, 44 + yy)]), R['sheet'])
+    paint(img, ellipse(22 + dx, 16 + yy, 10, 6) - rect(0, 18 + yy, W, H), R['steel'])       # 투구
+    paint(img, rect(21 + dx, 7 + yy, 2, 4), R['red'])
+    eyes(img, 17 + dx, 24 + dx, 22 + yy, squint=o['hit'])
+    paint(img, ellipse(15 + dx, 27 + yy, 2, 1.2) | ellipse(29 + dx, 27 + yy, 2, 1.2), ['#f2b8c0'] * 3)   # 볼
+    tx, ty = weapon_swing(o['arm'], 33 + dx, 30 + yy)
+    paint(img, line([(31 + dx, 36 + yy, .8), (tx, ty, .7)], 1), R['rust'])
+
+def cat(img, o):
+    # 길고양이 도적 미야: 주황 털, 고양이 귀, 줄무늬 목도리, 생선뼈 단검
+    b, dx = o['b'], o['dx']
+    hx, hy = body(img, o, 'orange', 'hood', b=b, dx=dx)
+    paint(img, poly([(hx - 9, hy - 3), (hx - 7, hy - 13), (hx - 2, hy - 6)]) | poly([(hx + 2, hy - 6), (hx + 7, hy - 13), (hx + 9, hy - 3)]), R['orange'])
+    paint(img, ellipse(hx + 3, hy + 4, 4, 3), R['bone'])
+    img[hy + 3][hx + 5] = '#e07080'
+    eyes(img, hx - 4, hx + 2, hy, color='#3aa04a', squint=o['hit'])
+    for k in range(4): paint(img, rect(15 + k * 4 + dx, 25 + b, 4, 3), R['red'] if k % 2 == 0 else R['bone'])   # 줄무늬 목도리
+    paint(img, line([(12 + dx, 40, .8), (6 + dx, 34 - b, .8), (8 + dx, 28, .6)], 1), R['orange'])   # 꼬리
+    tx, ty = weapon_swing(o['arm'], 31 + dx, 34 + b)
+    paint(img, line([(30 + dx, 38 + b, .7), (tx, ty, .6)], 1), R['bone'])
+
 UNITS = {'guard': guard, 'dwarf': dwarf, 'captain': captain, 'mage': mage, 'imp': imp, 'sprite': sprite_,
          'slime': slime, 'archer': archer, 'bones': bones, 'golem': golem, 'bosscaptain': bosscaptain, 'watcher': watcher, 'elf': elf, 'wolf': wolf,
-         'bear': bear, 'elder': elder, 'thorn': thorn, 'frostwolf': frostwolf, 'wisp': wisp, 'bosselder': bosselder}
+         'bear': bear, 'elder': elder, 'thorn': thorn, 'frostwolf': frostwolf, 'wisp': wisp, 'bosselder': bosselder,
+         'veteran': veteran, 'general': general, 'bandit': bandit, 'crossbow': crossbow, 'ogre': ogre, 'bossbandit': bossbandit,
+         'remnant': remnant, 'shade': shade, 'darkknight': darkknight, 'bossgeneral': bossgeneral,
+         'bard': bard, 'ghost': ghost, 'cat': cat}
 
 def frame(fn, pose):
     img = canvas(); fn(img, POSES[pose])

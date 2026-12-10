@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>대타 용사는 마왕 카드뉴스</title>
+<style>
+@font-face { font-family: BlackHan; src: url(../../unity/DemonKing/Assets/Resources/Fonts/BlackHanSans-Regular.ttf); }
+@font-face { font-family: Gowun; src: url(../../unity/DemonKing/Assets/Resources/Fonts/GowunDodum-Regular.ttf); }
+:root { --paper:#f6eedd; --paper2:#fbf6ea; --ink:#3a2a1c; --dim:#7a6a58; --gold:#d98a00; --crimson:#a8243a; --sky:#dbe7f6; --town:#b9cbe4; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #888; }
+.card { width: 1080px; height: 1350px; position: relative; overflow: hidden; background: var(--paper); color: var(--ink); font-family: Gowun, sans-serif; margin-bottom: 20px; }
+.sky { position: absolute; inset: 0 0 auto; height: 150px; background: var(--sky); }
+.sky i { position: absolute; bottom: 0; background: var(--town); }
+.sky::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px; background: var(--gold); }
+.flags { position: absolute; top: 160px; left: 0; width: 1080px; height: 44px; }
+.no { position: absolute; right: 56px; bottom: 44px; font: 30px BlackHan; color: var(--gold); }
+.brand { position: absolute; left: 60px; bottom: 44px; font: 30px BlackHan; color: var(--crimson); }
+h1, h2, .t { font-family: BlackHan, sans-serif; font-weight: 400; letter-spacing: -1px; }
+.kicker { font: 40px BlackHan; color: #fff; background: var(--crimson); display: inline-block; padding: 6px 22px 10px; border-radius: 14px; }
+h2 { font-size: 86px; line-height: 1.1; margin-top: 22px; }
+p { font-size: 40px; line-height: 1.55; color: var(--dim); margin-top: 26px; }
+p b { color: var(--ink); font-weight: 400; font-family: BlackHan; }
+.px { image-rendering: pixelated; object-fit: cover; object-position: 0 0; }
+.shot { position: absolute; border: 8px solid var(--gold); border-radius: 34px; overflow: hidden; background: #fff; box-shadow: 0 14px 34px rgba(60,40,10,.25); }
+.shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.side { position: absolute; left: 60px; top: 230px; width: 450px; }
+.side h2 { font-size: 76px; }
+.side p { font-size: 36px; }
+.fill img { height: 100% !important; object-fit: cover; object-position: center top !important; }
+.chip { display: flex; gap: 18px; align-items: center; font-size: 36px; margin-top: 22px; }
+.chip span { font: 34px BlackHan; color: #fff; background: var(--gold); border-radius: 12px; padding: 4px 16px 8px; white-space: nowrap; }
+</style></head><body>
+
+<!-- 1 표지 -->
+<section class="card" id="c1">
+  <div class="sky"><i style="left:40px;width:150px;height:80px"></i><i style="left:220px;width:110px;height:110px"></i><i style="left:360px;width:90px;height:130px"></i><i style="left:470px;width:130px;height:150px"></i><i style="left:630px;width:110px;height:100px"></i><i style="left:770px;width:150px;height:70px"></i><i style="left:940px;width:120px;height:95px"></i></div>
+  <svg class="flags"></svg>
+  <div style="position:absolute;top:270px;left:0;right:0;text-align:center">
+    <div class="kicker">용사가 사라졌다</div>
+    <img class="px" src="img/demonking.png" style="display:block;margin:30px auto 0;width:480px;height:567px">
+    <div style="font-size:44px;color:var(--dim);margin-top:24px">용사 은퇴식 다음 날의 수집형 RPG</div>
+    <h1 style="font-size:132px;color:var(--crimson);margin-top:6px">대타 용사는 마왕</h1>
+  </div>
+  <div class="no">1 / 8</div>
+</section>
+
+<!-- 2 이야기 -->
+<section class="card" id="c2">
+  <div style="position:absolute;inset:0 0 auto;height:620px;background:var(--sky)"></div>
+  <img class="px" src="img/u_watcher.png" style="position:absolute;left:120px;top:150px;width:330px;height:390px">
+  <img class="px" src="img/demonking.png" style="position:absolute;right:110px;top:110px;width:380px;height:449px">
+  <div style="position:absolute;left:150px;top:90px;font:34px BlackHan;background:#fff;border:5px solid var(--gold);border-radius:20px;padding:10px 22px 14px">용사님이 사라졌어요!</div>
+  <div style="position:absolute;left:0;right:0;top:612px;height:10px;background:var(--gold)"></div>
+  <div style="position:absolute;left:70px;right:70px;top:680px">
+    <div class="kicker">이야기</div>
+    <h2>여신이 고른 대타 용사는<br>아이가 된 마왕</h2>
+    <p>용사에게 진 마왕의 힘은 <b>다섯 조각</b>으로 흩어졌어요. 축제 다음 날 밤, 용사마저 사라졌죠. 마왕은 여신과의 계약 때문에 마지못해 <b>용사 일</b>을 시작해요.</p>
+  </div>
+  <div class="brand">대타 용사는 마왕</div><div class="no">2 / 8</div>
+</section>
+
+<!-- 3 블록 전투 -->
+<section class="card" id="c3">
+  <div class="side">
+    <div class="kicker">전투</div>
+    <h2>블록을 이어서<br>궁극기!</h2>
+    <p>동료 5명은 알아서 싸우고, 아래로 떨어지는 <b>동료 블록</b>을 눌러 궁극기를 써요.</p>
+    <div class="chip"><span>1연결</span>빠르게 자주</div>
+    <div class="chip"><span>2연결</span>더 세게</div>
+    <div class="chip"><span>3연결</span>가장 센 한 방</div>
+    <p style="font-size:34px">동료마다 잘 맞는 연결이 달라요.</p>
+  </div>
+  <div class="shot" style="right:56px;top:70px;width:520px;height:1110px"><img src="img/battle.png" style="height:auto"></div>
+  <div class="brand">대타 용사는 마왕</div><div class="no">3 / 8</div>
+</section>
+
+<!-- 4 마왕의 일격 -->
+<section class="card" id="c4" style="background:#2b1b22;color:#fff">
+  <div class="shot" style="left:56px;top:60px;width:968px;height:700px;border-color:var(--crimson)"><img src="img/king.png" style="object-position:0 -20px;height:auto"></div>
+  <div style="position:absolute;left:70px;right:70px;top:800px">
+    <div class="kicker" style="background:var(--gold)">마왕 전용 칸</div>
+    <h2 style="color:#fff;font-size:76px">마지막 한 방은<br>마왕의 일격</h2>
+    <p style="color:#d8c6b8;font-size:36px">전투가 시작되면 마왕 칸이 차올라요. 다 차면 눌러서 <b style="color:#ffcf6b">적 모두에게 큰 피해</b>. 힘 조각을 되찾을수록 강해져요.</p>
+  </div>
+  <div class="brand" style="color:#ffcf6b">대타 용사는 마왕</div><div class="no">4 / 8</div>
+</section>
+
+<!-- 5 동료 -->
+<section class="card" id="c5">
+  <div style="position:absolute;left:70px;right:70px;top:80px">
+    <div class="kicker">동료 10명</div>
+    <h2>흩어진 동료를 모으기</h2>
+    <p style="margin-top:14px">저마다 고유 궁극기와 전용 장비를 가지고 있어요.</p>
+  </div>
+  <div id="crew" style="position:absolute;left:60px;right:60px;top:440px;display:grid;grid-template-columns:repeat(5,1fr);gap:22px 10px;text-align:center"></div>
+  <div class="brand">대타 용사는 마왕</div><div class="no">5 / 8</div>
+</section>
+
+<!-- 6 성장 -->
+<section class="card" id="c6">
+  <div style="position:absolute;left:70px;right:70px;top:80px">
+    <div class="kicker">성장</div>
+    <h2>키우는 재미는 세 갈래</h2>
+  </div>
+  <div style="position:absolute;left:56px;right:56px;top:330px;display:grid;grid-template-columns:repeat(3,1fr);gap:26px">
+    <div><div class="shot fill" style="position:relative;width:100%;height:600px"><img src="img/evolve.png" style="object-position:0 -60px;height:auto"></div><div class="t" style="font-size:50px;margin-top:26px">진화</div><p style="font-size:32px;margin-top:8px">Lv 20, 별 2개면 이름과 모습이 바뀌어요</p></div>
+    <div><div class="shot fill" style="position:relative;width:100%;height:600px"><img src="img/gear.png" style="object-position:0 -60px;height:auto"></div><div class="t" style="font-size:50px;margin-top:26px">전용 장비</div><p style="font-size:32px;margin-top:8px">동료마다 무기 하나, 장신구 하나</p></div>
+    <div><div class="shot fill" style="position:relative;width:100%;height:600px"><img src="img/team.png" style="object-position:0 -60px;height:auto"></div><div class="t" style="font-size:50px;margin-top:26px">특성</div><p style="font-size:32px;margin-top:8px">종족과 직업을 맞추면 파티가 세져요</p></div>
+  </div>
+  <div class="brand">대타 용사는 마왕</div><div class="no">6 / 8</div>
+</section>
+
+<!-- 7 세계 -->
+<section class="card" id="c7">
+  <div style="position:absolute;left:70px;right:70px;top:80px">
+    <div class="kicker">모험</div>
+    <h2>장마다 다른 전장</h2>
+    <p style="margin-top:14px">지금은 3장까지, 36스테이지</p>
+  </div>
+  <div style="position:absolute;left:56px;right:56px;top:400px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px">
+    <div><div class="shot fill" style="position:relative;width:100%;height:560px"><img src="img/town.png" style="object-position:0 -40px;height:auto"></div><div class="t" style="font-size:34px;margin-top:18px">1장 왕도</div></div>
+    <div><div class="shot fill" style="position:relative;width:100%;height:560px"><img src="img/forest.png" style="object-position:0 -40px;height:auto"></div><div class="t" style="font-size:34px;margin-top:18px">2장 숲 변두리</div></div>
+    <div><div class="shot fill" style="position:relative;width:100%;height:560px"><img src="img/frostb.png" style="object-position:0 -40px;height:auto"></div><div class="t" style="font-size:34px;margin-top:18px">3장 성수</div></div>
+    <div><div class="shot fill" style="position:relative;width:100%;height:560px"><img src="img/cave.png" style="object-position:0 -40px;height:auto"></div><div class="t" style="font-size:34px;margin-top:18px">보물 동굴</div></div>
+  </div>
+  <p style="position:absolute;left:70px;right:70px;top:1080px">게임을 꺼 둬도 동료들은 <b>경험치를 쌓아요</b>. 돌아와서 받기만 하면 돼요.</p>
+  <div class="brand">대타 용사는 마왕</div><div class="no">7 / 8</div>
+</section>
+
+<!-- 8 마무리 -->
+<section class="card" id="c8">
+  <div class="sky"><i style="left:40px;width:150px;height:80px"></i><i style="left:220px;width:110px;height:110px"></i><i style="left:360px;width:90px;height:130px"></i><i style="left:470px;width:130px;height:150px"></i><i style="left:630px;width:110px;height:100px"></i><i style="left:770px;width:150px;height:70px"></i><i style="left:940px;width:120px;height:95px"></i></div>
+  <svg class="flags"></svg>
+  <div style="position:absolute;top:330px;left:0;right:0;text-align:center">
+    <h1 style="font-size:124px;color:var(--crimson)">대타 용사는 마왕</h1>
+    <div style="font-size:46px;margin-top:20px">혼자 만들고 있는 수집형 RPG</div>
+    <div id="line" style="display:flex;justify-content:center;gap:4px;margin-top:90px"></div>
+    <div style="display:inline-block;margin-top:110px;font:60px BlackHan;color:#fff;background:var(--gold);border-radius:24px;padding:24px 60px 30px">팔로우하고 출시 소식 받기</div>
+    <div style="font-size:36px;color:var(--dim);margin-top:40px">저장하고 친구에게 보여 주세요</div>
+  </div>
+  <div class="no">8 / 8</div>
+</section>
+
+<script>
+const crew = [["guard","야근 경비병","브로크"],["dwarf","외상 사절","둠바르"],["captain","불꽃 감독관","이그나"],["mage","방랑 견습생","루미"],["imp","옛 마왕군 막내","핌"],["sprite","새싹 정령","모아"],["elf","백발백중(자칭)","실비엔"],["wolf","배고픈 사냥꾼","가르"],["bear","졸린 숲지기","우르"],["elder","얼음꽃 장로","엘레시아"]];
+document.getElementById("crew").innerHTML = crew.map(([id, t, n]) =>
+  `<div style="background:var(--paper2);border:4px solid #e6d3a8;border-radius:22px;padding:18px 4px 20px"><img class="px" src="img/u_${id}.png" style="width:150px;height:177px"><div style="font-size:26px;color:var(--dim);margin-top:8px">${t}</div><div class="t" style="font-size:46px">${n}</div></div>`).join("");
+document.getElementById("line").innerHTML = crew.map(([id]) => `<img class="px" src="img/u_${id}.png" style="width:92px;height:109px">`).join("");
+for (const s of document.querySelectorAll(".flags")) {
+  let h = '<path d="M0 6 Q540 40 1080 6" stroke="#d98a00" stroke-width="4" fill="none"/>';
+  for (let i = 0; i < 18; i++) { const x = 30 + i * 60, y = 6 + 30 * (1 - ((x - 540) / 540) ** 2);
+    h += `<path d="M${x - 17} ${y} L${x + 17} ${y} L${x} ${y + 32} Z" fill="${["#a8243a", "#3f7fc4", "#d98a00"][i % 3]}"/>`; }
+  s.innerHTML = h;
+}
+</script>
+</body></html>

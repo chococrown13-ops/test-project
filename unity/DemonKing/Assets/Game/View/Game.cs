@@ -62,6 +62,7 @@ namespace DemonKing.View
             if (kingSprite == null) { var t = Resources.Load<Texture2D>("Art/demonking"); if (t) { t.filterMode = FilterMode.Point; kingSprite = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f)); } }
             // 시험용: 주소 끝에 ?debug=learn 이면 경험치를 미리 줘서 '기술 배우기' 창부터 보여 줌
             var url = Application.absoluteURL;
+            promo = url.Contains("promo");   // 홍보 영상 녹화용: 동료 레벨을 올리고 자동 전투를 켬
             if (url.Contains("debug=")) Persist.Clear();   // 시험용 주소는 저장을 건드리지 않고 새로 시작
             else if (Persist.Load(save, seen)) { }
             if (url.Contains("debug=learn")) { save = new Save(); foreach (var c in save.Roster) c.GainXp(Enumerable.Range(1, 29).Sum(Companion.XpToNext)); NextLearn(); }
@@ -70,9 +71,14 @@ namespace DemonKing.View
             else if (url.Contains("debug=base")) { Skip(5); save.IdleSince = Now() - 5 * 3600 - 1200; save.Gems = 1500; save.Roster[0].Memory = 12; ShowBase(); }
             else if (url.Contains("debug=all")) { Skip(6); foreach (var id in new[] { "elf", "wolf" }) save.Joined.Add(id); save.Party[3] = save.Roster.FindIndex(c => c.Def.Id == "elf"); current = 5; ShowFormation(); }
             else if (url.Contains("debug=tut")) { seen.Add("intro"); current = 0; ShowFormation(); }
-            else if (url.Contains("debug=gear")) { Skip(6); var r = new System.Random(3); save.Gems = 2000; save.Gold = 9000; for (int k = 0; k < 6; k++) save.GearPull(r); seen.Add("tut:done"); Detail(save.Roster.First(c => c.Def.Id == "mage")); }
+            else if (url.Contains("debug=gear")) { Skip(Data.GearStage); var m = save.Roster.First(c => c.Def.Id == "mage"); save.Gems = 2000; save.Gold = 9000; save.XpPotions = 5; save.GearShards["mage"] = 70; save.GearShards["imp"] = 25; save.Forge(m, GearSlot.Weapon); seen.Add("tut:done"); Detail(m); }
+            else if (url.Contains("debug=bag")) { Skip(Data.GearStage); save.XpPotions = 7; save.GearShards["mage"] = 33; save.GearShards["guard"] = 12; seen.Add("tut:done"); ShowBag(); }
+            else if (url.Contains("debug=library")) { Skip(12); var g = save.Roster.First(c => c.Def.Id == "guard"); g.GainXp(Enumerable.Range(g.Level, 32 - g.Level).Sum(Companion.XpToNext)); while (g.Pending.Count > 0) g.Resolve(-1); save.Gold = 5000; seen.Add("tut:done"); ShowLibrary(g); }
+            else if (url.Contains("debug=cave")) { Skip(Data.GearStage); seen.Add("tut:done"); ShowDungeon(); }
             else if (url.Contains("debug=evolve")) { Skip(6); var m = save.Roster.First(c => c.Def.Id == "mage"); m.GainXp(Enumerable.Range(1, 25).Sum(Companion.XpToNext)); while (m.Pending.Count > 0) m.Resolve(-1); m.Star = 2; save.Gold = 3000; seen.Add("tut:done"); Detail(m); }
-            else if (url.Contains("debug=scene")) { int ch = 0; int.TryParse(url.Substring(url.IndexOf("debug=scene") + 11, 1), out ch); Skip(new[] { 0, 3, 6, 21, 6 }[Math.Min(ch, 4)]); seen.Add("tut:done"); for (int k = 0; k < 12; k++) seen.Add("tut:" + new[] { "battle", "block", "chain", "king" }[k % 4]); if (ch == 4) dungeon = 1; current = new[] { 0, 3, 6, 21, 6 }[Math.Min(ch, 4)]; StartBattle(); }
+            else if (url.Contains("debug=scene")) { int ch = 0; int.TryParse(url.Substring(url.IndexOf("debug=scene") + 11, 1), out ch); int[] at = { 0, 3, 6, 21, 6, 36, 56 }; Skip(at[Math.Min(ch, 6)]); seen.Add("tut:done"); for (int k = 0; k < 12; k++) seen.Add("tut:" + new[] { "battle", "block", "chain", "king" }[k % 4]); if (ch == 4) dungeon = 1; current = at[Math.Min(ch, 6)]; StartBattle(); }
+            else if (url.Contains("debug=map4")) { Skip(40); seen.Add("tut:done"); ShowMap(); }
+            else if (url.Contains("debug=map5")) { Skip(60); seen.Add("tut:done"); ShowMap(); }
             else if (url.Contains("debug=frostfight")) { Skip(35); seen.Add("tut:done"); current = 35; StartBattle(); }
             else if (url.Contains("debug=frost")) { Skip(36); seen.Add("tut:done"); current = 35; ShowFormation(); }
             else if (url.Contains("debug=map")) { Skip(12); seen.Add("tut:done"); ShowMap(); }
@@ -87,8 +93,10 @@ namespace DemonKing.View
         {
             save = Save.NewStory(); seen.Add("intro");
             for (int k = 0; k < n; k++) { foreach (var c in save.PartyMembers) c.GainXp(Data.Stages[k].xp); save.FirstClear(k); seen.Add($"after:{k}"); }
+            if (promo) foreach (var c in save.Roster) c.GainXp(Enumerable.Range(c.Level, 24).Sum(Companion.XpToNext));
             while (save.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in save.Roster) c.Resolve(-1);
         }
+        bool promo;
 
         // ---- 픽셀 스프라이트: Art/units/<id>.png 에 44×52 프레임 5개 (대기0, 대기1, 공격 준비, 공격, 피격)
         const int FW = 44, FH = 52;
@@ -198,15 +206,17 @@ namespace DemonKing.View
         }
 
         /// <summary>Bottom bar on the menus: map, inn, cave (after the tutorial).</summary>
+        const int BagTab = 9;
         void NavBar(Transform s, int on)
         {
             Box(s, 0, 1796, 1080, 124, Hex("#2f4f8a")); Box(s, 0, 1796, 1080, 6, Hex("#e0b84a"));
-            var tabs = new List<(string, Action)> { ("지도", ShowMap), ("여관", ShowBase) };
-            if (save.AutoUnlocked) tabs.Add(($"보물 동굴 ({save.DungeonLeft(Today)})", ShowDungeon));
+            var tabs = new List<(string, Action)> { ("지도", ShowMap), ("여관", ShowBase), ("서고", () => ShowLibrary(null)) };
+            if (save.AutoUnlocked) tabs.Add(($"동굴 {save.DungeonLeft(Today)}", ShowDungeon));
+            tabs.Add(("가방", ShowBag));
             float w = 1000f / tabs.Count;
             for (int k = 0; k < tabs.Count; k++)
             {
-                var (label, go) = tabs[k]; bool here = k == on;
+                var (label, go) = tabs[k]; bool here = k == on || (on == BagTab && k == tabs.Count - 1);
                 Btn(s, label, 40 + k * w + 8, 1812, w - 16, 92, () => { if (!here) go(); }, here ? Hex("#f2c14e") : Hex("#4f6fa8"), 34);
             }
         }
@@ -259,7 +269,7 @@ namespace DemonKing.View
                 y += 96;
                 // ---- 그림 지도: 나무 액자, 장마다 땅, 흙길, 메달 표지, 이름표, 깃발, 빈 땅에 풍경
                 // 왕국 지도: 왕실 파랑 액자 + 금 테두리, 양피지, 얼룩, 금 모서리 장식
-                int th = Math.Min(ch, 2);
+                int th = Math.Min(ch, 4);
                 float py0 = y, ph = 1640 - y;
                 Box(s, 40, py0 - 8, 1000, ph + 16, Hex("#2f4f8a"));
                 Box(s, 50, py0 + 2, 980, ph - 4, Hex("#c9a24a"));
@@ -277,6 +287,8 @@ namespace DemonKing.View
                     1 => new[] { new Vector2(.12f, .93f), new Vector2(.42f, .95f), new Vector2(.72f, .88f), new Vector2(.88f, .74f), new Vector2(.66f, .63f), new Vector2(.36f, .67f), new Vector2(.13f, .56f), new Vector2(.20f, .38f), new Vector2(.48f, .45f), new Vector2(.78f, .41f), new Vector2(.88f, .23f), new Vector2(.64f, .11f), new Vector2(.36f, .15f), new Vector2(.13f, .08f) },
                     2 => Enumerable.Range(0, 14).Select(k => { float a = Mathf.PI / 2 + k / 13f * Mathf.PI * 1.8f, rr = .46f - .05f * k / 13f; return new Vector2(.5f + Mathf.Cos(a) * rr, .5f + Mathf.Sin(a) * rr * 1.02f); })
                            .Append(new Vector2(.5f, .5f)).ToArray(),   // 호수를 크게 한 바퀴 돌고, 얼음 다리를 건너 가운데 섬(보스)으로
+                    3 => new[] { new Vector2(.50f, .95f), new Vector2(.20f, .86f), new Vector2(.30f, .72f), new Vector2(.72f, .74f), new Vector2(.84f, .60f), new Vector2(.56f, .52f), new Vector2(.18f, .50f), new Vector2(.14f, .34f), new Vector2(.44f, .30f), new Vector2(.80f, .28f), new Vector2(.74f, .14f), new Vector2(.50f, .08f) },   // 산길을 지그재그로 올라 요새로
+                    4 => new[] { new Vector2(.10f, .94f), new Vector2(.50f, .91f), new Vector2(.86f, .83f), new Vector2(.82f, .67f), new Vector2(.46f, .64f), new Vector2(.14f, .55f), new Vector2(.20f, .39f), new Vector2(.56f, .40f), new Vector2(.86f, .31f), new Vector2(.78f, .15f), new Vector2(.46f, .11f), new Vector2(.18f, .07f) },   // 그림자 숲을 헤매다 마왕성으로
                     _ => new[] { new Vector2(.14f, .94f), new Vector2(.86f, .86f), new Vector2(.80f, .76f), new Vector2(.16f, .70f), new Vector2(.20f, .58f), new Vector2(.84f, .52f), new Vector2(.80f, .40f), new Vector2(.18f, .34f), new Vector2(.22f, .22f), new Vector2(.82f, .16f), new Vector2(.60f, .06f) },
                 };
                 var cp = ctrl.Select(v => new Vector2(60 + v.x * (PW - 120), 50 + v.y * (PH - 130))).ToList();
@@ -317,7 +329,9 @@ namespace DemonKing.View
                         {
                             case 0: if (hsh % 3 != 0) { deco.localScale = Vector3.one * .4f; House(deco, 0, 0, hsh % 2 == 0 ? Hex("#b8483f") : Hex("#3f6fb5")); } else MapTree(deco, 20, 30, Hex("#6f9a4a")); break;
                             case 1: if (hsh % 4 == 0) MapMountain(deco, 0, 20, false); else { MapTree(deco, 0, 30, Hex("#4f7a3a")); MapTree(deco, 34, 40, Hex("#5f8a44")); } break;
-                            default: if (hsh % 3 == 0) MapMountain(deco, 0, 20, true); else { MapTree(deco, 10, 30, Hex("#4a6a5a")); Box(deco, 10, 30, 30, 6, Color.white); } break;
+                            case 2: if (hsh % 3 == 0) MapMountain(deco, 0, 20, true); else { MapTree(deco, 10, 30, Hex("#4a6a5a")); Box(deco, 10, 30, 30, 6, Color.white); } break;
+                            case 3: if (hsh % 3 == 0) { MapMountain(deco, 0, 20, false); } else if (hsh % 3 == 1) { Box(deco, 10, 34, 50, 26, Hex("#a8a090")); for (int k = 0; k < 3; k++) Box(deco, 10 + k * 18, 26, 12, 10, Hex("#a8a090")); } else MapTree(deco, 20, 30, Hex("#6f8a4a")); break;   // 산, 성벽, 나무
+                            default: if (hsh % 3 == 0) { Box(deco, 20, 20, 16, 40, Hex("#8a7e98")); Box(deco, 40, 34, 12, 26, Hex("#8a7e98")); } else MapTree(deco, 10, 30, Hex("#5e4e7e")); break;   // 부서진 기둥, 그림자 나무
                         }
                     }
                 foreach (var cpos in new[] { new Vector2(880, ph - 110), new Vector2(90, ph - 110), new Vector2(880, 110) }) if (Clear(cpos, 70)) { Compass(paper, cpos); break; }                                                                             // 나침반
@@ -407,21 +421,24 @@ namespace DemonKing.View
             battle = null; dungeon = -1;
             var s = NewScreen();
             Text(s, "보물 동굴", 48, 50, 700, 80, 64, Gold, title: true);
-            NavBar(s, 2);
-            int left = save.DungeonLeft(Today);
-            Text(s, $"오늘 남은 도전 {left}번. 이겨야 줄어들고, 매일 다시 채워져요.", 48, 140, 984, 90, 30, Ink);
-            string[] gets = { "전용 장비 50% + 골드 150", "전용 장비 1개 + 골드 300", "전용 장비 2개 + 골드 450" };
+            Hud(s, 140);
+            NavBar(s, 3);
+            Text(s, "굴마다 하루 두 번. 이겨야 줄어들고, 매일 다시 채워져요.", 48, 210, 984, 50, 30, Ink);
+            string[] gets = { $"골드 {Data.CaveGold(save.Stage):N0}", "경험치 물약 3~4개 (가방에서 동료에게 먹여요)", "파티 동료 두 명의 장비 조각 3~5개씩, 골드 200" };
+            string[] looks = { "#f3d9a4", "#d3e0f5", "#e6d3f2" };
             for (int i = 0; i < Data.Dungeons.Length; i++)
             {
-                var d = Data.DungeonAt(i, save.Stage); int ii = i;
-                var b = Btn(s, "", 90, 280 + i * 260, 900, 230, () =>
+                var d = Data.DungeonAt(i, save.Stage); int ii = i; bool open = save.DungeonOpen(i); int left = save.DungeonLeft(Today, i);
+                var b = Btn(s, "", 60, 290 + i * 300, 960, 270, () =>
                 {
-                    if (save.DungeonLeft(Today) <= 0) { Banner("오늘 도전은 다 했어요. 내일 다시!", 1.2f, false); return; }
+                    if (!save.DungeonOpen(ii)) { Banner("2장을 깨면 열려요", 1.2f, false); return; }
+                    if (save.DungeonLeft(Today, ii) <= 0) { Banner("오늘 도전은 다 했어요. 내일 다시!", 1.2f, false); return; }
                     dungeon = ii; ShowFormation();
-                }, left > 0 ? GearColor : Hex("#e6e0d2"));
-                Text(b.transform, d.name, 30, 24, 840, 70, 46, Ink, title: true);
-                Text(b.transform, $"적 레벨 {d.level}, 웨이브 {d.waves.Length}개", 30, 100, 840, 50, 30, Dim);
-                Text(b.transform, gets[i], 30, 150, 840, 50, 32, Gold);
+                }, open && left > 0 ? Hex(looks[i]) : Hex("#e6e0d2"));
+                Text(b.transform, d.name, 30, 24, 600, 70, 50, open ? Ink : Dim, title: true);
+                Text(b.transform, open ? $"남은 도전 {left}번" : "잠김", 600, 30, 330, 60, 34, open && left > 0 ? Gold : Dim, TextAlignmentOptions.Right, true);
+                Text(b.transform, open ? $"적 레벨 {d.level}, 웨이브 {d.waves.Length}개" : "전용 장비는 3장부터 열려요. 2장을 깨면 이 굴도 열려요", 30, 104, 900, 50, 30, Dim);
+                Text(b.transform, gets[i], 30, 170, 900, 70, 32, open ? Gold : Dim);
             }
         }
 
@@ -459,15 +476,16 @@ namespace DemonKing.View
             {
                 int fresh = Data.Recruitable.Count(id => !save.Joined.Contains(id));
                 Text(c, $"동료 {Data.Recruitable.Length}명이 모두 같은 확률로 나와요. 아직 못 만난 동료가 나올 확률 {save.NewChance * 100:0}%", 30, 20, 940, 70, 26, Ink);
-                Text(c, fresh > 0 ? $"새 동료 없이 {save.Pity}번 지났어요. {Save.PityAt}번째에는 새 동료가 꼭 나와요." : "모든 동료를 만났어요. 이제 나오는 동료는 기억 조각 10개가 돼요.", 30, 92, 940, 44, 26, Dim);
+                Text(c, fresh > 0 ? $"새 동료 없이 {save.Pity}번 지났어요. {Save.PityAt}번째에는 새 동료가 꼭 나와요." : "모든 동료를 만났어요. 이제 나오는 동료는 기억 조각 10개가 돼요.", 30, 82, 940, 40, 26, Dim);
+                Text(c, "소환진에서만 만나요: " + string.Join(", ", Data.SummonOnly.Select(id => save.Joined.Contains(id) ? save.Roster.First(x => x.Def.Id == id).Name : "???")), 30, 126, 940, 50, 26, Hex("#8a5ad0"));
                 Btn(c.transform, $"1번 모집  ({Save.RecruitCost})", 30, 196, 450, 70, () => Pull(1), save.Gems >= Save.RecruitCost ? Hex("#a9c3ea") : Hex("#ece0c4"), 32);
                 Btn(c.transform, $"10번 모집  ({Save.RecruitCost * 10})", 520, 196, 450, 70, () => Pull(10), save.Gems >= Save.RecruitCost * 10 ? Hex("#a9c3ea") : Hex("#ece0c4"), 32);
             }
             else if (baseTab == 1)
             {
-                Text(c, "동료들의 전용 무기나 장신구 하나가 나와요.\n같은 장비가 또 나오면 별이 올라요.", 30, 20, 940, 110, 28, Ink);
-                Btn(c.transform, $"1번 소환  ({Save.GearPullCost})", 30, 196, 450, 70, () => GearPullN(1), save.Gems >= Save.GearPullCost ? Hex("#f0c070") : Hex("#ece0c4"), 32);
-                Btn(c.transform, $"5번 소환  ({Save.GearPullCost * 5})", 520, 196, 450, 70, () => GearPullN(5), save.Gems >= Save.GearPullCost * 5 ? Hex("#f0c070") : Hex("#ece0c4"), 32);
+                Text(c, save.GearOpen ? $"내 동료 한 명의 장비 조각 {Save.GearPullShards}개가 나와요.\n조각을 모아 동료 상세에서 무기({Data.WeaponShards}개), 장신구({Data.CharmShards}개)를 만들어요." : "전용 장비는 3장부터 열려요.\n2장을 깨면 장비 소환도 할 수 있어요.", 30, 20, 940, 110, 28, Ink);
+                Btn(c.transform, $"1번 소환  ({Save.GearPullCost})", 30, 196, 450, 70, () => GearPullN(1), save.GearOpen && save.Gems >= Save.GearPullCost ? Hex("#f0c070") : Hex("#ece0c4"), 32);
+                Btn(c.transform, $"5번 소환  ({Save.GearPullCost * 5})", 520, 196, 450, 70, () => GearPullN(5), save.GearOpen && save.Gems >= Save.GearPullCost * 5 ? Hex("#f0c070") : Hex("#ece0c4"), 32);
             }
             else
             {
@@ -475,16 +493,16 @@ namespace DemonKing.View
                 for (int k = 0; k < offers.Count; k++)
                 {
                     var o = offers[k]; int kk = k; bool sold = save.ShopSold(Today, k);
+                    string what = o.c == null ? $"경험치 물약 {o.count}개" : $"{o.c.Name}의 장비 조각 {o.count}개";
                     var ob = Btn(c.transform, "", 20 + (k % 2) * 490, 14 + (k / 2) * 136, 470, 126, () =>
                     {
-                        var r = save.Buy(Today, kk);
-                        if (r == null) { Banner(save.ShopSold(Today, kk) ? "오늘은 다 팔렸어요" : o.gold > 0 ? "골드가 모자라요" : "소환석이 모자라요", 1f, false); return; }
-                        Persist.Save(save, seen);
-                        GearGot(new List<(Companion, GearSlot, int, long)> { (o.c, o.g, r.Value.rank, r.Value.gold) }, "상점", ShowBase);
-                    }, sold ? Hex("#e6e0d2") : GearColor, 26);
-                    var fr = Frames(o.c.Def.Id); if (fr != null) Pic(ob.transform, fr[0], 10, 10, 90, 106);
-                    Text(ob.transform, o.c.GearOf(o.g).Name, 110, 12, 350, 50, 28, sold ? Dim : Ink, title: true);
-                    Text(ob.transform, sold ? "오늘은 다 팔렸어요" : $"{o.c.Name}의 장비, " + (o.gold > 0 ? $"{o.gold:N0}골드" : $"소환석 {o.gems}개"), 110, 66, 350, 44, 24, sold ? Dim : Gold);
+                        if (!save.Buy(Today, kk)) { Banner(save.ShopSold(Today, kk) ? "오늘은 다 팔렸어요" : o.gold > 0 ? "골드가 모자라요" : "소환석이 모자라요", 1f, false); return; }
+                        Persist.Save(save, seen); Sfx("buff", .6f); ShowBase(); Banner($"샀어요! {what}", 1.2f, false);
+                    }, sold ? Hex("#e6e0d2") : o.c == null ? Hex("#d3e0f5") : GearColor, 26);
+                    if (o.c != null) { var fr = Frames(o.c.Def.Id); if (fr != null) Pic(ob.transform, fr[0], 10, 10, 90, 106); }
+                    else PotionIcon(ob.transform, 22, 18, 1.4f);
+                    Text(ob.transform, what, 110, 12, 350, 50, 28, sold ? Dim : Ink, title: true);
+                    Text(ob.transform, sold ? "오늘은 다 팔렸어요" : o.gold > 0 ? $"{o.gold:N0}골드" : $"소환석 {o.gems}개", 110, 66, 350, 44, 26, sold ? Dim : Gold);
                 }
             }
 
@@ -509,11 +527,20 @@ namespace DemonKing.View
         int baseTab;
         void GearPullN(int n)
         {
+            if (!save.GearOpen) { Banner("전용 장비는 3장부터 열려요", 1.2f, false); return; }
             if (save.Gems < Save.GearPullCost * n) { Banner("소환석이 모자라요", 1f, false); return; }
-            var got = new List<(Companion, GearSlot, int, long)>();
-            for (int i = 0; i < n; i++) got.Add(save.GearPull(gacha));
+            var got = new List<(Companion, string)>();
+            for (int i = 0; i < n; i++) { var r = save.GearPull(gacha); got.Add((r.c, $"{r.c.Name}의 장비 조각 +{r.shards}  (모은 조각 {save.ShardsOf(r.c)})")); }
             Persist.Save(save, seen);
-            GearGot(got, "장비 소환", ShowBase);
+            Loot(got, "장비 소환", ShowBase);
+        }
+
+        /// <summary>A small potion flask drawn from boxes (bag, shop, rewards).</summary>
+        void PotionIcon(Transform p, float x, float y, float k = 1)
+        {
+            Box(p, x + 14 * k, y, 16 * k, 10 * k, Hex("#8a6038"));
+            Box(p, x + 18 * k, y + 10 * k, 8 * k, 12 * k, Hex("#cfe3f2"));
+            var b = Round(Box(p, x + 2 * k, y + 20 * k, 40 * k, 40 * k, Hex("#5fa3e0"))); Box(b, 8 * k, 8 * k, 10 * k, 10 * k, new Color(1, 1, 1, .6f));
         }
 
         void Pull(int n)
@@ -753,7 +780,12 @@ namespace DemonKing.View
             Text(u, ul.Desc, 30, 70, 900, 40, 26, Dim);
             if (sig && ul.Stacks.Length == 3)
                 for (int i = 0; i < 3; i++) Text(u, $"{i + 1}연결  {ul.Stacks[i]}", 30, 112 + i * 42, 900, 40, 28, i == (int)c.Def.Ultimate.Chain ? Hex("#d98a00") : Ink);
-            else Text(u, $"블록으로 쓰면 1연결 ×{Data.ActiveAsUlt * cm[1]:0.#}, 2연결 ×{Data.ActiveAsUlt * cm[2]:0.#}, 3연결 ×{Data.ActiveAsUlt * cm[3]:0.#}\n아래 기술 표에서 다른 액티브로 바꿀 수 있어요", 30, 112, 900, 90, 28, Ink);
+            else
+            {
+                Text(u, $"블록으로 쓰면 1연결 ×{Data.ActiveAsUlt * cm[1]:0.#}, 2연결 ×{Data.ActiveAsUlt * cm[2]:0.#}, 3연결 ×{Data.ActiveAsUlt * cm[3]:0.#}", 30, 112, 900, 44, 28, Ink);
+                Text(u, c.SignatureOpen ? $"고유 궁극기 '{c.Def.Ultimate.Name}'도 고를 수 있어요" : $"고유 궁극기 '{c.Def.Ultimate.Name}'은(는) 전용 무기를 만들면 열려요", 30, 166, 640, 70, 26, Dim);
+                if (c.SignatureOpen) Btn(u, "고유 궁극기로", 680, 160, 250, 70, () => { c.Choose(c.Def.Ultimate.Id); Persist.Save(save, seen); Sfx("tap", .5f); Detail(c); }, Hex("#f0c070"), 28);
+            }
             Text(s, "기술 표. 액티브 하나를 궁극기로 골라요", 60, 790, 960, 50, 28, Dim);
             if (c.EvolveReady) Coach("evolve", "진화", $"Lv {Data.EvolveLevel}, 별 {Data.EvolveStar}개가 되면 골드 {Data.EvolveGold:N0}으로 진화할 수 있어요. 이름이 바뀌고 능력 ×{Data.EvolveScale}, 궁극기 ×{Data.EvolveUltMul}.", 420, 410, 620, 104);
             float y = 840;
@@ -780,9 +812,9 @@ namespace DemonKing.View
                 var b = Btn(s, "", 60 + (int)g * 490, 1680, 470, 190, () => GearView(c, gg), rk > 0 ? GearColor : Panel, 30);
                 Text(b.transform, (g == GearSlot.Weapon ? "무기" : "장신구") + (rk > 0 ? $"  <color=#c27a10>{Stars(rk, Data.GearMaxRank)}</color>" : ""), 20, 12, 430, 40, 26, Dim);   // ★는 본문 글꼴에만 있음
                 Text(b.transform, gd.Name + (pl > 0 ? $" +{pl}" : ""), 20, 58, 430, 56, 34, rk > 0 ? Ink : Dim, title: true);
-                Text(b.transform, rk > 0 ? GearLine(c, g) : "아직 없어요. 동굴, 장비 소환, 상점에서", 20, 118, 430, 60, 22, rk > 0 ? Gold : Dim);
+                Text(b.transform, rk > 0 ? GearLine(c, g) : !save.GearOpen ? "3장부터 조각을 모아 만들어요" : $"장비 조각 {save.ShardsOf(c)}/{Save.ShardsNeeded(g, 0)}" + (g == GearSlot.Charm && c.GearRank[0] == 0 ? ", 무기 먼저" : ""), 20, 118, 430, 60, 24, rk > 0 ? Gold : Dim);
             }
-            if (c.GearRank.Any(r => r > 0)) Coach("gear", "전용 장비", "동료마다 자기만의 무기와 장신구가 있어요. 무기는 공격과 '잘 맞는 연결' 궁극기를, 장신구는 체력·방어와 특수 효과를 올려요.\n같은 장비를 또 얻으면 별이 오르고(★5까지), 골드로 +10까지 강화해요.", 50, 1620, 980, 260);
+            if (save.GearOpen) Coach("gear", "전용 장비", "동료마다 자기만의 무기와 장신구가 있어요. 무기를 만들면 고유 궁극기가 열려요. 장신구는 체력, 방어와 특수 효과를 올려요.\n조각으로 별을 올리고(★5까지), 골드로 +10까지 강화해요.", 50, 1620, 980, 260);
         }
 
         static readonly Color GearColor = Hex("#f3d9a4");
@@ -805,39 +837,51 @@ namespace DemonKing.View
             var box = Box(s, 40, 200, 1000, 520, rk > 0 ? GearColor : Panel);
             Text(box, gd.Name + (pl > 0 ? $" +{pl}" : ""), 30, 24, 940, 70, 52, rk > 0 ? Ink : Dim, title: true);
             Text(box, $"\"{gd.Flavor}\"", 30, 100, 940, 44, 28, Dim);
-            Text(box, rk > 0 ? $"<color=#c27a10>{Stars(rk, Data.GearMaxRank)}</color>   같은 장비를 또 얻으면 별이 올라요" : "아직 없어요", 30, 160, 940, 50, 32, Ink);
+            int have = save.ShardsOf(c), need = Save.ShardsNeeded(g, rk);
+            Text(box, (rk > 0 ? $"<color=#c27a10>{Stars(rk, Data.GearMaxRank)}</color>   " : "아직 없어요   ") + (rk < Data.GearMaxRank ? $"장비 조각 {have}/{need}" : $"장비 조각 {have}"), 30, 160, 940, 50, 32, Ink);
             Text(box, GearLine(c, g), 30, 230, 940, 110, 32, rk > 0 ? Gold : Dim);
-            if (rk < Data.GearMaxRank) Text(box, $"다음 별(★{Math.Max(1, rk + 1)}): " + (g == GearSlot.Weapon ? $"궁극기 +{Data.GearUltBonus(rk + 1) * 100:0}%" : Data.GearEffectText(gd.Effect, rk + 1)), 30, 350, 940, 50, 26, Dim);
+            if (rk < Data.GearMaxRank) Text(box, $"다음 별(★{rk + 1}): " + (g == GearSlot.Weapon ? $"궁극기 +{Data.GearUltBonus(rk + 1) * 100:0}%" + (rk == 0 ? $", 고유 궁극기 '{c.Def.Ultimate.Name}' 열림" : "") : Data.GearEffectText(gd.Effect, rk + 1)), 30, 350, 940, 50, 26, Dim);
+            float fw = rk > 0 ? 455 : 940;
+            if (rk < Data.GearMaxRank)
+                Btn(box.transform, (rk == 0 ? "만들기" : "별 올리기") + $"  (조각 {need})", 30, 420, fw, 80, () =>
+                {
+                    if (!save.GearOpen) { Banner("전용 장비는 3장부터 열려요", 1.2f, false); return; }
+                    if (g == GearSlot.Charm && c.GearRank[0] == 0) { Banner("무기를 먼저 만들어야 해요", 1.2f, false); return; }
+                    bool first = c.GearRank[k] == 0;
+                    if (!save.Forge(c, g)) { Banner($"장비 조각이 모자라요 ({save.ShardsOf(c)}/{Save.ShardsNeeded(g, c.GearRank[k])})", 1.2f, false); return; }
+                    Persist.Save(save, seen); Sfx("win", .6f); GearView(c, g);
+                    Banner(first && g == GearSlot.Weapon ? $"{gd.Name} 완성! 고유 궁극기 '{c.Def.Ultimate.Name}' 열림" : first ? $"{gd.Name} 완성!" : $"{gd.Name} ★{c.GearRank[k]}", 1.8f, true);
+                }, save.CanForge(c, g) ? Hex("#f0c070") : Hex("#ece0c4"), 32);
             if (rk > 0)
             {
                 bool max = pl >= Data.GearMaxPlus; long cost = Save.GearUpCost(pl);
-                Btn(box.transform, max ? "최대 강화" : $"강화 +{pl + 1}  ({cost:N0}골드)", 30, 420, 940, 80, () =>
+                Btn(box.transform, max ? "최대 강화" : $"강화 +{pl + 1}  ({cost:N0}골드)", rk < Data.GearMaxRank ? 515 : 30, 420, rk < Data.GearMaxRank ? 455 : 940, 80, () =>
                 {
                     if (save.Strengthen(c, g)) { Sfx("buff", .7f); GearView(c, g); Banner($"강화 성공! {gd.Name} +{c.GearPlus[k]}", 1f, false); }
                     else Banner(max ? "더 강화할 수 없어요" : "골드가 모자라요", 1f, false);
-                }, !max && save.Gold >= cost ? Hex("#f0c070") : Hex("#ece0c4"), 34);
+                }, !max && save.Gold >= cost ? Hex("#f0c070") : Hex("#ece0c4"), 32);
             }
-            Text(s, "얻는 곳", 48, 760, 984, 50, 34, Dim, title: true);
-            Text(s, "보물 동굴에서 하루 세 번 도전해 얻어요.\n여관 장비 소환은 소환석 " + Save.GearPullCost + "개로 1개\n· 여관 상점: 매일 바뀌는 4칸", 48, 820, 984, 200, 32, Ink);
+            Text(s, "장비 조각 얻는 곳", 48, 760, 984, 50, 34, Dim, title: true);
+            Text(s, $"보물 동굴 장비 굴 (하루 두 번)\n여관 장비 소환 (소환석 {Save.GearPullCost}개로 조각 {Save.GearPullShards}개)\n여관 상점 (매일 바뀌어요)\n\n전용 장비는 3장부터 열려요. 무기를 먼저 만들고, 그다음 장신구를 만들 수 있어요.", 48, 820, 984, 320, 32, Ink);
         }
 
-        /// <summary>A list of gear just got (cave, pull, shop): name, the star it reached, or the gold a maxed one turned into.</summary>
-        void GearGot(List<(Companion c, GearSlot g, int rank, long gold)> got, string title, Action next)
+        /// <summary>Rewards just got (cave, pull): a row each, with the companion's face or a coin.</summary>
+        void Loot(List<(Companion c, string line)> got, string title, Action next)
         {
             var s = NewScreen();
             Text(s, title, 0, 140, 1080, 90, 64, Gold, TextAlignmentOptions.Center, true);
-            if (got.Count == 0) Text(s, "이번엔 장비가 없었어요", 0, 400, 1080, 80, 40, Dim, TextAlignmentOptions.Center);
             float y = 300;
             for (int i = 0; i < got.Count; i++)
             {
-                var (c, g, rank, gold) = got[i];
-                var row = Box(s, 90, y, 900, 150, GearColor);
-                var fr = Frames(c.Def.Id); if (fr != null) Pic(row, fr[0], 16, 10, 110, 130);
-                Text(row, c.GearOf(g).Name, 150, 14, 730, 60, 40, Ink, title: true);
-                Text(row, gold > 0 ? $"{c.Name}의 장비, 이미 ★{Data.GearMaxRank}라 골드 {gold}로 바꿨어요" : rank == 1 ? $"<color=#c27a10>새 장비!</color> {c.Name}의 {(g == GearSlot.Weapon ? "무기" : "장신구")}" : $"{c.Name}의 장비 · 별 ★{rank}", 150, 84, 730, 50, 28, Gold);
-                var g0 = row.gameObject.AddComponent<CanvasGroup>(); g0.alpha = 0; float at = Time.time + .3f + i * .25f;
-                later.Add((at, () => { if (g0 == null) return; g0.alpha = 1; Sfx(rank == 1 && gold == 0 ? "win" : "buff", .6f); }));
-                y += 170;
+                var (c, line) = got[i];
+                var row = Box(s, 90, y, 900, 130, c != null ? GearColor : Panel);
+                if (c != null) { var fr = Frames(c.Def.Id); if (fr != null) Pic(row, fr[0], 16, 8, 96, 114); }
+                else if (line.Contains("물약")) PotionIcon(row, 30, 30, 1.3f);
+                else { Dot(row, new Vector2(64, 65), 34, Hex("#c9931e")); Dot(row, new Vector2(64, 65), 25, Hex("#f2c14e")); }
+                Text(row, line, 140, 0, 740, 130, 36, Ink, TextAlignmentOptions.Left, true);
+                var g0 = row.gameObject.AddComponent<CanvasGroup>(); g0.alpha = 0; float at = Time.time + .3f + i * .22f;
+                later.Add((at, () => { if (g0 == null) return; g0.alpha = 1; Sfx("buff", .5f); }));
+                y += 150;
             }
             Btn(s, "확인", 290, 1660, 500, 130, next, Hex("#f2a83f"), 48);
         }
@@ -963,7 +1007,7 @@ namespace DemonKing.View
             var kb = king.gameObject.AddComponent<Button>(); king.GetComponent<Image>().raycastTarget = true;
             kb.onClick.AddListener(() => { if (battle != null && battle.UseKing()) Drain(); });
 
-            if (!save.AutoUnlocked) auto = false;
+            if (promo) auto = true; else if (!save.AutoUnlocked) auto = false;
             autoBtn = Btn(s, "자동 끔", 40, 1480, 300, 110, () =>
             {
                 if (!save.AutoUnlocked) { Banner("2-3을 깨면 자동 전투가 열려요", 1.2f, false); return; }
@@ -971,17 +1015,17 @@ namespace DemonKing.View
             }, save.AutoUnlocked ? (Color?)null : Hex("#e6e0d2"));
             speedBtn = Btn(s, "×1", 370, 1480, 200, 110, () => { speed = speed == 1 ? 2 : 1; Label(speedBtn, speed == 1 ? "×1" : "×2"); });
             Btn(s, "그만두기", 760, 1480, 280, 110, ShowMap, Hex("#ece0c4"));
-            Label(autoBtn, !save.AutoUnlocked ? "자동 (잠김)" : auto ? "자동 켬" : "자동 끔"); Label(speedBtn, speed == 1 ? "×1" : "×2");
+            Label(autoBtn, !save.AutoUnlocked && !promo ? "자동 (잠김)" : auto ? "자동 켬" : "자동 끔"); Label(speedBtn, speed == 1 ? "×1" : "×2");
         }
 
         // ---- 전투 배경: 장마다 다른 무대
-        static readonly Color[] SceneSky = { Hex("#e9eef6"), Hex("#f2e2cf"), Hex("#e3efd2"), Hex("#eef4fa"), Hex("#e6e0d6") };
-        static readonly Color[] SceneGround = { Hex("#9fd07a"), Hex("#d8bc90"), Hex("#8fc468"), Hex("#f4f8fc"), Hex("#bcae9a") };
+        static readonly Color[] SceneSky = { Hex("#e9eef6"), Hex("#f2e2cf"), Hex("#e3efd2"), Hex("#eef4fa"), Hex("#e6e0d6"), Hex("#e4ecf4"), Hex("#e8e2f0") };
+        static readonly Color[] SceneGround = { Hex("#9fd07a"), Hex("#d8bc90"), Hex("#8fc468"), Hex("#f4f8fc"), Hex("#bcae9a"), Hex("#b4c48c"), Hex("#8fa684") };
 
         void BuildScene(int theme)
         {
             // 가운데 길 (움직이지 않음)
-            Color[] path = { Hex("#e6d6a8"), Hex("#b89470"), Hex("#d5c08c"), Hex("#cfe4f2"), Hex("#a8987f") }, edge = { Hex("#cdb57c"), Hex("#8a6a4a"), Hex("#a9c97a"), Hex("#a8cce4"), Hex("#8e806a") };
+            Color[] path = { Hex("#e6d6a8"), Hex("#b89470"), Hex("#d5c08c"), Hex("#cfe4f2"), Hex("#a8987f"), Hex("#c8c0ae"), Hex("#a89cb8") }, edge = { Hex("#cdb57c"), Hex("#8a6a4a"), Hex("#a9c97a"), Hex("#a8cce4"), Hex("#8e806a"), Hex("#9c9484"), Hex("#7e6e98") };
             var road = Box(stage, 380, 0, 320, 980, path[theme]); road.SetSiblingIndex(0);
             Box(stage, 370, 0, 12, 980, edge[theme]); Box(stage, 698, 0, 12, 980, edge[theme]);
             far.SetAsLastSibling(); near.SetAsLastSibling();
@@ -995,6 +1039,8 @@ namespace DemonKing.View
                     case 1: if (l) { House(far, 6, ly, Hex("#5a4038"), true); Forge(far, 960, ry); } else { Forge(far, 10, ly); House(far, 970, ry, Hex("#6a4a3a"), true); } break;
                     case 2: BigTree(far, -30, ly); BigTree(far, 960, ry); if (l) { Pillar(far, 120, ly + 120); MossRock(far, 900, ly + 40); } else { MossRock(far, 110, ly + 30); Pillar(far, 905, ly + 130); } break;
                     case 3: SnowPine(far, -10, ly); SnowPine(far, 970, ry); if (l) IceRock(far, 120, ly + 120); else IceRock(far, 900, ly + 120); break;
+                    case 5: Rampart(far, 0, ly, true); Rampart(far, 960, ry, false); if (l) Banner2(far, 150, ly + 40, Hex("#3f6fb5")); else Banner2(far, 900, ly + 40, Hex("#d9534a")); break;
+                    case 6: DuskTree(far, -30, ly); DuskTree(far, 960, ry); if (l) RuinPillar(far, 130, ly + 100); else RuinPillar(far, 905, ly + 110); break;
                     default: CaveWall(far, 0, ly, true); CaveWall(far, 980, ry, false); if (l) Crystal(far, 130, ly + 110, Hex("#b48cff")); else Crystal(far, 910, ly + 110, Hex("#7fd0ff")); break;
                 }
             }
@@ -1026,6 +1072,17 @@ namespace DemonKing.View
                         if (onPath) Box(near, gx, gy, 24, 6, Hex("#e8f4fc"));                                                                   // 얼음 결
                         else if (i % 3 == 0) { Box(near, gx, gy, 6, 6, Color.white); Box(near, gx - 4, gy + 2, 14, 2, Color.white); Box(near, gx + 2, gy - 4, 2, 14, Color.white); }   // 눈송이
                         else Box(near, gx, gy, 16, 8, Hex("#dce8f2"));
+                        break;
+                    case 5:
+                        if (onPath) { Box(near, gx, gy, 30, 14, Hex("#b8ae9a")); Box(near, gx + 32, gy, 26, 14, Hex("#d4cbb8")); }   // 포석
+                        else if (i % 4 == 0) Box(near, gx, gy, 16, 10, Hex("#9c9484"));                                                 // 돌무더기
+                        else Tuft(gx, gy, Hex("#8ea866"), Hex("#9cb874"));
+                        break;
+                    case 6:
+                        if (onPath) Box(near, gx, gy, 18, 8, Hex("#8e82a6"));
+                        else if (i % 5 == 0) { Box(near, gx + 4, gy + 8, 6, 10, Hex("#efe6f8")); Box(near, gx, gy, 14, 9, Hex("#b48cff")); }   // 빛나는 버섯
+                        else if (i % 5 == 1) Box(near, gx, gy, 6, 6, Hex("#d8c8ff"));                                                  // 반딧불
+                        else Tuft(gx, gy, Hex("#5e7a5a"), Hex("#6e8a66"));
                         break;
                     default:
                         if (onPath) Box(near, gx, gy, 14, 10, Hex("#8e806a"));
@@ -1098,6 +1155,33 @@ namespace DemonKing.View
             Box(parent, x, y + 20, 70, 40, Hex("#9aa39a")); Box(parent, x + 10, y + 6, 46, 22, Hex("#aeb6ad")); Box(parent, x + 6, y + 14, 40, 10, Hex("#6fae4c"));
         }
         /// <summary>A broken stone pillar with vines (old ruins in the woods).</summary>
+        /// <summary>국경 요새의 성벽 조각: 돌 블록과 성가퀴.</summary>
+        void Rampart(Transform parent, float x, float y, bool left)
+        {
+            float w = 130; float x0 = left ? x - 10 : x - 40;
+            Box(parent, x0, y + 40, w, 160, Hex("#b8b0a0"));
+            for (int k = 0; k < 4; k++) Box(parent, x0 + 4 + (k % 2) * 30, y + 52 + k * 36, 56, 28, k % 2 == 0 ? Hex("#a8a090") : Hex("#c8c0b0"));
+            for (int k = 0; k < 3; k++) Box(parent, x0 + k * 46, y + 18, 30, 26, Hex("#b8b0a0"));                                // 성가퀴
+            Box(parent, x0, y + 196, w, 8, Hex("#8e8676"));
+        }
+        /// <summary>왕국 깃발 (깃대 + 긴 깃발).</summary>
+        void Banner2(Transform parent, float x, float y, Color c)
+        {
+            Box(parent, x, y, 6, 120, Hex("#6b4a2b")); Box(parent, x + 6, y + 6, 40, 60, c); Box(parent, x + 6, y + 66, 20, 14, c); Box(parent, x + 18, y + 24, 14, 14, Hex("#e0b84a"));
+        }
+        /// <summary>그림자 숲의 나무: 보랏빛 잎, 검은 줄기.</summary>
+        void DuskTree(Transform parent, float x, float y)
+        {
+            Box(parent, x + 56, y + 110, 30, 110, Hex("#4a3a4a"));
+            Dot(parent, new Vector2(x + 70, y + 90), 70, Hex("#6a5a8a")); Dot(parent, new Vector2(x + 40, y + 120), 46, Hex("#7a6a9a")); Dot(parent, new Vector2(x + 100, y + 118), 44, Hex("#5e4e7e"));
+            Dot(parent, new Vector2(x + 60, y + 70), 8, Hex("#d8c8ff"));
+        }
+        /// <summary>부서진 마왕성 기둥.</summary>
+        void RuinPillar(Transform parent, float x, float y)
+        {
+            Box(parent, x, y + 30, 40, 80, Hex("#8a7e98")); Box(parent, x - 6, y + 106, 52, 12, Hex("#766a86")); Box(parent, x + 4, y + 14, 18, 18, Hex("#8a7e98")); Box(parent, x + 24, y + 22, 12, 10, Hex("#8a7e98"));
+            Box(parent, x + 12, y + 50, 6, 30, Hex("#b48cff"));
+        }
         void Pillar(Transform parent, float x, float y)
         {
             Box(parent, x, y + 10, 40, 90, Hex("#c9c3b4")); Box(parent, x - 6, y + 96, 52, 12, Hex("#b3ac9c")); Box(parent, x + 4, y, 22, 14, Hex("#c9c3b4"));
@@ -1583,21 +1667,21 @@ namespace DemonKing.View
         void DungeonResult(bool win, int xp)
         {
             int lv = dungeon; dungeon = -1;
-            var got = new List<(Companion c, GearSlot g, int rank, long gold)>();
-            if (win) { save.UseDungeon(Today); got = save.DungeonReward(lv, gacha); }
+            var got = new List<(Companion c, string line)>();
+            if (win) { save.UseDungeon(Today, lv); got = save.DungeonReward(lv, gacha); }
             Persist.Save(save, seen);
             battle = null;
             var s = NewScreen();
             Text(s, win ? "승리!" : "패배", 0, 260, 1080, 160, 120, win ? Gold : Red, TextAlignmentOptions.Center, true);
-            Text(s, win ? $"경험치 +{xp}   골드 +{150 + 150 * lv}   남은 도전 {save.DungeonLeft(Today)}번" : $"경험치 +{xp}   (지면 도전 횟수가 줄지 않아요)", 0, 440, 1080, 60, 36, Ink, TextAlignmentOptions.Center);
+            Text(s, win ? $"경험치 +{xp}   남은 도전 {save.DungeonLeft(Today, lv)}번" : $"경험치 +{xp}   (지면 도전 횟수가 줄지 않아요)", 0, 440, 1080, 60, 36, Ink, TextAlignmentOptions.Center);
             Text(s, report.Count > 0 ? string.Join("\n", report) : "", 80, 540, 920, 600, 32, Ink);
-            Btn(s, "다음", 290, 1500, 500, 140, () => { if (win) GearGot(got, "보물 동굴 보상", () => NextLearn()); else NextLearn(); }, Hex("#f2a83f"), 52);
+            Btn(s, "다음", 290, 1500, 500, 140, () => { if (win) Loot(got, Data.Dungeons[lv].name + " 보상", () => NextLearn()); else NextLearn(); }, Hex("#f2a83f"), 52);
         }
 
         void NextLearn()
         {
             var c = save.Roster.FirstOrDefault(x => x.Pending.Count > 0);
-            if (c == null) { ShowMap(); return; }
+            if (c == null) { var then = afterLearn ?? ShowMap; afterLearn = null; then(); return; }
             var nu = Data.Skills[c.Pending.Peek()];
             var s = NewScreen();
             Text(s, $"{c.Name}  Lv {c.Level}", 60, 120, 960, 80, 56, Gold, title: true);
@@ -1615,10 +1699,150 @@ namespace DemonKing.View
                 Text(b.transform, "버리고 배우기", 640, 16, 300, 60, 32, Red, TextAlignmentOptions.Right, true);
             }
             Btn(s, $"'{nu.Name}' 배우지 않기", 190, 640 + Companion.Slots * 160, 700, 120, () => { c.Resolve(-1); NextLearn(); }, Hex("#ece0c4"), 42);
-            Text(s, "버리거나 배우지 않은 기술은 나중에 거점 서고에서 다시 배울 수 있어요.", 60, 790 + Companion.Slots * 160, 960, 80, 28, Dim, TextAlignmentOptions.Center);
+            Text(s, "버리거나 배우지 않은 기술은 나중에 서고에서 골드로 다시 배울 수 있어요.", 60, 790 + Companion.Slots * 160, 960, 80, 28, Dim, TextAlignmentOptions.Center);
         }
 
         static string Kind(SkillDef s) => s.Passive ? "패시브" : "액티브";
+
+        // ================================================================== 서고: 버렸거나 배우지 않은 기술을 골드로
+        Companion libSel;
+        void ShowLibrary(Companion sel)
+        {
+            battle = null; dungeon = -1; Persist.Save(save, seen);
+            var s = NewScreen();
+            Text(s, "서고", 48, 50, 700, 80, 64, Gold, title: true);
+            Hud(s, 140);
+            Text(s, "버렸거나 배우지 않은 기술을 골드로 다시 배워요. 기술 표에서 지난 레벨의 기술만 있어요.", 48, 205, 984, 80, 28, Ink);
+            var mates = save.Owned.ToList();
+            sel ??= libSel != null && mates.Contains(libSel) ? libSel : mates.FirstOrDefault(m => m.Relearnable.Any()) ?? mates[0];
+            libSel = sel;
+            for (int n = 0; n < mates.Count; n++)
+            {
+                var m = mates[n]; int cnt = m.Relearnable.Count();
+                var b = Btn(s, "", 40 + (n % 5) * 202, 290 + (n / 5) * 186, 190, 176, () => ShowLibrary(m), m == sel ? Hex("#a9c3ea") : Panel);
+                var fr = Frames(m.Def.Id); if (fr != null) Pic(b.transform, fr[0], 45, 6, 100, 118);
+                Text(b.transform, m.Name, 0, 124, 190, 44, 28, Ink, TextAlignmentOptions.Center, true);
+                if (cnt > 0) { var dot = Dot(b.transform, new Vector2(166, 24), 20, Red); Text(b.transform, cnt.ToString(), 146, 4, 40, 40, 24, Color.white, TextAlignmentOptions.Center, true); }
+            }
+            float y = 290 + ((mates.Count + 4) / 5) * 186 + 20;
+            Text(s, $"{sel.FullName}  Lv {sel.Level}   기술 칸 {sel.Skills.Count}/{Companion.Slots}", 48, y, 984, 50, 34, Gold, title: true);
+            Text(s, "지금 기술: " + string.Join(", ", sel.Skills.Select(id => Data.Skills[id].Name)), 48, y + 54, 984, 44, 26, Dim);
+            y += 116;
+            var list = sel.Relearnable.ToList();
+            if (list.Count == 0) Text(s, "다시 배울 기술이 없어요.\n레벨이 오르면 기술 표에서 새 기술을 배워요.", 48, y + 20, 984, 120, 32, Dim);
+            foreach (var (lv, id) in list)
+            {
+                var k = Data.Skills[id]; long cost = Data.RelearnCost(lv); var kid = id;
+                var row = Box(s, 40, y, 1000, 150, Panel);
+                Text(row, $"Lv {lv}", 20, 16, 120, 50, 32, Gold, title: true);
+                Text(row, $"{k.Name}  <size=26><color=#7d6e57>{Kind(k)}</color></size>", 140, 12, 560, 60, 40, Ink, title: true);
+                Text(row, k.Desc, 140, 78, 560, 60, 26, Dim);
+                Btn(row, $"배우기\n<size=24>{cost:N0}골드</size>", 720, 20, 260, 110, () => LibraryLearn(sel, kid, cost), save.Gold >= cost ? Hex("#f0c070") : Hex("#ece0c4"), 32);
+                y += 166;
+                if (y > 1640) break;
+            }
+            NavBar(s, 2);
+        }
+
+        void LibraryLearn(Companion c, string id, long cost)
+        {
+            if (save.Gold < cost) { Banner("골드가 모자라요", 1f, false); return; }
+            if (c.Skills.Count < Companion.Slots) { c.Relearn(id, -1); save.Gold -= cost; Sfx("magic", .6f); ShowLibrary(c); Banner($"{c.Name}: '{Data.Skills[id].Name}' 배웠어요", 1.4f, false); return; }
+            var nu = Data.Skills[id];
+            var s = NewScreen();
+            Text(s, $"{c.Name}  서고", 60, 120, 960, 80, 56, Gold, title: true);
+            var card = Box(s, 60, 230, 960, 220, Hex("#d3e0f5"));
+            Text(card, $"{nu.Name}  <size=30><color=#7d6e57>{Kind(nu)}</color></size>", 30, 20, 900, 70, 48, Ink, title: true);
+            Text(card, nu.Desc + $"\n<color=#c27a10>{cost:N0}골드</color>", 30, 100, 900, 110, 32, Ink);
+            Text(s, "기술 칸이 가득 찼어요. 무엇과 바꿀까요?", 60, 490, 960, 60, 34, Dim);
+            for (int i = 0; i < c.Skills.Count; i++)
+            {
+                var k = Data.Skills[c.Skills[i]]; int idx = i;
+                var b = Btn(s, "", 60, 560 + i * 160, 960, 146, () =>
+                {
+                    if (c.Relearn(id, idx)) { save.Gold -= cost; Sfx("magic", .6f); }
+                    ShowLibrary(c); Banner($"{c.Name}: '{nu.Name}' 배웠어요", 1.4f, false);
+                }, Panel);
+                Text(b.transform, $"{k.Name}  <size=28><color=#7d6e57>{Kind(k)}</color></size>", 30, 16, 700, 60, 42, Ink, title: true);
+                Text(b.transform, k.Desc, 30, 78, 900, 60, 28, Dim);
+                Text(b.transform, "이것과 바꾸기", 640, 16, 300, 60, 32, Red, TextAlignmentOptions.Right, true);
+            }
+            Btn(s, "그만두기", 290, 590 + Companion.Slots * 160, 500, 120, () => ShowLibrary(c), Hex("#ece0c4"), 42);
+        }
+
+        // ================================================================== 가방
+        void ShowBag()
+        {
+            battle = null; dungeon = -1; Persist.Save(save, seen);
+            var s = NewScreen();
+            Text(s, "가방", 48, 50, 700, 80, 64, Gold, title: true);
+            void card(float x, string name, string count, string note, Action<RectTransform> icon)
+            {
+                var b = Box(s, x, 150, 320, 220, Panel);
+                icon(b); Text(b, name, 110, 20, 200, 44, 28, Dim); Text(b, count, 110, 62, 200, 60, 44, Ink, TextAlignmentOptions.Left, true);
+                Text(b, note, 20, 140, 290, 70, 22, Dim);
+            }
+            card(40, "골드", $"{save.Gold:N0}", "강화, 진화, 서고, 상점", b => { Dot(b, new Vector2(60, 60), 34, Hex("#c9931e")); Dot(b, new Vector2(60, 60), 25, Hex("#f2c14e")); });
+            card(380, "소환석", $"{save.Gems:N0}", "동료 모집, 장비 소환", b => { var g = Box(b, 40, 40, 44, 44, Hex("#8a5ad0")); g.pivot = new Vector2(.5f, .5f); g.anchoredPosition = new Vector2(60, -62); g.localRotation = Quaternion.Euler(0, 0, 45); });
+            card(720, "경험치 물약", $"{save.XpPotions}", $"하나에 경험치 {Data.PotionXp(save.Stage)}", b => PotionIcon(b, 34, 22, 1.4f));
+            Btn(s, "물약 먹이기", 740, 300, 280, 60, () => { if (save.XpPotions <= 0) { Banner("물약이 없어요. 수련 굴이나 상점에서", 1.2f, false); return; } PotionPick(); }, save.XpPotions > 0 ? Hex("#a9c3ea") : Hex("#ece0c4"), 26);
+
+            var mates = save.Owned.ToList();
+            Text(s, "장비 조각" + (save.GearOpen ? "  (동료 상세 > 전용 장비에서 만들기)" : "  (3장부터 써요)"), 48, 400, 984, 44, 28, Dim, title: true);
+            for (int n = 0; n < mates.Count; n++)
+            {
+                var m = mates[n]; int have = save.ShardsOf(m);
+                var g = m.GearRank[0] == 0 ? GearSlot.Weapon : m.GearRank[1] == 0 ? GearSlot.Charm : m.GearRank[0] <= m.GearRank[1] ? GearSlot.Weapon : GearSlot.Charm;
+                int rk = m.GearRank[(int)g]; bool max = m.GearRank[0] >= Data.GearMaxRank && m.GearRank[1] >= Data.GearMaxRank;
+                var b = Btn(s, "", 40 + (n % 5) * 202, 452 + (n / 5) * 176, 190, 166, () => Detail(m), have >= Save.ShardsNeeded(g, rk) && save.GearOpen && !max ? Hex("#f0c070") : GearColor);
+                var fr = Frames(m.Def.Id); if (fr != null) Pic(b.transform, fr[0], 55, 4, 80, 94);
+                Text(b.transform, m.Name, 0, 96, 190, 36, 24, Ink, TextAlignmentOptions.Center, true);
+                Text(b.transform, max ? $"{have}" : $"{have}/{Save.ShardsNeeded(g, rk)}", 0, 128, 190, 34, 26, Gold, TextAlignmentOptions.Center, true);
+            }
+            float y = 452 + ((mates.Count + 4) / 5) * 176 + 16;
+            Text(s, "기억 조각  (여관에서 별 올리기)", 48, y, 984, 44, 28, Dim, title: true);
+            for (int n = 0; n < mates.Count; n++)
+            {
+                var m = mates[n];
+                var b = Box(s, 40 + (n % 5) * 202, y + 52 + (n / 5) * 150, 190, 140, Hex("#ece6f4"));
+                var fr = Frames(m.Def.Id); if (fr != null) Pic(b, fr[0], 60, 4, 70, 82);
+                Text(b, m.Name, 0, 84, 190, 30, 22, Ink, TextAlignmentOptions.Center, true);
+                Text(b, m.Star >= Companion.MaxStar ? $"{m.Memory}" : $"{m.Memory}/{Companion.MemoryToNext(m.Star)}", 0, 110, 190, 30, 24, Hex("#8a5ad0"), TextAlignmentOptions.Center, true);
+            }
+            y += 52 + ((mates.Count + 4) / 5) * 150 + 16;
+            var gear = mates.SelectMany(m => new[] { GearSlot.Weapon, GearSlot.Charm }.Where(g => m.GearRank[(int)g] > 0).Select(g => $"{m.GearOf(g).Name} ★{m.GearRank[(int)g]}" + (m.GearPlus[(int)g] > 0 ? $" +{m.GearPlus[(int)g]}" : ""))).ToList();
+            Text(s, "전용 장비", 48, y, 984, 44, 28, Dim, title: true);
+            Text(s, gear.Count > 0 ? string.Join("    ", gear) : "아직 만든 장비가 없어요", 48, y + 50, 984, Math.Max(60, 1780 - y - 60), 26, gear.Count > 0 ? Ink : Dim);
+            NavBar(s, BagTab);
+        }
+
+        void PotionPick()
+        {
+            var s = NewScreen();
+            Text(s, "물약 먹이기", 48, 50, 700, 80, 64, Gold, title: true);
+            Text(s, $"경험치 물약 {save.XpPotions}개. 하나에 경험치 {Data.PotionXp(save.Stage)}. 누를 때마다 하나씩 먹어요.", 48, 140, 984, 60, 30, Ink);
+            var mates = save.Owned.ToList();
+            for (int n = 0; n < mates.Count; n++)
+            {
+                var m = mates[n];
+                var b = Btn(s, "", 40 + (n % 2) * 505, 220 + (n / 2) * 170, 495, 156, () =>
+                {
+                    int lv = m.Level;
+                    if (!save.UsePotion(m)) { Banner("물약이 없어요", 1f, false); return; }
+                    Sfx("heal", .6f); Persist.Save(save, seen);
+                    if (m.Pending.Count > 0) { NextLearnThen(PotionPick); return; }
+                    PotionPick(); Banner(m.Level > lv ? $"{m.Name} Lv {m.Level}!" : $"{m.Name} 경험치 +{Data.PotionXp(save.Stage)}", 1f, m.Level > lv);
+                }, Panel);
+                var fr = Frames(m.Def.Id); if (fr != null) Pic(b.transform, fr[0], 10, 10, 110, 136);
+                Text(b.transform, m.Name, 130, 12, 350, 50, 34, Ink, title: true);
+                Text(b.transform, $"Lv {m.Level}", 130, 62, 350, 40, 30, Gold);
+                var bar = Box(b.transform, 130, 112, 340, 18, Hex("#e6dcc4")); Box(bar, 0, 0, 340f * m.Xp / Companion.XpToNext(m.Level), 18, Hex("#5fa3e0"));
+            }
+            Btn(s, "가방으로", 290, 1660, 500, 120, ShowBag, Hex("#f2a83f"), 44);
+        }
+
+        Action afterLearn;
+        void NextLearnThen(Action then) { afterLearn = then; NextLearn(); }
     }
 
     /// <summary>Lets a companion card or a filled slot be dragged onto the formation slots.</summary>
