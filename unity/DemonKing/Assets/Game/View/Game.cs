@@ -1022,8 +1022,7 @@ namespace DemonKing.View
             // 배경: 먼 기둥 실루엣(느리게)과 바닥 돌(빠르게). 웨이브 사이에 왼쪽으로 흘러 '앞으로 나아가는' 느낌
             far = Box(stage, 0, 0, 1080, 980, new Color(0, 0, 0, 0), "far"); near = Box(stage, 0, 0, 1080, 980, new Color(0, 0, 0, 0), "ground");
             BuildScene(theme);
-            for (int gy = 0; gy < Battle.BoardH; gy++) for (int gx = 0; gx < Battle.BoardW; gx++)   // 판 칸 (희미하게)
-            { var p0 = CellPos(gx, gy); var tile = Box(stage, p0.x - 22, p0.y + 116, 204, 64, new Color(1, 1, 1, gy == 2 || gy == 3 ? .10f : .07f)); tile.GetComponent<Image>().raycastTarget = false; }
+            // 판 칸은 전투 중에는 그리지 않음 (편성 화면에서만 보임)
             scroll = 0; advanceUntil = 0;
             foreach (var a in battle.Allies) views[a] = MakeUnit(a);
             fxRoot = Box(s, 0, 0, 1080, 1920, new Color(0, 0, 0, 0), "fx");
