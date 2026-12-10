@@ -18,7 +18,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave();
             Bots();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
@@ -298,6 +298,22 @@ namespace DemonKing.EditorTools
             }
             Debug.Log("PROBE result " + b.Result + " t " + b.Time);
             if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
+        /// <summary>업데이트 전 저장(판 칸·시설·굴 기록 없음)도 열리고, 그 저장으로 전투가 돌아가야 함.</summary>
+        static void OldSave()
+        {
+            const string key = "demonking.save.v1";
+            string keep = PlayerPrefs.GetString(key, null);
+            PlayerPrefs.SetString(key, "{\"ver\":3,\"stage\":40,\"shards\":2,\"gold\":1234,\"gems\":500,\"joined\":[\"guard\",\"mage\",\"sprite\",\"dwarf\",\"imp\",\"bear\"],\"seen\":[\"intro\",\"tut:done\"],\"party\":[0,3,5,1,4],\"mates\":[{\"id\":\"guard\",\"level\":30,\"skills\":[\"bash\",\"guard\",\"cover\"],\"weaponRank\":1},{\"id\":\"mage\",\"level\":31,\"chosen\":\"u_mage\",\"skills\":[\"bolt\",\"focus\"]}],\"dungeonDay\":5,\"shopDay\":5}");
+            var s = new Save(); var seen = new HashSet<string>();
+            bool ok = DemonKing.View.Persist.Load(s, seen);
+            Check(ok && s.Stage == 40 && s.Gold == 1234 && s.Roster.First(c => c.Def.Id == "guard").Level == 30, "an old save opens with its stage, gold and levels");
+            Check(s.Party.Where(r => r >= 0).Select((r, k) => s.Cell[s.Party.IndexOf(r)]).Distinct().Count() == s.PartyCount, "an old save gets one board cell per companion");
+            bool ran = true;
+            try { var b = new Battle(s, 1, s.Stage); for (int t = 0; t < 400 && b.Result == 0; t++) { if (b.Bar.Count > 0) b.UseBlock(0); b.Tick(); } } catch (System.Exception e) { ran = false; Debug.LogError(e); }
+            Check(ran, "a battle runs with an old save");
+            if (keep != null) PlayerPrefs.SetString(key, keep); else PlayerPrefs.DeleteKey(key);
         }
 
         static string[] BotModes = { "auto", "hand" };

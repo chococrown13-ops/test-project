@@ -65,6 +65,12 @@ namespace DemonKing.View
             promo = url.Contains("promo");   // 홍보 영상 녹화용: 동료 레벨을 올리고 자동 전투를 켬
             if (url.Contains("debug=")) Persist.Clear();   // 시험용 주소는 저장을 건드리지 않고 새로 시작
             else if (Persist.Load(save, seen)) { }
+            try { FirstScreen(url); }
+            catch (Exception e) { Debug.LogError("first screen failed: " + e); Recover(e); }   // 저장이 이상해도 빈 화면에 멈추지 않게
+        }
+
+        void FirstScreen(string url)
+        {
             if (url.Contains("debug=learn")) { save = new Save(); foreach (var c in save.Roster) c.GainXp(Enumerable.Range(1, 29).Sum(Companion.XpToNext)); NextLearn(); }
             else if (url.Contains("debug=cutin")) { save = new Save(); cutinTest = true; current = 0; StartBattle(); }
             else if (url.Contains("debug=boss")) { Skip(5); current = 5; ShowMap(); }
@@ -88,6 +94,17 @@ namespace DemonKing.View
             else if (url.Contains("debug=talk")) { Talk("intro", ShowMap); }
             else if (!seen.Contains("intro")) Talk("intro", ShowMap);
             else ShowMap();
+        }
+
+        /// <summary>첫 화면을 못 그렸을 때: 이유를 보여 주고, 다시 해 보거나 처음부터 시작.</summary>
+        void Recover(Exception e)
+        {
+            var s = NewScreen();
+            Text(s, "불러오다 문제가 생겼어요", 0, 500, 1080, 90, 56, Red, TextAlignmentOptions.Center, true);
+            Text(s, "저장한 게임을 여는 중에 오류가 났어요.\n'다시 해 보기'로 지도를 열어 보고, 계속 안 되면 '처음부터'를 눌러 주세요.", 80, 620, 920, 160, 32, Ink, TextAlignmentOptions.Center);
+            Text(s, e.GetType().Name + ": " + e.Message, 80, 800, 920, 120, 22, Dim, TextAlignmentOptions.Center);
+            Btn(s, "다시 해 보기", 190, 980, 700, 130, () => { try { mapPage = -1; ShowMap(); } catch (Exception e2) { Debug.LogError(e2); Recover(e2); } }, Hex("#f2a83f"), 44);
+            Btn(s, "처음부터", 190, 1140, 700, 120, () => { Persist.Clear(); save = Save.NewStory(); seen.Clear(); Talk("intro", ShowMap); }, Hex("#ece0c4"), 40);
         }
 
         /// <summary>Test helper: play through the story up to stage n (joins, shards, xp) without fighting.</summary>
