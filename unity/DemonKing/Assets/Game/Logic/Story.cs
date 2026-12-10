@@ -14,7 +14,7 @@ namespace DemonKing.Logic
         {
             ["king"] = "마왕 카르녹스", ["watcher"] = "감시자 피오", ["guard"] = "브로크", ["mage"] = "루미", ["sprite"] = "모아",
             ["dwarf"] = "둠바르", ["imp"] = "핌", ["captain"] = "이그나", ["bosscaptain"] = "이그나", ["bear"] = "우르", ["elder"] = "엘레시아", ["bosselder"] = "엘레시아",
-            ["veteran"] = "베른", ["bossbandit"] = "산적 두목", ["bandit"] = "국경 산적", ["general"] = "모르가", ["bossgeneral"] = "모르가", ["remnant"] = "마왕군 잔당",
+            ["veteran"] = "베른", ["bard"] = "리라", ["ghost"] = "부우", ["cat"] = "미야", ["bossbandit"] = "산적 두목", ["bandit"] = "국경 산적", ["general"] = "모르가", ["bossgeneral"] = "모르가", ["remnant"] = "마왕군 잔당",
         };
 
         /// <summary>Scenes: "intro" before the first stage, "before:N" before stage N the first time, "after:N" when it is first won.</summary>

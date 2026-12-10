@@ -476,7 +476,8 @@ namespace DemonKing.View
             {
                 int fresh = Data.Recruitable.Count(id => !save.Joined.Contains(id));
                 Text(c, $"동료 {Data.Recruitable.Length}명이 모두 같은 확률로 나와요. 아직 못 만난 동료가 나올 확률 {save.NewChance * 100:0}%", 30, 20, 940, 70, 26, Ink);
-                Text(c, fresh > 0 ? $"새 동료 없이 {save.Pity}번 지났어요. {Save.PityAt}번째에는 새 동료가 꼭 나와요." : "모든 동료를 만났어요. 이제 나오는 동료는 기억 조각 10개가 돼요.", 30, 92, 940, 44, 26, Dim);
+                Text(c, fresh > 0 ? $"새 동료 없이 {save.Pity}번 지났어요. {Save.PityAt}번째에는 새 동료가 꼭 나와요." : "모든 동료를 만났어요. 이제 나오는 동료는 기억 조각 10개가 돼요.", 30, 82, 940, 40, 26, Dim);
+                Text(c, "소환진에서만 만나요: " + string.Join(", ", Data.SummonOnly.Select(id => save.Joined.Contains(id) ? save.Roster.First(x => x.Def.Id == id).Name : "???")), 30, 126, 940, 50, 26, Hex("#8a5ad0"));
                 Btn(c.transform, $"1번 모집  ({Save.RecruitCost})", 30, 196, 450, 70, () => Pull(1), save.Gems >= Save.RecruitCost ? Hex("#a9c3ea") : Hex("#ece0c4"), 32);
                 Btn(c.transform, $"10번 모집  ({Save.RecruitCost * 10})", 520, 196, 450, 70, () => Pull(10), save.Gems >= Save.RecruitCost * 10 ? Hex("#a9c3ea") : Hex("#ece0c4"), 32);
             }

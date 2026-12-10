@@ -365,6 +365,9 @@ namespace DemonKing.Logic
                 case "imp" when chain >= 3 && kills > 0: KingGauge = Math.Min(Data.KingCharge, KingGauge + 4f * kills); break;
                 case "sprite": { var others = friends.Where(a => a != f).ToList(); if (others.Count > 0) AddBlocks(others[rng.Next(others.Count)].Slot, 1); break; }
                 case "wolf" when kills > 0: AddBlocks(f.Slot, 1); break;
+                case "bard" when chain >= 2: foreach (var a in friends) AddBuff(a, "atk:노래", 0.25f, 4f, a == f ? "공격↑" : null); break;
+                case "ghost" when chain >= 3: f.Shield += f.MaxHp * 0.3f; Events.Add(new BattleEvent { Kind = "shield", Dst = f, Amount = f.MaxHp * 0.3f }); break;
+                case "cat" when chain >= 2: AddBuff(f, "atk:냥", 0.3f, 4f, "공격↑"); break;
                 case "veteran" when chain >= 2: AddBuff(f, "atk:일섬", 0.4f, 4f, "공격↑"); break;
                 case "general" when chain >= 3: foreach (var t in foes.Where(e => e.Alive)) AddBuff(t, "atk:군기", -0.3f, 4f, "공격↓"); break;
             }

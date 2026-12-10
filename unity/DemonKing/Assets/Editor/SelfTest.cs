@@ -193,6 +193,7 @@ namespace DemonKing.EditorTools
             for (int k = 0; k < Data.Stages.Length; k++) s.FirstClear(k);
             Check(Data.Stages.Length == 76 && Data.ChapterOf(5) == 0 && Data.ChapterOf(6) == 1 && Data.ChapterOf(35) == 2 && Data.ChapterOf(36) == 3 && Data.ChapterOf(55) == 3 && Data.ChapterOf(75) == 4 && Data.Chapters.Length == 5, "tutorial chapter of 6, 15 stages in chapters 2-3, 20 from chapter 4");
             Check(s.Joined.Contains("bear") && s.Joined.Contains("elder") && s.Joined.Contains("veteran") && s.Joined.Contains("general") && s.KingShards == 3, "the bear, the elder, the veteran and the general join; three shards come back");
+            Check(Data.SummonOnly.All(id => Data.Recruitable.Contains(id) && !Story.JoinAfter.ContainsValue(id) && !Story.StartWith.Contains(id)) && !Data.SummonOnly.Any(id => s.Joined.Contains(id)) && Data.SummonOnly.Length >= 5, "summon-only companions never join through the story");
             Check(Data.Stages[55].name.Contains("(보스)") && Data.Stages[75].name.Contains("(보스)") && Data.SceneOf(40) == 5 && Data.SceneOf(60) == 6, "chapters 4-5 end in a boss and have their own scenes");
             Check(Story.Scenes.Keys.Where(k => k.Contains(":")).All(k => int.Parse(k.Substring(k.IndexOf(':') + 1)) < Data.Stages.Length) && Story.Scenes.Values.SelectMany(v => v).All(l => Story.Speaker.ContainsKey(l.who)), "every scene points at a real stage and a known speaker");
             Check(s.Seal == new Tag(Shard.Fire) && s.Seal2 == new Tag(Shard.Frost) && s.SealSlots == 2, "two shards open two seals");

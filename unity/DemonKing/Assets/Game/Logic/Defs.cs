@@ -146,6 +146,16 @@ namespace DemonKing.Logic
                 U("elder", "엘레시아", Race.Elf, Job.Mage, Shard.Frost, 150, 36, 5, 1.6f, true,
                   new[] { (1, "frost"), (1, "calm"), (10, "storm"), (20, "ward"), (30, "focus") },
                   new SkillDef("u_elder", "얼음꽃 폭풍", Effect.Chill, 2.0f, 0, "약화: 5초간 공격 −25%, 3번 쌓이면 동상(공격 속도 −40%)") { Chain = ChainKind.Big, Stacks = new[] { "한 적에게 ×1 + 약화 1번", "한 적에게 ×2.4 + 약화 2번", "적 모두에게 ×6 + 모두 바로 동상" } }),
+                // ---- 소환진에서만 만나는 동료 (이야기에는 나오지 않음)
+                U("bard", "리라", Race.Elf, Job.Priest, Shard.None, 140, 22, 5, 1.5f, true,
+                  new[] { (1, "mend"), (1, "eagle"), (10, "bless"), (20, "volley"), (30, "focus") },
+                  new SkillDef("u_bard", "용기의 노래", Effect.HealAll, 2.0f, 0, "동료 모두 회복하는 노래") { Chain = ChainKind.Pair, Stacks = new[] { "동료 모두 회복 ×1", "동료 모두 회복 ×3.4, 4초간 동료 모두 공격 +25%", "동료 모두 회복 ×4.4 + 방어막, 4초간 동료 모두 공격 +25%" } }),
+                U("ghost", "부우", Race.Undead, Job.Knight, Shard.None, 280, 18, 14, 1.5f, false,
+                  new[] { (1, "bash"), (1, "guard"), (10, "cover"), (20, "calm"), (30, "thorn") },
+                  new SkillDef("u_ghost", "깜짝이야!", Effect.Stun, 2.2f, 0, "놀래켜서 잠깐 기절") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 ×1 + 기절", "두 적에게 ×3.4 + 기절", "두 적에게 ×4.4 + 긴 기절, 자기 방어막" } }),
+                U("cat", "미야", Race.Beast, Job.Rogue, Shard.None, 170, 29, 6, 0.85f, false,
+                  new[] { (1, "claw"), (1, "drain"), (10, "poison"), (20, "pounce"), (30, "rage") },
+                  new SkillDef("u_cat", "냥냥 연속 할퀴기", Effect.Strike, 3.0f, 0, "한 적을 빠르게 할퀴어요") { Chain = ChainKind.Quick, Stacks = new[] { "한 적에게 ×1", "한 적에게 ×1.8, 4초간 자기 공격 +30%", "한 적에게 ×2.5, 4초간 자기 공격 +30%" } }),
                 // ---- 4장 국경 요새, 5장 그림자 편
                 U("veteran", "베른", Race.Human, Job.Warrior, Shard.None, 250, 32, 10, 1.3f, false,
                   new[] { (1, "slash"), (1, "rage"), (10, "whirl"), (20, "guard"), (30, "drain") },
@@ -289,6 +299,9 @@ namespace DemonKing.Logic
             ["elf"] = new[] { new GearDef("elf", GearSlot.Weapon, "백발백중(자칭) 활", "가끔은 진짜로 맞는다"), new GearDef("elf", GearSlot.Charm, "명중 기념 배지", "맞힐 때마다 힘이 난다", GearEffect.KillHeal) },
             ["bear"] = new[] { new GearDef("bear", GearSlot.Weapon, "꿀 묻은 통나무", "핥으면 아직 달다"), new GearDef("bear", GearSlot.Charm, "낮잠 베개", "어디서든 잘 수 있다", GearEffect.StartShield) },
             ["elder"] = new[] { new GearDef("elder", GearSlot.Weapon, "얼음꽃 지팡이", "녹지 않는 꽃이 핀다"), new GearDef("elder", GearSlot.Charm, "성수 이슬 목걸이", "시간이 천천히 흐른다", GearEffect.Haste) },
+            ["bard"] = new[] { new GearDef("bard", GearSlot.Weapon, "낡은 류트", "줄 하나가 늘 반음 낮다"), new GearDef("bard", GearSlot.Charm, "첫 공연 표", "관객은 한 명이었다", GearEffect.TeamHeal) },
+            ["ghost"] = new[] { new GearDef("ghost", GearSlot.Weapon, "주인 잃은 기사검", "누구 것이었는지 부우도 모른다"), new GearDef("ghost", GearSlot.Charm, "따뜻한 이불", "유령도 추위를 탄다", GearEffect.StartShield) },
+            ["cat"] = new[] { new GearDef("cat", GearSlot.Weapon, "생선뼈 단검", "아직 비린내가 난다"), new GearDef("cat", GearSlot.Charm, "방울 목걸이", "도적인데 소리가 난다", GearEffect.Haste) },
             ["veteran"] = new[] { new GearDef("veteran", GearSlot.Weapon, "용사단의 낡은 대검", "날에 다섯 이름이 새겨져 있다"), new GearDef("veteran", GearSlot.Charm, "용사가 남긴 쪽지", "'끝난 게 아니야'", GearEffect.KillHeal) },
             ["general"] = new[] { new GearDef("general", GearSlot.Weapon, "마왕군 군기창", "찢어진 군기가 아직 펄럭인다"), new GearDef("general", GearSlot.Charm, "부서진 군단 휘장", "옛 부하들의 이름이 적혀 있다", GearEffect.StartShield) },
             ["wolf"] = new[] { new GearDef("wolf", GearSlot.Weapon, "달빛 송곳니 너클", "보름달 밤에 빛난다"), new GearDef("wolf", GearSlot.Charm, "뼈다귀 목걸이", "먹을수록 배고프다", GearEffect.Lifesteal) },
@@ -318,7 +331,9 @@ namespace DemonKing.Logic
             };
         }
 
-        public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf" };
+        public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf", "bard", "ghost", "cat" };
+        /// <summary>이야기에서는 만나지 않고 소환진에서만 나오는 동료.</summary>
+        public static readonly string[] SummonOnly = { "elf", "wolf", "bard", "ghost", "cat" };
 
         public static string ChainName(ChainKind k) => k == ChainKind.Quick ? "1연결형" : k == ChainKind.Pair ? "2연결형" : "3연결형";
         public const float ActiveAsUlt = 1.9f;
@@ -350,13 +365,13 @@ namespace DemonKing.Logic
         {
             ["guard"] = "야근 경비병", ["dwarf"] = "외상 사절", ["captain"] = "불꽃 감독관", ["mage"] = "방랑 견습생",
             ["imp"] = "옛 마왕군 막내", ["sprite"] = "새싹 정령", ["elf"] = "백발백중(자칭)", ["wolf"] = "배고픈 사냥꾼", ["bear"] = "졸린 숲지기", ["elder"] = "얼음꽃 장로",
-            ["veteran"] = "은퇴한 대검사", ["general"] = "옛 마왕군 장군",
+            ["veteran"] = "은퇴한 대검사", ["general"] = "옛 마왕군 장군", ["bard"] = "떠돌이 음유시인", ["ghost"] = "겁 많은 유령 기사", ["cat"] = "길고양이 도적",
         };
         public static readonly Dictionary<string, string> EvolveTitles = new()   // 진화하면 칭호가 바뀜
         {
             ["guard"] = "철벽의", ["dwarf"] = "명장", ["captain"] = "홍염 기사단장", ["mage"] = "대마법사",
             ["imp"] = "그림자 도깨비 왕", ["sprite"] = "고목의", ["elf"] = "바람의 명사수", ["wolf"] = "은빛 늑대왕", ["bear"] = "숲의 수호곰", ["elder"] = "만년설의 대장로",
-            ["veteran"] = "다시 든 대검", ["general"] = "그림자 군단장",
+            ["veteran"] = "다시 든 대검", ["general"] = "그림자 군단장", ["bard"] = "전설의 음유시인", ["ghost"] = "용감한 유령 기사", ["cat"] = "밤거리의 왕",
         };
         public const string KingName = "카르녹스", WatcherName = "피오";
         public const int TutorialStages = 6;   // 1-1 ~ 2-3: 튜토리얼, 깨면 자동 전투가 열림
