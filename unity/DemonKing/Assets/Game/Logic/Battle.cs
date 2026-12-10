@@ -1,4 +1,5 @@
-// 한 판의 전투: 5 대 적 무리(웨이브), 자동 공격과 기술, 궁극기 블록 줄 9칸, 파티 밖 마왕의 충전형 필살기.
+// 한 판의 전투: 5 × 6 판 위에서 5 대 적 무리(웨이브). 각자 가장 가까운 적에게 사거리까지 걸어가 싸움.
+// 궁극기 블록 줄 9칸, 파티 밖 마왕의 충전형 필살기.
 // 고정 간격(Step)으로만 움직여서 같은 씨앗이면 같은 판이 나온다(봇 시험, 다시 보기).
 using System;
 using System.Collections.Generic;
@@ -8,7 +9,8 @@ namespace DemonKing.Logic
 {
     public sealed class Fighter
     {
-        public UnitDef Def; public int Side; public int Slot;   // side 0 = 우리, slot 0-1 앞줄 2-4 뒷줄
+        public UnitDef Def; public int Side; public int Slot;   // side 0 = 우리, slot = 파티 자리 0-4 (블록 주인)
+        public int X, Y, HomeX, HomeY, Range = 1; public float MoveT; public Fighter Aim; public bool FrontRow;   // 판 위 칸 (열 0-4, 줄 0-5: 0-2 적, 3-5 우리), 사거리 (칸)
         public float MaxHp, Hp, Atk, Def_; public float AtkTimer;
         public float Shield, BurnLeft, BurnDps, StunLeft;
         public readonly List<(SkillDef s, float cd)> Actives = new();
@@ -21,7 +23,7 @@ namespace DemonKing.Logic
         public int ChillStacks; public float ChillWindow;                       // 약화가 10초 안에 3번 쌓이면 동상
         public float Buff(string stat) { float t = 0; foreach (var b in Buffs) if (b.k.StartsWith(stat + ":")) t += b.v; return t; }
         public bool Alive => Hp > 0;
-        public bool Front => Slot < 2;
+        public bool Front => FrontRow;   // 배치한 줄이 앞줄 (기사 특성, 방어막 궁극기)
     }
 
     /// <summary>What happened in a step, for the screen to show (numbers, flashes, cut-ins).</summary>
@@ -69,6 +71,7 @@ namespace DemonKing.Logic
                 int ri = save.Party[slot]; if (ri < 0) continue;
                 var c = save.Roster[ri];
                 var f = Make(c.Def, 0, slot, c.Scale, c.BattleSkills);   // 액티브는 고른 하나만, 패시브는 모두
+                int cell = save.Cell[slot]; f.HomeX = f.X = cell % Save.Cols; f.HomeY = f.Y = 3 + cell / Save.Cols; f.FrontRow = cell / Save.Cols == 0;
                 if (c.Has(GearSlot.Weapon))   // 고유 무기: 공격 + 맞는 연결 궁극기
                 { f.Atk *= 1 + Data.GearStat(c.GearRank[0], c.GearPlus[0]); f.UltBonus = Data.GearUltBonus(c.GearRank[0]); }
                 if (c.Has(GearSlot.Charm))    // 고유 장신구: 체력·방어 + 특수 효과
@@ -98,7 +101,7 @@ namespace DemonKing.Logic
 
         Fighter Make(UnitDef d, int side, int slot, float scale, IEnumerable<SkillDef> skills)
         {
-            var f = new Fighter { Name = d.Name, Def = d, Side = side, Slot = slot, MaxHp = d.Hp * scale, Atk = d.Atk * scale, Def_ = d.Def * scale };
+            var f = new Fighter { Name = d.Name, Def = d, Side = side, Slot = slot, MaxHp = d.Hp * scale, Atk = d.Atk * scale, Def_ = d.Def * scale, Range = Data.RangeOf(d) };
             f.Hp = f.MaxHp; f.AtkTimer = (float)rng.NextDouble() * d.AtkInterval;
             if (side == 0 && Syn != null)   // 아군에게 시너지
             {
@@ -131,18 +134,23 @@ namespace DemonKing.Logic
             Enemies.Clear(); Spawned++;
             var ids = Stage.waves[Wave];
             float scale = 1f + (Math.Min(Stage.level, 6) - 1) * 0.12f + Math.Max(0, Stage.level - 6) * LateScale;   // 3장부터는 완만하게 (동료는 레벨당 +2%라)
+            // 적 배치: 근접은 판 1줄, 원거리는 판 0줄 (우리 앞줄과 한 줄 떨어져 시작), 가운데 열부터. 넘치면 2줄
+            int[] order = { 2, 1, 3, 0, 4 }; int nMelee = 0, nRanged = 0;
+            foreach (var a in Allies.Where(a => a.Alive)) { a.X = a.HomeX; a.Y = a.HomeY; a.Aim = null; a.MoveT = 0; }   // 새 무리 앞에서 제자리로
             for (int i = 0; i < ids.Length; i++)
             {
                 var d = Data.Enemies[ids[i]];
                 var sk = Data.EnemySkills.TryGetValue(d.Id, out var list) ? list : new SkillDef[0];
-                var e = Make(d, 1, d.Ranged ? 2 + i % 3 : i % 2, scale, sk);
+                var e = Make(d, 1, i, scale, sk);
+                int k = d.Ranged ? nRanged++ : nMelee++;
+                e.X = order[k % 5]; e.Y = d.Ranged ? 0 : 1;
+                while (Occupied(e.X, e.Y)) { e.X = (e.X + 1) % 5; if (e.X == order[k % 5]) e.Y = 2; }
+                e.HomeX = e.X; e.HomeY = e.Y; e.FrontRow = !d.Ranged;
                 e.MaxHp *= Data.EnemyHpMul; e.Hp = e.MaxHp; e.Atk *= Data.EnemyAtkMul;
                 if (Wave == Stage.waves.Length - 1 && Stage.name.Contains("(보스)")) { bool tut = Stage.level <= Data.TutorialStages; e.Atk *= tut ? Data.BossAtk * .9f : Data.BossAtk; e.MaxHp *= tut ? Data.BossHp * .9f : Data.BossHp; e.Hp = e.MaxHp; }   // 장 보스 무리: 고유 궁극기 없이도 깰 수 있게
                 if (Syn.Val(12) > 0) e.Haste *= 1 - Syn.Val(12);   // 서리: 적 공격 속도
                 Enemies.Add(e);
             }
-            // a lone ranged wave still needs someone in front
-            if (!Enemies.Any(e => e.Front)) Enemies[0].Slot = 0;
             Events.Add(new BattleEvent { Kind = "wave", Text = $"{Wave + 1} / {Stage.waves.Length}" });
         }
 
@@ -173,7 +181,7 @@ namespace DemonKing.Logic
             if (Enemies.All(e => !e.Alive))
             {
                 if (Wave + 1 >= Stage.waves.Length) Result = 1;
-                else { Wave++; waveDelay = 1.6f; Events.Add(new BattleEvent { Kind = "cleared" }); }   // 다음 무리까지: 파티가 앞으로 나아가는 시간
+                else { Wave++; waveDelay = 1.6f; foreach (var a in Allies.Where(a => a.Alive)) { a.X = a.HomeX; a.Y = a.HomeY; a.Aim = null; } Events.Add(new BattleEvent { Kind = "cleared" }); }   // 다음 무리까지: 파티가 앞으로 나아가는 시간
             }
             if (Allies.All(a => !a.Alive) || Time >= TimeLimit) Result = -1;
         }
@@ -190,11 +198,14 @@ namespace DemonKing.Logic
             for (int i = f.Buffs.Count - 1; i >= 0; i--) { var b = f.Buffs[i]; b.left -= Step; if (b.left <= 0) f.Buffs.RemoveAt(i); else f.Buffs[i] = b; }
             if (f.ChillWindow > 0 && (f.ChillWindow -= Step) <= 0) f.ChillStacks = 0;
             if (f.StunLeft > 0) { f.StunLeft -= Step; return; }
+            var aim = AimAt(f);
+            bool inRange = aim != null && Dist(f, aim) <= f.Range;
             for (int i = 0; i < f.Actives.Count; i++)
             {
                 var (s, cd) = f.Actives[i];
                 cd -= Step;
-                if (cd <= 0 && Foes(f).Any(e => e.Alive))
+                bool support = s.Effect == Effect.Heal || s.Effect == Effect.HealAll || s.Effect == Effect.Shield;
+                if (cd <= 0 && aim != null && (support || inRange))
                 {
                     Cast(f, s, 1f, "skill");
                     cd = s.Cooldown * f.CdMul; f.AtkTimer = 0;
@@ -203,12 +214,19 @@ namespace DemonKing.Logic
                 }
                 f.Actives[i] = (s, cd);
             }
+            if (aim == null) return;
+            if (!inRange)   // 사거리 밖: 한 칸씩 다가감
+            {
+                f.MoveT += Step;
+                if (f.MoveT >= Data.MoveEvery / f.Haste * (1 + f.Buff("slow"))) { f.MoveT = 0; StepToward(f, aim); }
+                f.AtkTimer = Math.Min(f.AtkTimer + Step, f.Def.AtkInterval * .6f);   // 다가가는 동안 첫 공격 준비
+                return;
+            }
             f.AtkTimer += Step;
             if (f.AtkTimer >= f.Def.AtkInterval / f.Haste * (1 + f.Buff("slow")))
             {
                 f.AtkTimer = 0;
-                var t = PickTarget(f);
-                if (t == null) return;
+                var t = aim;
                 Hurt(f, t, Damage(f, t, 1f), "hit");
                 if (f.Side == 0 && Syn.Fire2 && t.Alive) Ignite(t, f.Atk * Syn.Val(2), 2f);
             }
@@ -218,13 +236,35 @@ namespace DemonKing.Logic
         List<Fighter> Foes(Fighter f) => f.Side == 0 ? Enemies : Allies;
         List<Fighter> Friends(Fighter f) => f.Side == 0 ? Allies : Enemies;
 
-        Fighter PickTarget(Fighter f)
+        Fighter PickTarget(Fighter f) => AimAt(f);
+
+        // ------------------------------------------------------------------ the board
+        public const int BoardW = 5, BoardH = 6;
+        public static int Dist(Fighter a, Fighter b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
+        bool Occupied(int x, int y) => Allies.Concat(Enemies).Any(u => u.Alive && u.X == x && u.Y == y);
+
+        /// <summary>노리는 적: 살아 있으면 그대로, 아니면 가장 가까운 적 (같으면 같은 열에 가까운 쪽, 체력 적은 쪽).</summary>
+        Fighter AimAt(Fighter f)
         {
-            var foes = Foes(f).Where(e => e.Alive).ToList();
-            if (foes.Count == 0) return null;
-            if (f.Def.Ranged) return foes[rng.Next(foes.Count)];
-            var front = foes.Where(e => e.Front).ToList();
-            return (front.Count > 0 ? front : foes).OrderBy(e => e.Slot).First();
+            if (f.Aim != null && f.Aim.Alive && Foes(f).Contains(f.Aim)) return f.Aim;
+            f.Aim = Foes(f).Where(e => e.Alive).OrderBy(e => Dist(f, e)).ThenBy(e => Math.Abs(e.X - f.X)).ThenBy(e => e.Hp).FirstOrDefault();
+            return f.Aim;
+        }
+
+        /// <summary>한 칸 다가감: 빈 이웃 칸 중 목표와의 거리가 가장 줄어드는 곳 (못 줄이면 거리가 같은 칸으로 돌아감).</summary>
+        void StepToward(Fighter f, Fighter t)
+        {
+            int d0 = Dist(f, t); float e0 = (f.X - t.X) * (f.X - t.X) + (f.Y - t.Y) * (f.Y - t.Y);
+            int bx = -1, by = -1, bd = d0; float be = e0;
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    int x = f.X + dx, y = f.Y + dy;
+                    if ((dx == 0 && dy == 0) || x < 0 || y < 0 || x >= BoardW || y >= BoardH || Occupied(x, y)) continue;
+                    int d = Math.Max(Math.Abs(x - t.X), Math.Abs(y - t.Y)); float e = (x - t.X) * (x - t.X) + (y - t.Y) * (y - t.Y) + (dx != 0 && dy != 0 ? .1f : 0);
+                    if (d < bd || (d == bd && e < be - .01f)) { bd = d; be = e; bx = x; by = y; }
+                }
+            if (bx >= 0) { f.X = bx; f.Y = by; }
         }
 
         float Damage(Fighter src, Fighter dst, float power)

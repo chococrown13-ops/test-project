@@ -185,14 +185,14 @@ namespace DemonKing.Logic
             };
             Enemies["bosscaptain"] = U("bosscaptain", "불꽃에 휘둘린 경비대장", Race.Human, Job.Warrior, Shard.Fire, 1500, 28, 10, 1.2f, false, new (int, string)[0], null);
             EnemySkills["bosscaptain"] = new[] { new SkillDef("e_blaze", "불꽃 베기", Effect.Burn, 1.5f, 7, ""), new SkillDef("e_whirl", "불길 휘두르기", Effect.Cleave, 0.9f, 10, "") };
-            Enemies["bosselder"] = U("bosselder", "서리에 휘둘린 장로", Race.Elf, Job.Mage, Shard.Frost, 1700, 30, 10, 1.4f, true, new (int, string)[0], null);
+            Enemies["bosselder"] = U("bosselder", "서리에 휘둘린 장로", Race.Elf, Job.Mage, Shard.Frost, 1950, 36, 10, 1.4f, true, new (int, string)[0], null);
             EnemySkills["bosselder"] = new[] { new SkillDef("e_blizzard", "눈보라", Effect.Cleave, 1.0f, 9, ""), new SkillDef("e_freeze", "얼려 버리기", Effect.Chill, 1.6f, 6, "") };
             EnemySkills["wisp"] = new[] { new SkillDef("e_chill", "냉기", Effect.Chill, 1.2f, 8, "") };
             // 4장 국경 요새: 산적과 오우거
             Enemies["bandit"] = U("bandit", "국경 산적", Race.Human, Job.Rogue, Shard.None, 160, 20, 6, 1.1f, false, new (int, string)[0], null);
             Enemies["crossbow"] = U("crossbow", "산적 석궁수", Race.Human, Job.Archer, Shard.None, 100, 22, 3, 1.8f, true, new (int, string)[0], null);
             Enemies["ogre"] = U("ogre", "바위 오우거", Race.Beast, Job.Warrior, Shard.None, 1450, 32, 12, 1.8f, false, new (int, string)[0], null);
-            Enemies["bossbandit"] = U("bossbandit", "국경 산적 두목", Race.Human, Job.Rogue, Shard.None, 1900, 32, 10, 1.1f, false, new (int, string)[0], null);
+            Enemies["bossbandit"] = U("bossbandit", "국경 산적 두목", Race.Human, Job.Rogue, Shard.None, 1600, 32, 10, 1.1f, false, new (int, string)[0], null);
             EnemySkills["crossbow"] = new[] { new SkillDef("e_bolt", "꿰뚫는 화살", Effect.Snipe, 1.8f, 9, "") };
             EnemySkills["ogre"] = new[] { new SkillDef("e_slam", "몽둥이 휘두르기", Effect.Cleave, 1.0f, 9, "") };
             EnemySkills["bossbandit"] = new[] { new SkillDef("e_twin", "쌍칼 난도질", Effect.Snipe, 1.8f, 7, ""), new SkillDef("e_spin", "칼바람", Effect.Cleave, 1.0f, 9, "") };
@@ -200,7 +200,7 @@ namespace DemonKing.Logic
             Enemies["remnant"] = U("remnant", "마왕군 잔당", Race.Demon, Job.Warrior, Shard.Shadow, 190, 22, 8, 1.2f, false, new (int, string)[0], null);
             Enemies["shade"] = U("shade", "그림자 박쥐", Race.Beast, Job.Rogue, Shard.Shadow, 90, 22, 2, 1.3f, true, new (int, string)[0], null);
             Enemies["darkknight"] = U("darkknight", "그림자 기사", Race.Undead, Job.Knight, Shard.Shadow, 1400, 30, 14, 1.8f, false, new (int, string)[0], null);
-            Enemies["bossgeneral"] = U("bossgeneral", "그림자에 휘둘린 장군", Race.Demon, Job.Knight, Shard.Shadow, 1700, 34, 12, 1.3f, false, new (int, string)[0], null);
+            Enemies["bossgeneral"] = U("bossgeneral", "그림자에 휘둘린 장군", Race.Demon, Job.Knight, Shard.Shadow, 1450, 34, 12, 1.3f, false, new (int, string)[0], null);
             EnemySkills["shade"] = new[] { new SkillDef("e_dive", "그림자 내리꽂기", Effect.Snipe, 1.4f, 7, "") };
             EnemySkills["darkknight"] = new[] { new SkillDef("e_dark", "어둠 베기", Effect.Cleave, 1.0f, 9, "") };
             EnemySkills["bossgeneral"] = new[] { new SkillDef("e_march", "군단 돌격", Effect.Cleave, 1.1f, 8, ""), new SkillDef("e_crush", "방패 찍기", Effect.Stun, 1.4f, 10, "") };
@@ -233,12 +233,12 @@ namespace DemonKing.Logic
             };
             Chapter(list, 2, 7f, new[] { "숲 어귀", "이끼 낀 다리", "버섯 들판", "엘프의 경계선", "가시덤불 문지기", "옛 사냥길", "쓰러진 거목", "반딧불 늪", "잠든 곰의 굴", "뿌리 동굴 앞", "엘프 감시탑", "안개 낀 오솔길", "덩굴 폐허", "서리 내린 오솔길", "숲의 수문장" },
                 new[] { "thorn", "archer", "bones", "frostwolf" }, new[] { "golem" }, new[] { "thorn", "golem", "archer", "archer" });   // 숲의 수문장
-            Chapter(list, 3, 14f, new[] { "얼어붙은 호숫가", "눈 덮인 갈대밭", "얼음 동굴 입구", "서리 늑대 굴", "얼음 거인의 발자국", "성수의 얼음 다리", "고드름 회랑", "눈보라 언덕", "얼어붙은 사당", "서리 늑대 무리", "얼음꽃 정원", "푸른 수정 호수", "멈춘 폭포", "성수의 문", "얼음꽃 장로" },
+            Chapter(list, 3, 16f, new[] { "얼어붙은 호숫가", "눈 덮인 갈대밭", "얼음 동굴 입구", "서리 늑대 굴", "얼음 거인의 발자국", "성수의 얼음 다리", "고드름 회랑", "눈보라 언덕", "얼어붙은 사당", "서리 늑대 무리", "얼음꽃 정원", "푸른 수정 호수", "멈춘 폭포", "성수의 문", "얼음꽃 장로" },
                 new[] { "frostwolf", "wisp", "thorn" }, new[] { "frostwolf", "frostwolf", "frostwolf", "frostwolf" }, new[] { "thorn", "bosselder", "wisp" });
-            Chapter(list, 4, 23f, new[] { "북쪽 관문 길", "버려진 초소", "산적 매복지", "돌다리 건너", "오우거 바위", "요새 아랫마을", "무너진 성벽", "보급 창고", "석궁 망루", "성문 앞 광장",
+            Chapter(list, 4, 25f, new[] { "북쪽 관문 길", "버려진 초소", "산적 매복지", "돌다리 건너", "오우거 바위", "요새 아랫마을", "무너진 성벽", "보급 창고", "석궁 망루", "성문 앞 광장",
                                           "외벽 계단", "병영 뜰", "대장간 터", "깃발 탑", "오우거 우리", "북쪽 성벽 위", "봉화대", "요새 안뜰", "사령관실 앞", "국경 산적 두목" },
                 new[] { "bandit", "crossbow", "bandit", "archer" }, new[] { "ogre", "crossbow" }, new[] { "bandit", "bossbandit", "crossbow" });   // 쉬어 가는 장: 용사 동료의 증언
-            Chapter(list, 5, 34f, new[] { "그림자 숲 어귀", "검은 이끼 길", "박쥐 동굴", "잔당 야영지", "그림자 기사의 길목", "시든 꽃밭", "마왕령 이정표", "부서진 다리", "안개 늪", "검은 숲의 문",
+            Chapter(list, 5, 36f, new[] { "그림자 숲 어귀", "검은 이끼 길", "박쥐 동굴", "잔당 야영지", "그림자 기사의 길목", "시든 꽃밭", "마왕령 이정표", "부서진 다리", "안개 늪", "검은 숲의 문",
                                           "폐허 성 아랫마을", "무너진 성문", "옛 연병장", "그림자 회랑", "마왕군 병영", "지하 감옥", "옥좌로 가는 계단", "부서진 망루", "옥좌의 방 앞", "그림자에 휘둘린 장군" },
                 new[] { "remnant", "shade", "bones", "remnant" }, new[] { "darkknight", "shade" }, new[] { "remnant", "bossgeneral", "shade" });
             return list.ToArray();
@@ -274,6 +274,9 @@ namespace DemonKing.Logic
         /// <summary>전용 장비가 열리는 곳: 3장 첫 스테이지 (2장을 깨면). 동굴 장비 굴·장비 소환·상점 조각도 이때부터.</summary>
         public static int GearStage => ChapterLength(0) + ChapterLength(1);
         public const int WeaponShards = 40, CharmShards = 60;
+        /// <summary>판 위 사거리(칸): 근접 1, 궁수 4, 다른 원거리 3. 한 칸 걷는 데 걸리는 시간.</summary>
+        public static int RangeOf(UnitDef d) => !d.Ranged ? 1 : d.Job == Job.Archer ? 4 : 3;
+        public const float MoveEvery = 0.35f;
         /// <summary>폐허 마왕성: 5장(그림자 숲길)을 깨면 거점이 됨.</summary>
         public static int CastleStage => ChapterLength(0) + ChapterLength(1) + ChapterLength(2) + ChapterLength(3) + ChapterLength(4);
         public const int FacilityMax = 5;

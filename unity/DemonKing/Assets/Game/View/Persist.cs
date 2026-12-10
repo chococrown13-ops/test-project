@@ -18,7 +18,7 @@ namespace DemonKing.View
             public long gold; public int gems = 300, pity; public double idleSince = -1;
             public List<string> joined = new(), seen = new(); public List<int> party = new(); public List<Mate> mates = new();
             public long dungeonDay = -1, shopDay = -1; public int dungeonRuns, shopBought, potions; public int[] caveRuns = new int[3];
-            public List<string> shardIds = new(); public List<int> shardCounts = new(); public int[] facility = new int[4];
+            public List<string> shardIds = new(); public List<int> shardCounts = new(); public int[] facility = new int[4]; public int[] cells;
         }
 
         public static void Save(Save s, HashSet<string> seen)
@@ -30,7 +30,7 @@ namespace DemonKing.View
                 if (s.Seal2.HasValue) { d.hasSeal2 = true; d.seal2Kind = s.Seal2.Value.Kind; d.seal2Value = s.Seal2.Value.Value; }
                 foreach (var c in s.Roster)
                     d.mates.Add(new Mate { id = c.Def.Id, level = c.Level, xp = c.Xp, star = c.Star, memory = c.Memory, evolved = c.Evolved, chosen = c.Chosen ?? "", weaponRank = c.GearRank[0], weaponPlus = c.GearPlus[0], charmRank = c.GearRank[1], charmPlus = c.GearPlus[1], skills = c.Skills.ToList(), forgotten = c.Forgotten.ToList(), pending = c.Pending.ToList() });
-                d.dungeonDay = s.DungeonDay; d.caveRuns = s.DungeonRuns.ToArray(); d.shopDay = s.ShopDay; d.shopBought = s.ShopBought; d.potions = s.XpPotions; d.facility = s.Facility.ToArray();
+                d.dungeonDay = s.DungeonDay; d.caveRuns = s.DungeonRuns.ToArray(); d.shopDay = s.ShopDay; d.shopBought = s.ShopBought; d.potions = s.XpPotions; d.facility = s.Facility.ToArray(); d.cells = s.Cell.ToArray();
                 foreach (var kv in s.GearShards) { d.shardIds.Add(kv.Key); d.shardCounts.Add(kv.Value); }
                 PlayerPrefs.SetString(Key, JsonUtility.ToJson(d)); PlayerPrefs.Save();
             }
@@ -51,6 +51,7 @@ namespace DemonKing.View
                 s.Seal2 = !d.hasSeal2 ? null : d.seal2Kind == 0 ? new Tag((Race)d.seal2Value) : d.seal2Kind == 1 ? new Tag((Job)d.seal2Value) : new Tag((Shard)d.seal2Value);
                 s.Joined.Clear(); foreach (var j in d.joined) s.Joined.Add(j);
                 for (int k = 0; k < Logic.Save.Slots; k++) s.Party[k] = k < d.party.Count && d.party[k] < s.Roster.Count ? d.party[k] : -1;
+                if (d.cells != null && d.cells.Length == Logic.Save.Slots && d.cells.Where((c, k) => s.Party[k] >= 0).Distinct().Count() == s.PartyCount && d.cells.All(c => c >= 0 && c < Logic.Save.Cells)) for (int k = 0; k < Logic.Save.Slots; k++) s.Cell[k] = d.cells[k];   // 옛 저장은 기본 칸 (앞 2, 뒤 3)
                 foreach (var m in d.mates)
                 {
                     var c = s.Roster.FirstOrDefault(x => x.Def.Id == m.id); if (c == null) continue;
