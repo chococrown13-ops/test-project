@@ -133,7 +133,7 @@ namespace DemonKing.Logic
                   new[] { (1, "mend"), (1, "calm"), (10, "ward"), (20, "bless"), (30, "focus") },
                   new SkillDef("u_sprite", "생명의 숲", Effect.HealAll, 2.4f, 0, "동료 모두 크게 회복") { Chain = ChainKind.Quick, Stacks = new[] { "동료 모두 회복 ×1, 다른 동료 블록 1개 생김", "동료 모두 회복 ×1.8, 다른 동료 블록 1개 생김", "동료 모두 회복 ×2.5 + 방어막, 다른 동료 블록 1개 생김" } }),
                 // ---- 모집(소환진)으로 만나는 동료
-                U("elf", "실비엔", Race.Elf, Job.Archer, Shard.None, 150, 30, 5, 1.3f, true,
+                U("elf", "실비엔", Race.Elf, Job.Archer, Shard.None, 160, 34, 5, 1.2f, true,
                   new[] { (1, "aim"), (1, "eagle"), (10, "volley"), (20, "frost"), (30, "focus") },
                   new SkillDef("u_elf", "천 개의 화살", Effect.Cleave, 2.4f, 0, "적 모두에게 화살비") { Chain = ChainKind.Pair, Stacks = new[] { "적 모두에게 ×1", "적 모두에게 ×3.4, 4초간 방어 −40%", "적 모두에게 ×4.4, 4초간 방어 −40%" } }),
                 U("wolf", "가르", Race.Beast, Job.Rogue, Shard.None, 200, 28, 8, 0.9f, false,
@@ -143,7 +143,7 @@ namespace DemonKing.Logic
                 U("bear", "우르", Race.Beast, Job.Knight, Shard.None, 300, 18, 15, 1.5f, false,
                   new[] { (1, "bash"), (1, "guard"), (10, "thorn"), (20, "cover"), (30, "rage") },
                   new SkillDef("u_bear", "통나무 내려치기", Effect.Stun, 2.4f, 0, "앞의 적을 내려쳐 잠깐 기절") { Chain = ChainKind.Quick, Stacks = new[] { "한 적에게 ×1 + 짧은 기절", "한 적에게 ×1.8 + 기절", "한 적에게 ×2.5 + 긴 기절" } }),
-                U("elder", "엘레시아", Race.Elf, Job.Mage, Shard.Frost, 150, 36, 5, 1.6f, true,
+                U("elder", "엘레시아", Race.Elf, Job.Mage, Shard.Frost, 160, 40, 5, 1.5f, true,
                   new[] { (1, "frost"), (1, "calm"), (10, "storm"), (20, "ward"), (30, "focus") },
                   new SkillDef("u_elder", "얼음꽃 폭풍", Effect.Chill, 2.0f, 0, "약화: 5초간 공격 −25%, 3번 쌓이면 동상(공격 속도 −40%)") { Chain = ChainKind.Big, Stacks = new[] { "한 적에게 ×1 + 약화 1번", "한 적에게 ×2.4 + 약화 2번", "적 모두에게 ×6 + 모두 바로 동상" } }),
                 // ---- 소환진에서만 만나는 동료 (이야기에는 나오지 않음)
@@ -153,7 +153,7 @@ namespace DemonKing.Logic
                 U("ghost", "부우", Race.Undead, Job.Knight, Shard.None, 280, 18, 14, 1.5f, false,
                   new[] { (1, "bash"), (1, "guard"), (10, "cover"), (20, "calm"), (30, "thorn") },
                   new SkillDef("u_ghost", "깜짝이야!", Effect.Stun, 2.2f, 0, "놀래켜서 잠깐 기절") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 ×1 + 기절", "두 적에게 ×3.4 + 기절", "두 적에게 ×4.4 + 긴 기절, 자기 방어막" } }),
-                U("cat", "미야", Race.Beast, Job.Rogue, Shard.None, 170, 29, 6, 0.85f, false,
+                U("cat", "미야", Race.Beast, Job.Rogue, Shard.None, 180, 32, 6, 0.85f, false,
                   new[] { (1, "claw"), (1, "drain"), (10, "poison"), (20, "pounce"), (30, "rage") },
                   new SkillDef("u_cat", "냥냥 연속 할퀴기", Effect.Strike, 3.0f, 0, "한 적을 빠르게 할퀴어요") { Chain = ChainKind.Quick, Stacks = new[] { "한 적에게 ×1", "한 적에게 ×1.8, 4초간 자기 공격 +30%", "한 적에게 ×2.5, 4초간 자기 공격 +30%" } }),
                 // ---- 4장 국경 요새, 5장 그림자 편
@@ -274,6 +274,18 @@ namespace DemonKing.Logic
         /// <summary>전용 장비가 열리는 곳: 3장 첫 스테이지 (2장을 깨면). 동굴 장비 굴·장비 소환·상점 조각도 이때부터.</summary>
         public static int GearStage => ChapterLength(0) + ChapterLength(1);
         public const int WeaponShards = 40, CharmShards = 60;
+        /// <summary>폐허 마왕성: 5장(그림자 숲길)을 깨면 거점이 됨.</summary>
+        public static int CastleStage => ChapterLength(0) + ChapterLength(1) + ChapterLength(2) + ChapterLength(3) + ChapterLength(4);
+        public const int FacilityMax = 5;
+        public const float TreasuryRate = .15f, TreasuryHours = 2, ForgeDiscount = .1f, TrainingShare = .2f, ThroneCharge = 2f, ThronePower = .08f;
+        public static readonly string[] FacilityNames = { "보물고", "대장간", "훈련장", "옥좌" };
+        public static string FacilityText(int f, int lv) => f switch
+        {
+            0 => $"방치 보상 +{TreasuryRate * 100 * lv:0}%, 최대 {12 + TreasuryHours * lv:0}시간",
+            1 => $"장비 강화 비용 −{ForgeDiscount * 100 * lv:0}%",
+            2 => $"파티 밖 동료도 싸움 경험치 {TrainingShare * 100 * lv:0}%",
+            _ => $"마왕의 일격 +{ThronePower * 100 * lv:0}%, 시작 충전 +{ThroneCharge * lv:0}초",
+        };
         public static int PotionXp(int stage) => 300 + 20 * stage;
         /// <summary>서고에서 다시 배우는 값: 기술 표 레벨이 높을수록 비쌈.</summary>
         public static long RelearnCost(int level) => 300 + 60L * level;
