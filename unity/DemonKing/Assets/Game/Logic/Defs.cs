@@ -156,6 +156,10 @@ namespace DemonKing.Logic
                 U("cat", "미야", Race.Beast, Job.Rogue, Shard.None, 180, 32, 6, 0.85f, false,
                   new[] { (1, "claw"), (1, "drain"), (10, "poison"), (20, "pounce"), (30, "rage") },
                   new SkillDef("u_cat", "냥냥 연속 할퀴기", Effect.Strike, 3.0f, 0, "한 적을 빠르게 할퀴어요") { Chain = ChainKind.Quick, Stacks = new[] { "한 적에게 ×1", "한 적에게 ×1.8, 4초간 자기 공격 +30%", "한 적에게 ×2.5, 4초간 자기 공격 +30%" } }),
+                // ---- 6장 구름 계단 (폭풍 조각 편)
+                U("angel", "루첼", Race.Spirit, Job.Warrior, Shard.Storm, 200, 30, 9, 1.1f, false,
+                  new[] { (1, "slash"), (1, "eagle"), (10, "pounce"), (20, "whirl"), (30, "rage") },
+                  new SkillDef("u_angel", "번개 창", Effect.Strike, 3.4f, 0, "번개 창으로 한 적을 꿰뚫어요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 ×1", "두 적에게 ×3.4, 4초간 적 모두 공격 속도 −30%(감전)", "두 적에게 ×4.4, 4초간 적 모두 공격 속도 −30%(감전)" } }),
                 // ---- 4장 국경 요새, 5장 그림자 편
                 U("veteran", "베른", Race.Human, Job.Warrior, Shard.None, 250, 32, 10, 1.3f, false,
                   new[] { (1, "slash"), (1, "rage"), (10, "whirl"), (20, "guard"), (30, "drain") },
@@ -203,6 +207,20 @@ namespace DemonKing.Logic
             Enemies["bossgeneral"] = U("bossgeneral", "그림자에 휘둘린 장군", Race.Demon, Job.Knight, Shard.Shadow, 1450, 34, 12, 1.3f, false, new (int, string)[0], null);
             EnemySkills["shade"] = new[] { new SkillDef("e_dive", "그림자 내리꽂기", Effect.Snipe, 1.4f, 7, "") };
             EnemySkills["darkknight"] = new[] { new SkillDef("e_dark", "어둠 베기", Effect.Cleave, 1.0f, 9, "") };
+            // 6장 구름 계단, 7장 하늘 섬 신전: 폭풍
+            Enemies["cloudsprite"] = U("cloudsprite", "구름 정령", Race.Spirit, Job.Mage, Shard.Storm, 110, 24, 3, 1.6f, true, new (int, string)[0], null);
+            Enemies["harpy"] = U("harpy", "폭풍 하피", Race.Beast, Job.Rogue, Shard.Storm, 150, 24, 5, 0.9f, false, new (int, string)[0], null);
+            Enemies["stormgolem"] = U("stormgolem", "번개 골렘", Race.Spirit, Job.Warrior, Shard.Storm, 1500, 34, 14, 1.8f, false, new (int, string)[0], null);
+            Enemies["angelguard"] = U("angelguard", "신전 수호 천사", Race.Spirit, Job.Knight, Shard.None, 190, 22, 12, 1.6f, false, new (int, string)[0], null);
+            Enemies["angelarcher"] = U("angelarcher", "천사 궁수", Race.Spirit, Job.Archer, Shard.None, 110, 26, 3, 1.6f, true, new (int, string)[0], null);
+            Enemies["bossharpy"] = U("bossharpy", "폭풍 하피 여왕", Race.Beast, Job.Rogue, Shard.Storm, 1350, 34, 10, 1.0f, false, new (int, string)[0], null);
+            Enemies["bossangel"] = U("bossangel", "폭풍에 휘둘린 대천사", Race.Spirit, Job.Knight, Shard.Storm, 950, 36, 12, 1.3f, false, new (int, string)[0], null);
+            EnemySkills["cloudsprite"] = new[] { new SkillDef("e_zap", "찌릿", Effect.Strike, 1.4f, 8, "") };
+            EnemySkills["stormgolem"] = new[] { new SkillDef("e_thunder", "천둥 내려치기", Effect.Cleave, 1.1f, 9, "") };
+            EnemySkills["angelguard"] = new[] { new SkillDef("e_ward", "빛의 방패", Effect.Shield, 0.6f, 12, "") };
+            EnemySkills["angelarcher"] = new[] { new SkillDef("e_light", "빛 화살", Effect.Snipe, 1.6f, 9, "") };
+            EnemySkills["bossharpy"] = new[] { new SkillDef("e_gale", "돌풍", Effect.Cleave, 1.0f, 8, ""), new SkillDef("e_talon", "발톱 낚아채기", Effect.Snipe, 1.8f, 7, "") };
+            EnemySkills["bossangel"] = new[] { new SkillDef("e_storm", "폭풍 심판", Effect.Cleave, 1.1f, 8, ""), new SkillDef("e_smite", "번개 내리치기", Effect.Stun, 1.4f, 10, "") };
             EnemySkills["bossgeneral"] = new[] { new SkillDef("e_march", "군단 돌격", Effect.Cleave, 1.1f, 8, ""), new SkillDef("e_crush", "방패 찍기", Effect.Stun, 1.4f, 10, "") };
             EnemySkills["golem"] = new[] { new SkillDef("e_quake", "땅 울림", Effect.Cleave, 1.1f, 9, "") };
             EnemySkills["archer"] = new[] { new SkillDef("e_volley", "집중 사격", Effect.Snipe, 1.6f, 8, "") };
@@ -241,6 +259,12 @@ namespace DemonKing.Logic
             Chapter(list, 5, 36f, new[] { "그림자 숲 어귀", "검은 이끼 길", "박쥐 동굴", "잔당 야영지", "그림자 기사의 길목", "시든 꽃밭", "마왕령 이정표", "부서진 다리", "안개 늪", "검은 숲의 문",
                                           "폐허 성 아랫마을", "무너진 성문", "옛 연병장", "그림자 회랑", "마왕군 병영", "지하 감옥", "옥좌로 가는 계단", "부서진 망루", "옥좌의 방 앞", "그림자에 휘둘린 장군" },
                 new[] { "remnant", "shade", "bones", "remnant" }, new[] { "darkknight", "shade" }, new[] { "remnant", "bossgeneral", "shade" });
+            Chapter(list, 6, 47f, new[] { "구름 계단 첫 칸", "바람 부는 층계참", "하피 둥지", "무지개 다리", "번개 골렘의 문", "구름 바다", "떠다니는 정원", "깃털 비", "천둥 우는 곳", "먹구름 관문",
+                                          "별빛 층계", "바람개비 탑", "하늘 우물", "구름 정령의 놀이터", "폭풍의 눈", "끊어진 계단", "하늘 등대", "날개 쉼터", "여왕의 둥지 앞", "폭풍 하피 여왕" },
+                new[] { "harpy", "cloudsprite", "harpy", "cloudsprite" }, new[] { "stormgolem", "cloudsprite" }, new[] { "harpy", "bossharpy", "cloudsprite" });
+            Chapter(list, 7, 58f, new[] { "신전 섬 부두", "하얀 돌길", "천사 초소", "빛의 분수", "수호 천사의 문", "기도의 회랑", "금빛 종탑", "날개 도서관", "구름 정원", "심판의 다리",
+                                          "여신상 앞뜰", "별 지도 방", "깃털 문서고", "천사 훈련장", "번개 제단", "닫힌 성소", "바람의 계단", "하늘 옥좌 아래", "대천사의 방 앞", "폭풍에 휘둘린 대천사" },
+                new[] { "angelguard", "angelarcher", "harpy", "angelguard" }, new[] { "stormgolem", "angelarcher" }, new[] { "harpy", "bossangel", "angelarcher" });
             return list.ToArray();
         }
 
@@ -314,6 +338,7 @@ namespace DemonKing.Logic
             ["elf"] = new[] { new GearDef("elf", GearSlot.Weapon, "백발백중(자칭) 활", "가끔은 진짜로 맞는다"), new GearDef("elf", GearSlot.Charm, "명중 기념 배지", "맞힐 때마다 힘이 난다", GearEffect.KillHeal) },
             ["bear"] = new[] { new GearDef("bear", GearSlot.Weapon, "꿀 묻은 통나무", "핥으면 아직 달다"), new GearDef("bear", GearSlot.Charm, "낮잠 베개", "어디서든 잘 수 있다", GearEffect.StartShield) },
             ["elder"] = new[] { new GearDef("elder", GearSlot.Weapon, "얼음꽃 지팡이", "녹지 않는 꽃이 핀다"), new GearDef("elder", GearSlot.Charm, "성수 이슬 목걸이", "시간이 천천히 흐른다", GearEffect.Haste) },
+            ["angel"] = new[] { new GearDef("angel", GearSlot.Weapon, "견습 번개창", "번개가 아직 반쯤만 나온다"), new GearDef("angel", GearSlot.Charm, "떨어진 깃털 한 장", "가벼워서 발걸음이 빨라진다", GearEffect.Haste) },
             ["bard"] = new[] { new GearDef("bard", GearSlot.Weapon, "낡은 류트", "줄 하나가 늘 반음 낮다"), new GearDef("bard", GearSlot.Charm, "첫 공연 표", "관객은 한 명이었다", GearEffect.TeamHeal) },
             ["ghost"] = new[] { new GearDef("ghost", GearSlot.Weapon, "주인 잃은 기사검", "누구 것이었는지 부우도 모른다"), new GearDef("ghost", GearSlot.Charm, "따뜻한 이불", "유령도 추위를 탄다", GearEffect.StartShield) },
             ["cat"] = new[] { new GearDef("cat", GearSlot.Weapon, "생선뼈 단검", "아직 비린내가 난다"), new GearDef("cat", GearSlot.Charm, "방울 목걸이", "도적인데 소리가 난다", GearEffect.Haste) },
@@ -357,7 +382,7 @@ namespace DemonKing.Logic
         public static float[] ChainMul(SkillDef s) => s.Mul ?? ChainMul(s.Chain);
         public static float[] ChainMul(ChainKind k) => k == ChainKind.Quick ? new[] { 0, 1f, 1.8f, 2.5f } : k == ChainKind.Pair ? new[] { 0, 1f, 3.4f, 4.4f } : new[] { 0, 1f, 2.4f, Big3 };
 
-        public static readonly string[] Chapters = { "1장 축제 끝난 왕도 (튜토리얼)", "2장 엘프의 숲 변두리", "3장 얼어붙은 성수", "4장 국경 요새", "5장 그림자 숲길" };
+        public static readonly string[] Chapters = { "1장 축제 끝난 왕도 (튜토리얼)", "2장 엘프의 숲 변두리", "3장 얼어붙은 성수", "4장 국경 요새", "5장 그림자 숲길", "6장 구름 계단", "7장 하늘 섬 신전" };
         public static int ChapterOf(int stage)
         {
             int ch = 0, start = 0;
@@ -365,7 +390,7 @@ namespace DemonKing.Logic
             return ch;
         }
         /// <summary>전투 배경: 0 왕도, 1 대장간 거리, 2 엘프 숲, 3 얼어붙은 성수 (4 보물 동굴은 화면이 정함).</summary>
-        /// <summary>전투 배경: 0 왕도, 1 대장간 거리, 2 엘프의 숲, 3 얼어붙은 성수, 4 보물 동굴, 5 국경 요새, 6 그림자 숲길.</summary>
+        /// <summary>전투 배경: 0 왕도, 1 대장간 거리, 2 엘프의 숲, 3 얼어붙은 성수, 4 보물 동굴, 5 국경 요새, 6 그림자 숲길, 7 구름 계단, 8 하늘 섬 신전.</summary>
         public static int SceneOf(int stage) { int ch = ChapterOf(stage); return stage < 3 ? 0 : stage < TutorialStages ? 1 : ch <= 2 ? 1 + ch : ch + 2; }
 
         // ---- 마왕 (파티 밖)
@@ -380,13 +405,13 @@ namespace DemonKing.Logic
         {
             ["guard"] = "야근 경비병", ["dwarf"] = "외상 사절", ["captain"] = "불꽃 감독관", ["mage"] = "방랑 견습생",
             ["imp"] = "옛 마왕군 막내", ["sprite"] = "새싹 정령", ["elf"] = "백발백중(자칭)", ["wolf"] = "배고픈 사냥꾼", ["bear"] = "졸린 숲지기", ["elder"] = "얼음꽃 장로",
-            ["veteran"] = "은퇴한 대검사", ["general"] = "옛 마왕군 장군", ["bard"] = "떠돌이 음유시인", ["ghost"] = "겁 많은 유령 기사", ["cat"] = "길고양이 도적",
+            ["veteran"] = "은퇴한 대검사", ["general"] = "옛 마왕군 장군", ["angel"] = "길 잃은 천사 견습생", ["bard"] = "떠돌이 음유시인", ["ghost"] = "겁 많은 유령 기사", ["cat"] = "길고양이 도적",
         };
         public static readonly Dictionary<string, string> EvolveTitles = new()   // 진화하면 칭호가 바뀜
         {
             ["guard"] = "철벽의", ["dwarf"] = "명장", ["captain"] = "홍염 기사단장", ["mage"] = "대마법사",
             ["imp"] = "그림자 도깨비 왕", ["sprite"] = "고목의", ["elf"] = "바람의 명사수", ["wolf"] = "은빛 늑대왕", ["bear"] = "숲의 수호곰", ["elder"] = "만년설의 대장로",
-            ["veteran"] = "다시 든 대검", ["general"] = "그림자 군단장", ["bard"] = "전설의 음유시인", ["ghost"] = "용감한 유령 기사", ["cat"] = "밤거리의 왕",
+            ["veteran"] = "다시 든 대검", ["general"] = "그림자 군단장", ["angel"] = "폭풍의 대천사", ["bard"] = "전설의 음유시인", ["ghost"] = "용감한 유령 기사", ["cat"] = "밤거리의 왕",
         };
         public const string KingName = "카르녹스", WatcherName = "피오";
         public const int TutorialStages = 6;   // 1-1 ~ 2-3: 튜토리얼, 깨면 자동 전투가 열림

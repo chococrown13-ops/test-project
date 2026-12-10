@@ -82,7 +82,9 @@ namespace DemonKing.View
             else if (url.Contains("debug=library")) { Skip(12); var g = save.Roster.First(c => c.Def.Id == "guard"); g.GainXp(Enumerable.Range(g.Level, 32 - g.Level).Sum(Companion.XpToNext)); while (g.Pending.Count > 0) g.Resolve(-1); save.Gold = 5000; seen.Add("tut:done"); ShowLibrary(g); }
             else if (url.Contains("debug=cave")) { Skip(Data.GearStage); seen.Add("tut:done"); ShowDungeon(); }
             else if (url.Contains("debug=evolve")) { Skip(6); var m = save.Roster.First(c => c.Def.Id == "mage"); m.GainXp(Enumerable.Range(1, 25).Sum(Companion.XpToNext)); while (m.Pending.Count > 0) m.Resolve(-1); m.Star = 2; save.Gold = 3000; seen.Add("tut:done"); Detail(m); }
-            else if (url.Contains("debug=scene")) { int ch = 0; int.TryParse(url.Substring(url.IndexOf("debug=scene") + 11, 1), out ch); int[] at = { 0, 3, 6, 21, 6, 36, 56 }; Skip(at[Math.Min(ch, 6)]); seen.Add("tut:done"); for (int k = 0; k < 12; k++) seen.Add("tut:" + new[] { "battle", "block", "chain", "king" }[k % 4]); if (ch == 4) dungeon = 1; current = at[Math.Min(ch, 6)]; StartBattle(); }
+            else if (url.Contains("debug=scene")) { int ch = 0; int.TryParse(url.Substring(url.IndexOf("debug=scene") + 11, 1), out ch); int[] at = { 0, 3, 6, 21, 6, 36, 56, 76, 96 }; Skip(at[Math.Min(ch, 8)]); seen.Add("tut:done"); for (int k = 0; k < 12; k++) seen.Add("tut:" + new[] { "battle", "block", "chain", "king" }[k % 4]); if (ch == 4) dungeon = 1; current = at[Math.Min(ch, 8)]; StartBattle(); }
+            else if (url.Contains("debug=map6")) { Skip(80); seen.Add("tut:done"); ShowMap(); }
+            else if (url.Contains("debug=map7")) { Skip(100); seen.Add("tut:done"); ShowMap(); }
             else if (url.Contains("debug=map4")) { Skip(40); seen.Add("tut:done"); ShowMap(); }
             else if (url.Contains("debug=map5")) { Skip(60); seen.Add("tut:done"); ShowMap(); }
             else if (url.Contains("debug=frostfight")) { Skip(35); seen.Add("tut:done"); current = 35; StartBattle(); }
@@ -96,6 +98,18 @@ namespace DemonKing.View
             else ShowMap();
         }
 
+        /// <summary>'처음부터'는 한 번 더 물어봄: 저장이 모두 지워지니까.</summary>
+        void ConfirmReset(Transform s)
+        {
+            var dim = Box(s, 0, 0, 1080, 1920, new Color(.12f, .1f, .08f, .6f), "confirm");
+            dim.GetComponent<Image>().raycastTarget = true;   // 뒤 화면을 못 누르게
+            var p = Round(Box(dim, 90, 640, 900, 560, Hex("#fbf4e4")));
+            Text(p, "처음부터 시작할까요?", 0, 50, 900, 80, 52, Red, TextAlignmentOptions.Center, true);
+            Text(p, $"지금까지의 진행이 모두 지워져요.\n{save.Stage}스테이지 진행, 동료 {save.Joined.Count}명, 골드 {save.Gold:N0}, 소환석 {save.Gems:N0}\n되돌릴 수 없어요.", 40, 150, 820, 200, 30, Ink, TextAlignmentOptions.Center);
+            Btn(p, "그만두기", 60, 400, 370, 110, () => Destroy(dim.gameObject), Hex("#a9c3ea"), 40);
+            Btn(p, "모두 지우고 시작", 470, 400, 370, 110, () => { Persist.Clear(); save = Save.NewStory(); seen.Clear(); mapPage = -1; Talk("intro", ShowMap); }, Hex("#f2b8a8"), 34);
+        }
+
         /// <summary>첫 화면을 못 그렸을 때: 이유를 보여 주고, 다시 해 보거나 처음부터 시작.</summary>
         void Recover(Exception e)
         {
@@ -104,7 +118,7 @@ namespace DemonKing.View
             Text(s, "저장한 게임을 여는 중에 오류가 났어요.\n'다시 해 보기'로 지도를 열어 보고, 계속 안 되면 '처음부터'를 눌러 주세요.", 80, 620, 920, 160, 32, Ink, TextAlignmentOptions.Center);
             Text(s, e.GetType().Name + ": " + e.Message, 80, 800, 920, 120, 22, Dim, TextAlignmentOptions.Center);
             Btn(s, "다시 해 보기", 190, 980, 700, 130, () => { try { mapPage = -1; ShowMap(); } catch (Exception e2) { Debug.LogError(e2); Recover(e2); } }, Hex("#f2a83f"), 44);
-            Btn(s, "처음부터", 190, 1140, 700, 120, () => { Persist.Clear(); save = Save.NewStory(); seen.Clear(); Talk("intro", ShowMap); }, Hex("#ece0c4"), 40);
+            Btn(s, "처음부터", 190, 1140, 700, 120, () => ConfirmReset(s), Hex("#ece0c4"), 40);
         }
 
         /// <summary>Test helper: play through the story up to stage n (joins, shards, xp) without fighting.</summary>
@@ -289,7 +303,7 @@ namespace DemonKing.View
                 y += 96;
                 // ---- 그림 지도: 나무 액자, 장마다 땅, 흙길, 메달 표지, 이름표, 깃발, 빈 땅에 풍경
                 // 왕국 지도: 왕실 파랑 액자 + 금 테두리, 양피지, 얼룩, 금 모서리 장식
-                int th = Math.Min(ch, 4);
+                int th = Math.Min(ch, 6);
                 float py0 = y, ph = 1640 - y;
                 Box(s, 40, py0 - 8, 1000, ph + 16, Hex("#2f4f8a"));
                 Box(s, 50, py0 + 2, 980, ph - 4, Hex("#c9a24a"));
@@ -309,6 +323,8 @@ namespace DemonKing.View
                            .Append(new Vector2(.5f, .5f)).ToArray(),   // 호수를 크게 한 바퀴 돌고, 얼음 다리를 건너 가운데 섬(보스)으로
                     3 => new[] { new Vector2(.50f, .95f), new Vector2(.20f, .86f), new Vector2(.30f, .72f), new Vector2(.72f, .74f), new Vector2(.84f, .60f), new Vector2(.56f, .52f), new Vector2(.18f, .50f), new Vector2(.14f, .34f), new Vector2(.44f, .30f), new Vector2(.80f, .28f), new Vector2(.74f, .14f), new Vector2(.50f, .08f) },   // 산길을 지그재그로 올라 요새로
                     4 => new[] { new Vector2(.10f, .94f), new Vector2(.50f, .91f), new Vector2(.86f, .83f), new Vector2(.82f, .67f), new Vector2(.46f, .64f), new Vector2(.14f, .55f), new Vector2(.20f, .39f), new Vector2(.56f, .40f), new Vector2(.86f, .31f), new Vector2(.78f, .15f), new Vector2(.46f, .11f), new Vector2(.18f, .07f) },   // 그림자 숲을 헤매다 마왕성으로
+                    5 => new[] { new Vector2(.50f, .95f), new Vector2(.80f, .86f), new Vector2(.72f, .74f), new Vector2(.30f, .70f), new Vector2(.20f, .58f), new Vector2(.56f, .52f), new Vector2(.84f, .44f), new Vector2(.70f, .30f), new Vector2(.34f, .28f), new Vector2(.16f, .16f), new Vector2(.44f, .08f), new Vector2(.70f, .05f) },   // 구름 계단: 지그재그로 하늘까지
+                    6 => Enumerable.Range(0, 14).Select(k => { float a = -Mathf.PI / 2 - k / 13f * Mathf.PI * 1.55f, rr = .46f - .07f * k / 13f; return new Vector2(.5f + Mathf.Cos(a) * rr, .5f - Mathf.Sin(a) * rr); }).Append(new Vector2(.5f, .5f)).ToArray(),   // 하늘 섬: 섬 둘레를 돌아 가운데 신전으로
                     _ => new[] { new Vector2(.14f, .94f), new Vector2(.86f, .86f), new Vector2(.80f, .76f), new Vector2(.16f, .70f), new Vector2(.20f, .58f), new Vector2(.84f, .52f), new Vector2(.80f, .40f), new Vector2(.18f, .34f), new Vector2(.22f, .22f), new Vector2(.82f, .16f), new Vector2(.60f, .06f) },
                 };
                 var cp = ctrl.Select(v => new Vector2(60 + v.x * (PW - 120), 50 + v.y * (PH - 130))).ToList();
@@ -351,6 +367,8 @@ namespace DemonKing.View
                             case 1: if (hsh % 4 == 0) MapMountain(deco, 0, 20, false); else { MapTree(deco, 0, 30, Hex("#4f7a3a")); MapTree(deco, 34, 40, Hex("#5f8a44")); } break;
                             case 2: if (hsh % 3 == 0) MapMountain(deco, 0, 20, true); else { MapTree(deco, 10, 30, Hex("#4a6a5a")); Box(deco, 10, 30, 30, 6, Color.white); } break;
                             case 3: if (hsh % 3 == 0) { MapMountain(deco, 0, 20, false); } else if (hsh % 3 == 1) { Box(deco, 10, 34, 50, 26, Hex("#a8a090")); for (int k = 0; k < 3; k++) Box(deco, 10 + k * 18, 26, 12, 10, Hex("#a8a090")); } else MapTree(deco, 20, 30, Hex("#6f8a4a")); break;   // 산, 성벽, 나무
+                            case 5: { Dot(deco, new Vector2(30, 40), 20, Color.white); Dot(deco, new Vector2(52, 36), 16, Color.white); Dot(deco, new Vector2(42, 48), 14, Hex("#e6eef8")); break; }   // 구름
+                            case 6: if (hsh % 3 == 0) { Box(deco, 24, 16, 12, 44, Hex("#e8e0cc")); Box(deco, 20, 12, 20, 6, Hex("#f2c14e")); } else { Dot(deco, new Vector2(36, 42), 18, Color.white); } break;   // 기둥, 구름
                             default: if (hsh % 3 == 0) { Box(deco, 20, 20, 16, 40, Hex("#8a7e98")); Box(deco, 40, 34, 12, 26, Hex("#8a7e98")); } else MapTree(deco, 10, 30, Hex("#5e4e7e")); break;   // 부서진 기둥, 그림자 나무
                         }
                     }
@@ -545,7 +563,7 @@ namespace DemonKing.View
 
             // 별 올리기
             Text(s, "별 올리기 (기억 조각으로, 별 하나에 능력치 +15%)", 48, 958, 700, 44, 28, Dim);
-            Btn(s, "처음부터", 840, 952, 200, 52, () => { Persist.Clear(); save = Save.NewStory(); seen.Clear(); Talk("intro", ShowMap); }, Hex("#ece0c4"), 24);
+            Btn(s, "처음부터", 840, 952, 200, 52, () => ConfirmReset(s), Hex("#ece0c4"), 24);
             var mates = save.Roster.Where(x => save.Joined.Contains(x.Def.Id)).ToList();
             for (int n = 0; n < mates.Count; n++)
             {
@@ -1067,13 +1085,13 @@ namespace DemonKing.View
         }
 
         // ---- 전투 배경: 장마다 다른 무대
-        static readonly Color[] SceneSky = { Hex("#e9eef6"), Hex("#f2e2cf"), Hex("#e3efd2"), Hex("#eef4fa"), Hex("#e6e0d6"), Hex("#e4ecf4"), Hex("#e8e2f0") };
-        static readonly Color[] SceneGround = { Hex("#9fd07a"), Hex("#d8bc90"), Hex("#8fc468"), Hex("#f4f8fc"), Hex("#bcae9a"), Hex("#b4c48c"), Hex("#8fa684") };
+        static readonly Color[] SceneSky = { Hex("#e9eef6"), Hex("#f2e2cf"), Hex("#e3efd2"), Hex("#eef4fa"), Hex("#e6e0d6"), Hex("#e4ecf4"), Hex("#e8e2f0"), Hex("#dceaff"), Hex("#f4f0ff") };
+        static readonly Color[] SceneGround = { Hex("#9fd07a"), Hex("#d8bc90"), Hex("#8fc468"), Hex("#f4f8fc"), Hex("#bcae9a"), Hex("#b4c48c"), Hex("#8fa684"), Hex("#cfe0f6"), Hex("#ece6d8") };
 
         void BuildScene(int theme)
         {
             // 가운데 길 (움직이지 않음)
-            Color[] path = { Hex("#e6d6a8"), Hex("#b89470"), Hex("#d5c08c"), Hex("#cfe4f2"), Hex("#a8987f"), Hex("#c8c0ae"), Hex("#a89cb8") }, edge = { Hex("#cdb57c"), Hex("#8a6a4a"), Hex("#a9c97a"), Hex("#a8cce4"), Hex("#8e806a"), Hex("#9c9484"), Hex("#7e6e98") };
+            Color[] path = { Hex("#e6d6a8"), Hex("#b89470"), Hex("#d5c08c"), Hex("#cfe4f2"), Hex("#a8987f"), Hex("#c8c0ae"), Hex("#a89cb8"), Hex("#f3dc8a"), Hex("#faf6ec") }, edge = { Hex("#cdb57c"), Hex("#8a6a4a"), Hex("#a9c97a"), Hex("#a8cce4"), Hex("#8e806a"), Hex("#9c9484"), Hex("#7e6e98"), Hex("#d8b450"), Hex("#d8c890") };
             var road = Box(stage, 380, 0, 320, 980, path[theme]); road.SetSiblingIndex(0);
             Box(stage, 370, 0, 12, 980, edge[theme]); Box(stage, 698, 0, 12, 980, edge[theme]);
             far.SetAsLastSibling(); near.SetAsLastSibling();
@@ -1089,6 +1107,8 @@ namespace DemonKing.View
                     case 3: SnowPine(far, -10, ly); SnowPine(far, 970, ry); if (l) IceRock(far, 120, ly + 120); else IceRock(far, 900, ly + 120); break;
                     case 5: Rampart(far, 0, ly, true); Rampart(far, 960, ry, false); if (l) Banner2(far, 150, ly + 40, Hex("#3f6fb5")); else Banner2(far, 900, ly + 40, Hex("#d9534a")); break;
                     case 6: DuskTree(far, -30, ly); DuskTree(far, 960, ry); if (l) RuinPillar(far, 130, ly + 100); else RuinPillar(far, 905, ly + 110); break;
+                    case 7: CloudPuff(far, -40, ly + 20); CloudPuff(far, 930, ry + 10); if (l) Banner2(far, 150, ly + 60, Hex("#f2c14e")); break;
+                    case 8: MarblePillar(far, 10, ly); MarblePillar(far, 990, ry); if (l) Banner2(far, 150, ly + 50, Hex("#f2c14e")); else Banner2(far, 900, ly + 50, Hex("#7fb0e8")); break;
                     default: CaveWall(far, 0, ly, true); CaveWall(far, 980, ry, false); if (l) Crystal(far, 130, ly + 110, Hex("#b48cff")); else Crystal(far, 910, ly + 110, Hex("#7fd0ff")); break;
                 }
             }
@@ -1131,6 +1151,16 @@ namespace DemonKing.View
                         else if (i % 5 == 0) { Box(near, gx + 4, gy + 8, 6, 10, Hex("#efe6f8")); Box(near, gx, gy, 14, 9, Hex("#b48cff")); }   // 빛나는 버섯
                         else if (i % 5 == 1) Box(near, gx, gy, 6, 6, Hex("#d8c8ff"));                                                  // 반딧불
                         else Tuft(gx, gy, Hex("#5e7a5a"), Hex("#6e8a66"));
+                        break;
+                    case 7:
+                        if (onPath) { Box(near, gx, gy, 40, 8, Hex("#e8c870")); }                                                       // 금빛 계단 결
+                        else if (i % 3 == 0) { Box(near, gx, gy, 30, 12, Color.white); Box(near, gx + 8, gy - 8, 18, 10, Color.white); }   // 작은 구름
+                        else if (i % 3 == 1) Box(near, gx, gy, 6, 6, Hex("#fff3a8"));                                                 // 반짝임
+                        break;
+                    case 8:
+                        if (onPath) { Box(near, gx, gy, 44, 22, Hex("#f4efe2")); Box(near, gx, gy + 22, 44, 3, Hex("#d8cfb8")); }      // 대리석 판
+                        else if (i % 4 == 0) { Box(near, gx, gy, 10, 10, Hex("#f2c14e")); }                                          // 금 장식
+                        else if (i % 4 == 1) Box(near, gx, gy, 24, 10, Hex("#dce8f6"));
                         break;
                     default:
                         if (onPath) Box(near, gx, gy, 14, 10, Hex("#8e806a"));
@@ -1229,6 +1259,19 @@ namespace DemonKing.View
         {
             Box(parent, x, y + 30, 40, 80, Hex("#8a7e98")); Box(parent, x - 6, y + 106, 52, 12, Hex("#766a86")); Box(parent, x + 4, y + 14, 18, 18, Hex("#8a7e98")); Box(parent, x + 24, y + 22, 12, 10, Hex("#8a7e98"));
             Box(parent, x + 12, y + 50, 6, 30, Hex("#b48cff"));
+        }
+        /// <summary>구름 계단 옆의 커다란 구름.</summary>
+        void CloudPuff(Transform parent, float x, float y)
+        {
+            Dot(parent, new Vector2(x + 60, y + 120), 60, Color.white); Dot(parent, new Vector2(x + 110, y + 100), 48, Color.white); Dot(parent, new Vector2(x + 30, y + 150), 40, Hex("#eef4fc"));
+            Dot(parent, new Vector2(x + 90, y + 160), 44, Hex("#eef4fc"));
+        }
+        /// <summary>하늘 섬 신전의 대리석 기둥.</summary>
+        void MarblePillar(Transform parent, float x, float y)
+        {
+            Box(parent, x + 10, y + 20, 60, 180, Hex("#f4efe2")); Box(parent, x, y + 8, 80, 16, Hex("#e0d6c0")); Box(parent, x, y + 196, 80, 16, Hex("#e0d6c0"));
+            for (int k = 0; k < 3; k++) Box(parent, x + 20 + k * 16, y + 28, 4, 164, Hex("#e0d8c4"));
+            Box(parent, x + 4, y, 72, 8, Hex("#f2c14e"));
         }
         void Pillar(Transform parent, float x, float y)
         {
