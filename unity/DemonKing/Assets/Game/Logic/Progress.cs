@@ -170,7 +170,31 @@ namespace DemonKing.Logic
     {
         public readonly List<Companion> Roster = Data.Companions.Select(d => new Companion(d)).ToList();
         public const int Slots = 5;
-        public readonly List<int> Party = new() { 0, 2, 3, 4, 5 };   // 칸 5개(0-1 앞줄, 2-4 뒷줄)에 놓인 동료 번호, 빈 칸은 -1
+        public readonly List<int> Party = new() { 0, 2, 3, 4, 5 };   // 파티 자리 5개에 든 동료 번호, 빈 자리는 -1 (블록 주인 번호이기도 함)
+        /// <summary>판 배치: 우리 편 3줄 × 5칸 = 15칸 (칸 번호 = 줄×5 + 열, 0줄이 적과 가장 가까운 앞줄). 파티 자리 k가 서는 칸.</summary>
+        public const int Cols = 5, Rows = 3, Cells = Cols * Rows;
+        public readonly int[] Cell = { 1, 3, 10, 12, 14 };
+        // 새 동료가 들어갈 빈 칸: 근접은 앞줄 가운데 쪽부터, 원거리는 뒷줄부터
+        static readonly int[] MeleePref = { 1, 3, 2, 0, 4, 6, 8, 7, 5, 9, 11, 13, 12, 10, 14 }, RangedPref = { 11, 13, 12, 10, 14, 6, 8, 7, 5, 9, 1, 3, 2, 0, 4 };
+        public int SlotAt(int cell) { for (int k = 0; k < Slots; k++) if (Party[k] >= 0 && Cell[k] == cell) return k; return -1; }
+        public int FreeCell(bool ranged = false) => (ranged ? RangedPref : MeleePref).First(c => SlotAt(c) < 0);
+        /// <summary>빈 파티 자리에 넣고 빈 칸을 줌. 자리가 없으면 -1.</summary>
+        public int AddToParty(int r)
+        {
+            if (Party.Contains(r)) return Party.IndexOf(r);
+            int e = Party.IndexOf(-1); if (e < 0) return -1;
+            Cell[e] = FreeCell(Roster[r].Def.Ranged); Party[e] = r; return e;
+        }
+        /// <summary>판의 칸에 동료 r을 놓음: 이미 파티면 그 칸으로 옮김(누가 있으면 자리 바꿈), 아니면 그 칸의 동료와 바꾸거나 빈 자리로 들어감.</summary>
+        public bool PlaceAt(int r, int cell)
+        {
+            if (cell < 0 || cell >= Cells) return false;
+            int occ = SlotAt(cell), from = Party.IndexOf(r);
+            if (from >= 0) { if (occ >= 0 && occ != from) Cell[occ] = Cell[from]; Cell[from] = cell; return true; }
+            if (occ >= 0) { Party[occ] = r; return true; }
+            int e = Party.IndexOf(-1); if (e < 0) return false;
+            Party[e] = r; Cell[e] = cell; return true;
+        }
         public readonly HashSet<string> Joined = new(Data.Companions.Select(d => d.Id));   // 함께하는 동료
         public Tag? Seal = new Tag(Shard.Fire);                      // 되찾은 조각 1개 → 인장 1칸
         public Tag? Seal2;                                           // 조각 2개 → 인장 2칸
@@ -185,8 +209,7 @@ namespace DemonKing.Logic
             s.Joined.Clear();
             foreach (var id in Story.StartWith) s.Joined.Add(id);
             for (int k = 0; k < Slots; k++) s.Party[k] = -1;
-            int slot = 0;
-            for (int i = 0; i < s.Roster.Count; i++) if (s.Joined.Contains(s.Roster[i].Def.Id)) s.Party[slot++] = i;
+            for (int i = 0; i < s.Roster.Count; i++) if (s.Joined.Contains(s.Roster[i].Def.Id)) s.AddToParty(i);
             return s;
         }
 
@@ -203,7 +226,7 @@ namespace DemonKing.Logic
                 int avg = (int)PartyMembers.Select(c => c.Level).DefaultIfEmpty(1).Average();
                 joined.GainXp(Enumerable.Range(1, Math.Max(0, avg - 1)).Sum(Companion.XpToNext));
                 while (joined.Pending.Count > 0) joined.Resolve(-1);
-                int empty = Party.IndexOf(-1); if (empty >= 0) Party[empty] = idx;   // 빈 칸이 있으면 바로 넣음
+                AddToParty(idx);   // 빈 자리가 있으면 바로 넣음
             }
             if (Story.ShardAfter.TryGetValue(stage, out var shard) && KingShards < Story.ShardAfter.Keys.Count(k => k <= stage)) { KingShards++; if (Seal == null) Seal = new Tag(shard); else if (KingShards >= 2 && Seal2 == null && Seal != new Tag(shard)) Seal2 = new Tag(shard); }
             return joined;
@@ -258,7 +281,7 @@ namespace DemonKing.Logic
                 int avg = (int)PartyMembers.Select(c => c.Level).DefaultIfEmpty(1).Average();
                 pick.GainXp(Enumerable.Range(1, Math.Max(0, avg - 1)).Sum(Companion.XpToNext));
                 while (pick.Pending.Count > 0) pick.Resolve(-1);
-                int empty = Party.IndexOf(-1); if (empty >= 0) Party[empty] = Roster.IndexOf(pick);
+                AddToParty(Roster.IndexOf(pick));
             }
             else { Pity++; pick.Memory += 10; }
             return (pick, isNew);
@@ -375,14 +398,6 @@ namespace DemonKing.Logic
         public IEnumerable<Companion> PartyMembers => Party.Where(i => i >= 0).Select(i => Roster[i]);
         public int PartyCount => Party.Count(i => i >= 0);
 
-        /// <summary>Put companion r into slot k: whoever is there moves to r's old slot (or out); r leaves any other slot. r = -1 empties k.</summary>
-        public void Place(int r, int k)
-        {
-            if (k < 0 || k >= Slots) return;
-            int from = r >= 0 ? Party.IndexOf(r) : -1, there = Party[k];
-            Party[k] = r;
-            if (from >= 0 && from != k) Party[from] = there;   // 칸끼리 옮기면 서로 자리 바꿈
-        }
         public void Remove(int r) { int k = Party.IndexOf(r); if (k >= 0) Party[k] = -1; }
         public Synergies Synergy => Synergies.Of(PartyMembers.Select(c => c.Def), Seal, KingShards >= 2 ? Seal2 : null);
         public int SealSlots => Math.Min(KingShards, 2);

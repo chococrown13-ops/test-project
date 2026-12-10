@@ -99,14 +99,21 @@ namespace DemonKing.EditorTools
 
         static void Placement()
         {
-            var s = new Save();   // party 0,2,3,4,5 in slots 0..4
-            s.Place(2, 4);        // captain from slot 1 to slot 4: swaps with whoever was there
-            Check(s.Party[4] == 2 && s.Party[1] == 5, "moving between slots swaps the two");
-            s.Remove(0); s.Place(1, 3);
-            Check(s.Party[0] == -1 && s.Party[3] == 1 && s.PartyCount == 4, "free placement: an empty front slot is fine");
+            var s = new Save();   // party 0,2,3,4,5 on cells 1,3 (front) and 10,12,14 (back)
+            Check(s.PlaceAt(2, 7) && s.Cell[1] == 7 && s.SlotAt(3) < 0, "a companion moves to any free cell of the 3x5 board");
+            Check(s.PlaceAt(2, 10) && s.Cell[1] == 10 && s.Cell[2] == 7, "moving onto someone swaps the two cells");
+            s.Remove(0);
+            Check(s.PlaceAt(1, 0) && s.Party[0] == 1 && s.Cell[0] == 0 && s.PartyCount == 5, "a newcomer takes the free party place at the chosen cell");
+            Check(!s.PlaceAt(6, 4) && s.PartyCount == 5, "no sixth companion on the board");
             var b = new Battle(s, 1, 0);
-            Check(b.Allies.Count == 4 && b.Allies.All(a => s.Party[a.Slot] == a.RosterIndex), "battle keeps each companion in its own slot");
-            Check(!b.Allies.Any(a => a.Slot == 0), "nobody stands in the empty slot");
+            Check(b.Allies.All(a => a.X == s.Cell[a.Slot] % Save.Cols && a.Y == 3 + s.Cell[a.Slot] / Save.Cols), "battle puts each companion on its own cell");
+            Check(b.Allies.First(a => a.RosterIndex == 1).Front && !b.Allies.First(a => a.RosterIndex == 2).Front, "the front row counts as front, the middle row does not");
+            Check(b.Enemies.All(e => e.Y <= 2) && b.Enemies.Select(e => (e.X, e.Y)).Distinct().Count() == b.Enemies.Count, "enemies stand on their own cells in the top half");
+            var w = new Battle(new Save(), 1, 0); var melee = w.Allies.Where(a => !a.Def.Ranged).ToList();
+            for (int t = 0; t < 80; t++) w.Tick();
+            Check(melee.Any(a => a.Y < a.HomeY), "melee companions walk toward the enemy");
+            Check(w.Allies.Concat(w.Enemies).Where(u => u.Alive).Select(u => (u.X, u.Y)).Distinct().Count() == w.Allies.Concat(w.Enemies).Count(u => u.Alive), "two fighters never share a cell");
+            Check(w.Allies.Where(a => a.Def.Ranged && a.Alive && a.Aim != null && a.Aim.Alive).All(a => Battle.Dist(a, a.Aim) <= a.Range + 2), "ranged companions stay near their range");
         }
 
         static void Economy()
@@ -275,6 +282,22 @@ namespace DemonKing.EditorTools
                     }
                     Debug.Log($"MATE stage {stage + 1} {d.Id,-8} win {wins * 100 / 60}%  share {share * 100 / 60:0}%");
                 }
+        }
+
+        public static void Probe()
+        {
+            var s = Save.NewStory(); int stage = 19;
+            for (int k = 0; k < stage; k++) { foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp); s.FirstClear(k); }
+            while (s.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in s.Roster) c.Resolve(-1);
+            var b = new Battle(s, 100, stage);
+            Debug.Log("PROBE " + Data.Stages[stage].name + " waves " + string.Join(" | ", Data.Stages[stage].waves.Select(w => string.Join(",", w))));
+            for (int t = 0; b.Result == 0; t++)
+            {
+                Play(b, "hand"); b.Tick();
+                if (t % 40 == 0) Debug.Log($"PROBE t={b.Time:0.0} w{b.Wave} " + string.Join("  ", b.Allies.Concat(b.Enemies).Select(u => $"{u.Def.Id}({u.X},{u.Y}) {u.Hp:0}/{u.MaxHp:0}{(u.Aim != null ? "->" + u.Aim.Def.Id : "")}")));
+            }
+            Debug.Log("PROBE result " + b.Result + " t " + b.Time);
+            if (Application.isBatchMode) EditorApplication.Exit(0);
         }
 
         static string[] BotModes = { "auto", "hand" };

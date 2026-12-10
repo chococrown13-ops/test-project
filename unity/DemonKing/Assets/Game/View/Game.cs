@@ -610,30 +610,33 @@ namespace DemonKing.View
             Text(s, st.name, 48, 130, 980, 60, 38, Ink);
             Btn(s, dungeon >= 0 ? "동굴" : "지도", 820, 50, 210, 90, dungeon >= 0 ? ShowDungeon : ShowMap, Hex("#ece0c4"), 36);
 
-            // 칸 5개: 위가 앞줄(적과 가까움) 2칸, 아래가 뒷줄 3칸. 어느 칸이든 비워 둘 수 있음
+            // 판: 우리 편 3줄 × 5칸. 위쪽 줄이 적과 가까움. 5명까지 아무 칸에나 (끌어서 놓기, 칸끼리 끌면 자리 바꿈, 누르면 빠짐)
             slotRects.Clear();
-            Text(s, "앞줄", 48, 240, 200, 40, 30, Gold, title: true);
-            Text(s, "뒷줄", 48, 470, 200, 40, 30, Dim, title: true);
-            for (int k = 0; k < Save.Slots; k++)
+            Text(s, "▲ 적 쪽", 48, 196, 300, 36, 26, Red, title: true);
+            Text(s, $"판 배치  {save.PartyCount}/{Save.Slots}명", 600, 196, 432, 36, 26, Dim, TextAlignmentOptions.Right, true);
+            Box(s, 44, 236, 992, 468, Hex("#cfe0b4"));
+            for (int cell = 0; cell < Save.Cells; cell++)
             {
-                bool front = k < 2;
-                float x = front ? 225 + k * 330 : 60 + (k - 2) * 330, y = front ? 270 : 500;
-                int r = save.Party[k]; var c = r >= 0 ? save.Roster[r] : null; int kk = k;
-                var slot = Btn(s, "", x, y, 300, 210, () => { if (save.Party[kk] >= 0) { save.Party[kk] = -1; ShowFormation(); } },
-                    c == null ? Hex("#e6e0d2") : Color.Lerp(JobColor(c.Def.Job), Color.white, .55f));
+                int row = cell / Save.Cols, col = cell % Save.Cols, k = save.SlotAt(cell), cc = cell;
+                float x = 52 + col * 196, y = 244 + row * 152;
+                var c = k >= 0 ? save.Roster[save.Party[k]] : null;
+                var slot = Btn(s, "", x, y, 188, 144, () => { int kk = save.SlotAt(cc); if (kk >= 0) { save.Party[kk] = -1; ShowFormation(); } },
+                    c == null ? (row == 0 ? Hex("#e9efd9") : Hex("#f0f2e4")) : Color.Lerp(JobColor(c.Def.Job), Color.white, .55f));
                 slotRects.Add(slot.GetComponent<RectTransform>());
-                if (c == null) Text(slot.transform, "비어 있음", 0, 0, 300, 210, 32, Dim, TextAlignmentOptions.Center, true);
+                if (c == null) Text(slot.transform, row == 0 ? "앞줄" : row == 1 ? "가운데" : "뒷줄", 0, 0, 188, 144, 22, new Color(.5f, .55f, .45f, .6f), TextAlignmentOptions.Center);
                 else
                 {
-                    var fr = Frames(c.Def.Id); if (fr != null) Pic(slot.transform, fr[0], 90, 12, 120, 142);
-                    Text(slot.transform, $"{c.Name}  <size=24>Lv {c.Level}</size>", 0, 158, 300, 50, 28, Ink, TextAlignmentOptions.Center, true);
-                    MakeDraggable(slot.gameObject, r, true);
+                    var fr = Frames(c.Def.Id); if (fr != null) Pic(slot.transform, fr[0], 54, 4, 80, 95);
+                    Text(slot.transform, c.Name, 0, 96, 188, 26, 22, Ink, TextAlignmentOptions.Center, true);
+                    Text(slot.transform, $"Lv {c.Level}  사거리 {Data.RangeOf(c.Def)}", 0, 120, 188, 22, 17, Dim, TextAlignmentOptions.Center);
+                    MakeDraggable(slot.gameObject, save.Party[k], true);
                 }
             }
+            Text(s, "근접은 가까운 적에게 걸어가 싸우고, 원거리는 사거리 안에서 쏴요. 앞줄 동료는 기사 특성과 방어막을 받아요.", 48, 708, 984, 30, 20, Dim);
 
             // 특성(시너지): 2·3·4·5명이면 단계가 올라감. 마왕 인장은 아래 칸에서 따로 정함
             var syn = save.Synergy;
-            float sy = 730;
+            float sy = 746;
             if (save.SealSlots > 0)
             {
                 Text(s, "마왕 인장", 48, sy, 200, 50, 30, Red, title: true);
@@ -678,7 +681,7 @@ namespace DemonKing.View
                 var card = Btn(s, "", x, y, 480, cardH, () =>
                 {
                     if (save.Party.Contains(idx)) save.Remove(idx);
-                    else { int e = save.Party.IndexOf(-1); if (e >= 0) save.Party[e] = idx; }
+                    else save.AddToParty(idx);
                     ShowFormation();
                 }, inParty ? Hex("#d3e0f5") : Panel);
                 Box(card.transform, 0, 0, 12, cardH, JobColor(c.Def.Job));
@@ -686,7 +689,7 @@ namespace DemonKing.View
                 Text(card.transform, $"{c.Name}  <size=22><color=#7d6e57>Lv {c.Level}</color></size>", 118, 4, 280, 40, 30, Ink, title: true);
                 Text(card.transform, c.Title, 118, 40, 280, 30, 21, Hex("#d9772b"));
                 Text(card.transform, $"{Names.Of(c.Def.Race)} {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $", <color=#d9612b>{Names.Of(c.Def.Shard)}</color>" : "") + (c.Def.Ranged ? ", 원거리" : ", 근접"), 118, 68, 270, 30, 20, Dim);
-                if (inParty) Text(card.transform, at < 2 ? "앞줄" : "뒷줄", 380, 8, 88, 32, 24, Gold, TextAlignmentOptions.Right, true);
+                if (inParty) { int row = save.Cell[at] / Save.Cols; Text(card.transform, row == 0 ? "앞줄" : row == 1 ? "가운데" : "뒷줄", 380, 8, 88, 32, 24, Gold, TextAlignmentOptions.Right, true); }
                 Btn(card.transform, "상세", 386, cardH - 52, 84, 44, () => Detail(c), Hex("#ece0c4"), 24);
                 MakeDraggable(card.gameObject, i, false);
             }
@@ -694,10 +697,10 @@ namespace DemonKing.View
             // 튜토리얼 (1-1 ~ 2-3): 이 화면에서 배울 것
             float listH = top - ey + ((list.Count + 1) / 2) * (cardH + 10);
             if (dungeon < 0) {
-            if (current == 0) Coach("place", "영웅 배치", "동료를 끌어서 칸에 놓아요. 위 두 칸이 앞줄(적과 가까움), 아래 세 칸이 뒷줄이에요.\n튼튼한 근접 동료는 앞줄, 원거리·회복 동료는 뒷줄이 좋아요. 칸끼리 끌면 자리를 바꿔요.", 40, 232, 1000, 490);
+            if (current == 0) Coach("place", "영웅 배치", "동료를 끌어서 판에 놓아요. 위쪽 줄이 적과 가까워요.\n근접 동료는 가장 가까운 적에게 걸어가 싸우고, 원거리 동료는 사거리(칸 수) 안에서 쏴요. 튼튼한 동료를 앞에, 원거리·회복 동료는 뒤에 두면 좋아요.", 40, 232, 1000, 490);
             else if (current >= 2 && current < Data.TutorialStages) Coach("synergy", "시너지 (특성)", "같은 종족·직업·조각을 가진 동료가 2명이면 특성이 켜져요(노란 칩). 아래에 켜진 효과가 보여요.\n조각을 되찾으면 칩을 눌러 마왕 인장으로 +1을 줄 수도 있어요.", 40, 726, 1000, ey - 726);
             if (current >= 3 && current < Data.TutorialStages) Coach("chainkind", "동료마다 맞는 연결", "'상세'를 누르면 궁극기가 1·2·3연결 때 무엇을 하는지 보여요. 노란 줄이 그 동료에게 가장 잘 맞는 연결이에요.\n1연결형은 바로, 2연결형은 둘, 3연결형은 셋 모아서 쓰세요.", 40, ey, 1000, listH);
-            if (current == 5) Coach("combo", "조합", "보스전이에요. 조합을 생각해 보세요.\n앞줄의 브로크와 둠바르가 버티고, 모아가 뒤에서 회복해요.\n둠바르 2·3연결로 약화를 쌓아 보스 공격을 줄이고\n· 루미·핌은 3연결로 크게. 3연결을 쓰면 마왕이 동료 모두 공격 +35%\n· 마왕 필살기 뒤 5초는 동료 방어 +30%라 위험할 때 쓰기 좋아요", 40, 232, 1000, 490);
+            if (current == 5) Coach("combo", "조합", "보스전이에요. 조합을 생각해 보세요.\n앞줄의 브로크와 둠바르가 길을 막고, 모아가 뒤에서 회복해요.\n둠바르 2·3연결로 약화를 쌓아 보스 공격을 줄이고\n· 루미·핌은 3연결로 크게. 3연결을 쓰면 마왕이 동료 모두 공격 +35%\n· 마왕 필살기 뒤 5초는 동료 방어 +30%라 위험할 때 쓰기 좋아요", 40, 232, 1000, 490);
 
             }
             bool ready = save.PartyCount >= 1;
@@ -758,7 +761,7 @@ namespace DemonKing.View
             if (ghost != null) Destroy(ghost.gameObject);
             ghost = null;
             int target = slotRects.FindIndex(r => RectTransformUtility.RectangleContainsScreenPoint(r, screen, null));
-            if (target >= 0) save.Place(dragRoster, target);
+            if (target >= 0) save.PlaceAt(dragRoster, target);
             else if (dragFromSlot) save.Remove(dragRoster);   // 칸 밖으로 끌어내면 빠짐
             dragRoster = -1;
             ShowFormation();
@@ -1019,6 +1022,8 @@ namespace DemonKing.View
             // 배경: 먼 기둥 실루엣(느리게)과 바닥 돌(빠르게). 웨이브 사이에 왼쪽으로 흘러 '앞으로 나아가는' 느낌
             far = Box(stage, 0, 0, 1080, 980, new Color(0, 0, 0, 0), "far"); near = Box(stage, 0, 0, 1080, 980, new Color(0, 0, 0, 0), "ground");
             BuildScene(theme);
+            for (int gy = 0; gy < Battle.BoardH; gy++) for (int gx = 0; gx < Battle.BoardW; gx++)   // 판 칸 (희미하게)
+            { var p0 = CellPos(gx, gy); var tile = Box(stage, p0.x - 22, p0.y + 116, 204, 64, new Color(1, 1, 1, gy == 2 || gy == 3 ? .10f : .07f)); tile.GetComponent<Image>().raycastTarget = false; }
             scroll = 0; advanceUntil = 0;
             foreach (var a in battle.Allies) views[a] = MakeUnit(a);
             fxRoot = Box(s, 0, 0, 1080, 1920, new Color(0, 0, 0, 0), "fx");
@@ -1252,49 +1257,10 @@ namespace DemonKing.View
 
         static void Label(Button b, string s) => b.GetComponentInChildren<TextMeshProUGUI>().text = s;
 
-        Vector2 SlotPos(Fighter f)
-        {
-            // 세로 전투: 아군은 아래, 적은 위. 앞줄(2칸)이 가운데 쪽, 뒷줄(3칸)이 바깥쪽 (편성 화면과 같은 방향)
-            bool ally = f.Side == 0; bool front = f.Front;
-            int col = front ? f.Slot : f.Slot - 2;
-            float cx = front ? 360 + col * 360 : 190 + col * 350;          // 몸 가운데 x
-            float y = ally ? (front ? 620 : 800) : (front ? 200 : 30);     // 칸 위쪽 y (무대 안): 앞줄끼리 420 떨어져서 출발 → 가운데서 맞붙음
-            return new Vector2(cx - 80, y);
-        }
-
-        /// <summary>The view of the enemy a melee unit goes for, as the rules pick it: the lowest front slot alive, else the lowest back slot.</summary>
-        Fighter MeleeFoe(Fighter f)
-        {
-            var foes = (f.Side == 0 ? battle.Enemies : battle.Allies).Where(e => e.Alive && views.ContainsKey(e)).ToList();
-            if (foes.Count == 0) return null;
-            var front = foes.Where(e => e.Front).ToList();
-            return (front.Count > 0 ? front : foes).OrderBy(e => e.Slot).First();
-        }
-
-        /// <summary>Where a melee unit stands to hit its target: in front of it (x too), so when a target falls it walks over to the next one.
-        /// Two melee units going for each other meet halfway; several on one target stand side by side.</summary>
-        Vector2 MeleeSpot(Fighter f, UnitView v)
-        {
-            var foe = MeleeFoe(f); if (foe == null) return v.Home;
-            var fv = views[foe];
-            bool mutual = !foe.Def.Ranged && MeleeFoe(foe) == f;
-            float x = mutual ? (v.Home.x + fv.Home.x) / 2 : fv.Home.x;
-            var mates = (f.Side == 0 ? battle.Allies : battle.Enemies).Where(a => a.Alive && !a.Def.Ranged && MeleeFoe(a) == foe).OrderBy(a => a.Slot).ToList();
-            // 여럿이 한 적을 노리면 그 적을 둘러쌈: 정면, 왼쪽 옆, 오른쪽 옆(조금 더 가까이), 뒤쪽 대각선
-            int mi = mates.IndexOf(f); float toward = f.Side == 0 ? -1 : 1;   // 아군은 위(−y)로 다가감
-            var off = mi <= 0 ? Vector2.zero : new[] { new Vector2(-105, 40), new Vector2(105, 40), new Vector2(-70, -60), new Vector2(70, -60) }[(mi - 1) % 4];
-            x += off.x; float yAdj = off.y * toward;
-            float y = f.Side == 0 ? Mathf.Clamp(fv.Home.y + 170, 200, 800) : Mathf.Clamp(fv.Home.y - 170, 30, 620);
-            if (mutual) y = f.Side == 0 ? Mathf.Max(y, (v.Home.y + fv.Home.y) / 2 + 75) : Mathf.Min(y, (v.Home.y + fv.Home.y) / 2 - 75);
-            return new Vector2(Mathf.Clamp(x, 0, 920), y + (mates.Count > 1 ? yAdj : 0));
-        }
-
-        /// <summary>Where a unit fights from: melee units step out to the middle line, ranged ones keep their place (AFK style).</summary>
-        Vector2 Engage(Fighter f)
-        {
-            var p = SlotPos(f);
-            return p;   // 근접은 싸우는 동안 노리는 적 쪽으로 위아래로 다가감 (Refresh)
-        }
+        /// <summary>판 칸 → 무대 위 자리 (유닛 상자 왼쪽 위). 5열 × 6줄, 위 3줄이 적, 아래 3줄이 우리.</summary>
+        static Vector2 CellPos(int x, int y) => new Vector2(28 + x * 216, 14 + y * 158);
+        Vector2 SlotPos(Fighter f) => CellPos(f.X, f.Y);
+        Vector2 Engage(Fighter f) => SlotPos(f);
 
         UnitView MakeUnit(Fighter f)
         {
@@ -1385,15 +1351,14 @@ namespace DemonKing.View
                     var baseC = f.Side == 0 ? JobColor(f.Def.Job) : Hex("#7a3a3a");
                     v.Body.color = !f.Alive ? Hex("#b8b0a0") : Color.Lerp(baseC, Color.white, v.Flash);
                 }
-                float dir = f.Side == 0 ? 1 : -1;   // 아군은 위로(앞), 적은 아래로(앞)
-                // 근접은 노리는 적(앞줄이 먼저, 없으면 뒷줄) 바로 앞까지 걸어감: 뒷줄만 남아도 쫓아감
+                float dir = f.Aim != null && f.Aim.Alive ? Mathf.Sign(f.Aim.Y - f.Y + .01f) * -1 : (f.Side == 0 ? 1 : -1);   // 노리는 적 쪽으로 찌름 (위가 +)
+                // 판 위 칸을 따라 걸어감 (규칙이 한 칸씩 옮기면 화면은 그 칸까지 부드럽게)
                 bool advancing = Time.time < advanceUntil;
-                if (advancing && f.Side == 0) v.Target = v.Home;
-                else if (!f.Def.Ranged && f.Alive) v.Target = MeleeSpot(f, v);   // 상대의 '자리'를 기준으로 (서로 쫓다 한쪽으로 밀리지 않게)
+                if (f.Alive) v.Target = SlotPos(f);
                 var to = v.Target - v.Pos;
                 v.Walking = to.magnitude > 2 && f.Alive;
                 if (advancing && f.Side == 0) v.Pos = Vector2.Lerp(v.Pos, v.Target, 1 - Mathf.Exp(-3.2f * Time.deltaTime));   // 웨이브 사이: 바닥이 흐르는 동안 부드럽게 제자리로
-                else if (v.Walking) v.Pos += to.normalized * Mathf.Min(to.magnitude, 360 * Time.deltaTime);
+                else if (v.Walking) v.Pos += to.normalized * Mathf.Min(to.magnitude, 620 * speed * Time.deltaTime);
                 if (advancing && f.Side == 0 && f.Alive && v.F != null) { v.Walking = true; }   // 제자리로 돌아가는 동안에도 앞을 보고 걸음 (바닥이 흘러서 앞으로 가는 것처럼)
                 float lunge = !f.Def.Ranged && now < v.AtkUntil ? Mathf.Sin(Mathf.Clamp01(1 - (v.AtkUntil - now) / .28f) * Mathf.PI) * 38 * dir : 0;   // 앞으로 찍고 돌아옴
                 float knock = v.Flash > 0 ? -v.KnockAmt * dir * v.Flash : 0;                                                                      // 맞으면 살짝 밀림
