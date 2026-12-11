@@ -15,7 +15,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen import call, b64, unb64, ref_frame, OUT, ROOT, UNITS
 
 STYLE = ('cute chibi fantasy RPG character, big head, bright cheerful colors, full body standing, '
-         'side view facing right, clean pixel art')
+         'side view facing right, clean pixel art, '
+         'big expressive anime eyes with colored irises and white highlights')
+NEG = 'tiny black dot eyes, beady eyes, pill shaped black eyes, closed eyes, eyes without whites'
 FW, FH, N = 66, 78, 5
 
 M, R, MG, P, B = 'swinging weapon forward in a strong melee attack', 'shooting an arrow with a bow', \
@@ -24,9 +26,9 @@ M, R, MG, P, B = 'swinging weapon forward in a strong melee attack', 'shooting a
 # id: (설명, 캔버스에서 차지하는 비율 %, 공격 동작)
 ROSTER = {
     # 동료
-    'guard': ('young human knight boy standing, steel helmet with small red plume, blue tabard, small round blue shield on his arm, short spear in his hand, no wings', 78, M),
+    'guard': ('young human knight boy with big bright blue eyes standing, open-face steel helmet with small red plume, blue tabard, small round blue shield on his arm, short spear in his hand, no wings', 78, M),
     'dwarf': ('stout dwarf with big orange braided beard, brown leather armor, holding a steel war hammer', 74, M),
-    'captain': ('red-haired female guard captain with steel helmet and red plume, steel breastplate, red cape, holding a flaming sword', 80, M),
+    'captain': ('red-haired female guard captain with big green eyes, open-face steel helmet and red plume, steel breastplate, red cape, holding a flaming sword', 80, M),
     'mage': ('young girl mage with blue robe and wizard hat, holding a glowing orb staff', 80, MG),
     'imp': ('small mischievous green-skinned imp with tiny horns, dark hooded cloak, holding a dagger', 66, M),
     'sprite': ('small cheerful forest spirit girl with pale green skin, leaf crown with pink flowers, white leaf dress, tiny translucent wings', 70, P),
@@ -77,9 +79,10 @@ def still(uid, force=False):
     desc, cov, _ = ROSTER[uid]
     body = {'description': f'{desc}, {STYLE}', 'image_size': {'width': 64, 'height': 64}, 'no_background': True,
             'view': 'side', 'direction': 'east', 'outline': 'single color outline', 'shading': 'medium shading',
-            'detail': 'medium detail', 'coverage_percentage': cov, 'text_guidance_scale': 8}
+            'detail': 'medium detail', 'coverage_percentage': cov, 'text_guidance_scale': 8,
+            'negative_description': NEG}
     # 화풍·색 참고: 그 캐릭터의 원래 손 픽셀 그림 (하나로 통일하면 색이 다 끌려감)
-    body['style_image'] = b64(ref_frame(uid, 64)); body['style_strength'] = 35
+    body['style_image'] = b64(ref_frame(uid, 64)); body['style_strength'] = 25   # 35는 옛 그림의 점 눈까지 따라 옴
     r = call('POST', '/v2/create-image-bitforge', body)
     unb64(r['image']).save(p)
     return f'{uid}: 서 있는 그림'
