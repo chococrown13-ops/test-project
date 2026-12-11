@@ -71,4 +71,5 @@ $U -batchmode -nographics -projectPath . -executeMethod DemonKing.EditorTools.Bu
 - 웹 빌드 파일 이름은 해시 (`nameFilesAsHashes`): 브라우저에 남은 옛 데이터와 섞이지 않게
 - 메뉴: 아래 탭 지도, 동료, 여관(마왕성), 동굴, 가방. 동료 한 명의 기술·별·진화·장비는 동료 상세 한곳에서. '처음부터'는 지도 위 설정 화면에서 (확인 창)
 - 저장 형식을 바꾸면 옛 저장을 여는 시험(`SelfTest.OldSave`)도 함께 고침
+- 그림: 캐릭터·UI·지도는 PixelLab (`art/demon-king/pixellab/`: `roster.py` 캐릭터, `ui.py` UI·지도). 캐릭터는 3/4 각도로 두 눈이 보이게, 점 눈 금지. UI는 왕실 파랑·금 조각(Art/ui), 지도 바탕은 장마다 그림(Art/map)
 - 문구: 가운데점(·)으로 이어 붙인 짧은 꼬리표, 붙인 화살표, 과한 말은 피함 (Hallmark 원칙)

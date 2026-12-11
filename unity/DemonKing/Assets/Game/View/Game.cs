@@ -193,7 +193,8 @@ namespace DemonKing.View
             rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0, 1);
             rt.anchoredPosition = new Vector2(x, -y); rt.sizeDelta = new Vector2(w, h);
             var img = go.GetComponent<Image>(); img.sprite = white; img.color = c; img.raycastTarget = false;
-            if (c == Panel && w >= 60 && h >= 40) Round(rt);   // 판은 둥글게
+            if (c == Panel && w >= 200 && h >= 120 && Dress(rt, "panel", .17f, Mathf.Min(20, h * .14f))) { }   // 큰 판: 파랑·금 액자
+            else if (c == Panel && w >= 60 && h >= 40) Round(rt);   // 판은 둥글게
             return rt;
         }
 
@@ -213,10 +214,16 @@ namespace DemonKing.View
         {
             Round(Box(parent, x + 2, y + 6, w, h, new Color(.25f, .17f, .08f, .22f), "shadow"));   // 그림자
             var rt = Box(parent, x, y, w, h, fill ?? Hex("#f6ecd2"), "button");
-            var img = rt.GetComponent<Image>(); img.raycastTarget = true; Round(rt);
+            var img = rt.GetComponent<Image>(); img.raycastTarget = true;
+            var (skin, light) = ButtonSkin(fill ?? Hex("#f6ecd2"));
+            bool card = h >= 120 || string.IsNullOrEmpty(label);   // 카드처럼 안에 그림·글을 따로 넣는 큰 버튼: 밝은 크림 판에 원래 색을 살짝
+            if (card) { skin = "btn_cream"; light = false; }
+            if (!Dress(rt, skin, .32f, card ? 16 : Mathf.Min(h * .3f, 28))) { Round(rt); light = false; }
+            else if (card && fill.HasValue) img.color = Color.Lerp(Color.white, fill.Value, .45f);
             var outline = rt.gameObject.AddComponent<Outline>(); outline.effectColor = new Color(0, 0, 0, 0); outline.effectDistance = new Vector2(3, -3);
             var b = rt.gameObject.AddComponent<Button>(); b.onClick.AddListener(() => { Sfx("click", .5f); click(); });
-            Text(rt, label, 0, 0, w, h, size, Ink, TextAlignmentOptions.Center, true);
+            var lt = Text(rt, label, 8, 0, w - 16, h, size, light ? Color.white : Ink, TextAlignmentOptions.Center, true);
+            if (light) { lt.outlineWidth = .18f; lt.outlineColor = new Color32(30, 40, 80, 255); }
             return b;
         }
 
@@ -240,6 +247,36 @@ namespace DemonKing.View
             }
             var img = rt.GetComponent<Image>(); img.sprite = rounded; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 1.6f;
             return rt;
+        }
+
+        // ---- PixelLab UI 조각 (Art/ui): 왕실 파랑·금. 9조각으로 늘려 씀
+        readonly Dictionary<string, Sprite> skins = new();
+        Sprite Skin(string name, float borderFrac)
+        {
+            if (skins.TryGetValue(name, out var sp)) return sp;
+            var t = Resources.Load<Texture2D>("Art/ui/" + name);
+            if (t == null) return skins[name] = null;
+            t.filterMode = FilterMode.Point;
+            float b = Mathf.Round(Mathf.Min(t.width, t.height) * borderFrac);
+            return skins[name] = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
+        }
+        /// <summary>그림 조각을 9조각으로 입힘. 테두리가 화면에서 target 크기쯤 되게 배율을 맞춤.</summary>
+        bool Dress(RectTransform rt, string name, float borderFrac, float target)
+        {
+            var sp = Skin(name, borderFrac); if (sp == null) return false;
+            var img = rt.GetComponent<Image>(); img.sprite = sp; img.type = Image.Type.Sliced; img.color = Color.white;
+            img.pixelsPerUnitMultiplier = sp.border.x / Mathf.Max(4, target);
+            return true;
+        }
+        /// <summary>버튼 바탕색을 그림 버튼 다섯 가지 중 하나로 (파랑·크림·금·빨강·회색). 글자가 흰색이어야 하면 true.</summary>
+        static (string skin, bool light) ButtonSkin(Color c)
+        {
+            Color.RGBToHSV(c, out var h, out var sat, out var v);
+            if (sat < .12f) return (v < .92f ? "btn_gray" : "btn_cream", false);
+            if (h >= .5f && h <= .75f) return ("btn_blue", true);
+            if (h < .04f || h > .9f) return ("btn_red", true);
+            if (h <= .17f && sat > .3f) return ("btn_gold", false);
+            return ("btn_cream", false);
         }
 
         /// <summary>Money and progress at the top of the menus: shard, companions, gold, summon stones — each a chip with an icon.</summary>
@@ -328,8 +365,19 @@ namespace DemonKing.View
                 Box(s, 40, py0 - 8, 1000, ph + 16, Hex("#2f4f8a"));
                 Box(s, 50, py0 + 2, 980, ph - 4, Hex("#c9a24a"));
                 var paper = Box(s, 58, py0 + 10, 964, ph - 20, Hex("#f3e4bf")); paper.gameObject.AddComponent<RectMask2D>();
-                Box(paper, 0, 0, 964, 14, Hex("#e6cf9c")); Box(paper, 0, ph - 34, 964, 14, Hex("#e6cf9c")); Box(paper, 0, 0, 14, ph - 20, Hex("#e6cf9c")); Box(paper, 950, 0, 14, ph - 20, Hex("#e6cf9c"));   // 바랜 가장자리
-                for (int k = 0; k < 7; k++) Dot(paper, new Vector2(90 + (k * 263) % 800, 60 + (k * 157) % (ph - 100)), 70 + (k * 37) % 60, Hex("#ecdcb2"));   // 얼룩
+                var land = Resources.Load<Texture2D>("Art/map/bg" + th);   // PixelLab 장 지도 바탕 (296×400)
+                bool painted = land != null;
+                if (painted)
+                {
+                    land.filterMode = FilterMode.Point;
+                    var li = paper.GetComponent<Image>(); li.sprite = Sprite.Create(land, new Rect(0, 0, land.width, land.height), new Vector2(.5f, .5f)); li.color = Color.white;
+                    Box(paper, 0, 0, 964, ph - 20, new Color(1f, .97f, .88f, .14f));   // 살짝 바랜 양피지 느낌 (길과 표지가 잘 보이게)
+                }
+                else
+                {
+                    Box(paper, 0, 0, 964, 14, Hex("#e6cf9c")); Box(paper, 0, ph - 34, 964, 14, Hex("#e6cf9c")); Box(paper, 0, 0, 14, ph - 20, Hex("#e6cf9c")); Box(paper, 950, 0, 14, ph - 20, Hex("#e6cf9c"));   // 바랜 가장자리
+                    for (int k = 0; k < 7; k++) Dot(paper, new Vector2(90 + (k * 263) % 800, 60 + (k * 157) % (ph - 100)), 70 + (k * 37) % 60, Hex("#ecdcb2"));   // 얼룩
+                }
                 foreach (var (cx, cy) in new[] { (40f, py0 - 8), (1040f - 70, py0 - 8), (40f, py0 + ph - 62), (1040f - 70, py0 + ph - 62) })   // 금 모서리
                 { Box(s, cx, cy, 70, 12, Hex("#e0b84a")); Box(s, cx + (cx < 500 ? 0 : 58), cy, 12, 70, Hex("#e0b84a")); }
 
@@ -370,11 +418,11 @@ namespace DemonKing.View
                 int reached = idxs.Count(i => i <= save.Stage) - 1;                                       // 지나온 곳까지 금빛
                 var walked = road.Select((q, m) => reached >= 0 && m <= at[Math.Max(0, Math.Min(reached, at.Count - 1))]).ToList();
                 var lakeC = new Vector2(60 + .5f * (PW - 120), 50 + .5f * (PH - 130));
-                if (ch == 2) { Dot(paper, lakeC, 250, Hex("#bcd8e8")); Dot(paper, lakeC, 110, Hex("#eaf3fa")); }   // 얼어붙은 호수와 가운데 섬
+                if (ch == 2 && !painted) { Dot(paper, lakeC, 250, Hex("#bcd8e8")); Dot(paper, lakeC, 110, Hex("#eaf3fa")); }   // 얼어붙은 호수와 가운데 섬
                 // 빈 땅에 풍경 (길·표지·이름표에서 떨어진 곳만)
                 bool Clear(Vector2 q, float rr) => (ch != 2 || (q - lakeC).magnitude > 250 + rr * .5f) && road.All(r => (r - q).sqrMagnitude > rr * rr) && pts.All(n => (n - q).sqrMagnitude > (rr + 70) * (rr + 70)) && pts.All(n => Mathf.Abs(n.x - q.x) > 130 || q.y < n.y || q.y > n.y + 140);
                 int seed0 = ch * 97 + 13;
-                for (float gy = 40; gy < ph - 80; gy += 86)
+                for (float gy = 40; gy < (painted ? 0 : ph - 80); gy += 86)   // 그림 바탕이면 기호를 그리지 않음
                     for (float gx = 30; gx < 930; gx += 92)
                     {
                         int hsh = (int)(gx * 7 + gy * 13 + seed0) * 2654435 % 1000; if (hsh < 0) hsh += 1000;
@@ -392,8 +440,9 @@ namespace DemonKing.View
                             default: if (hsh % 3 == 0) { Box(deco, 20, 20, 16, 40, Hex("#8a7e98")); Box(deco, 40, 34, 12, 26, Hex("#8a7e98")); } else MapTree(deco, 10, 30, Hex("#5e4e7e")); break;   // 부서진 기둥, 그림자 나무
                         }
                     }
-                foreach (var cpos in new[] { new Vector2(880, ph - 110), new Vector2(90, ph - 110), new Vector2(880, 110) }) if (Clear(cpos, 70)) { Compass(paper, cpos); break; }                                                                             // 나침반
+                if (!painted) foreach (var cpos in new[] { new Vector2(880, ph - 110), new Vector2(90, ph - 110), new Vector2(880, 110) }) if (Clear(cpos, 70)) { Compass(paper, cpos); break; }                                                                             // 나침반
                 // 흙길: 테두리 → 길 → 지나온 곳 금빛
+                if (painted) foreach (var q in road) Dot(paper, q, 26, new Color(.25f, .17f, .08f, .55f));   // 그림 바탕 위에서 길이 잘 보이게 어두운 테
                 foreach (var q in road) Dot(paper, q, 22, Hex("#a8885a"));
                 foreach (var q in road) Dot(paper, q, 16, Hex("#fbf1d6"));
                 for (int k = 0; k < road.Count; k += 4) if (walked[k]) Dot(paper, road[k], 6, Hex("#e0a93a"));

@@ -44,6 +44,32 @@ def obj(name, size, desc):
     os.makedirs(OUT, exist_ok=True); unb64(r['image']).save(os.path.join(OUT, name + '.png')); print(name)
 
 
+
+
+def mapbg(name, desc, w=296, h=400, seed=None):
+    """장 지도 바탕 (pixflux, 한 변 최대 400)."""
+    body = {'description': 'top-down fantasy world map painted on old parchment, ' + desc +
+            ', bright cheerful colors, no text, no labels, no roads, no frame, clean pixel art',
+            'image_size': {'width': int(w), 'height': int(h)}, 'view': 'high top-down',
+            'outline': 'lineless', 'shading': 'medium shading', 'detail': 'highly detailed'}
+    if seed: body['seed'] = int(seed)
+    r = call('POST', '/v2/create-image-pixflux', body)
+    os.makedirs(OUT, exist_ok=True); unb64(r['image']).save(os.path.join(OUT, name + '.png')); print(name)
+
+
+def uiref(name, w, h, desc, ref, palette=None):
+    """다른 UI 조각(ref)을 본보기로 같은 모양의 색 바꾼 조각."""
+    from gen import b64
+    from PIL import Image
+    body = {'description': desc, 'image_size': {'width': int(w), 'height': int(h)}, 'no_background': True,
+            'concept_image': {'image': b64(im := Image.open(os.path.join(OUT, ref + '.png')).convert('RGBA')),
+                              'size': {'width': im.width, 'height': im.height}}}
+    if palette: body['color_palette'] = palette
+    r = call('POST', '/v2/generate-ui-v2', body)
+    j = wait(r['background_job_id'])
+    unb64(first_image(j)).save(os.path.join(OUT, name + '.png')); print(name)
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
-    {'ui': ui, 'obj': obj}[a[0]](*a[1:])
+    {'ui': ui, 'obj': obj, 'mapbg': mapbg, 'uiref': uiref}[a[0]](*a[1:])
