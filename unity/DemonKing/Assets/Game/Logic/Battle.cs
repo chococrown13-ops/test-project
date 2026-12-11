@@ -113,6 +113,7 @@ namespace DemonKing.Logic
                 if (d.Ranged) f.Haste *= 1 + Syn.Val(8);       // 궁수
                 f.CdMul = 1 - Syn.Val(9);                      // 마법사
                 f.HealMul += Syn.Val(6) + Syn.Val(10);         // 정령, 사제
+                f.Lifesteal += Syn.Val(13);                    // 그림자
                 if (Syn.Truce) { f.AtkUp += .08f; f.DefUp += .08f; }
             }
             foreach (var s in skills)
@@ -159,7 +160,7 @@ namespace DemonKing.Logic
         {
             if (Result != 0) return;
             Time += Step;
-            KingGauge = Math.Min(Data.KingCharge, KingGauge + Step);   // 웨이브 사이에도 찬다
+            KingGauge = Math.Min(Data.KingCharge, KingGauge + Step * (KingShards >= 4 ? 1.2f : 1f));   // 웨이브 사이에도 찬다. 폭풍 조각: 20% 빨리
             if (waveDelay > 0) { waveDelay -= Step; if (waveDelay <= 0) SpawnWave(); return; }
 
             blockTimer += Step;
@@ -410,6 +411,7 @@ namespace DemonKing.Logic
                 case "bard" when chain >= 2: foreach (var a in friends) AddBuff(a, "atk:노래", 0.25f, 4f, a == f ? "공격↑" : null); break;
                 case "ghost" when chain >= 3: f.Shield += f.MaxHp * 0.3f; Events.Add(new BattleEvent { Kind = "shield", Dst = f, Amount = f.MaxHp * 0.3f }); break;
                 case "cat" when chain >= 2: AddBuff(f, "atk:냥", 0.3f, 4f, "공격↑"); break;
+                case "angel" when chain >= 2: foreach (var t in foes.Where(e => e.Alive)) AddBuff(t, "slow:감전", 0.3f, 4f, "감전"); break;
                 case "veteran" when chain >= 2: AddBuff(f, "atk:일섬", 0.4f, 4f, "공격↑"); break;
                 case "general" when chain >= 3: foreach (var t in foes.Where(e => e.Alive)) AddBuff(t, "atk:군기", -0.3f, 4f, "공격↓"); break;
             }
@@ -449,7 +451,7 @@ namespace DemonKing.Logic
             float best = len == (int)owner.Def.Ultimate.Chain + 1 ? 1 + owner.UltBonus : 1;   // 고유 무기: 맞는 연결로 쓰면 더 셈
             var sk = owner.UltSkill ?? owner.Def.Ultimate;
             float mul = Data.ChainMul(owner.Def.Ultimate.Chain)[len] * Data.ActiveAsUlt;   // 어떤 액티브든 같은 식: 위력 ×1.5 × 동료의 연결형 배율
-            Cast(owner, sk, mul * owner.UltMul * best, "ult", len);
+            Cast(owner, sk, mul * owner.UltMul * best * (1 + Syn.Val(14)), "ult", len);   // 폭풍 특성: 궁극기 위력
             if (owner.TeamHeal > 0) foreach (var a in Allies.Where(a => a.Alive)) Mend(a, a.MaxHp * owner.TeamHeal);
             castingUlt = false; hitTier = 0;   // 캐릭터마다 좋아하는 연결 수가 다름
             return true;
@@ -469,6 +471,7 @@ namespace DemonKing.Logic
                 if (KingShards >= 1 && t.Alive) Ignite(t, atk * 0.3f, 3f);   // 불꽃 조각: 맞은 적에게 화상
             }
             hitTier = 0;
+            if (KingShards >= 3) foreach (var a in Allies.Where(a => a.Alive)) Mend(a, a.MaxHp * 0.1f);   // 그림자 조각: 일격의 힘으로 동료 모두 체력 10% 회복
             if (KingShards >= 2) { var big = Enemies.Where(e => e.Alive).OrderByDescending(e => e.Hp).FirstOrDefault(); if (big != null && Stun(big, 2f)) Events.Add(new BattleEvent { Kind = "stun", Dst = big }); }   // 서리 조각: 가장 센 적 2초 얼림
             return true;
         }

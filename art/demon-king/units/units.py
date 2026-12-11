@@ -24,7 +24,9 @@ R = {  # 재질 램프 (어둠, 가운데, 밝음)
     'thorn': ['#5a3a20', '#8a5a30', '#c08a50'], 'wolfi': ['#6a7a90', '#a8b8cc', '#e8f0fa'], 'wisp': ['#4a9ad0', '#9ad8f8', '#ffffff'],
     'grey': ['#6a6a70', '#a8a8b0', '#e4e4ea'], 'shadow': ['#1e1430', '#3a2658', '#6a4a9a'], 'glow': ['#6a3ab0', '#a070f0', '#e0c8ff'],
     'bandana': ['#7a1a1a', '#b83030', '#e86050'], 'sheet': ['#b8c4d8', '#e4ecf6', '#ffffff'], 'orange': ['#a8541e', '#e8893a', '#ffc070'],
-    'teal': ['#1e6a6a', '#2fa0a0', '#7ad8d0'], 'ogre': ['#4a5a3a', '#6e8458', '#9cb07a'], 'bat': ['#2a1e3a', '#4a3666', '#7a5e9a'],
+    'teal': ['#1e6a6a', '#2fa0a0', '#7ad8d0'],
+    'wing': ['#b8c8e0', '#e8f0fc', '#ffffff'], 'bolt': ['#c08a10', '#f8d040', '#fff8c0'], 'cloud': ['#a8b8d0', '#dce6f4', '#ffffff'],
+    'storm': ['#3a4a6a', '#5a6e98', '#8ea4cc'], 'marble': ['#b8b0a0', '#e8e2d4', '#ffffff'], 'ogre': ['#4a5a3a', '#6e8458', '#9cb07a'], 'bat': ['#2a1e3a', '#4a3666', '#7a5e9a'],
 }
 EYE = '#2b2630'
 
@@ -463,12 +465,107 @@ def cat(img, o):
     tx, ty = weapon_swing(o['arm'], 31 + dx, 34 + b)
     paint(img, line([(30 + dx, 38 + b, .7), (tx, ty, .6)], 1), R['bone'])
 
+
+# ---------------------------------------------------------------- 6장 구름 계단, 7장 하늘 섬 신전 (폭풍 조각)
+def angel(img, o):
+    # 길 잃은 천사 견습생 루첼: 작은 날개, 금빛 고리, 하얀 옷, 번개 창
+    b, dx = o['b'], o['dx']
+    flap = -2 if b else 0
+    paint(img, poly([(14 + dx, 28 + b), (3 + dx, 20 + b + flap), (6 + dx, 34 + b), (12 + dx, 36 + b)]), R['wing'])   # 날개
+    hx, hy = body(img, o, 'skin', 'wing', b=b, dx=dx)
+    paint(img, ellipse(hx, hy - 3, 11, 7) - rect(0, hy + 1, W, H), R['gold'])                  # 금발
+    paint(img, ellipse(hx, hy - 12, 7, 1.6) - ellipse(hx, hy - 12, 4.5, .8), R['bolt'])        # 고리
+    eyes(img, hx - 4, hx + 2, hy + 1, color='#3a6ab0', squint=o['hit'])
+    paint(img, rect(18 + dx, 32 + b, 10, 2), R['bolt'])                                          # 금 허리띠
+    tx, ty = weapon_swing(o['arm'], 33 + dx, 28 + b)
+    paint(img, line([(30 + dx, 42 + b, .8), (tx, ty, .7)], 1), R['gold'])
+    paint(img, poly([(tx - 2, ty + 3), (tx + 2, ty - 1), (tx, ty + 1), (tx + 3, ty - 4)]), R['bolt'])   # 번개 날
+
+def cloudsprite(img, o):
+    # 구름 정령: 몽실몽실 떠 있는 구름, 작은 번개
+    b, dx = o['b'], o['dx']
+    yy = 28 + b * 2
+    paint(img, ellipse(16 + dx, yy, 8, 7) | ellipse(26 + dx, yy - 3, 9, 8) | ellipse(32 + dx, yy + 2, 6, 6) | rect(12 + dx, yy, 24, 7), R['cloud'])
+    eyes(img, 21 + dx, 28 + dx, yy - 2, color='#4a6a9a', squint=o['hit'])
+    if o['arm'] == 1: paint(img, poly([(24 + dx, yy + 7), (21 + dx, yy + 14), (25 + dx, yy + 13), (22 + dx, yy + 20)]), R['bolt'])
+
+def harpy(img, o):
+    # 폭풍 하피: 회청색 깃털 날개, 새 발톱
+    b, dx = o['b'], o['dx']
+    up = -4 if b else 0
+    paint(img, poly([(16 + dx, 26 + b), (2 + dx, 16 + b + up), (6 + dx, 30 + b), (12 + dx, 34 + b)]), R['storm'])
+    paint(img, poly([(28 + dx, 26 + b), (42 + dx, 16 + b + up), (38 + dx, 30 + b), (32 + dx, 34 + b)]), R['storm'])
+    hx, hy = body(img, o, 'skin', 'storm', legs='bolt', b=b, dx=dx)
+    paint(img, ellipse(hx, hy - 3, 11, 8) - rect(0, hy + 2, W, H) | rect(hx - 11, hy - 1, 4, 10), R['storm'])   # 깃털 머리
+    eyes(img, hx - 4, hx + 2, hy + 1, color='#f0c020', squint=o['hit'])
+
+def stormgolem(img, o):
+    # 번개 골렘: 푸른 돌 몸, 번개 금
+    b, dx = o['b'], o['dx']
+    paint(img, ellipse(22 + dx, 32 + b, 17, 15) | rect(8 + dx, 40, 28, 9), R['storm'])
+    paint(img, ellipse(24 + dx, 17 + b, 9, 8), R['storm'])
+    for (x1, y1, x2, y2) in ((14, 28, 20, 36), (26, 30, 31, 40), (18, 40, 24, 46)):
+        paint(img, line([(x1 + dx, y1 + b, .6), (x2 + dx, y2 + b, .6)], 1), R['bolt'])
+    eyes(img, 21 + dx, 27 + dx, 16 + b, color='#fff060', squint=o['hit'])
+    fx = 36 + dx + (4 if o['arm'] == 1 else -2 if o['arm'] == -1 else 0)
+    paint(img, ellipse(fx, 33 + b, 6, 6), R['storm']); paint(img, ellipse(fx, 33 + b, 2, 2), R['bolt'])
+
+def angelguard(img, o):
+    # 신전 수호 천사: 흰 갑옷, 날개, 큰 방패
+    b, dx = o['b'], o['dx']
+    paint(img, poly([(14 + dx, 28 + b), (4 + dx, 18 + b), (6 + dx, 36 + b)]), R['wing'])
+    hx, hy = body(img, o, 'skin', 'silver', b=b, dx=dx, wide=1)
+    paint(img, ellipse(hx, hy - 3, 11, 8) - rect(0, hy - 1, W, H), R['marble'])
+    paint(img, ellipse(hx, hy - 12, 6, 1.4) - ellipse(hx, hy - 12, 4, .7), R['bolt'])
+    eyes(img, hx - 4, hx + 2, hy + 1, color='#3a6ab0', squint=o['hit'])
+    tx, ty = weapon_swing(o['arm'], 32 + dx, 30 + b)
+    paint(img, line([(30 + dx, 40 + b, .7), (tx, ty, .6)], 1), R['gold'])
+    paint(img, poly([(8 + dx, 27 + b), (18 + dx, 27 + b), (18 + dx, 40 + b), (13 + dx, 45 + b), (8 + dx, 40 + b)]), R['marble'])
+    paint(img, rect(12 + dx, 30 + b, 2, 10) | rect(9 + dx, 34 + b, 8, 2), R['bolt'])
+
+def angelarcher(img, o):
+    # 천사 궁수: 날개, 금빛 활
+    b, dx = o['b'], o['dx']
+    paint(img, poly([(14 + dx, 28 + b), (4 + dx, 18 + b), (6 + dx, 36 + b)]), R['wing'])
+    hx, hy = body(img, o, 'skin', 'wing', b=b, dx=dx)
+    paint(img, ellipse(hx, hy - 3, 11, 7) - rect(0, hy + 1, W, H), R['silver'])
+    eyes(img, hx - 4, hx + 2, hy + 1, color='#3a6ab0', squint=o['hit'])
+    bx = 33 + dx + (2 if o['arm'] == 1 else 0)
+    paint(img, line([(bx, 22 + b, .8), (bx + 5, 33 + b, .8), (bx, 44 + b, .8)], 1), R['gold'])
+    if o['arm'] != 1: paint(img, line([(bx, 22 + b, .4), (bx - 4 if o['arm'] == -1 else bx, 33 + b, .4), (bx, 44 + b, .4)], 1), ['#fff8c0'] * 3)
+
+def bossharpy(img, o):
+    # 폭풍 하피 여왕: 더 짙은 깃털, 금관, 번개 두름
+    harpy(img, o)
+    for y in range(H):
+        for x in range(W):
+            c = img[y][x]
+            if c in R['storm']: img[y][x] = ['#1e2440', '#34406a', '#5a6ea0'][R['storm'].index(c)]
+    b, dx = o['b'], o['dx']
+    hx, hy = 22 + dx, 15 + b
+    paint(img, rect(hx - 5, hy - 12, 10, 3) | rect(hx - 5, hy - 15, 2, 3) | rect(hx - 1, hy - 16, 2, 4) | rect(hx + 3, hy - 15, 2, 3), R['gold'])
+    for k in range(4): paint(img, poly([(8 + k * 9 + dx, 22 + b), (6 + k * 9 + dx, 28 + b), (9 + k * 9 + dx, 27 + b)]), R['bolt'])
+
+def bossangel(img, o):
+    # 폭풍에 휘둘린 대천사: 큰 날개, 먹구름 빛 갑옷, 번개 창
+    b, dx = o['b'], o['dx']
+    paint(img, poly([(16 + dx, 26 + b), (0 + dx, 10 + b), (2 + dx, 30 + b), (10 + dx, 38 + b)]), R['storm'])   # 큰 날개
+    angelguard(img, o)
+    for y in range(H):
+        for x in range(W):
+            c = img[y][x]
+            if c in R['silver']: img[y][x] = R['storm'][R['silver'].index(c)]
+            elif c in R['marble']: img[y][x] = ['#3a3a5a', '#6a6a8e', '#a0a0c0'][R['marble'].index(c)]
+    eyes(img, 18 + dx, 24 + dx, 16 + b, color='#fff060', squint=o['hit'])
+
 UNITS = {'guard': guard, 'dwarf': dwarf, 'captain': captain, 'mage': mage, 'imp': imp, 'sprite': sprite_,
          'slime': slime, 'archer': archer, 'bones': bones, 'golem': golem, 'bosscaptain': bosscaptain, 'watcher': watcher, 'elf': elf, 'wolf': wolf,
          'bear': bear, 'elder': elder, 'thorn': thorn, 'frostwolf': frostwolf, 'wisp': wisp, 'bosselder': bosselder,
          'veteran': veteran, 'general': general, 'bandit': bandit, 'crossbow': crossbow, 'ogre': ogre, 'bossbandit': bossbandit,
          'remnant': remnant, 'shade': shade, 'darkknight': darkknight, 'bossgeneral': bossgeneral,
-         'bard': bard, 'ghost': ghost, 'cat': cat}
+         'bard': bard, 'ghost': ghost, 'cat': cat,
+         'angel': angel, 'cloudsprite': cloudsprite, 'harpy': harpy, 'stormgolem': stormgolem, 'angelguard': angelguard,
+         'angelarcher': angelarcher, 'bossharpy': bossharpy, 'bossangel': bossangel}
 
 def frame(fn, pose):
     img = canvas(); fn(img, POSES[pose])

@@ -125,6 +125,8 @@ namespace DemonKing.Logic
             (new Tag(Job.Priest), 2, "사제", "동료가 받는 회복 +{0}%", new[] { 30f, 45, 60, 75 }),
             (new Tag(Job.Rogue), 2, "도적", "동료 모두 공격 +{0}%", new[] { 10f, 16, 22, 28 }),
             (new Tag(Shard.Frost), 2, "서리", "적 모두 공격 속도 −{0}%", new[] { 10f, 15, 20, 25 }),
+            (new Tag(Shard.Shadow), 2, "그림자", "동료 모두 준 피해의 {0}%만큼 회복", new[] { 8f, 12, 16, 20 }),
+            (new Tag(Shard.Storm), 2, "폭풍", "궁극기 위력 +{0}%", new[] { 10f, 15, 20, 25 }),
         };
         public const int MaxTier = 4;   // 2·3·4·5명
 
