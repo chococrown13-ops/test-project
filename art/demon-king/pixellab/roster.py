@@ -49,7 +49,7 @@ ROSTER = {
     'bones': ('skeleton knight with skull head, dark iron armor, holding a rusty spear', 80, M),
     'thorn': ('small walking thorny vine bush monster with red eyes and brown thorns', 60, 'lashing forward with thorny vines'),
     'frostwolf': ('icy white-blue frost wolf with ice spikes on its back, on four legs', 66, B),
-    'wisp': ('small floating blue ice will-o-wisp flame spirit with cute face', 52, MG),
+    'wisp': ('small floating will-o-wisp: a ghostly pale blue flame with a cute face, big eyes and smile, flickering fire tail, tiny ice sparkles around, not a crystal', 54, MG),
     'bandit': ('human bandit with red bandana, brown leather clothes, holding a curved sword', 80, M),
     'crossbow': ('bandit crossbowman with brown hood and brown tunic, holding a crossbow', 80, 'aiming and firing a crossbow'),
     'remnant': ('goblin demon army soldier with brown helmet, dark armor, holding a spear', 80, M),
@@ -68,9 +68,10 @@ ROSTER = {
     'bossbandit': ('bandit chief boss with eyepatch, red bandana, brown coat, twin curved swords', 92, M),
     'bossgeneral': ('possessed demon general boss with black horned armor and purple shadow flames, purple shield', 94, M),
     'bossharpy': ('storm harpy queen boss with large blue wings, golden crown, yellow talons', 94, 'swooping forward with a talon strike'),
-    'bossangel': ('possessed archangel boss with storm blue wings, dark blue armor, golden cross shield, golden spear, glowing yellow eyes', 94, M),
+    'bossangel': ('possessed archangel woman boss with uncovered face, no helmet, long silver hair, glowing golden eyes, golden circlet, large storm blue wings, dark blue armor, golden spear', 94, M),
 }
 HURT = 'getting hit and recoiling backward in pain'
+BIG = 'big exaggerated clearly visible motion: '   # 서 있는 그림과 차이가 작게 나온 공격에 붙임
 
 
 def still(uid, force=False):
@@ -138,6 +139,11 @@ def pack(uid):
     k = max(range(2, len(atk)), key=lambda i: diff(st, atk[i]))
     h = max(range(1, len(hurt)), key=lambda i: diff(st, hurt[i]))
     seq = [st, idle1, clean(atk[k - 1]), clean(atk[k]), clean(hurt[h])]
+    # AI 동작이 작게 나온 캐릭터: 공격 준비는 뒤로 2px, 공격은 앞으로 4px, 맞음은 뒤로 2px (모두 오른쪽을 봄)
+    area = sum(1 for p in st.getchannel('A').getdata() if p)
+    if diff(st, atk[k]) < 0.5 * area:
+        for j, dx in ((2, -2), (3, 4), (4, -2)):
+            g = Image.new('RGBA', (64, 64), (0, 0, 0, 0)); g.paste(seq[j], (dx, 0), seq[j]); seq[j] = g
     dy = 63 - bb[3] + 1   # 서 있는 그림의 발을 칸 바닥에
     sheet = Image.new('RGBA', (FW * N, FH), (0, 0, 0, 0))
     for i, f in enumerate(seq):
