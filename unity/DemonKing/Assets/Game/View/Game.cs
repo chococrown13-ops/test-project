@@ -134,8 +134,8 @@ namespace DemonKing.View
         }
         bool promo;
 
-        // ---- 픽셀 스프라이트: Art/units/<id>.png 에 44×52 프레임 5개 (대기0, 대기1, 공격 준비, 공격, 피격)
-        const int FW = 44, FH = 52;
+        // ---- 픽셀 스프라이트: Art/units/<id>.png 에 같은 크기 칸 5개 (대기0, 대기1, 공격 준비, 공격, 피격)
+        // 칸 크기는 텍스처 너비 ÷ 5 (손 픽셀 44×52, PixelLab 66×78)
         readonly Dictionary<string, Sprite[]> frames = new();
         readonly Dictionary<string, Sprite> faces = new();
         Sprite[] Frames(string id)
@@ -144,16 +144,32 @@ namespace DemonKing.View
             var t = Resources.Load<Texture2D>("Art/units/" + id);
             if (t == null) return frames[id] = null;
             t.filterMode = FilterMode.Point;
+            int fw = t.width / 5, fh = t.height;
             f = new Sprite[5];
-            for (int i = 0; i < 5; i++) f[i] = Sprite.Create(t, new Rect(i * FW, 0, FW, FH), new Vector2(.5f, 0), 16);
+            for (int i = 0; i < 5; i++) f[i] = Sprite.Create(t, new Rect(i * fw, 0, fw, fh), new Vector2(.5f, 0), 16);
             return frames[id] = f;
         }
-        /// <summary>The head of the first idle frame (the top 28 rows): block icons and the cut-in.</summary>
+        /// <summary>첫 대기 칸의 머리 부분 (블록 아이콘과 컷인). 읽을 수 있는 그림이면 실제 머리 꼭대기를 찾음.</summary>
         Sprite Face(string id)
         {
             if (faces.TryGetValue(id, out var s)) return s;
             var t = Resources.Load<Texture2D>("Art/units/" + id);
-            return faces[id] = t == null ? null : Sprite.Create(t, new Rect(4, FH - 28, 36, 28), new Vector2(.5f, .5f), 16);
+            if (t == null) return faces[id] = null;
+            int fw = t.width / 5, fh = t.height;
+            int side = Mathf.RoundToInt(fw * .62f), top = fh, cx = fw / 2;
+            if (t.isReadable)
+            {
+                var px = t.GetPixels32();
+                for (int y = fh - 1; y >= 0 && top == fh; y--)
+                    for (int x = 0; x < fw; x++) if (px[y * t.width + x].a > 128) { top = y + 1; break; }
+                int minX = fw, maxX = 0;   // 머리 줄들의 가운데
+                for (int y = Mathf.Max(0, top - side / 2); y < top; y++)
+                    for (int x = 0; x < fw; x++) if (px[y * t.width + x].a > 128) { minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x); }
+                if (maxX >= minX) cx = (minX + maxX) / 2;
+            }
+            else { side = Mathf.RoundToInt(fw * 36f / 44); top = fh; }
+            float x0 = Mathf.Clamp(cx - side / 2, 0, fw - side), h = Mathf.Min(side * 28f / 36, top), y0 = top - h;
+            return faces[id] = Sprite.Create(t, new Rect(x0, y0, side, h), new Vector2(.5f, .5f), 16);
         }
         Image Pic(Transform parent, Sprite sp, float x, float y, float w, float h, bool flip = false)
         {
@@ -1009,7 +1025,7 @@ namespace DemonKing.View
             var t = Resources.Load<Texture2D>("Art/units/" + id + "_gray");   // units.py가 만든 흑백 시트
             if (t == null) return Frames(id)?[0];
             t.filterMode = FilterMode.Point;
-            return Sprite.Create(t, new Rect(0, 0, FW, FH), new Vector2(.5f, 0), 16);
+            return Sprite.Create(t, new Rect(0, 0, t.width / 5, t.height), new Vector2(.5f, 0), 16);
         }
 
         void LateUpdate()
@@ -1328,11 +1344,11 @@ namespace DemonKing.View
             var rt = Box(stage, p.x, p.y, 160, 170, new Color(0, 0, 0, 0), f.Def.Name);
             var shadow = Box(rt, 20, 150, 120, 18, new Color(0, 0, 0, .35f));
             var fr = Frames(f.Def.Id);
-            bool boss = f.Def.Id == "golem";
+            bool boss = f.Def.Id is "golem" or "ogre" or "stormgolem" or "darkknight" || f.Def.Id.StartsWith("boss");
             RectTransform body;
             if (fr != null)
             {
-                float w = boss ? 198 : 132, h = boss ? 234 : 156;   // 픽셀 3배 (보스 4.5배)
+                float w = boss ? 165 : 132, h = boss ? 195 : 156;   // 칸 66×78의 2배 (큰 적·보스 2.5배)
                 body = Pic(rt, fr[0], 80 - w / 2, 150 - h, w, h, f.Side == 1).rectTransform;
             }
             else
@@ -1342,7 +1358,7 @@ namespace DemonKing.View
             }
             if (f.Side == 0 && f.UltMul > 1) { var aura = Dot(rt, new Vector2(80, 152), 70, new Color(1f, .8f, .3f, .45f)); aura.sizeDelta = new Vector2(150, 40); aura.anchoredPosition = new Vector2(5, -132); aura.SetSiblingIndex(1); }   // 진화한 동료: 발밑 금빛
             body.pivot = new Vector2(.5f, 0); body.anchoredPosition = new Vector2(80, -150);   // 발밑 기준 (찌그러짐이 발에서)
-            var name = Text(rt, f.Name, -40, boss ? -90 : -14, 240, 30, 24, Ink, TextAlignmentOptions.Center);
+            var name = Text(rt, f.Name, -40, boss ? -56 : -14, 240, 30, 24, Ink, TextAlignmentOptions.Center);
             Box(rt, 10, 158, 140, 12, Hex("#0c0a10"));
             var hp = Box(rt, 10, 158, 140, 12, f.Side == 0 ? Green : Red);
             var sh = Box(rt, 10, 152, 0, 6, Blue);
