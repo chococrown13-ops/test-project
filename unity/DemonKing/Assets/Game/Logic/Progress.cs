@@ -127,6 +127,7 @@ namespace DemonKing.Logic
             (new Tag(Shard.Frost), 2, "서리", "적 모두 공격 속도 −{0}%", new[] { 10f, 15, 20, 25 }),
             (new Tag(Shard.Shadow), 2, "그림자", "동료 모두 준 피해의 {0}%만큼 회복", new[] { 8f, 12, 16, 20 }),
             (new Tag(Shard.Storm), 2, "폭풍", "궁극기 위력 +{0}%", new[] { 10f, 15, 20, 25 }),
+            (new Tag(Shard.Void), 2, "공허", "동료 공격이 적 방어를 {0}% 무시", new[] { 15f, 22, 30, 40 }),
         };
         public const int MaxTier = 4;   // 2·3·4·5명
 

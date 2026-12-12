@@ -53,7 +53,8 @@ def unb64(obj):
 def ref_frame(uid, size):
     """지금 스프라이트 첫 프레임을 size×size 캔버스 가운데 아래에 놓은 참고 그림."""
     old = os.path.join(HERE, 'old_units', uid + '.png')   # 원래 손 픽셀 시트 (units.py로 다시 만들 수 있음)
-    sheet = Image.open(old if os.path.exists(old) else os.path.join(UNITS, uid + '.png')).convert('RGBA')
+    if not os.path.exists(old): return None              # 손 픽셀 그림이 없는 새 캐릭터: 참고 그림 없이
+    sheet = Image.open(old).convert('RGBA')
     f = sheet.crop((0, 0, 44, 52))
     k = max(1, min(size // 44, size // 52))
     f = f.resize((44 * k, 52 * k), Image.NEAREST)
