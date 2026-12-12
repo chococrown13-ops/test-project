@@ -1118,7 +1118,13 @@ namespace DemonKing.View
             stage.gameObject.AddComponent<RectMask2D>();   // 풀포기·나무가 무대 밖(블록 줄)으로 넘치지 않게
             // 배경: 먼 기둥 실루엣(느리게)과 바닥 돌(빠르게). 웨이브 사이에 왼쪽으로 흘러 '앞으로 나아가는' 느낌
             far = Box(stage, 0, 0, 1080, 980, new Color(0, 0, 0, 0), "far"); near = Box(stage, 0, 0, 1080, 980, new Color(0, 0, 0, 0), "ground");
-            BuildScene(theme);
+            var ground = Resources.Load<Texture2D>("Art/battle/fb" + theme);   // PixelLab 전투 바탕 (400×364)
+            if (ground != null)
+            {
+                ground.filterMode = FilterMode.Point;
+                var gi = stage.GetComponent<Image>(); gi.sprite = Sprite.Create(ground, new Rect(0, 0, ground.width, ground.height), new Vector2(.5f, .5f)); gi.color = Color.white;
+            }
+            else BuildScene(theme);
             // 판 칸은 전투 중에는 그리지 않음 (편성 화면에서만 보임)
             scroll = 0; advanceUntil = 0;
             foreach (var a in battle.Allies) views[a] = MakeUnit(a);

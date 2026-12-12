@@ -70,6 +70,20 @@ def uiref(name, w, h, desc, ref, palette=None):
     unb64(first_image(j)).save(os.path.join(OUT, name + '.png')); print(name)
 
 
+
+
+def battlebg(name, desc, seed=None):
+    """전투 무대 바탕 (1080×980에 맞춰 400×364)."""
+    body = {'description': 'top-down view of a bright fantasy battle ground, ' + desc +
+            ', the middle area is open flat ground for a fight, decorations only along the left and right edges, '
+            'no characters, no text, clean pixel art, bright cheerful colors',
+            'image_size': {'width': 400, 'height': 364}, 'view': 'high top-down',
+            'outline': 'lineless', 'shading': 'medium shading', 'detail': 'highly detailed'}
+    if seed: body['seed'] = int(seed)
+    r = call('POST', '/v2/create-image-pixflux', body)
+    os.makedirs(OUT, exist_ok=True); unb64(r['image']).save(os.path.join(OUT, name + '.png')); print(name)
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
-    {'ui': ui, 'obj': obj, 'mapbg': mapbg, 'uiref': uiref}[a[0]](*a[1:])
+    {'ui': ui, 'obj': obj, 'mapbg': mapbg, 'uiref': uiref, 'battlebg': battlebg}[a[0]](*a[1:])
