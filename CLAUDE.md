@@ -50,7 +50,7 @@ $U -batchmode -nographics -projectPath . -executeMethod DemonKing.EditorTools.Bu
 ```
 - 로그에서 `SELFTEST PASS`, `BOT ...`, `BUILD Succeeded`를 확인
 - 화면 확인: `public/`에서 `python3 -m http.server 4190`을 띄우고 Playwright로 `?debug=...` 주소 스크린샷 (뷰포트 432×768, 화면 좌표 = 페이지 좌표 ÷ 2.5)
-  - 주소 예: `debug=tut`, `map`, `map4`~`map9`, `scene0`~`scene10`, `frost`, `gear`, `bag`, `library`, `mates`, `settings`, `cave`, `castle`, `joinfull`, `evolve`, `cutin`, 녹화용 `&promo`
+  - 주소 예: `debug=tut`, `map`, `map4`~`map9`, `scene0`~`scene10`, `frost`, `gear`, `bag`, `library`, `mates`, `codex`, `settings`, `cave`, `castle`, `joinfull`, `evolve`, `cutin`, 녹화용 `&promo`
 - 그림: `art/demon-king/units/units.py <출력 폴더>` (PIL 필요, `.claude/skills/sprite-gen/.venv/bin/python`) → `Assets/Resources/Art/units/`에 복사
 
 ## 대타 용사는 마왕: "끝났다"의 기준
@@ -69,7 +69,7 @@ $U -batchmode -nographics -projectPath . -executeMethod DemonKing.EditorTools.Bu
 - 장 길이: 1장 6(튜토리얼), 2·3장 15, 4장부터 20. 1부는 9장(156스테이지)에서 끝남 (공허 조각, 동료 블레이아)
 - 소환진 전용 동료: 실비엔, 가르, 리라, 부우, 미야 (이야기로는 합류하지 않음)
 - 웹 빌드 파일 이름은 해시 (`nameFilesAsHashes`): 브라우저에 남은 옛 데이터와 섞이지 않게
-- 메뉴: 아래 탭 지도, 동료, 여관(마왕성), 동굴, 가방. 동료 한 명의 기술·별·진화·장비는 동료 상세 한곳에서. '처음부터'는 지도 위 설정 화면에서 (확인 창)
+- 메뉴: 아래 탭 지도, 동료, 여관(마왕성), 동굴, 가방. 동료 한 명의 기술·별·진화·장비는 동료 상세 한곳에서, 상세 밖에서는 이름·그림·레벨·별만. 동료 탭에 도감. '처음부터'는 지도 위 설정 화면에서 (확인 창)
 - 저장 형식을 바꾸면 옛 저장을 여는 시험(`SelfTest.OldSave`)도 함께 고침
 - 그림: 캐릭터·UI·지도는 PixelLab (`art/demon-king/pixellab/`: `roster.py` 캐릭터, `ui.py` UI·지도). 캐릭터는 3/4 각도로 두 눈이 보이게, 점 눈 금지. UI는 하늘색·금 조각(Art/ui, 진한 색은 피함), 지도 바탕은 장마다 그림(Art/map)
 - 문구: 가운데점(·)으로 이어 붙인 짧은 꼬리표, 붙인 화살표, 과한 말은 피함 (Hallmark 원칙)
