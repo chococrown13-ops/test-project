@@ -15,7 +15,7 @@ namespace DemonKing.Logic
             ["king"] = "마왕 카르녹스", ["watcher"] = "감시자 피오", ["guard"] = "브로크", ["mage"] = "루미", ["sprite"] = "모아",
             ["dwarf"] = "둠바르", ["imp"] = "핌", ["captain"] = "이그나", ["bosscaptain"] = "이그나", ["bear"] = "우르", ["elder"] = "엘레시아", ["bosselder"] = "엘레시아",
             ["veteran"] = "베른", ["bard"] = "리라", ["ghost"] = "부우", ["cat"] = "미야",
-            ["sword"] = "에델", ["bosssword"] = "용사의 검", ["bosswarden"] = "틈의 파수꾼", ["riftmage"] = "틈의 마법사",
+            ["sword"] = "블레이아", ["bosssword"] = "용사의 검", ["bosswarden"] = "틈의 파수꾼", ["riftmage"] = "틈의 마법사",
             ["angel"] = "루첼", ["bossharpy"] = "하피 여왕", ["bossangel"] = "대천사 세라핀", ["angelguard"] = "수호 천사", ["bossbandit"] = "산적 두목", ["bandit"] = "국경 산적", ["general"] = "모르가", ["bossgeneral"] = "모르가", ["remnant"] = "마왕군 잔당",
         };
 
@@ -357,7 +357,7 @@ namespace DemonKing.Logic
             ["after:155"] = new[]
             {
                 ("bosssword", "…가벼워졌다. 공허가 빠져나갔어."),
-                ("sword", "나는 용사의 검, 에델. 주인님은 틈을 막으려고 문 너머로 홀로 들어가셨다."),
+                ("sword", "나는 용사의 검, 블레이아. 주인님은 틈을 막으려고 문 너머로 홀로 들어가셨다."),
                 ("sword", "나에게 '마왕이 오면 조각을 돌려주라'고 하셨지. 처음부터 다 알고 계셨던 거야."),
                 ("watcher", "공허 조각이에요! 다섯 조각이 모두 모였어요…!"),
                 ("king", "힘이 돌아온다. 그런데 문은… 아직 닫히지 않았군."),

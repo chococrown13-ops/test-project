@@ -161,7 +161,7 @@ namespace DemonKing.Logic
                   new[] { (1, "slash"), (1, "eagle"), (10, "pounce"), (20, "whirl"), (30, "rage") },
                   new SkillDef("u_angel", "번개 창", Effect.Strike, 3.4f, 0, "번개 창으로 한 적을 꿰뚫어요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 ×1", "두 적에게 ×3.4, 4초간 적 모두 공격 속도 −30%(감전)", "두 적에게 ×4.4, 4초간 적 모두 공격 속도 −30%(감전)" } }),
                 // ---- 9장 틈의 문 (공허 조각 편 끝): 용사의 검이 사람 모습으로
-                U("sword", "에델", Race.Spirit, Job.Warrior, Shard.Void, 210, 33, 9, 1.1f, false,
+                U("sword", "블레이아", Race.Spirit, Job.Warrior, Shard.Void, 210, 33, 9, 1.1f, false,
                   new[] { (1, "slash"), (1, "rage"), (10, "whirl"), (20, "pounce"), (30, "drain") },
                   new SkillDef("u_sword", "틈 가르기", Effect.Cleave, 2.8f, 0, "공허의 칼날로 적 모두를 베어요") { Chain = ChainKind.Pair, Stacks = new[] { "적 모두에게 ×1", "적 모두에게 ×3.4, 적의 방어막을 모두 지움", "적 모두에게 ×4.4, 적의 방어막과 강화를 모두 지움" } }),
                 // ---- 4장 국경 요새, 5장 그림자 편
