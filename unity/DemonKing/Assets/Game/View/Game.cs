@@ -94,6 +94,7 @@ namespace DemonKing.View
             else if (url.Contains("debug=frost")) { Skip(36); seen.Add("tut:done"); current = 35; ShowFormation(); }
             else if (url.Contains("debug=map")) { Skip(12); seen.Add("tut:done"); ShowMap(); }
             else if (url.Contains("debug=mates")) { Skip(40); save.Roster.First(c => c.Def.Id == "mage").Memory = 12; save.Gold = 9000; seen.Add("tut:done"); ShowMates(); }
+            else if (url.Contains("debug=codex")) { Skip(40); seen.Add("tut:done"); ShowCodex(); }
             else if (url.Contains("debug=settings")) { Skip(40); seen.Add("tut:done"); ShowSettings(); }
             else if (url.Contains("debug=castle")) { Skip(Data.CastleStage); save.Gold = 40000; save.Facility[0] = 2; baseTab = 3; seen.Add("tut:done"); ShowBase(); }
             else if (url.Contains("debug=joinfull")) { Skip(56); seen.Add("tut:done"); Join(save.Roster.First(c => c.Def.Id == "veteran"), () => NextLearn()); }
@@ -583,7 +584,6 @@ namespace DemonKing.View
                 int fresh = Data.Recruitable.Count(id => !save.Joined.Contains(id));
                 Text(c, $"동료 {Data.Recruitable.Length}명이 모두 같은 확률로 나와요. 아직 못 만난 동료가 나올 확률 {save.NewChance * 100:0}%", 30, 20, 940, 70, 26, Ink);
                 Text(c, fresh > 0 ? $"새 동료 없이 {save.Pity}번 지났어요. {Save.PityAt}번째에는 새 동료가 꼭 나와요." : "모든 동료를 만났어요. 이제 나오는 동료는 기억 조각 10개가 돼요.", 30, 82, 940, 40, 26, Dim);
-                Text(c, "소환진에서만 만나요: " + string.Join(", ", Data.SummonOnly.Select(id => save.Joined.Contains(id) ? save.Roster.First(x => x.Def.Id == id).Name : "???")), 30, 126, 940, 50, 26, Hex("#8a5ad0"));
                 Btn(c.transform, $"1번 모집  ({Save.RecruitCost})", 30, 196, 450, 70, () => Pull(1), save.Gems >= Save.RecruitCost ? Hex("#a9c3ea") : Hex("#ece0c4"), 32);
                 Btn(c.transform, $"10번 모집  ({Save.RecruitCost * 10})", 520, 196, 450, 70, () => Pull(10), save.Gems >= Save.RecruitCost * 10 ? Hex("#a9c3ea") : Hex("#ece0c4"), 32);
             }
@@ -733,8 +733,8 @@ namespace DemonKing.View
                 else
                 {
                     var fr = Frames(c.Def.Id); if (fr != null) Pic(slot.transform, fr[0], 54, 4, 80, 95);
-                    Text(slot.transform, c.Name, 0, 96, 188, 26, 22, Ink, TextAlignmentOptions.Center, true);
-                    Text(slot.transform, $"Lv {c.Level}  사거리 {Data.RangeOf(c.Def)}", 0, 120, 188, 22, 17, Dim, TextAlignmentOptions.Center);
+                    Text(slot.transform, $"{c.Name} <size=16><color=#7d6e57>Lv {c.Level}</color></size>", 0, 96, 188, 26, 21, Ink, TextAlignmentOptions.Center, true);
+                    Text(slot.transform, new string('★', c.Star) + "<color=#c9bfa8>" + new string('★', Companion.MaxStar - c.Star) + "</color>", 0, 120, 188, 22, 17, Hex("#e0a020"), TextAlignmentOptions.Center);
                     MakeDraggable(slot.gameObject, save.Party[k], true);
                 }
             }
@@ -785,12 +785,8 @@ namespace DemonKing.View
                 float x = 48 + (n % 2) * 500, y = top + (n / 2) * (cardH + 10);
                 int at = save.Party.IndexOf(i); bool inParty = at >= 0;
                 var card = Btn(s, "", x, y, 480, cardH, () => Detail(c, ShowFormation), inParty ? Hex("#d3e0f5") : Panel);   // 누르면 상세 (넣고 빼기는 오른쪽 아래 버튼이나 끌기)
-                Box(card.transform, 0, 0, 12, cardH, JobColor(c.Def.Job));
                 var cf = Frames(c.Def.Id); if (cf != null) Pic(card.transform, cf[0], 22, 8, (cardH - 16) * .85f, cardH - 16);
-                Text(card.transform, $"{c.Name}  <size=22><color=#7d6e57>Lv {c.Level}</color></size>", 118, 4, 280, 40, 30, Ink, title: true);
-                Text(card.transform, c.Title, 118, 40, 280, 30, 21, Hex("#d9772b"));
-                Text(card.transform, $"{Names.Of(c.Def.Race)} {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $", <color=#d9612b>{Names.Of(c.Def.Shard)}</color>" : "") + (c.Def.Ranged ? ", 원거리" : ", 근접"), 118, 68, 270, 30, 20, Dim);
-                if (inParty) { int row = save.Cell[at] / Save.Cols; Text(card.transform, row == 0 ? "앞줄" : row == 1 ? "가운데" : "뒷줄", 380, 8, 88, 32, 24, Gold, TextAlignmentOptions.Right, true); }
+                HeroLabel(card.transform, c, 118, 8, 270, cardH > 110 ? 30 : 26);   // 이름·레벨·별만
                 Btn(card.transform, inParty ? "빼기" : "넣기", 386, cardH - 52, 84, 44, () =>
                 {
                     if (save.Party.Contains(idx)) save.Remove(idx); else save.AddToParty(idx);
@@ -1934,24 +1930,47 @@ namespace DemonKing.View
             var s = NewScreen();
             Text(s, "동료", 48, 50, 700, 80, 64, Gold, title: true);
             Hud(s, 140);
-            Text(s, "누르면 기술, 별 올리기, 진화, 전용 장비를 한곳에서 봐요. 노란 표시는 지금 할 수 있는 일이에요.", 48, 205, 984, 70, 26, Ink);
+            Btn(s, "도감", 780, 40, 250, 90, ShowCodex, Hex("#f6e2b8"), 34);
+            Text(s, "누르면 기술, 별 올리기, 진화, 전용 장비를 봐요.", 48, 205, 984, 70, 26, Dim);
             var mates = save.Owned.OrderByDescending(m => save.Party.Contains(save.Roster.IndexOf(m))).ThenByDescending(m => m.Level).ToList();
             for (int n = 0; n < mates.Count; n++)
             {
                 var m = mates[n]; float x = 40 + (n % 2) * 505, y = 290 + (n / 2) * 150;
-                bool inParty = save.Party.Contains(save.Roster.IndexOf(m));
-                var b = Btn(s, "", x, y, 495, 140, () => Detail(m, ShowMates), inParty ? Hex("#d3e0f5") : Panel);
-                Box(b.transform, 0, 0, 10, 140, JobColor(m.Def.Job));
+                var b = Btn(s, "", x, y, 495, 140, () => Detail(m, ShowMates), Panel);
                 var fr = Frames(m.Def.Id); if (fr != null) Pic(b.transform, fr[0], 16, 10, 100, 120);
-                Text(b.transform, $"{m.Name}  <size=22><color=#7d6e57>Lv {m.Level}</color></size>", 124, 6, 360, 44, 30, Ink, title: true);
-                Text(b.transform, new string('★', m.Star) + "<color=#c9bfa8>" + new string('★', Companion.MaxStar - m.Star) + "</color>" + (m.Evolved ? "  <color=#d98a00>진화</color>" : "") + (inParty ? "  <color=#3f6fb5>파티</color>" : ""), 124, 50, 360, 34, 24, Gold);
-                var todo = new List<string>();
-                if (m.CanStarUp) todo.Add("별 올리기");
-                if (save.CanEvolve(m)) todo.Add("진화");
-                if (save.CanForge(m, GearSlot.Weapon) || save.CanForge(m, GearSlot.Charm)) todo.Add("장비");
-                if (m.Relearnable.Any()) todo.Add("기술");
-                Text(b.transform, todo.Count > 0 ? "<color=#c27a10>할 수 있어요: " + string.Join(", ", todo) + "</color>" : m.Title, 124, 88, 360, 40, 22, Dim);
-                if (todo.Count > 0) Dot(b.transform, new Vector2(470, 24), 12, Hex("#f2a83f"));
+                HeroLabel(b.transform, m, 124, 18, 360);   // 이름·레벨·별만 (자세한 건 상세에서)
+            }
+            NavBar(s, 1);
+        }
+
+        /// <summary>상세 밖에서 영웅을 보일 때: 이름, 레벨, 별 등급만.</summary>
+        void HeroLabel(Transform p, Companion m, float x, float y, float w, float size = 30)
+        {
+            Text(p, $"{m.Name}  <size={size * .73f:0}><color=#7d6e57>Lv {m.Level}</color></size>", x, y, w, size + 14, size, Ink, title: true);
+            Text(p, new string('★', m.Star) + "<color=#c9bfa8>" + new string('★', Companion.MaxStar - m.Star) + "</color>", x, y + size + 12, w, size + 6, size * .85f, Hex("#e0a020"));
+        }
+
+        // ================================================================== 도감
+        /// <summary>모든 영웅: 얻은 영웅은 그림·이름·레벨·별, 아직 못 얻은 영웅은 검은 그림자와 ???.</summary>
+        void ShowCodex()
+        {
+            battle = null; dungeon = -1;
+            var s = NewScreen();
+            Text(s, "도감", 48, 50, 700, 80, 64, Gold, title: true);
+            Btn(s, "돌아가기", 780, 40, 250, 90, ShowMates, Hex("#ece0c4"), 34);
+            var all = Data.Companions;
+            int got = all.Count(d => save.Joined.Contains(d.Id));
+            Text(s, $"모은 영웅 {got} / {all.Length}", 48, 150, 984, 50, 32, Ink, title: true);
+            for (int n = 0; n < all.Length; n++)
+            {
+                var d = all[n]; bool have = save.Joined.Contains(d.Id);
+                var m = have ? save.Roster.FirstOrDefault(c => c.Def.Id == d.Id) : null;
+                float x = 40 + (n % 4) * 252, y = 220 + (n / 4) * 300;
+                var b = Btn(s, "", x, y, 240, 288, () => { if (m != null) Detail(m, ShowCodex); else Banner("아직 만나지 못한 영웅이에요", 1f, false); }, have ? Panel : Hex("#e6e0d2"));
+                if (have) { var fr = Frames(d.Id); if (fr != null) Pic(b.transform, fr[0], 40, 12, 160, 180); }
+                else { var g = Gray(d.Id); if (g != null) { var sil = Pic(b.transform, g, 40, 12, 160, 180); sil.color = new Color(.25f, .22f, .3f, .85f); } }
+                if (m != null) { Text(b.transform, m.Name, 0, 196, 240, 40, 30, Ink, TextAlignmentOptions.Center, true); Text(b.transform, $"Lv {m.Level}  " + new string('★', m.Star) + "<color=#c9bfa8>" + new string('★', Companion.MaxStar - m.Star) + "</color>", 0, 238, 240, 36, 22, Dim, TextAlignmentOptions.Center); }
+                else Text(b.transform, "???", 0, 210, 240, 50, 34, Dim, TextAlignmentOptions.Center, true);
             }
             NavBar(s, 1);
         }
