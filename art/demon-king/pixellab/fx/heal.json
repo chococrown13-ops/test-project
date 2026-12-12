@@ -1,0 +1,235 @@
+{
+ "frames": [
+  {
+   "filename": "heal 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 50,
+    "h": 78
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 50,
+    "h": 78
+   },
+   "sourceSize": {
+    "w": 50,
+    "h": 78
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6794871794871795
+   },
+   "duration": 100
+  },
+  {
+   "filename": "heal 1.png",
+   "frame": {
+    "x": 50,
+    "y": 0,
+    "w": 50,
+    "h": 78
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 50,
+    "h": 78
+   },
+   "sourceSize": {
+    "w": 50,
+    "h": 78
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6794871794871795
+   },
+   "duration": 100
+  },
+  {
+   "filename": "heal 2.png",
+   "frame": {
+    "x": 100,
+    "y": 0,
+    "w": 50,
+    "h": 78
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 50,
+    "h": 78
+   },
+   "sourceSize": {
+    "w": 50,
+    "h": 78
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6794871794871795
+   },
+   "duration": 100
+  },
+  {
+   "filename": "heal 3.png",
+   "frame": {
+    "x": 0,
+    "y": 78,
+    "w": 50,
+    "h": 78
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 50,
+    "h": 78
+   },
+   "sourceSize": {
+    "w": 50,
+    "h": 78
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6794871794871795
+   },
+   "duration": 100
+  },
+  {
+   "filename": "heal 4.png",
+   "frame": {
+    "x": 50,
+    "y": 78,
+    "w": 50,
+    "h": 78
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 50,
+    "h": 78
+   },
+   "sourceSize": {
+    "w": 50,
+    "h": 78
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6794871794871795
+   },
+   "duration": 100
+  },
+  {
+   "filename": "heal 5.png",
+   "frame": {
+    "x": 100,
+    "y": 78,
+    "w": 50,
+    "h": 78
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 50,
+    "h": 78
+   },
+   "sourceSize": {
+    "w": 50,
+    "h": 78
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6794871794871795
+   },
+   "duration": 100
+  },
+  {
+   "filename": "heal 6.png",
+   "frame": {
+    "x": 0,
+    "y": 156,
+    "w": 50,
+    "h": 78
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 50,
+    "h": 78
+   },
+   "sourceSize": {
+    "w": 50,
+    "h": 78
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6794871794871795
+   },
+   "duration": 100
+  },
+  {
+   "filename": "heal 7.png",
+   "frame": {
+    "x": 50,
+    "y": 156,
+    "w": 50,
+    "h": 78
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 50,
+    "h": 78
+   },
+   "sourceSize": {
+    "w": 50,
+    "h": 78
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.6794871794871795
+   },
+   "duration": 100
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "heal.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 150,
+   "h": 234
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 25,
+   "y": 53
+  },
+  "frameTags": [
+   {
+    "name": "heal",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

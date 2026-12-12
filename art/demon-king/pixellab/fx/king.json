@@ -1,0 +1,287 @@
+{
+ "frames": [
+  {
+   "filename": "king 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.45454545454545453,
+    "y": 0.4444444444444444
+   },
+   "duration": 77
+  },
+  {
+   "filename": "king 1.png",
+   "frame": {
+    "x": 176,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.45454545454545453,
+    "y": 0.4444444444444444
+   },
+   "duration": 77
+  },
+  {
+   "filename": "king 2.png",
+   "frame": {
+    "x": 352,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.45454545454545453,
+    "y": 0.4444444444444444
+   },
+   "duration": 77
+  },
+  {
+   "filename": "king 3.png",
+   "frame": {
+    "x": 528,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.45454545454545453,
+    "y": 0.4444444444444444
+   },
+   "duration": 77
+  },
+  {
+   "filename": "king 4.png",
+   "frame": {
+    "x": 0,
+    "y": 180,
+    "w": 176,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.45454545454545453,
+    "y": 0.4444444444444444
+   },
+   "duration": 77
+  },
+  {
+   "filename": "king 5.png",
+   "frame": {
+    "x": 176,
+    "y": 180,
+    "w": 176,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.45454545454545453,
+    "y": 0.4444444444444444
+   },
+   "duration": 77
+  },
+  {
+   "filename": "king 6.png",
+   "frame": {
+    "x": 352,
+    "y": 180,
+    "w": 176,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.45454545454545453,
+    "y": 0.4444444444444444
+   },
+   "duration": 77
+  },
+  {
+   "filename": "king 7.png",
+   "frame": {
+    "x": 528,
+    "y": 180,
+    "w": 176,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.45454545454545453,
+    "y": 0.4444444444444444
+   },
+   "duration": 77
+  },
+  {
+   "filename": "king 8.png",
+   "frame": {
+    "x": 0,
+    "y": 360,
+    "w": 176,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.45454545454545453,
+    "y": 0.4444444444444444
+   },
+   "duration": 77
+  },
+  {
+   "filename": "king 9.png",
+   "frame": {
+    "x": 176,
+    "y": 360,
+    "w": 176,
+    "h": 180
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 176,
+    "h": 180
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 180
+   },
+   "pivot": {
+    "x": 0.45454545454545453,
+    "y": 0.4444444444444444
+   },
+   "duration": 77
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "king.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 704,
+   "h": 540
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 80,
+   "y": 80
+  },
+  "frameTags": [
+   {
+    "name": "king",
+    "from": 0,
+    "to": 9,
+    "direction": "forward"
+   }
+  ]
+ }
+}

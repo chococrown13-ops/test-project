@@ -1097,7 +1097,7 @@ namespace DemonKing.View
         int seed = 1;
 
         sealed class UnitView { public RectTransform Rt; public RectTransform Hp, Shield; public TextMeshProUGUI Status, Name; public Image Body; public float Flash; public Sprite[] F; public float AtkUntil, HitUntil, Seed, DeadAt = -1; public Vector2 Pos, Target, Home; public bool Walking; public CanvasGroup G; public RectTransform BodyRt; public float FlipX = 1, Punch, KnockAmt = 12; }
-        sealed class Pop { public RectTransform Rt; public float Age, Life, Stop = 99f, Grow = 1; public Vector2 From, Vel; public CanvasGroup G; }   // Grow: 처음 크기 배율 → 0.15초 만에 1로   // Stop: 이 시간 뒤엔 멈춤
+        sealed class Pop { public RectTransform Rt; public float Age, Life, Stop = 99f, Grow = 1; public Vector2 From, Vel; public CanvasGroup G; public Sprite[] Frames; public float Fps; public Image Img; }   // Grow: 처음 크기 배율 → 0.15초 만에 1로   // Stop: 이 시간 뒤엔 멈춤
 
         void StartBattle()
         {
@@ -1523,7 +1523,8 @@ namespace DemonKing.View
                 float t = p.Age / p.Life;
                 p.Rt.anchoredPosition = p.From + p.Vel * Mathf.Min(p.Age, p.Stop);
                 if (p.Grow != 1) { float k = 1 + (p.Grow - 1) * Mathf.Max(0, 1 - p.Age / .15f); p.Rt.localScale = new Vector3(k, k, 1); }
-                p.G.alpha = t < .7f ? 1 : 1 - (t - .7f) / .3f;
+                if (p.Frames != null) { p.Img.sprite = p.Frames[Mathf.Min(p.Frames.Length - 1, (int)(p.Age * p.Fps))]; p.G.alpha = t < .85f ? 1 : 1 - (t - .85f) / .15f; }   // 효과 그림: 프레임 넘김
+                else p.G.alpha = t < .7f ? 1 : 1 - (t - .7f) / .3f;
                 if (t >= 1) { Destroy(p.Rt.gameObject); pops.RemoveAt(i); }
             }
         }
@@ -1565,7 +1566,7 @@ namespace DemonKing.View
                 {
                     case "hit":
                         {
-                            var hv = v; var amount = e.Amount; bool foe = e.Dst.Side == 0; int tier = e.Chain; bool melee = e.Src != null && !e.Src.Def.Ranged;
+                            var hv = v; var amount = e.Amount; bool foe = e.Dst.Side == 0; int tier = e.Chain; bool melee = e.Src != null && !e.Src.Def.Ranged; bool magicHit = e.Src != null && e.Src.Def.Ranged && (e.Src.Def.Job == Job.Mage || e.Src.Def.Job == Job.Priest);
                             Action land = () =>
                             {
                                 if (hv == null) return;
@@ -1576,9 +1577,12 @@ namespace DemonKing.View
                                 if (tier >= 3) PopAt(hv, $"{Mathf.RoundToInt(amount)}", Gold, 58, 0, 1.9f);
                                 else if (tier > 0) PopAt(hv, $"{Mathf.RoundToInt(amount)}", Hex("#d98a00"), 46, 0, 1.6f);
                                 else PopAt(hv, $"{Mathf.RoundToInt(amount)}", foe ? Red : Ink, 36, 0, 1.35f);
-                                Spark(at, Hex("#fff2d0"), tier > 0 ? 10 : 5, tier > 0 ? 260 : 170, tier > 0 ? 12 : 8);
-                                if (melee || tier > 0) Slash(at, tier > 0 ? 190 : 120, tier > 0 ? Hex("#fff6c0") : Color.white);
-                                if (tier >= 3) Ring(at, Hex("#fff2d0"), 140);
+                                Spark(at, Hex("#fff2d0"), tier > 0 ? 6 : 3, tier > 0 ? 220 : 150, tier > 0 ? 10 : 7);
+                                if (tier > 0) Fx("burst", at, 2f + tier * .35f);                                   // 궁극기: 큰 폭발
+                                else if (magicHit) Fx("magic", at, 1.6f);
+                                else if (melee) Fx("slash", at, 2.4f);
+                                else Fx("burst", at, 1.1f);                                                          // 화살 등
+                                if (tier >= 3) Fx("shock", at, 2.6f, 30);
                                 HitStop(tier >= 4 ? .14f : tier >= 3 ? .1f : tier == 2 ? .06f : tier == 1 ? .035f : 0);
                                 Sfx(tier >= 3 ? "boom" : tier > 0 ? "hit_big" : "hit", foe ? .55f : .8f);
                             };
@@ -1611,7 +1615,7 @@ namespace DemonKing.View
                         break;
                     case "king":
                         KingCutIn(); Sfx("boom", 1f);
-                        foreach (var en in battle.Enemies.Where(x => x.Alive && views.ContainsKey(x))) { var c0 = Center(views[en]); later.Add((Time.time + .5f, () => { Spark(c0, Hex("#cf4a3f"), 14, 220, 12); Spark(c0, Hex("#f6d6d0"), 8, 160, 14); Ring(c0, Hex("#cf4a3f"), 150); })); }
+                        foreach (var en in battle.Enemies.Where(x => x.Alive && views.ContainsKey(x))) { var c0 = Center(views[en]); later.Add((Time.time + .5f, () => { Fx("king", c0, 1.4f); Spark(c0, Hex("#f6d6d0"), 6, 160, 12); })); }
                         break;
                     case "wave": Banner($"웨이브 {e.Text}", 0.9f, false); Sfx("wave", .7f); break;
                     case "cleared": advanceUntil = Time.time + 1.4f; break;
@@ -1710,13 +1714,41 @@ namespace DemonKing.View
             int n = 6 + power * 4; float sp = 140 + power * 40, sz = 8 + power * 2;
             switch (eff)
             {
-                case Effect.Cleave: foreach (var t in foes) { Spark(Center(t), Hex("#fff2d0"), n, sp, sz); Ring(Center(t), Hex("#ffe08a"), 60 + power * 20); } break;
-                case Effect.Burn: foreach (var t in foes.Take(power > 1 ? 3 : 1)) Spark(Center(t), Hex("#ff8a3a"), n, sp * .6f, sz, .7f, 120); break;
-                case Effect.Stun: foreach (var t in foes.Take(1)) { Spark(Center(t) + new Vector2(0, 70), Hex("#d98a00"), n, 90, sz); Ring(Center(t), Hex("#d98a00"), 70 + power * 15); } break;
-                case Effect.Heal: case Effect.HealAll: foreach (var t in eff == Effect.Heal ? friends.Take(1) : friends) Spark(Center(t), Hex("#9cf0a0"), n, 60, sz, .8f, 160); break;
-                case Effect.Shield: foreach (var t in friends.Where(f2 => true).Take(power > 1 ? 2 : 1)) Ring(Center(t), Hex("#2f7fd1"), 90 + power * 10); break;
-                default: foreach (var t in foes.Take(1)) { Spark(Center(t), Hex("#ffffff"), n, sp, sz); Ring(Center(t), Hex("#ffffff"), 50 + power * 20); } break;
+                case Effect.Cleave: foreach (var t in foes) { Fx("shock", Center(t), 1.6f + power * .3f, 30); Fx("burst", Center(t), 1.2f + power * .2f); } break;
+                case Effect.Burn: foreach (var t in foes.Take(power > 1 ? 3 : 1)) Fx("fire", Center(t), 2.4f + power * .3f); break;
+                case Effect.Stun: foreach (var t in foes.Take(1)) Fx("stun", Center(t), 2.4f, -60); break;
+                case Effect.Heal: case Effect.HealAll: foreach (var t in eff == Effect.Heal ? friends.Take(1) : friends) Fx("heal", Center(t), 1.8f); break;
+                case Effect.Shield: foreach (var t in friends.Take(power > 1 ? 2 : 1)) Fx("shield", Center(t), 2.2f + power * .2f); break;
+                default: foreach (var t in foes.Take(1)) Fx("burst", Center(t), 1.4f + power * .3f); break;
             }
+        }
+
+        // ---- PixelLab 효과 그림 (Art/fx/<이름>.png 가로 시트, fx.txt에 "이름 가로 세로 프레임수 fps")
+        Dictionary<string, (Sprite[] fr, float fps)> fxDefs;
+        /// <summary>효과 그림 한 번 재생. at은 Center() 좌표, scale은 그림 픽셀 배율.</summary>
+        void Fx(string name, Vector2 at, float scale, float dy = 0)
+        {
+            if (fxDefs == null)
+            {
+                fxDefs = new();
+                var txt = Resources.Load<TextAsset>("Art/fx/fx");
+                if (txt != null)
+                    foreach (var line in txt.text.Split('\n'))
+                    {
+                        var w = line.Trim().Split(' '); if (w.Length < 5) continue;
+                        var t = Resources.Load<Texture2D>("Art/fx/" + w[0]); if (t == null) continue;
+                        t.filterMode = FilterMode.Point;
+                        int fw = int.Parse(w[1]), fh = int.Parse(w[2]), n = int.Parse(w[3]);
+                        var fr = new Sprite[n];
+                        for (int k = 0; k < n; k++) fr[k] = Sprite.Create(t, new Rect(k * fw, 0, fw, fh), new Vector2(.5f, .5f), 100);
+                        fxDefs[w[0]] = (fr, float.Parse(w[4], System.Globalization.CultureInfo.InvariantCulture));
+                    }
+            }
+            if (!fxDefs.TryGetValue(name, out var d) || fxRoot == null) return;
+            float ww = d.fr[0].rect.width * scale, hh = d.fr[0].rect.height * scale;
+            var rt = Box(fxRoot, at.x - ww / 2, -at.y - hh / 2 + dy, ww, hh, Color.white, "fx_" + name);
+            var img = rt.GetComponent<Image>(); img.sprite = d.fr[0];
+            pops.Add(new Pop { Rt = rt, From = rt.anchoredPosition, Vel = Vector2.zero, Life = d.fr.Length / d.fps, G = rt.gameObject.AddComponent<CanvasGroup>(), Frames = d.fr, Fps = d.fps, Img = img });
         }
 
         /// <summary>A square ring that grows and fades (shockwave, shield bubble).</summary>

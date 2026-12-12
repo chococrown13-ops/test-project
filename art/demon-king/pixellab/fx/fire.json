@@ -1,0 +1,235 @@
+{
+ "frames": [
+  {
+   "filename": "fire 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 33,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 33,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 33,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.42424242424242425,
+    "y": 0.875
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fire 1.png",
+   "frame": {
+    "x": 33,
+    "y": 0,
+    "w": 33,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 33,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 33,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.42424242424242425,
+    "y": 0.875
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fire 2.png",
+   "frame": {
+    "x": 66,
+    "y": 0,
+    "w": 33,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 33,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 33,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.42424242424242425,
+    "y": 0.875
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fire 3.png",
+   "frame": {
+    "x": 0,
+    "y": 40,
+    "w": 33,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 33,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 33,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.42424242424242425,
+    "y": 0.875
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fire 4.png",
+   "frame": {
+    "x": 33,
+    "y": 40,
+    "w": 33,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 33,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 33,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.42424242424242425,
+    "y": 0.875
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fire 5.png",
+   "frame": {
+    "x": 66,
+    "y": 40,
+    "w": 33,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 33,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 33,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.42424242424242425,
+    "y": 0.875
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fire 6.png",
+   "frame": {
+    "x": 0,
+    "y": 80,
+    "w": 33,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 33,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 33,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.42424242424242425,
+    "y": 0.875
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fire 7.png",
+   "frame": {
+    "x": 33,
+    "y": 80,
+    "w": 33,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 33,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 33,
+    "h": 40
+   },
+   "pivot": {
+    "x": 0.42424242424242425,
+    "y": 0.875
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fire.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 99,
+   "h": 120
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 14,
+   "y": 35
+  },
+  "frameTags": [
+   {
+    "name": "fire",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}
