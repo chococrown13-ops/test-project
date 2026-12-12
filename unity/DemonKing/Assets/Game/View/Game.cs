@@ -1403,7 +1403,7 @@ namespace DemonKing.View
             }
             if (f.Side == 0 && f.UltMul > 1) { var aura = Dot(rt, new Vector2(80, 152), 70, new Color(1f, .8f, .3f, .45f)); aura.sizeDelta = new Vector2(150, 40); aura.anchoredPosition = new Vector2(5, -132); aura.SetSiblingIndex(1); }   // 진화한 동료: 발밑 금빛
             body.pivot = new Vector2(.5f, 0); body.anchoredPosition = new Vector2(80, -150);   // 발밑 기준 (찌그러짐이 발에서)
-            var name = Text(rt, f.Name, -40, boss ? -56 : -14, 240, 30, 24, Ink, TextAlignmentOptions.Center);
+            var name = Text(rt, f.Name, -40, boss ? -56 : -14, 240, 30, 24, Ink, TextAlignmentOptions.Center); name.gameObject.SetActive(false);   // 전투 중 이름은 숨김 (사용자 요청)
             Box(rt, 10, 158, 140, 12, Hex("#6a6272"));
             var hp = Box(rt, 10, 158, 140, 12, f.Side == 0 ? Green : Red);
             var sh = Box(rt, 10, 152, 0, 6, Blue);
