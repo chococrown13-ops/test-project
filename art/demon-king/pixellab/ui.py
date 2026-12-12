@@ -84,6 +84,15 @@ def battlebg(name, desc, seed=None):
     os.makedirs(OUT, exist_ok=True); unb64(r['image']).save(os.path.join(OUT, name + '.png')); print(name)
 
 
+def icon(name, desc):
+    """작은 아이템 아이콘 (48×48, 투명)."""
+    body = {'description': desc + ', single game item icon, centered, bright cheerful colors, clean pixel art',
+            'image_size': {'width': 48, 'height': 48}, 'no_background': True,
+            'outline': 'single color outline', 'shading': 'medium shading', 'detail': 'medium detail'}
+    r = call('POST', '/v2/create-image-bitforge', body)
+    os.makedirs(OUT, exist_ok=True); unb64(r['image']).save(os.path.join(OUT, 'i_' + name + '.png')); print(name)
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
-    {'ui': ui, 'obj': obj, 'mapbg': mapbg, 'uiref': uiref, 'battlebg': battlebg}[a[0]](*a[1:])
+    {'ui': ui, 'obj': obj, 'mapbg': mapbg, 'uiref': uiref, 'battlebg': battlebg, 'icon': icon}[a[0]](*a[1:])

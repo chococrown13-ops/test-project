@@ -287,10 +287,10 @@ namespace DemonKing.View
                 var c = Round(Box(s, x, y, w, 52, new Color(1f, .98f, .92f)));
                 icon(c); Text(c, text, 54, 0, w - 60, 52, 26, Ink, TextAlignmentOptions.Left, true); x += w + 12;
             }
-            chip($"{save.KingShards}/5", c => { Dot(c, new Vector2(28, 26), 16, Red); Dot(c, new Vector2(24, 22), 6, new Color(1, 1, 1, .6f)); }, 150);
-            chip($"{save.Joined.Count}명", c => { Dot(c, new Vector2(28, 18), 9, Hex("#6fa6e0")); var b = Round(Box(c, 15, 26, 26, 18, Hex("#6fa6e0"))); }, 150);
-            chip($"{save.Gold:N0}", c => { Dot(c, new Vector2(28, 26), 17, Hex("#c9931e")); Dot(c, new Vector2(28, 26), 12, Hex("#f2c14e")); Text(c, "G", 13, 9, 30, 34, 20, Hex("#8a5a10"), TextAlignmentOptions.Center, true); }, 270);
-            chip($"{save.Gems:N0}", c => { var g = Box(c, 16, 14, 24, 24, Hex("#8a5ad0")); g.pivot = new Vector2(.5f, .5f); g.anchoredPosition = new Vector2(28, -26); g.localRotation = Quaternion.Euler(0, 0, 45); Dot(c, new Vector2(25, 22), 4, new Color(1, 1, 1, .7f)); }, 230);
+            chip($"{save.KingShards}/5", c => { if (!Icon(c, "shard", 8, 4, 44)) { Dot(c, new Vector2(28, 26), 16, Red); Dot(c, new Vector2(24, 22), 6, new Color(1, 1, 1, .6f)); } }, 150);
+            chip($"{save.Joined.Count}명", c => { if (!Icon(c, "mates", 8, 4, 44)) { Dot(c, new Vector2(28, 18), 9, Hex("#6fa6e0")); Round(Box(c, 15, 26, 26, 18, Hex("#6fa6e0"))); } }, 150);
+            chip($"{save.Gold:N0}", c => { if (!Icon(c, "gold", 8, 4, 44)) { Dot(c, new Vector2(28, 26), 17, Hex("#c9931e")); Dot(c, new Vector2(28, 26), 12, Hex("#f2c14e")); Text(c, "G", 13, 9, 30, 34, 20, Hex("#8a5a10"), TextAlignmentOptions.Center, true); } }, 270);
+            chip($"{save.Gems:N0}", c => { if (!Icon(c, "gem", 8, 4, 44)) { var g = Box(c, 16, 14, 24, 24, Hex("#8a5ad0")); g.pivot = new Vector2(.5f, .5f); g.anchoredPosition = new Vector2(28, -26); g.localRotation = Quaternion.Euler(0, 0, 45); Dot(c, new Vector2(25, 22), 4, new Color(1, 1, 1, .7f)); } }, 230);
         }
 
         /// <summary>Bottom bar on the menus: map, inn, cave (after the tutorial).</summary>
@@ -641,9 +641,26 @@ namespace DemonKing.View
             Loot(got, "장비 소환", ShowBase);
         }
 
+        // ---- PixelLab 아이콘 (Art/icons: gold, gem, potion, shard, mates, gear, memory)
+        readonly Dictionary<string, Sprite> icons = new();
+        /// <summary>아이콘 그림을 (x, y)에 size 크기 정사각형으로. 그림이 없으면 false.</summary>
+        bool Icon(Transform p, string name, float x, float y, float size)
+        {
+            if (!icons.TryGetValue(name, out var sp))
+            {
+                var t = Resources.Load<Texture2D>("Art/icons/" + name);
+                if (t != null) { t.filterMode = FilterMode.Point; sp = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f)); }
+                icons[name] = sp;
+            }
+            if (sp == null) return false;
+            var img = Box(p, x, y, size, size, Color.white, "icon").GetComponent<Image>(); img.sprite = sp; img.preserveAspect = true;
+            return true;
+        }
+
         /// <summary>A small potion flask drawn from boxes (bag, shop, rewards).</summary>
         void PotionIcon(Transform p, float x, float y, float k = 1)
         {
+            if (Icon(p, "potion", x, y, 60 * k)) return;
             Box(p, x + 14 * k, y, 16 * k, 10 * k, Hex("#8a6038"));
             Box(p, x + 18 * k, y + 10 * k, 8 * k, 12 * k, Hex("#cfe3f2"));
             var b = Round(Box(p, x + 2 * k, y + 20 * k, 40 * k, 40 * k, Hex("#5fa3e0"))); Box(b, 8 * k, 8 * k, 10 * k, 10 * k, new Color(1, 1, 1, .6f));
@@ -1950,8 +1967,8 @@ namespace DemonKing.View
                 icon(b); Text(b, name, 110, 20, 200, 44, 28, Dim); Text(b, count, 110, 62, 200, 60, 44, Ink, TextAlignmentOptions.Left, true);
                 Text(b, note, 20, 140, 290, 70, 22, Dim);
             }
-            card(40, "골드", $"{save.Gold:N0}", "강화, 진화, 서고, 상점", b => { Dot(b, new Vector2(60, 60), 34, Hex("#c9931e")); Dot(b, new Vector2(60, 60), 25, Hex("#f2c14e")); });
-            card(380, "소환석", $"{save.Gems:N0}", "동료 모집, 장비 소환", b => { var g = Box(b, 40, 40, 44, 44, Hex("#8a5ad0")); g.pivot = new Vector2(.5f, .5f); g.anchoredPosition = new Vector2(60, -62); g.localRotation = Quaternion.Euler(0, 0, 45); });
+            card(40, "골드", $"{save.Gold:N0}", "강화, 진화, 서고, 상점", b => { if (Icon(b, "gold", 20, 20, 84)) return; Dot(b, new Vector2(60, 60), 34, Hex("#c9931e")); Dot(b, new Vector2(60, 60), 25, Hex("#f2c14e")); });
+            card(380, "소환석", $"{save.Gems:N0}", "동료 모집, 장비 소환", b => { if (Icon(b, "gem", 20, 20, 84)) return; var g = Box(b, 40, 40, 44, 44, Hex("#8a5ad0")); g.pivot = new Vector2(.5f, .5f); g.anchoredPosition = new Vector2(60, -62); g.localRotation = Quaternion.Euler(0, 0, 45); });
             card(720, "경험치 물약", $"{save.XpPotions}", $"하나에 경험치 {Data.PotionXp(save.Stage)}", b => PotionIcon(b, 34, 22, 1.4f));
             Btn(s, "물약 먹이기", 740, 300, 280, 60, () => { if (save.XpPotions <= 0) { Banner("물약이 없어요. 수련 굴이나 상점에서", 1.2f, false); return; } PotionPick(); }, save.XpPotions > 0 ? Hex("#a9c3ea") : Hex("#ece0c4"), 26);
 
@@ -1968,7 +1985,7 @@ namespace DemonKing.View
                 Text(b.transform, max ? $"{have}" : $"{have}/{Save.ShardsNeeded(g, rk)}", 0, 128, 190, 34, 26, Gold, TextAlignmentOptions.Center, true);
             }
             float y = 452 + ((mates.Count + 4) / 5) * 176 + 16;
-            Text(s, "기억 조각  (여관에서 별 올리기)", 48, y, 984, 44, 28, Dim, title: true);
+            Text(s, "기억 조각  (동료 상세에서 별 올리기)", 48, y, 984, 44, 28, Dim, title: true);
             for (int n = 0; n < mates.Count; n++)
             {
                 var m = mates[n];
