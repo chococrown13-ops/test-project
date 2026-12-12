@@ -464,11 +464,8 @@ namespace DemonKing.View
                     string num = st.name.Substring(0, st.name.IndexOf(' '));
                     var nt = Text(paper, num, c0.x - 100, c0.y - 30, 200, 60, boss ? 32 : 28, cleared ? Color.white : open ? Ink : Hex("#8a7a5a"), TextAlignmentOptions.Center, true);
                     nt.textWrappingMode = TextWrappingModes.NoWrap;   // 표지 가운데에 번호
-                    var label = st.name.Substring(st.name.IndexOf(' ') + 1).Replace(" (보스)", "").Replace(" (강적)", "");
-                    string tagText = (cleared ? "★ " : "") + label; float lw = Mathf.Min(250, tagText.Length * 21 + 26);
-                    float ty = c0.y + r + 44 > PH - 20 ? c0.y - r - 46 : c0.y + r + 10;                                       // 아래에 자리가 없으면 위에
-                    var tag = Box(paper, Mathf.Clamp(c0.x - lw / 2, 4, PW - lw - 4), ty, lw, 34, new Color(1f, .98f, .92f, .92f));
-                    Text(tag, cleared ? $"<color=#c27a10>★</color> {label}" : label, 0, 0, lw, 34, 21, open ? Ink : Dim, TextAlignmentOptions.Center);
+                    // 스테이지 이름표는 지도에 띄우지 않음 (사용자 요청: 지도가 가려짐). 깬 곳은 표지 오른쪽 아래 금 별로
+                    if (cleared) { Dot(paper, c0 + new Vector2(r * .72f, r * .72f), 17, Hex("#8a6a2a")); Dot(paper, c0 + new Vector2(r * .72f, r * .72f), 14, Hex("#f2c14e")); Text(paper, "★", c0.x + r * .72f - 20, c0.y + r * .72f - 20, 40, 40, 22, Color.white, TextAlignmentOptions.Center, true); }
                     if (boss || elite) { var rb = Box(paper, c0.x - 40, c0.y - r - 30, 80, 26, boss ? Red : Gold); Text(rb, boss ? "보스" : "강적", 0, 0, 80, 26, 20, Color.white, TextAlignmentOptions.Center, true); }
                     if (now)
                     {
