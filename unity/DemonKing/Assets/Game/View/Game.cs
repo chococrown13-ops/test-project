@@ -716,7 +716,7 @@ namespace DemonKing.View
             Text(s, st.name, 48, 130, 980, 60, 38, Ink);
             Btn(s, dungeon >= 0 ? "동굴" : "지도", 820, 50, 210, 90, dungeon >= 0 ? ShowDungeon : ShowMap, Hex("#ece0c4"), 36);
 
-            // 판: 우리 편 3줄 × 5칸. 위쪽 줄이 적과 가까움. 5명까지 아무 칸에나 (끌어서 놓기, 칸끼리 끌면 자리 바꿈, 누르면 빠짐)
+            // 판: 우리 편 3줄 × 5칸. 위쪽 줄이 적과 가까움. 5명까지 아무 칸에나 (끌어서 놓기, 칸끼리 끌면 자리 바꿈, 판 밖으로 끌면 빠짐, 누르면 상세)
             slotRects.Clear();
             Text(s, "▲ 적 쪽", 48, 196, 300, 36, 26, Red, title: true);
             Text(s, $"판 배치  {save.PartyCount}/{Save.Slots}명", 600, 196, 432, 36, 26, Dim, TextAlignmentOptions.Right, true);
@@ -726,7 +726,7 @@ namespace DemonKing.View
                 int row = cell / Save.Cols, col = cell % Save.Cols, k = save.SlotAt(cell), cc = cell;
                 float x = 52 + col * 196, y = 244 + row * 152;
                 var c = k >= 0 ? save.Roster[save.Party[k]] : null;
-                var slot = Btn(s, "", x, y, 188, 144, () => { int kk = save.SlotAt(cc); if (kk >= 0) { save.Party[kk] = -1; ShowFormation(); } },
+                var slot = Btn(s, "", x, y, 188, 144, () => { int kk = save.SlotAt(cc); if (kk >= 0) Detail(save.Roster[save.Party[kk]], ShowFormation); },   // 누르면 그 영웅의 상세
                     c == null ? (row == 0 ? Hex("#e9efd9") : Hex("#f0f2e4")) : Color.Lerp(JobColor(c.Def.Job), Color.white, .55f));
                 slotRects.Add(slot.GetComponent<RectTransform>());
                 if (c == null) Text(slot.transform, row == 0 ? "앞줄" : row == 1 ? "가운데" : "뒷줄", 0, 0, 188, 144, 22, new Color(.5f, .55f, .45f, .6f), TextAlignmentOptions.Center);
@@ -784,28 +784,27 @@ namespace DemonKing.View
                 int i = list[n]; var c = save.Roster[i]; int idx = i;
                 float x = 48 + (n % 2) * 500, y = top + (n / 2) * (cardH + 10);
                 int at = save.Party.IndexOf(i); bool inParty = at >= 0;
-                var card = Btn(s, "", x, y, 480, cardH, () =>
-                {
-                    if (save.Party.Contains(idx)) save.Remove(idx);
-                    else save.AddToParty(idx);
-                    ShowFormation();
-                }, inParty ? Hex("#d3e0f5") : Panel);
+                var card = Btn(s, "", x, y, 480, cardH, () => Detail(c, ShowFormation), inParty ? Hex("#d3e0f5") : Panel);   // 누르면 상세 (넣고 빼기는 오른쪽 아래 버튼이나 끌기)
                 Box(card.transform, 0, 0, 12, cardH, JobColor(c.Def.Job));
                 var cf = Frames(c.Def.Id); if (cf != null) Pic(card.transform, cf[0], 22, 8, (cardH - 16) * .85f, cardH - 16);
                 Text(card.transform, $"{c.Name}  <size=22><color=#7d6e57>Lv {c.Level}</color></size>", 118, 4, 280, 40, 30, Ink, title: true);
                 Text(card.transform, c.Title, 118, 40, 280, 30, 21, Hex("#d9772b"));
                 Text(card.transform, $"{Names.Of(c.Def.Race)} {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $", <color=#d9612b>{Names.Of(c.Def.Shard)}</color>" : "") + (c.Def.Ranged ? ", 원거리" : ", 근접"), 118, 68, 270, 30, 20, Dim);
                 if (inParty) { int row = save.Cell[at] / Save.Cols; Text(card.transform, row == 0 ? "앞줄" : row == 1 ? "가운데" : "뒷줄", 380, 8, 88, 32, 24, Gold, TextAlignmentOptions.Right, true); }
-                Btn(card.transform, "상세", 386, cardH - 52, 84, 44, () => Detail(c, ShowFormation), Hex("#ece0c4"), 24);
+                Btn(card.transform, inParty ? "빼기" : "넣기", 386, cardH - 52, 84, 44, () =>
+                {
+                    if (save.Party.Contains(idx)) save.Remove(idx); else save.AddToParty(idx);
+                    ShowFormation();
+                }, inParty ? Hex("#f2b8a8") : Hex("#a9c3ea"), 24);
                 MakeDraggable(card.gameObject, i, false);
             }
 
             // 튜토리얼 (1-1 ~ 2-3): 이 화면에서 배울 것
             float listH = top - ey + ((list.Count + 1) / 2) * (cardH + 10);
             if (dungeon < 0) {
-            if (current == 0) Coach("place", "영웅 배치", "동료를 끌어서 판에 놓아요. 위쪽 줄이 적과 가까워요.\n근접 동료는 가장 가까운 적에게 걸어가 싸우고, 원거리 동료는 사거리(칸 수) 안에서 쏴요. 튼튼한 동료를 앞에, 원거리·회복 동료는 뒤에 두면 좋아요.", 40, 232, 1000, 490);
+            if (current == 0) Coach("place", "영웅 배치", "동료를 끌어서 판에 놓아요. 위쪽 줄이 적과 가까워요.\n근접 동료는 가장 가까운 적에게 걸어가 싸우고, 원거리 동료는 사거리(칸 수) 안에서 쏴요. 튼튼한 동료를 앞에, 원거리·회복 동료는 뒤에 두면 좋아요.\n동료를 누르면 기술과 장비를 볼 수 있어요.", 40, 232, 1000, 490);
             else if (current >= 2 && current < Data.TutorialStages) Coach("synergy", "시너지 (특성)", "같은 종족·직업·조각을 가진 동료가 2명이면 특성이 켜져요(노란 칩). 아래에 켜진 효과가 보여요.\n조각을 되찾으면 칩을 눌러 마왕 인장으로 +1을 줄 수도 있어요.", 40, 726, 1000, ey - 726);
-            if (current >= 3 && current < Data.TutorialStages) Coach("chainkind", "동료마다 맞는 연결", "'상세'를 누르면 궁극기가 1·2·3연결 때 무엇을 하는지 보여요. 노란 줄이 그 동료에게 가장 잘 맞는 연결이에요.\n1연결형은 바로, 2연결형은 둘, 3연결형은 셋 모아서 쓰세요.", 40, ey, 1000, listH);
+            if (current >= 3 && current < Data.TutorialStages) Coach("chainkind", "동료마다 맞는 연결", "동료를 누르면 궁극기가 1·2·3연결 때 무엇을 하는지 보여요. 노란 줄이 그 동료에게 가장 잘 맞는 연결이에요.\n1연결형은 바로, 2연결형은 둘, 3연결형은 셋 모아서 쓰세요.", 40, ey, 1000, listH);
             if (current == 5) Coach("combo", "조합", "보스전이에요. 조합을 생각해 보세요.\n앞줄의 브로크와 둠바르가 길을 막고, 모아가 뒤에서 회복해요.\n둠바르 2·3연결로 약화를 쌓아 보스 공격을 줄이고\n· 루미·핌은 3연결로 크게. 3연결을 쓰면 마왕이 동료 모두 공격 +35%\n· 마왕 필살기 뒤 5초는 동료 방어 +30%라 위험할 때 쓰기 좋아요", 40, 232, 1000, 490);
 
             }
