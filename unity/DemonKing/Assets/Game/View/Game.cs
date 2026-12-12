@@ -1116,7 +1116,7 @@ namespace DemonKing.View
         Button autoBtn, speedBtn;
         int seed = 1;
 
-        sealed class UnitView { public RectTransform Rt; public RectTransform Hp, Shield; public TextMeshProUGUI Status, Name; public Image Body; public float Flash; public Sprite[] F; public float AtkUntil, HitUntil, Seed, DeadAt = -1; public Vector2 Pos, Target, Home; public bool Walking; public CanvasGroup G; public RectTransform BodyRt; public float FlipX = 1, Punch, KnockAmt = 12; }
+        sealed class UnitView { public RectTransform Rt; public RectTransform Hp, Shield; public TextMeshProUGUI Status, Name; public Image Body; public float Flash; public Sprite[] F; public float AtkUntil, HitUntil, Seed, DeadAt = -1; public Vector2 Pos, Target, Home; public bool Walking; public CanvasGroup G; public RectTransform BodyRt; public float FlipX = 1, Punch, KnockAmt = 12; public Vector2 KnockDir = Vector2.up, AimDir = Vector2.up; public float Face = 1; }
         sealed class Pop { public RectTransform Rt; public float Age, Life, Stop = 99f, Grow = 1; public Vector2 From, Vel; public CanvasGroup G; public Sprite[] Frames; public float Fps; public Image Img; }   // Grow: 처음 크기 배율 → 0.15초 만에 1로   // Stop: 이 시간 뒤엔 멈춤
 
         void StartBattle()
@@ -1405,7 +1405,7 @@ namespace DemonKing.View
         static void Label(Button b, string s) => b.GetComponentInChildren<TextMeshProUGUI>().text = s;
 
         /// <summary>판 칸 → 무대 위 자리 (유닛 상자 왼쪽 위). 5열 × 6줄, 위 3줄이 적, 아래 3줄이 우리.</summary>
-        static Vector2 CellPos(int x, int y) => new Vector2(28 + x * 216, 14 + y * 158);
+        static Vector2 CellPos(int x, int y) => new Vector2(132 + x * 164, 14 + y * 158);   // 가운데로 좁힘: 양옆 130은 바탕 꾸밈 띠 (캐릭터가 벽·지붕 위에 서지 않게)
         Vector2 SlotPos(Fighter f) => CellPos(f.X, f.Y);
         Vector2 Engage(Fighter f) => SlotPos(f);
 
@@ -1434,7 +1434,7 @@ namespace DemonKing.View
             var hp = Box(rt, 10, 158, 140, 12, f.Side == 0 ? Green : Red);
             var sh = Box(rt, 10, 152, 0, 6, Blue);
             var status = Text(rt, "", -40, 172, 240, 30, 22, Hex("#d9772b"), TextAlignmentOptions.Center);
-            var uv = new UnitView { BodyRt = body, FlipX = Mathf.Sign(body.localScale.x), Rt = rt, Hp = hp, Shield = sh, Status = status, Name = name, Body = body.GetComponent<Image>(), F = fr, Seed = UnityEngine.Random.value };
+            var uv = new UnitView { BodyRt = body, FlipX = Mathf.Sign(body.localScale.x), Face = Mathf.Sign(body.localScale.x), AimDir = new Vector2(0, f.Side == 0 ? -1 : 1), Rt = rt, Hp = hp, Shield = sh, Status = status, Name = name, Body = body.GetComponent<Image>(), F = fr, Seed = UnityEngine.Random.value };
             uv.Target = uv.Home = Engage(f); uv.G = rt.gameObject.AddComponent<CanvasGroup>();
             uv.Pos = f.Side == 1 ? uv.Target - new Vector2(0, 360) : uv.Target;   // 적은 위쪽 밖에서 걸어 내려옴
             return uv;
@@ -1498,27 +1498,43 @@ namespace DemonKing.View
                     var baseC = f.Side == 0 ? JobColor(f.Def.Job) : Hex("#7a3a3a");
                     v.Body.color = !f.Alive ? Hex("#b8b0a0") : Color.Lerp(baseC, Color.white, v.Flash);
                 }
-                float dir = f.Aim != null && f.Aim.Alive ? Mathf.Sign(f.Aim.Y - f.Y + .01f) * -1 : (f.Side == 0 ? 1 : -1);   // 노리는 적 쪽으로 찌름 (위가 +)
-                // 판 위 칸을 따라 걸어감 (규칙이 한 칸씩 옮기면 화면은 그 칸까지 부드럽게)
+                // 노리는 적 쪽 방향 (화면 좌표: 아래가 +y). 적이 없으면 앞쪽(아군은 위, 적은 아래)
+                Vector2 fwd = new Vector2(0, f.Side == 0 ? -1 : 1);
+                if (f.Aim != null && f.Aim.Alive && views.TryGetValue(f.Aim, out var av2)) { var d0 = av2.Pos - v.Pos; if (d0.sqrMagnitude > 1) fwd = d0.normalized; }
+                v.AimDir = Vector2.Lerp(v.AimDir, fwd, 1 - Mathf.Exp(-12 * Time.deltaTime)).normalized;
+                // 판 위 칸을 따라 걸어감: 규칙이 한 칸 옮기는 시간(0.35초)에 맞춘 속도로 이어서 걸어 끊기지 않게
                 bool advancing = Time.time < advanceUntil;
                 if (f.Alive) v.Target = SlotPos(f);
                 var to = v.Target - v.Pos;
                 v.Walking = to.magnitude > 2 && f.Alive;
-                if (advancing && f.Side == 0) v.Pos = Vector2.Lerp(v.Pos, v.Target, 1 - Mathf.Exp(-3.2f * Time.deltaTime));   // 웨이브 사이: 바닥이 흐르는 동안 부드럽게 제자리로
-                else if (v.Walking) v.Pos += to.normalized * Mathf.Min(to.magnitude, 620 * speed * Time.deltaTime);
-                if (advancing && f.Side == 0 && f.Alive && v.F != null) { v.Walking = true; }   // 제자리로 돌아가는 동안에도 앞을 보고 걸음 (바닥이 흘러서 앞으로 가는 것처럼)
-                float lunge = !f.Def.Ranged && now < v.AtkUntil ? Mathf.Sin(Mathf.Clamp01(1 - (v.AtkUntil - now) / .28f) * Mathf.PI) * 38 * dir : 0;   // 앞으로 찍고 돌아옴
-                float knock = v.Flash > 0 ? -v.KnockAmt * dir * v.Flash : 0;                                                                      // 맞으면 살짝 밀림
-                float bob = v.Walking ? Mathf.Abs(Mathf.Sin((now + v.Seed) * 14)) * -8 : 0;
+                if (advancing && f.Side == 0) v.Pos = Vector2.Lerp(v.Pos, v.Target, 1 - Mathf.Exp(-3.2f * Time.deltaTime));   // 웨이브 사이: 부드럽게 제자리로
+                else if (v.Walking) v.Pos = Vector2.MoveTowards(v.Pos, v.Target, Mathf.Max(60, Mathf.Min(470, to.magnitude * 6)) * speed * Time.deltaTime);   // 멀면 일정한 걸음, 거의 다 오면 살짝 느려짐
+                if (advancing && f.Side == 0 && f.Alive && v.F != null) { v.Walking = true; }
+                // 바라보는 쪽: 걷는 방향이나 노리는 적이 옆에 있으면 그쪽을 봄 (그림은 오른쪽을 봄)
+                float sideX = v.Walking && Mathf.Abs(to.x) > 20 ? to.x : fwd.x * 100;
+                if (Mathf.Abs(sideX) > 15) v.Face = Mathf.Sign(sideX);
+                // 공격: 근접은 살짝 뒤로 모았다가(준비) 적 쪽으로 찌르고 천천히 돌아옴, 원거리는 쏠 때 살짝 뒤로 밀림
+                float lungeAmt = 0;
+                if (now < v.AtkUntil && f.Alive)
+                {
+                    float t = Mathf.Clamp01(1 - (v.AtkUntil - now) / .28f);
+                    if (!f.Def.Ranged) lungeAmt = t < .3f ? -12 * Mathf.Sin(t / .3f * Mathf.PI / 2) : t < .5f ? Mathf.Lerp(-12, 46, (t - .3f) / .2f) : 46 * Mathf.Pow(1 - (t - .5f) / .5f, 2);
+                    else lungeAmt = t < .45f ? -9 * Mathf.Sin(t / .45f * Mathf.PI) : 0;
+                }
+                Vector2 lunge = v.AimDir * lungeAmt;
+                Vector2 knock = v.Flash > 0 ? v.KnockDir * v.KnockAmt * v.Flash * v.Flash : Vector2.zero;   // 때린 쪽 반대로 밀렸다가 빨리 돌아옴
+                float bob = v.Walking ? Mathf.Abs(Mathf.Sin((now + v.Seed) * 11)) * -5 : 0;                  // 걸을 때 작게 통통
                 if (!f.Alive && v.DeadAt < 0) v.DeadAt = now;
                 float fall = v.DeadAt >= 0 ? Mathf.Min(1, (now - v.DeadAt) * 3) * 18 : 0;
                 v.Punch = Mathf.Max(0, v.Punch - Time.deltaTime * 7);
-                if (v.BodyRt) v.BodyRt.localScale = new Vector3(v.FlipX * (1 + .2f * v.Punch), 1 - .16f * v.Punch, 1);   // 맞으면 납작해졌다 돌아옴
-                v.Rt.anchoredPosition = new Vector2(v.Pos.x, -(v.Pos.y - lunge - knock + bob + fall));   // 찌르기·밀림은 위아래로
+                float lean = v.Walking ? -4 * v.Face : 0;                                                   // 걸을 때 앞으로 살짝 기울임
+                if (v.BodyRt) { v.BodyRt.localScale = new Vector3(v.Face * (1 + .2f * v.Punch), 1 - .16f * v.Punch, 1); v.BodyRt.localRotation = Quaternion.Euler(0, 0, Mathf.LerpAngle(v.BodyRt.localEulerAngles.z, lean, 1 - Mathf.Exp(-10 * Time.deltaTime))); }
+                var P = v.Pos + lunge + knock;
+                v.Rt.anchoredPosition = new Vector2(P.x, -(P.y + bob + fall));
                 // 쓰러진 캐릭터는 0.5초 동안 흐려진 뒤 전투 화면에서 사라짐 (블록 줄에는 회색으로 남음)
                 v.G.alpha = v.DeadAt < 0 ? 1 : Mathf.Clamp01(1 - (now - v.DeadAt) * 2);
                 if (v.G.alpha <= 0 && v.Rt.gameObject.activeSelf) v.Rt.gameObject.SetActive(false);
-                if (v.F != null && v.Walking) v.Body.sprite = v.F[(int)((now + v.Seed) * 8) % 2];
+                if (v.F != null && v.Walking && now >= v.AtkUntil && now >= v.HitUntil) v.Body.sprite = v.F[(int)((now + v.Seed) * 6) % 2];
             }
             if (Time.time < advanceUntil)
             {
@@ -1591,6 +1607,8 @@ namespace DemonKing.View
                             {
                                 if (hv == null) return;
                                 hv.HitUntil = Time.time + (tier > 0 ? .24f : .16f); hv.Flash = 1;
+                                if (e.Src != null && views.TryGetValue(e.Src, out var sv) && (hv.Pos - sv.Pos).sqrMagnitude > 1) hv.KnockDir = (hv.Pos - sv.Pos).normalized;   // 맞은 쪽 반대로 밀림
+                                else hv.KnockDir = new Vector2(0, e.Dst.Side == 0 ? 1 : -1);
                                 hv.Punch = tier >= 3 ? 1.3f : tier > 0 ? 1f : .6f; hv.KnockAmt = tier >= 3 ? 46 : tier > 0 ? 30 : 14;
                                 var at = Center(hv);
                                 if (amount < 1) { PopAt(hv, "막음", Blue, 30); Sfx("shield", .4f); return; }   // 방어막이 다 막음
