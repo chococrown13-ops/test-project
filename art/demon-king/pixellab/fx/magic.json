@@ -1,0 +1,209 @@
+{
+ "frames": [
+  {
+   "filename": "magic 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 65,
+    "h": 79
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 65,
+    "h": 79
+   },
+   "sourceSize": {
+    "w": 65,
+    "h": 79
+   },
+   "pivot": {
+    "x": 0.49230769230769234,
+    "y": 0.379746835443038
+   },
+   "duration": 111
+  },
+  {
+   "filename": "magic 1.png",
+   "frame": {
+    "x": 65,
+    "y": 0,
+    "w": 65,
+    "h": 79
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 65,
+    "h": 79
+   },
+   "sourceSize": {
+    "w": 65,
+    "h": 79
+   },
+   "pivot": {
+    "x": 0.49230769230769234,
+    "y": 0.379746835443038
+   },
+   "duration": 111
+  },
+  {
+   "filename": "magic 2.png",
+   "frame": {
+    "x": 130,
+    "y": 0,
+    "w": 65,
+    "h": 79
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 65,
+    "h": 79
+   },
+   "sourceSize": {
+    "w": 65,
+    "h": 79
+   },
+   "pivot": {
+    "x": 0.49230769230769234,
+    "y": 0.379746835443038
+   },
+   "duration": 111
+  },
+  {
+   "filename": "magic 3.png",
+   "frame": {
+    "x": 0,
+    "y": 79,
+    "w": 65,
+    "h": 79
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 65,
+    "h": 79
+   },
+   "sourceSize": {
+    "w": 65,
+    "h": 79
+   },
+   "pivot": {
+    "x": 0.49230769230769234,
+    "y": 0.379746835443038
+   },
+   "duration": 111
+  },
+  {
+   "filename": "magic 4.png",
+   "frame": {
+    "x": 65,
+    "y": 79,
+    "w": 65,
+    "h": 79
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 65,
+    "h": 79
+   },
+   "sourceSize": {
+    "w": 65,
+    "h": 79
+   },
+   "pivot": {
+    "x": 0.49230769230769234,
+    "y": 0.379746835443038
+   },
+   "duration": 111
+  },
+  {
+   "filename": "magic 5.png",
+   "frame": {
+    "x": 130,
+    "y": 79,
+    "w": 65,
+    "h": 79
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 65,
+    "h": 79
+   },
+   "sourceSize": {
+    "w": 65,
+    "h": 79
+   },
+   "pivot": {
+    "x": 0.49230769230769234,
+    "y": 0.379746835443038
+   },
+   "duration": 111
+  },
+  {
+   "filename": "magic 6.png",
+   "frame": {
+    "x": 0,
+    "y": 158,
+    "w": 65,
+    "h": 79
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 65,
+    "h": 79
+   },
+   "sourceSize": {
+    "w": 65,
+    "h": 79
+   },
+   "pivot": {
+    "x": 0.49230769230769234,
+    "y": 0.379746835443038
+   },
+   "duration": 111
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "magic.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 195,
+   "h": 237
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 32,
+   "y": 30
+  },
+  "frameTags": [
+   {
+    "name": "magic",
+    "from": 0,
+    "to": 6,
+    "direction": "forward"
+   }
+  ]
+ }
+}

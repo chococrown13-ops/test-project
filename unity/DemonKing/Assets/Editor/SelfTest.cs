@@ -198,10 +198,10 @@ namespace DemonKing.EditorTools
         {
             var s = Save.NewStory();
             for (int k = 0; k < Data.Stages.Length; k++) s.FirstClear(k);
-            Check(Data.Stages.Length == 116 && Data.ChapterOf(5) == 0 && Data.ChapterOf(6) == 1 && Data.ChapterOf(35) == 2 && Data.ChapterOf(36) == 3 && Data.ChapterOf(55) == 3 && Data.ChapterOf(75) == 4 && Data.ChapterOf(95) == 5 && Data.ChapterOf(115) == 6 && Data.Chapters.Length == 7, "tutorial chapter of 6, 15 stages in chapters 2-3, 20 from chapter 4");
-            Check(s.Joined.Contains("bear") && s.Joined.Contains("elder") && s.Joined.Contains("veteran") && s.Joined.Contains("general") && s.Joined.Contains("angel") && s.KingShards == 4, "the bear, the elder, the veteran, the general and the angel join; four shards come back");
+            Check(Data.Stages.Length == 156 && Data.ChapterOf(135) == 7 && Data.ChapterOf(136) == 8 && Data.ChapterOf(155) == 8 && Data.ChapterOf(5) == 0 && Data.ChapterOf(6) == 1 && Data.ChapterOf(35) == 2 && Data.ChapterOf(36) == 3 && Data.ChapterOf(55) == 3 && Data.ChapterOf(75) == 4 && Data.ChapterOf(95) == 5 && Data.ChapterOf(115) == 6 && Data.Chapters.Length == 9, "tutorial chapter of 6, 15 stages in chapters 2-3, 20 from chapter 4");
+            Check(s.Joined.Contains("bear") && s.Joined.Contains("elder") && s.Joined.Contains("veteran") && s.Joined.Contains("general") && s.Joined.Contains("angel") && s.Joined.Contains("sword") && s.KingShards == 5, "the bear, the elder, the veteran, the general, the angel and the sword join; all five shards come back");
             Check(Data.SummonOnly.All(id => Data.Recruitable.Contains(id) && !Story.JoinAfter.ContainsValue(id) && !Story.StartWith.Contains(id)) && !Data.SummonOnly.Any(id => s.Joined.Contains(id)) && Data.SummonOnly.Length >= 5, "summon-only companions never join through the story");
-            Check(Data.Stages[55].name.Contains("(보스)") && Data.Stages[75].name.Contains("(보스)") && Data.SceneOf(40) == 5 && Data.SceneOf(60) == 6 && Data.SceneOf(80) == 7 && Data.SceneOf(100) == 8 && Data.Stages[95].name.Contains("(보스)") && Data.Stages[115].name.Contains("(보스)"), "chapters 4-7 end in a boss and have their own scenes");
+            Check(Data.Stages[55].name.Contains("(보스)") && Data.Stages[75].name.Contains("(보스)") && Data.SceneOf(40) == 5 && Data.SceneOf(60) == 6 && Data.SceneOf(80) == 7 && Data.SceneOf(100) == 8 && Data.Stages[95].name.Contains("(보스)") && Data.Stages[115].name.Contains("(보스)") && Data.Stages[135].name.Contains("(보스)") && Data.Stages[155].name.Contains("(보스)") && Data.SceneOf(120) == 9 && Data.SceneOf(140) == 10, "chapters 4-9 end in a boss and have their own scenes");
             Check(Story.Scenes.Keys.Where(k => k.Contains(":")).All(k => int.Parse(k.Substring(k.IndexOf(':') + 1)) < Data.Stages.Length) && Story.Scenes.Values.SelectMany(v => v).All(l => Story.Speaker.ContainsKey(l.who)), "every scene points at a real stage and a known speaker");
             Check(s.Seal == new Tag(Shard.Fire) && s.Seal2 == new Tag(Shard.Frost) && s.SealSlots == 2, "two shards open two seals");
             s.SetSeal(1, new Tag(Race.Demon)); Check(s.Seal2 == new Tag(Race.Demon), "a seal slot takes any tag");
@@ -321,7 +321,7 @@ namespace DemonKing.EditorTools
         }
 
         static string[] BotModes = { "auto", "hand" };
-        static int[] BotStages = { 0, 1, 2, 3, 4, 5, 6, 10, 15, 19, 20, 21, 25, 30, 34, 35, 36, 44, 49, 55, 56, 64, 69, 75, 76, 84, 89, 95, 96, 104, 109, 115 };   // 1장 전부, 2~5장은 처음·강적·보스와 몇 곳
+        static int[] BotStages = { 0, 1, 2, 3, 4, 5, 6, 10, 15, 19, 20, 21, 25, 30, 34, 35, 36, 44, 49, 55, 56, 64, 69, 75, 76, 84, 89, 95, 96, 104, 109, 115, 116, 124, 129, 135, 136, 144, 149, 155 };   // 1장 전부, 2~5장은 처음·강적·보스와 몇 곳
         static void Bots()
         {
             foreach (var mode in BotModes)

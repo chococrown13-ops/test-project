@@ -50,7 +50,7 @@ $U -batchmode -nographics -projectPath . -executeMethod DemonKing.EditorTools.Bu
 ```
 - 로그에서 `SELFTEST PASS`, `BOT ...`, `BUILD Succeeded`를 확인
 - 화면 확인: `public/`에서 `python3 -m http.server 4190`을 띄우고 Playwright로 `?debug=...` 주소 스크린샷 (뷰포트 432×768, 화면 좌표 = 페이지 좌표 ÷ 2.5)
-  - 주소 예: `debug=tut`, `map`, `map4`, `map5`, `scene0`~`scene6`, `frost`, `gear`, `bag`, `library`, `mates`, `settings`, `cave`, `castle`, `joinfull`, `evolve`, `cutin`, 녹화용 `&promo`
+  - 주소 예: `debug=tut`, `map`, `map4`~`map9`, `scene0`~`scene10`, `frost`, `gear`, `bag`, `library`, `mates`, `settings`, `cave`, `castle`, `joinfull`, `evolve`, `cutin`, 녹화용 `&promo`
 - 그림: `art/demon-king/units/units.py <출력 폴더>` (PIL 필요, `.claude/skills/sprite-gen/.venv/bin/python`) → `Assets/Resources/Art/units/`에 복사
 
 ## 대타 용사는 마왕: "끝났다"의 기준
@@ -66,7 +66,7 @@ $U -batchmode -nographics -projectPath . -executeMethod DemonKing.EditorTools.Bu
 - 궁극기는 블록으로 하나만: 배운 액티브 중 고르고, 고유 궁극기는 **전용 무기를 만들면** 열림. 패시브는 항상 켜짐
 - 기술 칸 4개: Lv 1에 기본 액티브와 패시브, Lv 10·20·30에 하나씩. 버린 기술은 동료 상세에서 골드로 다시 배움
 - 전용 장비는 3장부터, 동료별 장비 조각으로 만듦 (무기 40, 장신구 60)
-- 장 길이: 1장 6(튜토리얼), 2·3장 15, 4장부터 20
+- 장 길이: 1장 6(튜토리얼), 2·3장 15, 4장부터 20. 1부는 9장(156스테이지)에서 끝남 (공허 조각, 동료 블레이아)
 - 소환진 전용 동료: 실비엔, 가르, 리라, 부우, 미야 (이야기로는 합류하지 않음)
 - 웹 빌드 파일 이름은 해시 (`nameFilesAsHashes`): 브라우저에 남은 옛 데이터와 섞이지 않게
 - 메뉴: 아래 탭 지도, 동료, 여관(마왕성), 동굴, 가방. 동료 한 명의 기술·별·진화·장비는 동료 상세 한곳에서. '처음부터'는 지도 위 설정 화면에서 (확인 창)

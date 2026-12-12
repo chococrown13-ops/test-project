@@ -272,6 +272,7 @@ namespace DemonKing.Logic
         {
             float atk = src.Atk * Math.Max(0.1f, 1 + src.AtkUp + src.Buff("atk"));
             float def = dst.Def_ * Math.Max(0f, 1 + dst.DefUp + dst.Buff("def"));
+            if (src.Side == 0) def *= 1 - Syn.Val(15);                                  // 공허 특성: 방어 무시
             float d = atk * power * 60f / (60f + def);
             if (dst.Side == 0 && dst.Front) d *= 1 - Syn.Val(1);
             if (src.Side == 0 && dst.BurnLeft > 0 && KingShards >= 1) d *= 1.10f;   // 불꽃 조각: 화상 걸린 적에게 +10%
@@ -411,6 +412,7 @@ namespace DemonKing.Logic
                 case "bard" when chain >= 2: foreach (var a in friends) AddBuff(a, "atk:노래", 0.25f, 4f, a == f ? "공격↑" : null); break;
                 case "ghost" when chain >= 3: f.Shield += f.MaxHp * 0.3f; Events.Add(new BattleEvent { Kind = "shield", Dst = f, Amount = f.MaxHp * 0.3f }); break;
                 case "cat" when chain >= 2: AddBuff(f, "atk:냥", 0.3f, 4f, "공격↑"); break;
+                case "sword" when chain >= 2: foreach (var t in foes.Where(e => e.Alive)) { t.Shield = 0; if (chain >= 3) t.Buffs.RemoveAll(b => b.v > 0); } break;
                 case "angel" when chain >= 2: foreach (var t in foes.Where(e => e.Alive)) AddBuff(t, "slow:감전", 0.3f, 4f, "감전"); break;
                 case "veteran" when chain >= 2: AddBuff(f, "atk:일섬", 0.4f, 4f, "공격↑"); break;
                 case "general" when chain >= 3: foreach (var t in foes.Where(e => e.Alive)) AddBuff(t, "atk:군기", -0.3f, 4f, "공격↓"); break;
@@ -466,7 +468,8 @@ namespace DemonKing.Logic
             float atk = Allies.Average(a => a.Atk); hitTier = 4;
             foreach (var t in Enemies.Where(e => e.Alive).ToList())
             {
-                float d = atk * Data.KingPower * kingMul * 60f / (60f + t.Def_);
+                if (KingShards >= 5) { t.Shield = 0; t.Buffs.RemoveAll(b => b.v > 0); }   // 공허 조각: 적의 방어막과 강화를 지우고
+                float d = atk * Data.KingPower * kingMul * 60f / (60f + t.Def_) * (KingShards >= 5 ? 1.2f : 1f);   // 그만큼 세게
                 Hurt(null, t, d, "hit");
                 if (KingShards >= 1 && t.Alive) Ignite(t, atk * 0.3f, 3f);   // 불꽃 조각: 맞은 적에게 화상
             }

@@ -58,7 +58,14 @@ ROSTER = {
     'harpy': ('storm harpy with blue-grey feathered wings for arms, yellow talons, blue hood', 80, 'swooping forward with a talon strike'),
     'angelguard': ('tall temple guardian angel knight standing, small white wings on back, silver helmet, white plate armor, golden cross shield and golden staff', 86, M),
     'angelarcher': ('temple angel archer with white wings and silver hair, white robe, holding a golden bow', 80, R),
+    'sword': ('young knight girl who is a personified holy sword, short silver hair with a blue streak, glowing blue eyes, white and silver armor with a blue cape, holding a shining holy sword', 82, M),
+    'voidling': ('small floating blob of void with a cute grumpy face, pastel violet and black starry body, tiny wisps', 56, B),
+    'riftmage': ('mysterious rift mage in a pale lavender hooded robe with star patterns, glowing violet eyes, holding a crystal orb', 80, MG),
+    'edgeknight': ('pale knight from the edge of the world, cracked white armor with violet glow in the cracks, holding a round shield and sword', 82, M),
     # 큰 적·보스
+    'riftbeast': ('huge rift beast like a big wolf made of starry violet void, glowing eyes, crystals on its back', 96, B),
+    'bosswarden': ('tall rift warden boss, a faceless guardian in white and violet armor with a halo of floating stone shards, holding a long spear', 94, M),
+    'bosssword': ('possessed hero sword spirit boss, a silver-haired knight girl wreathed in violet void flames, glowing violet eyes, cracked silver armor, holding a huge glowing sword', 94, M),
     'golem': ('huge brown rock golem with glowing orange lava cracks', 96, 'smashing forward with a heavy stone fist'),
     'ogre': ('huge green ogre with big belly, brown loincloth, holding a big wooden club', 96, M),
     'stormgolem': ('huge blue stone golem crackling with yellow lightning', 96, 'smashing forward with a heavy stone fist'),
@@ -84,7 +91,8 @@ def still(uid, force=False):
             'detail': 'medium detail', 'coverage_percentage': cov, 'text_guidance_scale': 8,
             'negative_description': NEG}
     # 화풍·색 참고: 그 캐릭터의 원래 손 픽셀 그림 (하나로 통일하면 색이 다 끌려감)
-    body['style_image'] = b64(ref_frame(uid, 64)); body['style_strength'] = 25   # 35는 옛 그림의 점 눈까지 따라 옴
+    ref = ref_frame(uid, 64)
+    if ref is not None: body['style_image'] = b64(ref); body['style_strength'] = 25   # 35는 옛 그림의 점 눈까지 따라 옴
     r = call('POST', '/v2/create-image-bitforge', body)
     unb64(r['image']).save(p)
     return f'{uid}: 서 있는 그림'

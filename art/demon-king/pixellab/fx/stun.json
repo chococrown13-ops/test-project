@@ -1,0 +1,235 @@
+{
+ "frames": [
+  {
+   "filename": "stun 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 39,
+    "h": 23
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 39,
+    "h": 23
+   },
+   "sourceSize": {
+    "w": 39,
+    "h": 23
+   },
+   "pivot": {
+    "x": 0.48717948717948717,
+    "y": 0.6521739130434783
+   },
+   "duration": 83
+  },
+  {
+   "filename": "stun 1.png",
+   "frame": {
+    "x": 39,
+    "y": 0,
+    "w": 39,
+    "h": 23
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 39,
+    "h": 23
+   },
+   "sourceSize": {
+    "w": 39,
+    "h": 23
+   },
+   "pivot": {
+    "x": 0.48717948717948717,
+    "y": 0.6521739130434783
+   },
+   "duration": 83
+  },
+  {
+   "filename": "stun 2.png",
+   "frame": {
+    "x": 78,
+    "y": 0,
+    "w": 39,
+    "h": 23
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 39,
+    "h": 23
+   },
+   "sourceSize": {
+    "w": 39,
+    "h": 23
+   },
+   "pivot": {
+    "x": 0.48717948717948717,
+    "y": 0.6521739130434783
+   },
+   "duration": 83
+  },
+  {
+   "filename": "stun 3.png",
+   "frame": {
+    "x": 0,
+    "y": 23,
+    "w": 39,
+    "h": 23
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 39,
+    "h": 23
+   },
+   "sourceSize": {
+    "w": 39,
+    "h": 23
+   },
+   "pivot": {
+    "x": 0.48717948717948717,
+    "y": 0.6521739130434783
+   },
+   "duration": 83
+  },
+  {
+   "filename": "stun 4.png",
+   "frame": {
+    "x": 39,
+    "y": 23,
+    "w": 39,
+    "h": 23
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 39,
+    "h": 23
+   },
+   "sourceSize": {
+    "w": 39,
+    "h": 23
+   },
+   "pivot": {
+    "x": 0.48717948717948717,
+    "y": 0.6521739130434783
+   },
+   "duration": 83
+  },
+  {
+   "filename": "stun 5.png",
+   "frame": {
+    "x": 78,
+    "y": 23,
+    "w": 39,
+    "h": 23
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 39,
+    "h": 23
+   },
+   "sourceSize": {
+    "w": 39,
+    "h": 23
+   },
+   "pivot": {
+    "x": 0.48717948717948717,
+    "y": 0.6521739130434783
+   },
+   "duration": 83
+  },
+  {
+   "filename": "stun 6.png",
+   "frame": {
+    "x": 0,
+    "y": 46,
+    "w": 39,
+    "h": 23
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 39,
+    "h": 23
+   },
+   "sourceSize": {
+    "w": 39,
+    "h": 23
+   },
+   "pivot": {
+    "x": 0.48717948717948717,
+    "y": 0.6521739130434783
+   },
+   "duration": 83
+  },
+  {
+   "filename": "stun 7.png",
+   "frame": {
+    "x": 39,
+    "y": 46,
+    "w": 39,
+    "h": 23
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 39,
+    "h": 23
+   },
+   "sourceSize": {
+    "w": 39,
+    "h": 23
+   },
+   "pivot": {
+    "x": 0.48717948717948717,
+    "y": 0.6521739130434783
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "stun.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 117,
+   "h": 69
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 19,
+   "y": 15
+  },
+  "frameTags": [
+   {
+    "name": "stun",
+    "from": 0,
+    "to": 7,
+    "direction": "forward"
+   }
+  ]
+ }
+}

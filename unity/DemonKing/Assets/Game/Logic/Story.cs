@@ -7,14 +7,15 @@ namespace DemonKing.Logic
     public static class Story
     {
         public static readonly string[] StartWith = { "guard", "mage" };
-        public static readonly Dictionary<int, string> JoinAfter = new() { [0] = "sprite", [1] = "dwarf", [2] = "imp", [5] = "captain", [14] = "bear", [35] = "elder", [55] = "veteran", [75] = "general", [95] = "angel" };
-        public static readonly Dictionary<int, Shard> ShardAfter = new() { [5] = Shard.Fire, [35] = Shard.Frost, [75] = Shard.Shadow, [115] = Shard.Storm };
+        public static readonly Dictionary<int, string> JoinAfter = new() { [0] = "sprite", [1] = "dwarf", [2] = "imp", [5] = "captain", [14] = "bear", [35] = "elder", [55] = "veteran", [75] = "general", [95] = "angel", [155] = "sword" };
+        public static readonly Dictionary<int, Shard> ShardAfter = new() { [5] = Shard.Fire, [35] = Shard.Frost, [75] = Shard.Shadow, [115] = Shard.Storm, [155] = Shard.Void };
 
         public static readonly Dictionary<string, string> Speaker = new()
         {
             ["king"] = "마왕 카르녹스", ["watcher"] = "감시자 피오", ["guard"] = "브로크", ["mage"] = "루미", ["sprite"] = "모아",
             ["dwarf"] = "둠바르", ["imp"] = "핌", ["captain"] = "이그나", ["bosscaptain"] = "이그나", ["bear"] = "우르", ["elder"] = "엘레시아", ["bosselder"] = "엘레시아",
             ["veteran"] = "베른", ["bard"] = "리라", ["ghost"] = "부우", ["cat"] = "미야",
+            ["sword"] = "블레이아", ["bosssword"] = "용사의 검", ["bosswarden"] = "틈의 파수꾼", ["riftmage"] = "틈의 마법사",
             ["angel"] = "루첼", ["bossharpy"] = "하피 여왕", ["bossangel"] = "대천사 세라핀", ["angelguard"] = "수호 천사", ["bossbandit"] = "산적 두목", ["bandit"] = "국경 산적", ["general"] = "모르가", ["bossgeneral"] = "모르가", ["remnant"] = "마왕군 잔당",
         };
 
@@ -288,6 +289,81 @@ namespace DemonKing.Logic
                 ("angel", "…피오. 피오 선배예요."),
                 ("watcher", "지금은 그냥 감시자예요. 날개는 오래전에 두고 왔어요."),
                 ("king", "그래서 추위를 안 탔군. 왜 내려왔는지는 나중에 듣겠다."),
+            },
+            // ---- 8장 세계의 가장자리 (공허 조각 ①)
+            ["before:116"] = new[]
+            {
+                ("watcher", "여기가 세계의 가장자리예요. 색이… 점점 빠져나가요."),
+                ("angel", "하늘에서 보면 세상 끝에 금이 가 있어요. 저게 틈이에요."),
+                ("king", "마지막 조각 냄새가 난다. 그런데… 이상하군. 익숙한 냄새도 섞였다."),
+            },
+            ["after:120"] = new[]
+            {
+                ("veteran", "이 발자국… 용사 녀석 거다. 왼발을 조금 끄는 버릇, 틀림없어."),
+                ("king", "용사가 여기까지 왔다고?"),
+                ("veteran", "그날 밤 녀석은 '지켜야 할 게 있다'고만 했지. 그게 이 틈이었나."),
+            },
+            ["after:125"] = new[]
+            {
+                ("riftmage", "마왕이 용사 흉내를 낸다고? 웃기는군. 틈 너머의 주인님께 알리겠다."),
+                ("imp", "카르녹스 님, 저 녀석들 마족도 인간도 아니에요. 냄새가 없어요!"),
+                ("king", "틈에서 기어 나온 것들이다. 길을 막으면 지울 뿐."),
+            },
+            ["after:130"] = new[]
+            {
+                ("watcher", "마왕님… 여신님께서 저한테 '틈에 가까이 가면 바로 돌아오라'고 하셨어요."),
+                ("king", "그럼 돌아가라. 붙잡지 않는다."),
+                ("watcher", "…안 갈 거예요. 계약서 마지막 조항, '감시자는 끝까지 곁에 있을 것.' 제가 넣었거든요."),
+            },
+            ["before:135"] = new[]
+            {
+                ("bosswarden", "여기서부터는 틈의 땅. 다섯 번째 조각은 이미 주인을 골랐다."),
+                ("king", "그 주인이 누구든 상관없다. 비켜라."),
+            },
+            ["after:135"] = new[]
+            {
+                ("bosswarden", "…강하군. 그렇다면 직접 보아라. 문 너머에서 검이 울고 있다."),
+                ("angel", "검이… 운다고요?"),
+                ("king", "가자. 틈의 문으로."),
+            },
+            // ---- 9장 틈의 문 (공허 조각 ②, 1부 끝)
+            ["before:136"] = new[]
+            {
+                ("watcher", "틈 너머예요. 위아래가 자꾸 바뀌어요. 다들 손 놓지 마세요!"),
+                ("mage", "구경할 만하다고 했지, 이렇게까지 하라고는 안 했어…"),
+            },
+            ["after:141"] = new[]
+            {
+                ("guard", "야영 흔적이에요. 모닥불이 아직… 아니, 시간이 멈춰 있는 것 같아요."),
+                ("veteran", "용사 녀석이 여기서 하룻밤을 잤군. 그리고 검을 꽂아 두고 더 안으로 들어갔다."),
+                ("king", "검을 두고 갔다고? 그 녀석이?"),
+            },
+            ["after:145"] = new[]
+            {
+                ("elder", "공기가 무겁구나. 이 공허는 조각 하나가 아니라 무언가 더 큰 것에서 새어 나오고 있다."),
+                ("general", "폐하, 옛 마왕성 서고에 '틈 너머의 옛 신'이라는 말이 있었습니다."),
+                ("king", "옛 신이든 뭐든. 내 조각부터다."),
+            },
+            ["after:150"] = new[]
+            {
+                ("captain", "앞쪽에서 칼 우는 소리가 들려. 마치 누굴 부르는 것 같아."),
+                ("angel", "마왕님을 부르는 걸까요, 용사님을 부르는 걸까요?"),
+            },
+            ["before:155"] = new[]
+            {
+                ("bosssword", "…주인님은 돌아오지 않는다. 이 틈을 막는 건 나뿐이다. 다가오지 마라!"),
+                ("king", "그 공허는 내 조각이다. 네가 짊어질 게 아니야."),
+            },
+            ["after:155"] = new[]
+            {
+                ("bosssword", "…가벼워졌다. 공허가 빠져나갔어."),
+                ("sword", "나는 용사의 검, 블레이아. 주인님은 틈을 막으려고 문 너머로 홀로 들어가셨다."),
+                ("sword", "나에게 '마왕이 오면 조각을 돌려주라'고 하셨지. 처음부터 다 알고 계셨던 거야."),
+                ("watcher", "공허 조각이에요! 다섯 조각이 모두 모였어요…!"),
+                ("king", "힘이 돌아온다. 그런데 문은… 아직 닫히지 않았군."),
+                ("sword", "주인님은 저 너머에 계신다. 데려가 다오, 마왕. 아니, 대타 용사."),
+                ("king", "흥. 빚은 갚아야지. 그 녀석 얼굴 보고 한 대 때려 주러 간다."),
+                ("watcher", "1부 끝이에요. 그리고… 이제부터가 진짜 이야기예요."),
             },
             ["after:110"] = new[]
             {

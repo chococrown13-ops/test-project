@@ -1,0 +1,9 @@
+slash 35 55 6 12
+burst 76 74 8 11
+magic 65 79 7 9
+fire 33 40 8 12
+stun 39 23 8 12
+heal 50 78 8 10
+shield 61 61 8 10
+shock 116 50 7 14
+king 176 180 10 13
