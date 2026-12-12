@@ -193,8 +193,7 @@ namespace DemonKing.View
             rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0, 1);
             rt.anchoredPosition = new Vector2(x, -y); rt.sizeDelta = new Vector2(w, h);
             var img = go.GetComponent<Image>(); img.sprite = white; img.color = c; img.raycastTarget = false;
-            if (c == Panel && w >= 200 && h >= 120 && Dress(rt, "panel", .17f, Mathf.Min(20, h * .14f))) { }   // 큰 판: 파랑·금 액자
-            else if (c == Panel && w >= 60 && h >= 40) Round(rt);   // 판은 둥글게
+            if (c == Panel && w >= 60 && h >= 40) Round(rt);   // 판은 둥글게 (금 액자 그림은 무거워서 뺌, 사용자 요청)
             return rt;
         }
 
@@ -218,7 +217,7 @@ namespace DemonKing.View
             var (skin, light) = ButtonSkin(fill ?? Hex("#f6ecd2"));
             bool card = h >= 120 || string.IsNullOrEmpty(label);   // 카드처럼 안에 그림·글을 따로 넣는 큰 버튼: 밝은 크림 판에 원래 색을 살짝
             if (card) { skin = "btn_cream"; light = false; }
-            if (!Dress(rt, skin, .32f, card ? 16 : Mathf.Min(h * .3f, 28))) { Round(rt); light = false; }
+            if (!Dress(rt, skin, .32f, card ? 10 : Mathf.Min(h * .16f, 14))) { Round(rt); light = false; }   // 금 테두리는 얇게
             else if (card && fill.HasValue) img.color = Color.Lerp(Color.white, fill.Value, .45f);
             var outline = rt.gameObject.AddComponent<Outline>(); outline.effectColor = new Color(0, 0, 0, 0); outline.effectDistance = new Vector2(3, -3);
             var b = rt.gameObject.AddComponent<Button>(); b.onClick.AddListener(() => { Sfx("click", .5f); click(); });
@@ -454,9 +453,9 @@ namespace DemonKing.View
                     float r = boss ? 66 : elite ? 58 : 50; var c0 = pts[k];
                     Dot(paper, c0 + new Vector2(0, 8), r + 8, new Color(0, 0, 0, .18f));                                       // 그림자
                     if (now) Dot(paper, c0, r + 24, new Color(1f, .75f, .25f, .35f));                                        // 빛
-                    Dot(paper, c0, r + 10, boss ? Hex("#8a1f28") : Hex("#8a6a2a"));                                            // 바깥 테 (어두운 금)
-                    Dot(paper, c0, r + 6, boss ? Red : Hex("#e0b84a"));                                                         // 금 테
-                    if (elite) Dot(paper, c0, r + 2, Hex("#fff0b0"));
+                    // 테두리 색으로 구분 (글자 띠 없음): 보스 빨강, 강적 보라, 보통 금
+                    Dot(paper, c0, r + 10, boss ? Hex("#6e1420") : elite ? Hex("#3e2466") : Hex("#8a6a2a"));                  // 바깥 테
+                    Dot(paper, c0, r + 6, boss ? Hex("#d8323a") : elite ? Hex("#9a5ee0") : Hex("#e0b84a"));                 // 테
                     var node = Dot(paper, c0, r, cleared ? Hex("#3f6fb5") : open ? Hex("#f2a83f") : Hex("#cdbf9e"));
                     Dot(node, new Vector2(r * .6f, r * .55f), r * .28f, new Color(1, 1, 1, .45f));                            // 광택
                     var btn = node.gameObject.AddComponent<Button>(); node.GetComponent<Image>().raycastTarget = true;
@@ -466,7 +465,6 @@ namespace DemonKing.View
                     nt.textWrappingMode = TextWrappingModes.NoWrap;   // 표지 가운데에 번호
                     // 스테이지 이름표는 지도에 띄우지 않음 (사용자 요청: 지도가 가려짐). 깬 곳은 표지 오른쪽 아래 금 별로
                     if (cleared) { Dot(paper, c0 + new Vector2(r * .72f, r * .72f), 17, Hex("#8a6a2a")); Dot(paper, c0 + new Vector2(r * .72f, r * .72f), 14, Hex("#f2c14e")); Text(paper, "★", c0.x + r * .72f - 20, c0.y + r * .72f - 20, 40, 40, 22, Color.white, TextAlignmentOptions.Center, true); }
-                    if (boss || elite) { var rb = Box(paper, c0.x - 40, c0.y - r - 30, 80, 26, boss ? Red : Gold); Text(rb, boss ? "보스" : "강적", 0, 0, 80, 26, 20, Color.white, TextAlignmentOptions.Center, true); }
                     if (now)
                     {
                         Box(paper, c0.x + r - 6, c0.y - r - 46, 5, 60, Hex("#6b4a2b"));                                    // 깃대
@@ -474,7 +472,7 @@ namespace DemonKing.View
                         Box(paper, c0.x + r + 10, c0.y - r - 40, 10, 10, Hex("#e0b84a"));
                     }
                     if (Story.JoinAfter.TryGetValue(i, out var jid) && !save.Joined.Contains(jid) && open)
-                        Text(paper, "새 동료?", c0.x - 70, c0.y - r - (boss || elite ? 62 : 36), 140, 30, 22, Hex("#d9612b"), TextAlignmentOptions.Center, true);
+                        Text(paper, "새 동료?", c0.x - 70, c0.y - r - 36, 140, 30, 22, Hex("#d9612b"), TextAlignmentOptions.Center, true);
                 }
                 y = 1650;
             }
