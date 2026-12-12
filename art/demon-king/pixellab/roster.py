@@ -1,0 +1,190 @@
+"""PixelLab으로 마왕 캐릭터 전체 그림 만들기 (서 있는 그림 → 공격·맞음 동작 → 게임 시트).
+
+python roster.py still [id ...] [--force]   → out/<id>_still.png      (생성 1번)
+python roster.py anim  [id ...] [--force]   → out/<id>_attack.png, out/<id>_hurt.png (생성 2번)
+python roster.py pack  [id ...]             → Assets/Resources/Art/units/<id>.png, <id>_gray.png
+python roster.py sheet                      → compare_all.png (전체 미리보기)
+
+시트: 66×78 칸 5개 (대기0, 대기1, 공격 준비, 공격, 맞음). 예전 44×52의 1.5배라 게임 코드는 칸 크기를 텍스처 너비로 셈.
+모두 오른쪽을 봄 (적은 Unity에서 뒤집음). 화풍·색 참고는 각자의 원래 손 픽셀 그림 (원본 시트가 44×52일 때 만들어야 함).
+"""
+import os, sys, time
+from concurrent.futures import ThreadPoolExecutor
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gen import call, b64, unb64, ref_frame, OUT, ROOT, UNITS
+
+STYLE = ('cute chibi fantasy RPG character, big head, bright cheerful colors, full body standing, '
+         'three-quarter view facing right with both eyes visible, clean pixel art, '
+         'big expressive anime eyes with colored irises and white highlights')
+NEG = 'pure side profile, only one eye visible, tiny black dot eyes, beady eyes, pill shaped black eyes, closed eyes, eyes without whites'
+FW, FH, N = 66, 78, 5
+
+M, R, MG, P, B = 'swinging weapon forward in a strong melee attack', 'shooting an arrow with a bow', \
+    'casting a magic spell with glowing hands', 'raising staff and casting a glowing healing spell', 'lunging forward with a bite attack'
+
+# id: (설명, 캔버스에서 차지하는 비율 %, 공격 동작)
+ROSTER = {
+    # 동료
+    'guard': ('young human knight boy with big bright blue eyes standing, open-face steel helmet with small red plume, blue tabard, small round blue shield on his arm, short spear in his hand, no wings', 78, M),
+    'dwarf': ('stout dwarf with big orange braided beard, brown leather armor, holding a steel war hammer', 74, M),
+    'captain': ('full body standing female knight captain, long red hair, big green eyes, open-face steel helmet with red plume, steel breastplate, red cape, holding a flaming sword, legs and boots visible', 80, M),
+    'mage': ('young girl mage with blue robe and wizard hat, holding a glowing orb staff', 80, MG),
+    'imp': ('small mischievous green-skinned imp with tiny horns, dark hooded cloak, holding a dagger', 66, M),
+    'sprite': ('small cheerful forest spirit girl with pale green skin, leaf crown with pink flowers, white leaf dress, tiny translucent wings', 70, P),
+    'elf': ('blonde elf archer girl with pointed ears, green tunic, holding a wooden longbow', 80, R),
+    'wolf': ('grey wolf beastman warrior standing upright, brown leather vest, holding a knife', 80, M),
+    'bear': ('big friendly brown bear warrior standing upright, green vest, holding a wooden club', 86, M),
+    'elder': ('elegant elf elder woman with long silver-white hair, light blue robe, holding an ice crystal staff', 82, MG),
+    'bard': ('elf bard boy with teal feathered cap with pink feather, teal tunic, holding a lute', 80, P),
+    'ghost': ('cute friendly white sheet ghost wearing a small steel helmet with red plume, holding a little wooden stick', 72, M),
+    'cat': ('orange tabby cat beastman rogue standing upright, dark outfit with red scarf, holding twin claws daggers', 76, M),
+    'angel': ('angel warrior girl with white wings, golden hair and small golden halo, white tunic, holding a golden lightning spear', 82, M),
+    'veteran': ('old veteran soldier with grey beard and scar, steel armor with brown belt, holding a long sword', 82, M),
+    'general': ('demon general with dark purple armor, curved horns, green skin, holding a purple shield and dark sword', 84, M),
+    'watcher': ('small cute guardian angel child with blonde hair, golden halo, big white wings, white robe', 74, P),
+    # 적
+    'slime': ('round blue-teal jelly slime monster with cute eyes', 50, 'bouncing forward to body slam'),
+    'archer': ('goblin archer with green skin and brown leather cap, brown tunic, holding a short bow', 74, R),
+    'bones': ('skeleton knight with skull head, dark iron armor, holding a rusty spear', 80, M),
+    'thorn': ('small walking thorny vine bush monster with red eyes and brown thorns', 60, 'lashing forward with thorny vines'),
+    'frostwolf': ('icy white-blue frost wolf with ice spikes on its back, on four legs', 66, B),
+    'wisp': ('small floating will-o-wisp: a ghostly pale blue flame with a cute face, big eyes and smile, flickering fire tail, tiny ice sparkles around, not a crystal', 54, MG),
+    'bandit': ('human bandit with red bandana, brown leather clothes, holding a curved sword', 80, M),
+    'crossbow': ('bandit crossbowman with brown hood and brown tunic, holding a crossbow', 80, 'aiming and firing a crossbow'),
+    'remnant': ('goblin demon army soldier with brown helmet, dark armor, holding a spear', 80, M),
+    'shade': ('purple shadow bat with glowing red eyes, wings spread', 58, B),
+    'cloudsprite': ('small fluffy white cloud spirit with cute sleepy face', 54, MG),
+    'harpy': ('storm harpy with blue-grey feathered wings for arms, yellow talons, blue hood', 80, 'swooping forward with a talon strike'),
+    'angelguard': ('tall temple guardian angel knight standing, small white wings on back, silver helmet, white plate armor, golden cross shield and golden staff', 86, M),
+    'angelarcher': ('temple angel archer with white wings and silver hair, white robe, holding a golden bow', 80, R),
+    # 큰 적·보스
+    'golem': ('huge brown rock golem with glowing orange lava cracks', 96, 'smashing forward with a heavy stone fist'),
+    'ogre': ('huge green ogre with big belly, brown loincloth, holding a big wooden club', 96, M),
+    'stormgolem': ('huge blue stone golem crackling with yellow lightning', 96, 'smashing forward with a heavy stone fist'),
+    'darkknight': ('tall shadow knight in black armor with purple glowing eyes, holding a purple greatsword', 92, M),
+    'bosscaptain': ('possessed red-haired female guard captain boss wearing a steel knight helmet, steel breastplate, burning red cape, flaming sword, glowing eyes, fire aura', 92, M),
+    'bosselder': ('possessed elf elder boss covered in frost, icy white hair, dark blue robe, ice crystal staff', 92, MG),
+    'bossbandit': ('bandit chief boss with eyepatch, red bandana, brown coat, twin curved swords', 92, M),
+    'bossgeneral': ('possessed demon general boss with black horned armor and purple shadow flames, purple shield', 94, M),
+    'bossharpy': ('storm harpy queen boss with large blue wings, golden crown, yellow talons', 94, 'swooping forward with a talon strike'),
+    'bossangel': ('possessed archangel woman boss with uncovered face, no helmet, long silver hair, glowing golden eyes, golden circlet, large storm blue wings, dark blue armor, golden spear', 94, M),
+}
+HURT = 'getting hit and recoiling backward in pain'
+BIG = 'big exaggerated clearly visible motion: '   # 서 있는 그림과 차이가 작게 나온 공격에 붙임
+
+
+def still(uid, force=False):
+    p = os.path.join(OUT, f'{uid}_still.png')
+    if os.path.exists(p) and not force: return f'{uid}: 있음'
+    desc, cov, _ = ROSTER[uid]
+    body = {'description': f'{desc}, {STYLE}', 'image_size': {'width': 64, 'height': 64}, 'no_background': True,
+            # 방향 south-east: 완전한 옆모습(east)은 눈이 하나만 보임
+            'view': 'side', 'direction': 'south-east', 'outline': 'single color outline', 'shading': 'medium shading',
+            'detail': 'medium detail', 'coverage_percentage': cov, 'text_guidance_scale': 8,
+            'negative_description': NEG}
+    # 화풍·색 참고: 그 캐릭터의 원래 손 픽셀 그림 (하나로 통일하면 색이 다 끌려감)
+    body['style_image'] = b64(ref_frame(uid, 64)); body['style_strength'] = 25   # 35는 옛 그림의 점 눈까지 따라 옴
+    r = call('POST', '/v2/create-image-bitforge', body)
+    unb64(r['image']).save(p)
+    return f'{uid}: 서 있는 그림'
+
+
+def animate(uid, action, name, force=False):
+    p = os.path.join(OUT, f'{uid}_{name}.png')
+    if os.path.exists(p) and not force: return
+    first = Image.open(os.path.join(OUT, f'{uid}_still.png')).convert('RGBA')
+    r = call('POST', '/v2/animate-with-text-v3', {'first_frame': b64(first), 'action': action, 'frame_count': 4, 'no_background': True})
+    job = r['background_job_id']
+    for _ in range(150):
+        time.sleep(4)
+        j = call('GET', f'/v2/background-jobs/{job}')
+        if j.get('status') == 'completed': break
+        if j.get('status') == 'failed': raise RuntimeError(f'{uid} {name} 실패')
+    else: raise RuntimeError(f'{uid} {name} 시간 초과')
+    imgs = [unb64(i) for i in j['last_response']['images']]
+    sh = Image.new('RGBA', (64 * len(imgs), 64), (0, 0, 0, 0))
+    for i, im in enumerate(imgs): sh.paste(im.resize((64, 64), Image.NEAREST) if im.size != (64, 64) else im, (i * 64, 0))
+    sh.save(p)
+
+
+def anim(uid, force=False):
+    animate(uid, ROSTER[uid][2], 'attack', force); animate(uid, HURT, 'hurt', force)
+    return f'{uid}: 동작'
+
+
+def clean(im):
+    """반투명 가장자리 정리: 알파를 0/255로."""
+    a = im.getchannel('A').point(lambda v: 255 if v >= 128 else 0)
+    im = im.copy(); im.putalpha(a); return im
+
+
+def diff(a, b):
+    from PIL import ImageChops
+    return sum(ImageChops.difference(a.convert('RGBA'), clean(b)).convert('L').point(lambda v: 1 if v > 40 else 0).getdata())
+
+
+def frames_of(path):
+    sh = Image.open(path).convert('RGBA')
+    return [sh.crop((i * 64, 0, i * 64 + 64, 64)) for i in range(sh.width // 64)]
+
+
+def pack(uid):
+    st = clean(Image.open(os.path.join(OUT, f'{uid}_still.png')).convert('RGBA'))
+    atk = frames_of(os.path.join(OUT, f'{uid}_attack.png')); hurt = frames_of(os.path.join(OUT, f'{uid}_hurt.png'))
+    # 대기1: 윗몸을 1px 내린 숨쉬기
+    bb = st.getbbox() or (0, 0, 64, 64); mid = (bb[1] + bb[3]) // 2
+    idle1 = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
+    idle1.paste(st.crop((0, mid, 64, 64)), (0, mid)); idle1.paste(st.crop((0, 0, 64, mid)), (0, 1))
+    # 동작마다 서 있는 그림과 가장 많이 달라진 칸을 고름 (공격 준비는 그 앞 칸)
+    k = max(range(2, len(atk)), key=lambda i: diff(st, atk[i]))
+    h = max(range(1, len(hurt)), key=lambda i: diff(st, hurt[i]))
+    seq = [st, idle1, clean(atk[k - 1]), clean(atk[k]), clean(hurt[h])]
+    # AI 동작이 작게 나온 캐릭터: 공격 준비는 뒤로 2px, 공격은 앞으로 4px, 맞음은 뒤로 2px (모두 오른쪽을 봄)
+    area = sum(1 for p in st.getchannel('A').getdata() if p)
+    if diff(st, atk[k]) < 0.5 * area:
+        for j, dx in ((2, -2), (3, 4), (4, -2)):
+            g = Image.new('RGBA', (64, 64), (0, 0, 0, 0)); g.paste(seq[j], (dx, 0), seq[j]); seq[j] = g
+    dy = 63 - bb[3] + 1   # 서 있는 그림의 발을 칸 바닥에
+    sheet = Image.new('RGBA', (FW * N, FH), (0, 0, 0, 0))
+    for i, f in enumerate(seq):
+        sheet.paste(f, (i * FW + 1, FH - 64 + dy), f)
+    sheet.save(os.path.join(UNITS, f'{uid}.png'))
+    g = sheet.convert('LA').convert('RGBA'); g.save(os.path.join(UNITS, f'{uid}_gray.png'))
+    readable(uid); readable(uid + '_gray')
+    return f'{uid}: 시트'
+
+
+def readable(name):
+    """얼굴 영역을 그림에서 찾으려고 읽기 가능으로."""
+    m = os.path.join(UNITS, name + '.png.meta')
+    if os.path.exists(m):
+        s = open(m).read()
+        if 'isReadable: 0' in s: open(m, 'w').write(s.replace('isReadable: 0', 'isReadable: 1'))
+
+
+def sheet():
+    f = ImageFont.truetype(os.environ.get('KFONT', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'), 16)
+    ids = [i for i in ROSTER if os.path.exists(os.path.join(UNITS, i + '.png'))]
+    S = 2; cw = FW * N * S + 20; ch = FH * S + 26; cols = 2
+    c = Image.new('RGBA', (cols * cw, ((len(ids) + cols - 1) // cols) * ch), (226, 236, 214, 255)); d = ImageDraw.Draw(c)
+    for k, i in enumerate(ids):
+        sh = Image.open(os.path.join(UNITS, i + '.png')).convert('RGBA')
+        if sh.width != FW * N: continue
+        x = (k % cols) * cw + 10; y = (k // cols) * ch
+        d.text((x, y + 2), i, fill=(30, 30, 30), font=f)
+        c.alpha_composite(sh.resize((sh.width * S, sh.height * S), Image.NEAREST), (x, y + 22))
+    c.save(os.path.join(os.path.dirname(OUT), 'compare_all.png')); print('compare_all.png', c.size)
+
+
+if __name__ == '__main__':
+    a = sys.argv[1:]; force = '--force' in a; a = [x for x in a if x != '--force']
+    cmd, ids = a[0], (a[1:] or list(ROSTER))
+    if cmd == 'sheet': sheet(); sys.exit()
+    fn = {'still': still, 'anim': anim, 'pack': pack}[cmd]
+    def run(i):
+        try: return fn(i, force) if cmd != 'pack' else fn(i)
+        except SystemExit as e: return f'{i}: 오류 {e}'
+        except Exception as e: return f'{i}: 오류 {e}'
+    with ThreadPoolExecutor(4 if cmd != 'pack' else 1) as ex:
+        for msg in ex.map(run, ids): print(msg, flush=True)
