@@ -14,26 +14,37 @@ namespace MazeProto
     public sealed partial class MazeGame
     {
         // ================================================================= 데이터: 영웅·기술·적은 마왕 게임 표(DemonKing.Logic.Data)를 그대로 씀
-        // 영웅은 Lv 1 기술만: 기본 액티브(쿨타임마다 저절로)와 패시브(늘 켜짐), 궁극기는 기력이 차면.
+        // 기술은 레벨까지 배운 것: 가장 늦게 배운 액티브(쿨타임마다 저절로)와 패시브 모두(늘 켜짐), 궁극기는 기력이 차면.
+        // 영웅은 죽으면 영원히 죽음. 하루에 한 명씩 무작위로 옴 (죽었던 영웅이 Lv 1로 다시 올 수도).
         const float BattleTime = 45;
         public static float FoeHp = 4.5f, FoeAtk = .8f, NightStep = .1f, BigHp = .4f;   // 모의 전투로 맞춤 (docs/maze 기록)
 
         sealed class Hero
         {
-            public UnitDef def; public float hp;
-            public float Max => def.Hp * Data.AllyHp;
-            public SkillDef Active => def.Learnset.Where(l => l.level <= 1).Select(l => Data.Skills[l.skill]).FirstOrDefault(k => !k.Passive);
-            public IEnumerable<SkillDef> Passives => def.Learnset.Where(l => l.level <= 1).Select(l => Data.Skills[l.skill]).Where(k => k.Passive);
+            public UnitDef def; public float hp; public int lv = 1, xp; public float hpB, atkB, defB;   // 음식으로 오른 몫 (영구)
+            float Lv => 1 + .06f * (lv - 1);
+            public float Max => def.Hp * Data.AllyHp * Lv * (1 + hpB);
+            public float Atk => def.Atk * Data.AllyAtk * Lv * (1 + atkB);
+            public float Def => def.Def * (1 + defB);
+            public int XpNeed => 20 * lv;
+            IEnumerable<SkillDef> Learned => def.Learnset.Where(l => l.level <= lv).Select(l => Data.Skills[l.skill]);
+            public SkillDef Active => Learned.LastOrDefault(k => !k.Passive);
+            public IEnumerable<SkillDef> Passives => Learned.Where(k => k.Passive);
         }
         readonly Hero[] party = new Hero[5];                 // 0·1 앞줄, 2·3·4 뒷줄
-        readonly List<Hero> roster = Data.Companions.Select(d => new Hero { def = d, hp = d.Hp * Data.AllyHp }).ToList();
+        readonly List<Hero> roster = new();                  // 살아 있는 내 영웅
         int Alive => party.Count(h => h != null && h.hp > 0);
         int Placed => party.Count(h => h != null);
 
+        /// <summary>편성 자리를 살아 있는 영웅으로 채움 (빈 자리만, 앞줄은 근접 먼저).</summary>
         void DefaultParty()
         {
-            string[] ids = { "guard", "captain", "mage", "imp", "sprite" };   // 브로크, 이그나 / 루미, 핌, 모아
-            for (int i = 0; i < 5; i++) party[i] = roster.First(h => h.def.Id == ids[i]);
+            for (int i = 0; i < 5; i++) if (party[i] != null && !roster.Contains(party[i])) party[i] = null;
+            foreach (var h in roster.OrderBy(h => h.def.Ranged ? 1 : 0))
+            {
+                if (party.Contains(h)) continue;
+                int e = System.Array.IndexOf(party, null); if (e < 0) break; party[e] = h;
+            }
         }
         void HealParty() { foreach (var h in roster) h.hp = h.Max; }
 
@@ -54,8 +65,10 @@ namespace MazeProto
         void StartCard()
         {
             playing = false; Clear(overlay); overlay.gameObject.SetActive(true);
-            Text(overlay, $"{night}번째 밤", 0, 50, 1080, 100, 80, Gold, true, TextAlignmentOptions.Center);
-            Text(overlay, $"미로 시간 {Mathf.CeilToInt(timeLimit)}초 · 전투는 한 번에 {BattleTime:0}초 (그동안 미로 시간은 멈춤)\n괴물과 마주치면 일행이 자동으로 싸워요", 60, 160, 960, 100, 28, Ink, false, TextAlignmentOptions.Center);
+            Text(overlay, $"{day}일째 밤", 0, 50, 1080, 100, 80, Gold, true, TextAlignmentOptions.Center);
+            if (Count("torch") > 0)
+                Btn(overlay, useTorch ? "횃불 들고 감" : "횃불 두고 감", 780, 40, 260, 90, () => { useTorch = !useTorch; Sfx("tap", .4f); formDirty = true; }, useTorch ? Hex("#f2c14e") : Hex("#ece0c4"), 30);
+            Text(overlay, $"미로 깊이 {night} · 미로 시간 {Mathf.CeilToInt(timeLimit) + (useTorch ? 20 : 0)}초 · 전투는 한 번에 {BattleTime:0}초 (그동안 미로 시간은 멈춤)\n괴물과 마주치면 일행이 자동으로 싸워요", 60, 160, 960, 100, 28, Ink, false, TextAlignmentOptions.Center);
             // 배치판
             var board = Rounded(Box(overlay, 60, 280, 960, 560, Hex("#e9dfc8"), "board"));
             Text(board, "앞줄", 26, 20, 200, 50, 32, Dim, true);
@@ -77,10 +90,12 @@ namespace MazeProto
                 Text(card, JobText(h.def), 96, 62, 130, 40, 22, Dim);
                 if (!used) Draggable(card, h, -1);
             }
-            Btn(overlay, Placed > 0 ? "미로로 들어가기" : "영웅을 한 명 이상 넣어요", 240, 1610, 600, 140, () =>
+            Btn(overlay, "집으로", 60, 1640, 260, 130, () => { useTorch = false; ShowDay("home"); }, Hex("#ece0c4"), 40);
+            Btn(overlay, Placed > 0 ? "미로로 들어가기" : "영웅을 한 명 이상 넣어요", 350, 1640, 670, 130, () =>
             {
                 if (Placed == 0) return;
-                overlay.gameObject.SetActive(false); playing = true; Sfx("wave", .6f);
+                if (useTorch && Count("torch") > 0) { Add(items, "torch", -1); timeLimit += 20; timeLeft += 20; } useTorch = false;
+                overlay.gameObject.SetActive(false); playing = true; Sfx("wave", .6f); SaveGame();
             }, Placed > 0 ? Hex("#f2a83f") : Hex("#ddd3bd"), 42);
         }
 
@@ -144,13 +159,14 @@ namespace MazeProto
         {
             public UnitDef def; public Hero hero; public bool mine; public float hp, max, atk, defv, atkT, moveT, energy;
             public SkillDef active; public float skillCd, atkUp, defUp, lifesteal, thorns, shield, burnLeft, burnDps, stun, weak;
-            public bool front; public Vector2 home, lp; public Unit aim; public bool Alive => hp > 0;   // lp: 규칙상 자리 (무대 안, 상자 왼쪽 위)
+            public bool front; public Vector2 home, lp; public FoeState foe; public Unit aim; public bool Alive => hp > 0;   // lp: 규칙상 자리 (무대 안, 상자 왼쪽 위)
             public bool Big => def.Hp >= 900;
             // 모습 (마왕 게임 UnitView와 같음)
             public RectTransform rt, bodyRt, hpRt, shRt; public Image body; public Sprite[] fr; public CanvasGroup g;
             public Vector2 pos, aimDir; public float atkUntil, hitUntil, flash, punch, knockAmt = 12, face = 1, deadAt = -1, seed; public Vector2 knockDir = Vector2.up; public bool walking;
             public Image cardGlow, hpFill, enFill; public RectTransform card;
         }
+        sealed class FoeState { public string id; public float hp, max; }
         sealed class FxPop { public RectTransform rt; public float age, life, stop = 99, grow = 1; public Vector2 from, vel; public CanvasGroup g; public Sprite[] frames; public float fps; public Image img; }
 
         readonly List<Unit> units = new();
@@ -186,7 +202,7 @@ namespace MazeProto
         /// <summary>이번 밤의 적 무리: 수는 2~5, 3밤부터 가끔 큰 적이 앞에 섬.</summary>
         List<string> PickFoes()
         {
-            int n = Mathf.Clamp(2 + night / 2 + Random.Range(0, 2), 2, 5);
+            int n = Mathf.Clamp(Mathf.Min(Placed, 1 + night / 2) + Random.Range(0, 2), 1, 5);   // 임시 난이도: 일행 수와 깊이에 맞춤 (사용자가 정할 예정)
             var pool = FoePools[Mathf.Clamp((night - 1) / 2, 0, FoePools.Length - 1)];
             var list = new List<string>(); for (int i = 0; i < n; i++) list.Add(pool[Random.Range(0, pool.Length)]);
             if (night >= 3 && Random.value < .35f) list[0] = BigFoes[Mathf.Min(BigFoes.Length - 1, Random.Range(0, (night - 1) / 2 + 1))];
@@ -210,13 +226,16 @@ namespace MazeProto
             var ground = Resources.Load<Texture2D>("Art/battle/fb" + theme);
             if (ground != null) { ground.filterMode = FilterMode.Point; stage.GetComponent<Image>().sprite = Sprite.Create(ground, new Rect(0, 0, ground.width, ground.height), new Vector2(.5f, .5f)); }
             // 적 무리 (위에서 걸어 내려옴)
-            var ids = PickFoes(); float k = 1 + NightStep * (night - 1);
-            int nf = ids.Count, nFront = Mathf.Min(2, nf), nBack = nf - nFront;
-            for (int i = 0; i < ids.Count; i++)
+            // 적 무리: 처음 만나면 정하고, 전투 시간이 끝나 헤어졌던 무리는 남은 체력 그대로 다시 나옴
+            float k = 1 + NightStep * (night - 1);
+            if (battleMon.group == null) battleMon.group = PickFoes().Select(id => { var d = Data.Enemies[id]; float hp0 = d.Hp * FoeHp * k * (d.Hp >= 900 ? BigHp : 1); return new FoeState { id = id, hp = hp0, max = hp0 }; }).ToList();
+            var left = battleMon.group.Where(f => f.hp > 0).ToList();
+            int nf = left.Count, nFront = Mathf.Min(2, nf), nBack = nf - nFront;
+            for (int i = 0; i < nf; i++)
             {
-                var d = Data.Enemies[ids[i]]; bool big = d.Hp >= 900;
-                var u = new Unit { def = d, mine = false, hp = d.Hp * FoeHp * k * (big ? BigHp : 1), atk = d.Atk * FoeAtk * k, defv = d.Def };
-                u.front = i < nFront; u.home = u.front ? Spot(1, i, nFront) : Spot(0, i - nFront, nBack); u.max = u.hp;
+                var d = Data.Enemies[left[i].id];
+                var u = new Unit { def = d, mine = false, hp = left[i].hp, max = left[i].max, atk = d.Atk * FoeAtk * k, defv = d.Def, foe = left[i] };
+                u.front = i < nFront; u.home = u.front ? Spot(1, i, nFront) : Spot(0, i - nFront, nBack);
                 var sk = Data.EnemySkills.TryGetValue(d.Id, out var list) ? list : null; if (sk != null && sk.Length > 0) { u.active = sk[0]; u.skillCd = sk[0].Cooldown * .6f; }
                 AddUnit(u);
             }
@@ -224,7 +243,7 @@ namespace MazeProto
             for (int i = 0; i < 5; i++)
             {
                 var h = party[i]; if (h == null) continue;
-                var u = new Unit { def = h.def, hero = h, mine = true, hp = h.hp, max = h.Max, atk = h.def.Atk * Data.AllyAtk, defv = h.def.Def };
+                var u = new Unit { def = h.def, hero = h, mine = true, hp = h.hp, max = h.Max, atk = h.Atk, defv = h.Def };
                 u.front = i < 2; u.home = u.front ? Spot(2, i, 2) : Spot(3, i - 2, 3);
                 u.active = h.Active; if (u.active != null) u.skillCd = u.active.Cooldown * .5f;
                 foreach (var ps in h.Passives)
@@ -338,7 +357,7 @@ namespace MazeProto
             }
             if (units.Where(u => !u.mine).All(u => !u.Alive)) { battleState = 1; endT = 1.4f; WinBanner(); Sfx("win", .7f); }
             else if (units.Where(u => u.mine).All(u => !u.Alive)) { battleState = 2; endT = 1.4f; Sfx("lose", .7f); }
-            else if (bTime <= 0) { bTime = 0; battleState = 2; endT = 1.4f; Sfx("lose", .7f); }
+            else if (bTime <= 0) { bTime = 0; battleState = 3; endT = 1.2f; Sfx("tap", .7f); }   // 시간 끝: 살아남은 영웅은 미로로 돌아감
         }
 
         static bool Support(SkillDef s) => s != null && (s.Effect == Effect.Heal || s.Effect == Effect.HealAll || s.Effect == Effect.Shield);
@@ -418,6 +437,7 @@ namespace MazeProto
             }
             if (dst.hp <= 0) Ko(dst);
             if (dst.hero != null) dst.hero.hp = Mathf.Max(0, dst.hp);
+            if (dst.foe != null) dst.foe.hp = Mathf.Max(0, dst.hp);
         }
 
         void Ko(Unit u) { u.hp = 0; u.shield = 0; u.burnLeft = 0; if (u.hero != null) u.hero.hp = 0; Sfx("ko", .8f); }
@@ -601,15 +621,22 @@ namespace MazeProto
 
         void EndBattle()
         {
-            int state = battleState;
+            int state = battleState; var fought = units.Where(u => u.mine).Select(u => u.hero).ToList(); int foes = units.Count(u => !u.mine);
             if (arena != null) Destroy(arena.gameObject); arena = null; units.Clear(); fxPops.Clear(); later.Clear(); inBattle = false;
+            // 쓰러진 영웅은 영원히 떠남
+            var dead = fought.Where(h => h.hp <= 0).ToList();
+            foreach (var h in dead) { roster.Remove(h); for (int i = 0; i < 5; i++) if (party[i] == h) party[i] = null; fallen.Add(h.def.Name); }
             if (state == 1)
             {
                 if (battleMon != null) { Destroy(battleMon.sr.gameObject); mons.Remove(battleMon); }
-                int got = Random.Range(2, 5); nightLoot += got; Say($"이겼어요 · 전리품 {got}개"); DrawMap();
+                int gold = Random.Range(6, 11) * foes * night; nightGold += gold;
+                int xp = 8 * foes * night; var ups = new List<string>();
+                foreach (var h in fought.Where(h => h.hp > 0)) { h.xp += xp; while (h.xp >= h.XpNeed) { h.xp -= h.XpNeed; h.lv++; ups.Add(h.def.Name); } }
+                Say($"이겼어요 · {gold}골드" + (ups.Count > 0 ? $" · {string.Join(", ", ups.Distinct())} 레벨 업" : "")); DrawMap();
             }
-            else Result(false, false, Alive == 0 ? "일행이 모두 쓰러졌어요" : "전투 시간이 다 됐어요");
-            battleMon = null;
+            else if (Alive == 0) Result(false, false, "일행이 모두 쓰러졌어요");
+            else { if (battleMon != null) battleMon.calm = Time.time + 6; Say(dead.Count > 0 ? $"{string.Join(", ", dead.Select(h => h.def.Name))} 쓰러짐 · 괴물에게서 벗어났어요" : "괴물에게서 벗어났어요"); }
+            battleMon = null; SaveGame();
         }
 
         // ---- 그림

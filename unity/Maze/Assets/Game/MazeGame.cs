@@ -23,7 +23,7 @@ namespace MazeProto
         const float ViewH = 1920;                        // 미로 화면이 화면 전체, 조작은 그 위에 반투명으로
 
         // ---- 상태
-        MazeGen maze; int night = 1, loot, nightLoot;
+        MazeGen maze; int night = 1;   // night: 미로 깊이 (탈출한 횟수 + 1, 임시 난이도)
         float timeLeft, timeLimit; bool playing;
         (int x, int y) pos; int dir;                     // 0 북 1 동 2 남 3 서
         Vector3 camFrom, camTo; float yawFrom, yawTo, moveT = 1, bump;
@@ -34,7 +34,7 @@ namespace MazeProto
         float hurtFlash, swing;
         string queued, held;                            // 움직이는 동안 누른 버튼 하나는 기억, 누르고 있는 방향
 
-        sealed class Mon { public (int x, int y) p; public Vector3 vis; public int hp = 3, max = 3; public float next, hit, flash, lunge; public SpriteRenderer sr; }
+        sealed class Mon { public (int x, int y) p; public Vector3 vis; public float next, hit, flash, lunge, calm; public SpriteRenderer sr; public List<FoeState> group; }
 
         // ---- 화면
         Camera cam; Transform world; RectTransform root, view, overlay; TMP_FontAsset titleFont, bodyFont; Sprite white, round;
@@ -59,13 +59,9 @@ namespace MazeProto
             matBase = Resources.Load<Material>("Mats/Unlit");
             world = new GameObject("World").transform;
             BuildUi();
-            DefaultParty();
-            if (debug.Contains("night")) night = debug[debug.IndexOf("night") + 5] - '0';
-            if (debug.StartsWith("win")) { NewNight(); nightLoot = 3; Result(true); }
-            else if (debug.StartsWith("dead")) { NewNight(); Result(false); }
-            else if (debug.Contains("form")) { NewNight(); StartCard(); }
-            else if (debug.Length > 0) { NewNight(); playing = true; overlay.gameObject.SetActive(false); }
-            else { NewNight(); StartCard(); }
+            LoadGame();
+            if (debug.Length > 0) DebugStart();
+            else ShowDay("home");
         }
 
         static TMP_FontAsset Font(string path) => TMP_FontAsset.CreateFontAsset(Resources.Load<UnityEngine.Font>(path), 64, 6, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true);
@@ -75,12 +71,13 @@ namespace MazeProto
         {
             foreach (Transform c in world) Destroy(c.gameObject);
             shaded.Clear(); mons.Clear(); chests.Clear(); held = null; queued = null; inBattle = false; if (arena != null) { Destroy(arena.gameObject); arena = null; } HealParty();
+            nightGold = 0; nightItems.Clear(); rescued = null; fallen.Clear(); dogNext = Time.time + 12;
             int cells = 4 + night, seed = debug.Length > 0 ? 7 : Random.Range(1, 99999);
             maze = new MazeGen(cells, seed, 2 + night / 2, night);
             seen = new bool[maze.W, maze.H];
             pos = maze.Start; dir = 0;
             for (int k = 0; k < 4; k++) { var d = MazeGen.Dirs[k]; if (!maze.Wall[pos.x + d.dx, pos.y + d.dy]) { dir = k; break; } }   // 열린 쪽을 보고 시작
-            nightLoot = 0; timeLimit = timeLeft = 50 + cells * 14; moveT = 1;
+            timeLimit = timeLeft = 50 + cells * 14; moveT = 1;
             camTo = CellPos(pos); yawTo = dir * 90; Place();
             for (int x = 0; x < maze.W; x++) for (int y = 0; y < maze.H; y++)
             {
@@ -100,14 +97,26 @@ namespace MazeProto
             }
             door = Billboard("door", maze.Exit, 1.9f, true);
             foreach (var c in maze.Chests) chests[c] = Billboard("chest", c, .7f, false);
-            foreach (var m in maze.Monsters) { int mh = 2 + night; var mo = new Mon { p = m, vis = CellPos(m), next = Time.time + 2, hp = mh, max = mh }; mo.sr = Billboard("monster", m, 1.6f, false); mons.Add(mo); }
+            foreach (var m in maze.Monsters) { var mo = new Mon { p = m, vis = CellPos(m), next = Time.time + 2 }; mo.sr = Billboard("monster", m, 1.6f, false); mons.Add(mo); }
+            // 가끔 길 잃은 동물 (데리고 나가면 내 가축)
+            lostAt = null; lostSprite = null;
+            if (Random.value < .35f || debug.Contains("lost"))
+            {
+                var dist = maze.Bfs(maze.Start); var cand = new List<(int, int)>();
+                for (int x = 0; x < maze.W; x++) for (int y = 0; y < maze.H; y++) if (!maze.Wall[x, y] && dist[x, y] >= 4 && !maze.Chests.Contains((x, y)) && (x, y) != maze.Exit) cand.Add((x, y));
+                if (cand.Count > 0)
+                {
+                    lostKind = Random.value < .15f ? "glowsheep" : new[] { "chicken", "sheep", "pig", "cow" }[Random.Range(0, 4)];
+                    lostAt = cand[Random.Range(0, cand.Count)]; lostSprite = Billboard(lostKind, lostAt.Value, .9f, false);
+                }
+            }
             if (debug.Contains("battle"))   // 시험: 바로 앞에 괴물 → 곧 전투
             {
                 var d = MazeGen.Dirs[dir]; var p = (pos.x + d.dx, pos.y + d.dy);
                 if (mons.Count > 0) { mons[0].p = p; mons[0].vis = CellPos(p); }
             }
             Look(); DrawMap();
-            nightText.text = $"{night}번째 밤";
+            nightText.text = $"{day}일째 밤 · 깊이 {night}";
         }
 
         bool Touches(int x, int y)
@@ -159,7 +168,7 @@ namespace MazeProto
         Sprite Spr(string name)
         {
             if (sprites.TryGetValue(name, out var s)) return s;
-            var tex = Resources.Load<Texture2D>("Art/" + (name == "door" ? "tex/" : "sprites/") + name); tex.filterMode = FilterMode.Point;
+            var tex = Resources.Load<Texture2D>("Art/" + (name == "door" ? "tex/" : "sprites/") + name) ?? Resources.Load<Texture2D>("Art/items/" + name); tex.filterMode = FilterMode.Point;
             return sprites[name] = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(.5f, 0), 100);
         }
 
@@ -175,6 +184,7 @@ namespace MazeProto
         // ================================================================= 매 프레임
         void Update()
         {
+            DayTick();
             ReadKeys();
             float dt = Time.deltaTime;
             if (moveT < 1)
@@ -219,8 +229,9 @@ namespace MazeProto
             TickPops();
             int s = Mathf.CeilToInt(timeLeft);
             timeText.text = $"{s / 60}:{s % 60:00}"; timeText.color = timeLeft < 20 ? Red : Ink;
-            hpText.text = $"일행 {Alive}<size=30><color=#7d6e57> / {Placed}</color></size>";
-            lootText.text = $"전리품 {nightLoot}  <size=24><color=#7d6e57>모은 것 {loot}</color></size>";
+            hpText.text = $"일행 {Alive}";
+            lootText.text = $"이번 밤 {nightGold}골드" + (nightItems.Count > 0 ? " · " + string.Join(" ", nightItems.Select(kv => $"{ItemName(kv.Key)} {kv.Value}")) : "") + (rescued != null ? $" · {ItemName(rescued)} 데려가는 중" : "");
+            if (playing && !inBattle && HasDog && Time.time >= dogNext) { dogNext = Time.time + 15; DogHint(); }
             FitCamera();
         }
 
@@ -270,9 +281,17 @@ namespace MazeProto
             yawTo = dir * 90; Place(); Look(); DrawMap();
             if (chests.TryGetValue(pos, out var c))
             {
-                int got = Random.Range(1, 4); nightLoot += got; Destroy(c.gameObject); chests.Remove(pos);
-                if (Random.value < .4f) { foreach (var h in party) if (h != null && h.hp > 0) h.hp = Mathf.Min(h.Max, h.hp + h.Max * .35f); Sfx("heal", .7f); Say($"전리품 {got}개 · 회복약으로 일행 회복"); }
-                else { Sfx("drop", .7f); Say($"상자에서 전리품 {got}개"); }
+                Destroy(c.gameObject); chests.Remove(pos);
+                int gold = Random.Range(8, 21) * night; nightGold += gold; string extra = "";
+                float r = Random.value;
+                if (r < .45f) { var sd = "seed_" + Crops[Random.Range(0, Crops.Length)].id; int n = Random.Range(1, 3); Add(nightItems, sd, n); extra = $" · {ItemName(sd)} {n}개"; }
+                else if (r < .7f) { foreach (var h in party) if (h != null && h.hp > 0) h.hp = Mathf.Min(h.Max, h.hp + h.Max * .35f); extra = " · 회복약으로 일행 회복"; Sfx("heal", .7f); }
+                Sfx("drop", .7f); Say($"상자에서 {gold}골드{extra}");
+            }
+            if (lostAt != null && pos == lostAt.Value)
+            {
+                rescued = lostKind; lostAt = null; if (lostSprite != null) Destroy(lostSprite.gameObject);
+                Sfx("buff", .7f); Say($"길 잃은 {ItemName(rescued)}! 출구까지 데려가요");
             }
             if (pos == maze.Exit) Result(true);
         }
@@ -293,6 +312,7 @@ namespace MazeProto
             foreach (var m in mons)
             {
                 int dist = distMap[m.p.x, m.p.y];
+                if (Time.time < m.calm) continue;   // 전투 시간이 끝나 헤어진 괴물: 잠깐 멈춤
                 if (dist == 1)   // 붙으면 자동 전투 (한 번에 한 마리)
                 {
                     if (!inBattle && moveT >= 1 && bump <= 0) { StartBattle(m); return; }
@@ -385,24 +405,35 @@ namespace MazeProto
             overlay.GetComponent<Image>().raycastTarget = true;
         }
 
+        /// <summary>밤이 끝남: 탈출(전리품 모두, 깊이 +1), 미로 시간 끝(살아남은 영웅은 돌아옴, 전리품은 잃음), 모두 쓰러짐.</summary>
         void Result(bool win, bool timeout = false, string why = null)
         {
             if (!playing && debug.Length == 0 && overlay.gameObject.activeSelf) return;
             playing = false; held = null; if (arena != null) { Destroy(arena.gameObject); arena = null; } inBattle = false; bigMap.gameObject.SetActive(false); Clear(overlay); overlay.gameObject.SetActive(true);
+            string lost = fallen.Count > 0 ? $"\n<color=#cf4a3f>떠난 영웅: {string.Join(", ", fallen)}</color>" : "";
             if (win)
             {
-                loot += nightLoot; Sfx("win", .8f);
-                Text(overlay, "탈출!", 0, 520, 1080, 140, 110, Gold, true, TextAlignmentOptions.Center);
-                Text(overlay, $"남은 시간 {Mathf.CeilToInt(timeLeft)}초\n이번 밤 전리품 {nightLoot}개, 모은 전리품 {loot}개", 80, 700, 920, 140, 36, Ink, false, TextAlignmentOptions.Center);
-                Btn(overlay, "다음 밤으로", 290, 920, 500, 150, () => { night++; NewNight(); StartCard(); }, Hex("#a9c8ef"), 44);
+                gold += nightGold; foreach (var kv in nightItems) Add(items, kv.Key, kv.Value);
+                string got = $"{nightGold}골드" + (nightItems.Count > 0 ? " · " + string.Join(" · ", nightItems.Select(kv => $"{ItemName(kv.Key)} {kv.Value}개")) : "");
+                if (rescued != null) { animals.Add(new Animal { kind = rescued }); got += $"\n{Ga(ItemName(rescued))} 우리 집 가축이 됐어요"; }
+                escapes++; Sfx("win", .8f);
+                Text(overlay, "탈출!", 0, 480, 1080, 140, 110, Gold, true, TextAlignmentOptions.Center);
+                Text(overlay, $"남은 시간 {Mathf.CeilToInt(timeLeft)}초 · 미로 깊이 {escapes + 1}로\n{got}{lost}", 60, 660, 960, 260, 34, Ink, false, TextAlignmentOptions.Center);
+            }
+            else if (timeout)
+            {
+                Sfx("lose", .8f);
+                Text(overlay, "미로 시간이 다 됐어요", 0, 480, 1080, 140, 76, Red, true, TextAlignmentOptions.Center);
+                Text(overlay, $"살아남은 영웅 {roster.Count(h => party.Contains(h))}명은 집으로 돌아왔어요\n이번 밤 전리품은 미로에 두고 왔어요{lost}", 60, 660, 960, 260, 34, Ink, false, TextAlignmentOptions.Center);
             }
             else
             {
                 Sfx("lose", .8f);
-                Text(overlay, why ?? (timeout ? "미로 시간이 다 됐어요" : "쓰러졌어요"), 0, 520, 1080, 140, 76, Red, true, TextAlignmentOptions.Center);
-                Text(overlay, $"{night}번째 밤의 미로에 갇혔어요.\n이번 밤 전리품 {nightLoot}개를 잃었어요.", 80, 700, 920, 140, 36, Ink, false, TextAlignmentOptions.Center);
-                Btn(overlay, "다시 1번째 밤부터", 290, 920, 500, 150, () => { night = 1; loot = 0; NewNight(); StartCard(); }, Hex("#f4b7a6"), 40);
+                Text(overlay, why ?? "일행이 모두 쓰러졌어요", 0, 480, 1080, 140, 76, Red, true, TextAlignmentOptions.Center);
+                Text(overlay, $"미로에 들어간 영웅이 모두 떠났어요\n집과 텃밭, 가축은 그대로예요{lost}", 60, 660, 960, 260, 34, Ink, false, TextAlignmentOptions.Center);
             }
+            useTorch = false; SaveGame();
+            Btn(overlay, $"집으로 · {day + 1}일째 아침", 240, 980, 600, 150, () => { NextDay(); ShowDay("home"); }, win ? Hex("#a9c8ef") : Hex("#f4b7a6"), 42);
         }
 
         float sayUntil;
