@@ -418,7 +418,7 @@ namespace DemonKing.Logic
 
         // ---- 마왕 (파티 밖)
         public static float EnemyHpMul = 3.0f, EnemyAtkMul = 1.55f, BossAtk = 0.8f, BossHp = 0.95f;
-        public static int WallFrom = 2; public static float WallHp = 1f, WallAtk = 1f;   // 1-3부터 적을 더 세게: 다시 깨기·물약·모집으로 스펙을 올려야 깸 (봇 story/grind로 맞춤)   // 밸런스 손잡이 (봇으로 맞춤)
+        public static int WallFrom = 21; public static float WallHp = 1.4f, WallAtk = 1.25f;   // 3장부터 적을 더 세게: 다시 깨기·장비·별로 스펙을 올려야 깸 (봇 story/grind로 맞춤)   // 밸런스 손잡이 (봇으로 맞춤)
         public const float KingCharge = 20f;          // 필살기 충전 초
         public const float KingStart = 10f;           // 전투 시작 때 이미 찬 양
         public const float KingPower = 2.2f;          // × 파티 평균 공격

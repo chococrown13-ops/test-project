@@ -356,10 +356,11 @@ namespace DemonKing.EditorTools
                 }
                 while (s.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in s.Roster) c.Resolve(-1);
                 // 3장부터 전용 무기: 장비 굴·소환·상점으로 3장 5번째쯤 한 명, 10번째쯤 세 명 (무기를 만들면 고유 궁극기)
-                int armed = stage >= 36 ? 5 : stage >= Data.GearStage + 9 ? 3 : stage >= Data.GearStage + 4 ? 1 : 0;   // 4장부터 파티 모두 무기
+                // 스펙을 올린 사람만 장비를 갖춤 (story = 이야기대로 깨기만, 장비 없음)
+                int armed = grind <= 0 ? 0 : stage >= 36 ? 5 : stage >= Data.GearStage + 9 ? 3 : stage >= Data.GearStage + 4 ? 1 : 0;   // 4장부터 파티 모두 무기
                 foreach (var c in s.PartyMembers.Take(armed)) { s.AddShards(c, Data.WeaponShards); s.Forge(c, GearSlot.Weapon); }
-                foreach (var c in s.PartyMembers.Take(stage >= 76 ? 5 : stage >= 56 ? 3 : 0)) { s.AddShards(c, Data.CharmShards); s.Forge(c, GearSlot.Charm); }   // 5장: 장신구 셋, 6장부터 모두
-                if (stage >= 96) foreach (var c in s.PartyMembers) { s.AddShards(c, 20); s.Forge(c, GearSlot.Weapon); }   // 7장: 무기 별 하나 더
+                foreach (var c in s.PartyMembers.Take(grind <= 0 ? 0 : stage >= 76 ? 5 : stage >= 56 ? 3 : 0)) { s.AddShards(c, Data.CharmShards); s.Forge(c, GearSlot.Charm); }   // 5장: 장신구 셋, 6장부터 모두
+                if (grind > 0 && stage >= 96) foreach (var c in s.PartyMembers) { s.AddShards(c, 20); s.Forge(c, GearSlot.Weapon); }   // 7장: 무기 별 하나 더
                 var b = new Battle(s, seed + 100, stage);
                 while (b.Result == 0) { Play(b, mode); b.Tick(); }
                 if (b.Result == 1) wins++;

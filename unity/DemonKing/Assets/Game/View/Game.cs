@@ -90,6 +90,7 @@ namespace DemonKing.View
             else if (url.Contains("debug=map9")) { Skip(140); seen.Add("tut:done"); ShowMap(); }
             else if (url.Contains("debug=map4")) { Skip(40); seen.Add("tut:done"); ShowMap(); }
             else if (url.Contains("debug=map5")) { Skip(60); seen.Add("tut:done"); ShowMap(); }
+            else if (url.Contains("debug=losefight")) { Skip(30); seen.Add("tut:done"); current = 30; StartBattle(); auto = true; speed = 2; }   // 스펙 없이 3장: 지는 화면 (안내 확인)
             else if (url.Contains("debug=frostfight")) { Skip(35); seen.Add("tut:done"); current = 35; StartBattle(); }
             else if (url.Contains("debug=frost")) { Skip(36); seen.Add("tut:done"); current = 35; ShowFormation(); }
             else if (url.Contains("debug=map")) { Skip(12); seen.Add("tut:done"); ShowMap(); }
@@ -1885,6 +1886,12 @@ namespace DemonKing.View
             Text(s, win ? "승리!" : "패배", 0, 260, 1080, 160, 120, win ? Gold : Red, TextAlignmentOptions.Center, true);
             Text(s, $"경험치 +{xp}" + (win ? $"   골드 +{reward.Item1}   소환석 +{reward.Item2}" : ""), 0, 440, 1080, 60, 40, Ink, TextAlignmentOptions.Center);
             Text(s, report.Count > 0 ? string.Join("\n", report) : "레벨이 오른 동료는 없어요", 80, 620, 920, 700, 32, Ink);
+            if (!win && cleared >= Data.WallFrom)   // 3장부터는 스펙을 올려야 깸: 무엇을 하면 되는지
+            {
+                var tip = Box(s, 60, 1180, 960, 260, Hex("#d3e0f5"));
+                Text(tip, "더 강해져서 다시 와요", 30, 20, 900, 56, 40, Gold, TextAlignmentOptions.Left, true);
+                Text(tip, "지난 스테이지 다시 깨기 · 보물고 경험치 · 경험치 물약으로 레벨 올리기\n장비 굴에서 조각을 모아 전용 장비 · 소환진에서 별 올리기", 30, 90, 900, 150, 30, Ink);
+            }
             Btn(s, "다음", 290, 1500, 500, 140, () => afterResult(), Hex("#f2a83f"), 52);
         }
 

@@ -149,7 +149,7 @@ namespace DemonKing.Logic
                 while (Occupied(e.X, e.Y)) { e.X = (e.X + 1) % 5; if (e.X == order[k % 5]) e.Y = 2; }
                 e.HomeX = e.X; e.HomeY = e.Y; e.FrontRow = !d.Ranged;
                 e.MaxHp *= Data.EnemyHpMul; e.Hp = e.MaxHp; e.Atk *= Data.EnemyAtkMul;
-                if (StageIndex >= Data.WallFrom) { e.MaxHp *= Data.WallHp; e.Hp = e.MaxHp; e.Atk *= Data.WallAtk; }   // 1-3부터: 처음 깬 그대로면 버겁고, 스펙을 올리면 깨짐
+                if (StageIndex >= Data.WallFrom) { e.MaxHp *= Data.WallHp; e.Hp = e.MaxHp; e.Atk *= Data.WallAtk; }   // 3장부터: 처음 깬 그대로면 버겁고, 스펙을 올리면 깨짐
                 if (Wave == Stage.waves.Length - 1 && Stage.name.Contains("(보스)")) { bool tut = Stage.level <= Data.TutorialStages; e.Atk *= tut ? Data.BossAtk * .9f : Data.BossAtk; e.MaxHp *= tut ? Data.BossHp * .9f : Data.BossHp; e.Hp = e.MaxHp; }   // 장 보스 무리: 고유 궁극기 없이도 깰 수 있게
                 if (Syn.Val(12) > 0) e.Haste *= 1 - Syn.Val(12);   // 서리: 적 공격 속도
                 Enemies.Add(e);
