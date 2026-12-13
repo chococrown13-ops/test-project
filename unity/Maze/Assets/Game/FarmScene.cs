@@ -93,6 +93,14 @@ namespace MazeProto
                 gr.anchorMin = gr.anchorMax = new Vector2(0, 1); gr.pivot = new Vector2(0, 1); gr.anchoredPosition = Vector2.zero; gr.sizeDelta = new Vector2(1080, WorldH);
                 gi.texture = grass; gi.uvRect = new Rect(0, 0, 1080f / (grass.width * 2), WorldH / (grass.height * 2)); gi.raycastTarget = false;
             }
+            // 풀 무늬: 그림 대신 작은 풀포기와 꽃을 흩뿌림 (자리는 늘 같게)
+            var rng = new System.Random(5);
+            for (int i = 0; i < 140; i++)
+            {
+                float x = rng.Next(0, 1060), y = rng.Next(0, (int)WorldH - 20); int kind = rng.Next(0, 10);
+                if (kind < 7) { Box(farmWorld, x, y, 6, 14, Hex("#5fa548")); Box(farmWorld, x + 8, y - 4, 6, 18, Hex("#6fb855")); Box(farmWorld, x + 16, y + 2, 6, 12, Hex("#5fa548")); }
+                else Box(farmWorld, x, y, 10, 10, kind == 7 ? Hex("#fff3a8") : kind == 8 ? Hex("#ffc6d9") : Color.white);
+            }
             // 흙길: 미로 입구에서 아래로, 집과 상점 사이 가로
             Color path = Hex("#d9b77e"), edge = Hex("#c49e66");
             Rounded(Box(farmWorld, 490, 300, 100, 1680, edge)); Rounded(Box(farmWorld, 496, 300, 88, 1680, path));
@@ -153,7 +161,8 @@ namespace MazeProto
         {
             var sp = FarmArt("fence");
             if (sp != null) { var f = Box(farmWorld, x, y, 104, 52, Color.white, "fence"); f.GetComponent<Image>().sprite = sp; return; }
-            Box(farmWorld, x, y + 10, 100, 10, Hex("#8a6038")); Box(farmWorld, x, y + 30, 100, 10, Hex("#8a6038"));
+            Box(farmWorld, x, y + 12, 100, 10, Hex("#8a6038")); Box(farmWorld, x, y + 32, 100, 10, Hex("#8a6038"));
+            Box(farmWorld, x, y, 14, 52, Hex("#6b4a2b")); Box(farmWorld, x + 50, y, 14, 52, Hex("#6b4a2b"));
         }
         static Vector2 Door(Rect r) => new(r.center.x, r.yMax + 10);
 
@@ -434,8 +443,8 @@ namespace MazeProto
             {
                 var w = wares[k]; float x = 14 + (k % 4) * 250, y = 14 + (k / 4) * 250; bool on = w.id == shopPick;
                 Box(content, x, y + 222, 242, 14, Hex("#4a3020"));   // 선반
+                if (on) Rounded(Box(content, x - 6, y - 6, 254, 238, Gold));   // 고른 칸 금테
                 var c = Rounded(Box(content, x, y, 242, 226, on ? Hex("#fff3c4") : Card, "ware")); c.GetComponent<Image>().raycastTarget = true;
-                if (on) { var o = Rounded(Box(c, -6, -6, 254, 238, Gold)); o.SetAsFirstSibling(); }
                 IconAt(c, w.icon, 61, 8, 120);
                 if (w.id.StartsWith("seed_")) { IconAt(c, "seed", 14, 74, 60); }
                 Text(c, w.name, 0, 128, 242, 40, 30, Ink, true, TextAlignmentOptions.Center);
