@@ -271,7 +271,7 @@ namespace MazeProto
             if (chests.TryGetValue(pos, out var c))
             {
                 int got = Random.Range(1, 4); nightLoot += got; Destroy(c.gameObject); chests.Remove(pos);
-                if (Random.value < .4f) { foreach (var h in party) if (h != null && h.hp > 0) h.hp = Mathf.Min(h.def.hp, h.hp + h.def.hp * .35f); Sfx("heal", .7f); Say($"전리품 {got}개 · 회복약으로 일행 회복"); }
+                if (Random.value < .4f) { foreach (var h in party) if (h != null && h.hp > 0) h.hp = Mathf.Min(h.Max, h.hp + h.Max * .35f); Sfx("heal", .7f); Say($"전리품 {got}개 · 회복약으로 일행 회복"); }
                 else { Sfx("drop", .7f); Say($"상자에서 전리품 {got}개"); }
             }
             if (pos == maze.Exit) Result(true);
