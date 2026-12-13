@@ -184,7 +184,7 @@ namespace MazeProto
         // ================================================================= 매 프레임
         void Update()
         {
-            DayTick();
+            DayTick(); FarmTick();
             ReadKeys();
             float dt = Time.deltaTime;
             if (moveT < 1)
@@ -433,7 +433,7 @@ namespace MazeProto
                 Text(overlay, $"미로에 들어간 영웅이 모두 떠났어요\n집과 텃밭, 가축은 그대로예요{lost}", 60, 660, 960, 260, 34, Ink, false, TextAlignmentOptions.Center);
             }
             useTorch = false; SaveGame();
-            Btn(overlay, $"집으로 · {day + 1}일째 아침", 240, 980, 600, 150, () => { NextDay(); ShowDay("home"); }, win ? Hex("#a9c8ef") : Hex("#f4b7a6"), 42);
+            Btn(overlay, $"집으로 · {day + 1}일째 아침", 240, 980, 600, 150, () => { NextDay(); showMorning = true; ShowDay("home"); }, win ? Hex("#a9c8ef") : Hex("#f4b7a6"), 42);
         }
 
         float sayUntil;

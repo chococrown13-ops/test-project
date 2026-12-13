@@ -63,11 +63,13 @@ namespace MazeProto
         [System.Serializable] class SaveHero { public string id; public float hp, hpB, atkB, defB; public int lv, xp; }
         [System.Serializable] class SaveData
         {
-            public int day, escapes, gold, bait; public string arrived;
+            public int day, escapes, gold, bait; public string arrived, leader;
             public List<SaveHero> heroes = new(); public List<Plot> plots = new(); public List<Animal> animals = new();
             public List<string> keys = new(); public List<int> vals = new(); public List<string> log = new(); public List<string> partyIds = new();
         }
-        int day = 1, escapes, gold, bait = BaitPerDay; string arrivedToday;
+        int day = 1, escapes, gold, bait = BaitPerDay; string arrivedToday, leaderId;
+        /// <summary>농장을 걸어 다니는 내 캐릭터: 대표로 정한 영웅, 그 영웅이 떠났으면 가장 오래 함께한 영웅 (roster는 온 순서).</summary>
+        Hero Leader => roster.FirstOrDefault(h => h.def.Id == leaderId) ?? roster.FirstOrDefault();
         readonly Dictionary<string, int> items = new();
         List<Plot> plots = new(); List<Animal> animals = new(); List<string> dayLog = new();
         // 이번 밤
@@ -79,7 +81,7 @@ namespace MazeProto
         void SaveGame()
         {
             if (debug.Length > 0) return;   // 시험 주소는 저장하지 않음
-            var d = new SaveData { day = day, escapes = escapes, gold = gold, bait = bait, arrived = arrivedToday, plots = plots, animals = animals, log = dayLog };
+            var d = new SaveData { day = day, escapes = escapes, gold = gold, bait = bait, arrived = arrivedToday, leader = leaderId, plots = plots, animals = animals, log = dayLog };
             foreach (var h in roster) d.heroes.Add(new SaveHero { id = h.def.Id, hp = h.hp, hpB = h.hpB, atkB = h.atkB, defB = h.defB, lv = h.lv, xp = h.xp });
             foreach (var kv in items) { d.keys.Add(kv.Key); d.vals.Add(kv.Value); }
             d.partyIds = party.Select(h => h?.def.Id ?? "").ToList();
@@ -91,7 +93,7 @@ namespace MazeProto
             string json = debug.Length > 0 ? null : PlayerPrefs.GetString(SaveKey, "");
             if (string.IsNullOrEmpty(json)) { NewGame(); return; }
             var d = JsonUtility.FromJson<SaveData>(json);
-            day = d.day; escapes = d.escapes; gold = d.gold; bait = d.bait; arrivedToday = d.arrived;
+            day = d.day; escapes = d.escapes; gold = d.gold; bait = d.bait; arrivedToday = d.arrived; leaderId = d.leader;
             plots = d.plots ?? new(); animals = d.animals ?? new(); dayLog = d.log ?? new();
             while (plots.Count < Plots) plots.Add(new Plot());
             roster.Clear(); items.Clear();
@@ -106,12 +108,12 @@ namespace MazeProto
 
         void NewGame()
         {
-            day = 1; escapes = 0; gold = 60; bait = BaitPerDay; roster.Clear(); items.Clear(); animals = new(); dayLog = new();
+            day = 1; escapes = 0; gold = 60; bait = BaitPerDay; leaderId = null; roster.Clear(); items.Clear(); animals = new(); dayLog = new();
             plots = Enumerable.Range(0, Plots).Select(_ => new Plot()).ToList();
             for (int i = 0; i < 5; i++) party[i] = null;
             items["seed_wheat"] = 4; items["seed_carrot"] = 2; items["wheat"] = 2;
             dayLog.Add("미로 옆 작은 집에서 첫날이 밝았어요");
-            NewHero(); SaveGame();
+            NewHero(); SaveGame(); showMorning = true;
         }
 
         /// <summary>새 영웅 한 명 (지금 함께 있지 않은 동료 중 무작위, 떠났던 영웅도 Lv 1로).</summary>
@@ -157,89 +159,7 @@ namespace MazeProto
             HealParty(); bait = BaitPerDay; NewHero(); SaveGame();
         }
 
-        // ================================================================= 낮 화면
-        RectTransform dayRoot, dayBody, dayPanel; TextMeshProUGUI dayToast; string dayTab = "home"; float toastUntil;
-        static readonly (string id, string name)[] Tabs = { ("home", "집"), ("heroes", "영웅"), ("farm", "텃밭"), ("animals", "가축"), ("fish", "낚시"), ("shop", "상점") };
-        static readonly Color DayBg = Hex("#f3ecdc"), Card = Hex("#fffaf0"), Line_ = Hex("#d9c9a3"), Green_ = Hex("#3c9b3c"), Sky2 = Hex("#d7e6f7");
-        string shopMode = "buy";
-
-        void ShowDay(string tab)
-        {
-            playing = false; overlay.gameObject.SetActive(false); bigMap.gameObject.SetActive(false); fishState = 0;
-            if (dayRoot == null) { dayRoot = Box(root, 0, 0, 1080, 1920, DayBg, "day"); dayRoot.GetComponent<Image>().raycastTarget = true; }
-            dayRoot.SetSiblingIndex(overlay.GetSiblingIndex()); dayRoot.gameObject.SetActive(true);
-            dayTab = tab; Clear(dayRoot); dayPanel = null;
-            // 위: 날짜, 골드, 깊이
-            Text(dayRoot, $"{day}일째 낮", 40, 34, 600, 80, 64, Gold, true);
-            Text(dayRoot, $"미로 깊이 {escapes + 1} · 영웅 {roster.Count}명", 42, 116, 700, 44, 30, Dim);
-            var gi = Icon("gold"); if (gi != null) { var g = Box(dayRoot, 700, 44, 64, 64, Color.white); g.GetComponent<Image>().sprite = gi; }
-            Text(dayRoot, $"{gold:N0}", 770, 40, 270, 76, 56, Ink, true, TextAlignmentOptions.Right);
-            Box(dayRoot, 0, 176, 1080, 4, Line_);
-            dayBody = Box(dayRoot, 0, 180, 1080, 1540, new Color(0, 0, 0, 0), "body");
-            switch (tab)
-            {
-                case "heroes": HeroesTab(); break;
-                case "farm": FarmTab(); break;
-                case "animals": AnimalsTab(); break;
-                case "fish": FishTab(); break;
-                case "shop": ShopTab(); break;
-                default: HomeTab(); break;
-            }
-            // 아래 탭
-            Box(dayRoot, 0, 1736, 1080, 4, Line_);
-            float tw = 1080f / Tabs.Length;
-            for (int i = 0; i < Tabs.Length; i++)
-            {
-                var (id, name) = Tabs[i]; bool on = id == tab;
-                var b = Box(dayRoot, i * tw, 1740, tw, 180, on ? Hex("#f6e3b8") : DayBg, "tab"); b.GetComponent<Image>().raycastTarget = true;
-                var ic = Icon(TabIcon(id)); if (ic != null) { var im = Box(b, tw / 2 - 40, 18, 80, 80, Color.white); im.GetComponent<Image>().sprite = ic; im.GetComponent<Image>().preserveAspect = true; }
-                Text(b, name, 0, 104, tw, 56, 36, on ? Gold : Dim, true, TextAlignmentOptions.Center);
-                b.gameObject.AddComponent<Button>().onClick.AddListener(() => { Sfx("tap", .4f); ShowDay(id); });
-            }
-            dayToast = Text(dayRoot, "", 0, 1660, 1080, 60, 34, Ink, true, TextAlignmentOptions.Center);
-        }
-        static string TabIcon(string id) => id switch { "heroes" => "sword", "farm" => "carrot", "animals" => "chicken", "fish" => "fish", "shop" => "gold", _ => "house" };
-
-        void Toast(string s) { if (dayToast == null) return; dayToast.text = s; toastUntil = Time.time + 2.2f; }
-
-        // ---- 집: 오늘 소식, 밤에 할 일
-        void HomeTab()
-        {
-            var b = dayBody;
-            if (arrivedToday != null)
-            {
-                var h = roster.FirstOrDefault(x => x.def.Id == arrivedToday);
-                if (h != null)
-                {
-                    var c = Rounded(Box(b, 60, 30, 960, 300, Card, "arrive"));
-                    Face(c, h.def.Id, 30, 20, 220, 260);
-                    Text(c, "오늘 찾아온 영웅", 280, 40, 640, 50, 32, Dim, true);
-                    Text(c, h.def.Name, 280, 96, 640, 90, 72, Ink, true);
-                    Text(c, $"{Names.Of(h.def.Job)} · {(h.def.Ranged ? "뒤에서 싸움" : "앞에서 싸움")} · 궁극기 {h.def.Ultimate?.Name}", 280, 196, 660, 50, 30, Dim);
-                }
-            }
-            float y = arrivedToday != null ? 370 : 30;
-            Text(b, "오늘 아침", 70, y, 600, 56, 40, Ink, true); y += 64;
-            foreach (var line in dayLog.Take(6)) { Text(b, "· " + line, 80, y, 920, 48, 32, Ink); y += 52; }
-            // 밤에 할 일
-            bool can = roster.Count > 0;
-            Text(b, "밤이 오면", 70, 1010, 600, 56, 40, Ink, true);
-            Btn(b, can ? "미로로 들어가기" : "영웅이 없어요 · 내일 새 영웅이 와요", 60, 1080, 960, 160, () =>
-            {
-                if (!can) return;
-                night = escapes + 1; dayRoot.gameObject.SetActive(false); DefaultParty(); NewNight(); StartCard();
-            }, can ? Hex("#f2a83f") : Hex("#ddd3bd"), can ? 48 : 34);
-            Btn(b, "집에서 쉬기 · 다음 날로", 60, 1270, 960, 130, () => { Sfx("tap", .5f); NextDay(); ShowDay("home"); }, Sky2, 40);
-            Text(b, "미로 시간이 다 될 때까지 살아남은 영웅은 돌아와요 · 쓰러진 영웅은 영원히 떠나요", 0, 1420, 1080, 44, 25, Dim, false, TextAlignmentOptions.Center);
-            restartArmed = false;
-            Btn(b, "처음부터", 840, 1470, 180, 64, () =>
-            {
-                if (!restartArmed) { restartArmed = true; Toast("한 번 더 누르면 모든 기록이 지워져요"); return; }
-                PlayerPrefs.DeleteKey(SaveKey); NewGame(); ShowDay("home");
-            }, Hex("#ece0c4"), 26);
-        }
-        bool restartArmed;
-
+        // ================================================================= 낮의 창들 (농장 장면 위에 뜸, FarmScene.cs)
         // ---- 영웅: 목록과 먹이기
         void HeroesTab()
         {
@@ -251,6 +171,7 @@ namespace MazeProto
                 Face(c, h.def.Id, 24, 8, 180, 200);
                 Text(c, h.def.Name, 0, 206, 228, 44, 32, Ink, true, TextAlignmentOptions.Center);
                 Text(c, $"Lv {h.lv}", 0, 246, 228, 34, 26, Gold, true, TextAlignmentOptions.Center);
+                if (h == Leader) { var tag = Rounded(Box(c, 8, 8, 84, 40, Hex("#f2c14e"))); Text(tag, "대표", 0, 0, 84, 40, 24, Ink, true, TextAlignmentOptions.Center); }
                 var hh = h; c.gameObject.AddComponent<Button>().onClick.AddListener(() => HeroDetail(hh));
             }
         }
@@ -296,63 +217,9 @@ namespace MazeProto
                     h.hp = h.Max; Sfx("buff", .6f); SaveGame(); HeroDetail(h);
                 });
             }
+            if (h == Leader) { var tg = Rounded(Box(p, 40, 390, 260, 56, Hex("#f2c14e"))); Text(tg, "농장의 대표", 0, 0, 260, 56, 28, Ink, true, TextAlignmentOptions.Center); }
+            else Btn(p, "대표로 정하기", 40, 390, 260, 64, () => { leaderId = h.def.Id; Sfx("buff", .5f); SaveGame(); HeroDetail(h); }, Sky2, 28);
             Btn(p, "닫기", 360, 1460, 280, 84, () => { Destroy(dayPanel.gameObject); dayPanel = null; ShowDay("heroes"); }, Sky2, 36);
-        }
-
-        // ---- 텃밭: 심기, 자라기, 거두기
-        int pickPlot = -1;
-        void FarmTab()
-        {
-            Text(dayBody, "씨앗을 심으면 아침마다 하루씩 자라요 · 퇴비가 있으면 하루 더", 0, 20, 1080, 44, 28, Dim, false, TextAlignmentOptions.Center);
-            for (int i = 0; i < plots.Count; i++)
-            {
-                var p = plots[i]; float x = 60 + (i % 3) * 330, y = 90 + (i / 3) * 340;
-                bool ripe = p.crop != "" && p.daysLeft <= 0;
-                var c = Rounded(Box(dayBody, x, y, 300, 320, p.crop == "" ? Hex("#c9a77a") : Hex("#a9825a"), "plot")); c.GetComponent<Image>().raycastTarget = true;
-                for (int r = 0; r < 4; r++) Box(c, 20, 40 + r * 64, 260, 8, new Color(0, 0, 0, .12f));   // 밭고랑
-                if (p.crop == "") Text(c, "빈 밭\n눌러서 심기", 0, 110, 300, 100, 32, new Color(1, 1, 1, .9f), true, TextAlignmentOptions.Center);
-                else
-                {
-                    var cd = Crops.First(cc => cc.id == p.crop);
-                    if (ripe) { IconAt(c, p.crop, 70, 40, 160); Text(c, $"{cd.name} 거두기", 0, 236, 300, 60, 36, Color.white, true, TextAlignmentOptions.Center); }
-                    else
-                    {
-                        float grow = 1 - p.daysLeft / (float)cd.days;
-                        var sp = Box(c, 150 - 30 - 40 * grow, 190 - 60 * grow, 60 + 80 * grow, 60 + 80 * grow, Color.white); sp.GetComponent<Image>().sprite = Icon("sprout") ?? Icon("seed"); sp.GetComponent<Image>().preserveAspect = true;
-                        Text(c, $"{cd.name} · {p.daysLeft}일 남음", 0, 250, 300, 50, 30, Color.white, true, TextAlignmentOptions.Center);
-                    }
-                }
-                int ii = i;
-                c.gameObject.AddComponent<Button>().onClick.AddListener(() =>
-                {
-                    var pp = plots[ii];
-                    if (pp.crop == "") { pickPlot = ii; ShowDay("farm"); return; }
-                    if (pp.daysLeft > 0) { Toast($"{pp.daysLeft}일 더 기다려요"); return; }
-                    int n = pp.crop == "pumpkin" ? Random.Range(1, 3) : Random.Range(2, 4);
-                    Add(items, pp.crop, n); Toast($"{ItemName(pp.crop)} {n}개 거뒀어요"); Sfx("drop", .6f); pp.crop = ""; SaveGame(); ShowDay("farm");
-                });
-            }
-            // 씨앗 고르기
-            float sy = 800;
-            Text(dayBody, pickPlot >= 0 ? $"{pickPlot + 1}번 밭에 심을 씨앗" : "가진 씨앗", 60, sy, 900, 56, 40, Ink, true);
-            for (int k = 0; k < Crops.Length; k++)
-            {
-                var cd = Crops[k]; string sid = "seed_" + cd.id; int have = Count(sid); float x = 60 + k * 244;
-                var c = Rounded(Box(dayBody, x, sy + 70, 228, 250, have > 0 ? Card : Hex("#e6dccb"), "seed")); c.GetComponent<Image>().raycastTarget = true;
-                IconAt(c, cd.id, 64, 14, 100);
-                Text(c, cd.name, 0, 118, 228, 46, 34, Ink, true, TextAlignmentOptions.Center);
-                Text(c, $"씨앗 {have}개 · {cd.days}일", 0, 166, 228, 36, 26, Dim, false, TextAlignmentOptions.Center);
-                Text(c, Foods.TryGetValue(cd.id, out var fe) ? StatText(fe.stat, fe.amt) : "", 0, 202, 228, 34, 22, Green_, false, TextAlignmentOptions.Center);
-                c.gameObject.AddComponent<Button>().onClick.AddListener(() =>
-                {
-                    if (pickPlot < 0) { pickPlot = plots.FindIndex(pp => pp.crop == ""); if (pickPlot < 0) { Toast("빈 밭이 없어요"); return; } }
-                    if (Count(sid) <= 0) { Toast("씨앗이 없어요 · 상점에서 사요"); return; }
-                    Add(items, sid, -1); plots[pickPlot].crop = cd.id; plots[pickPlot].daysLeft = cd.days; pickPlot = -1;
-                    Sfx("tap", .6f); SaveGame(); ShowDay("farm");
-                });
-            }
-            Text(dayBody, $"가진 작물 · 밀 {Count("wheat")} · 당근 {Count("carrot")} · 딸기 {Count("berry")} · 호박 {Count("pumpkin")} · 퇴비 {Count("manure")}", 0, 1200, 1080, 44, 28, Ink, false, TextAlignmentOptions.Center);
-            Text(dayBody, "작물은 상점에서 팔거나 영웅에게 먹여요 · 밀과 당근은 가축 먹이", 0, 1250, 1080, 44, 26, Dim, false, TextAlignmentOptions.Center);
         }
 
         // ---- 가축
@@ -442,48 +309,6 @@ namespace MazeProto
             }
         }
 
-        // ---- 상점: 사기·팔기
-        void ShopTab()
-        {
-            Btn(dayBody, "사기", 60, 20, 470, 110, () => { shopMode = "buy"; ShowDay("shop"); }, shopMode == "buy" ? Hex("#f6e3b8") : Card, 40);
-            Btn(dayBody, "팔기", 550, 20, 470, 110, () => { shopMode = "sell"; ShowDay("shop"); }, shopMode == "sell" ? Hex("#f6e3b8") : Card, 40);
-            float y = 160;
-            if (shopMode == "buy")
-            {
-                var list = new List<(string id, string name, string desc, int price, System.Action buy)>();
-                foreach (var c in Crops) { var cc = c; list.Add(("seed_" + c.id, $"{c.name} 씨앗", $"{c.days}일이면 자라요", c.seedPrice, () => Add(items, "seed_" + cc.id, 1))); }
-                list.Add(("torch", "횃불", "다음 미로 시간 +20초 (들고 가면 하나 씀)", TorchPrice, () => Add(items, "torch", 1)));
-                foreach (var a in AnimalDefs.Where(a => a.price > 0 && !(a.id == "dog" && HasDog)))
-                { var aa = a; list.Add((a.id, a.name, a.id == "dog" ? "미로에서 출구 쪽을 알려 줘요 (한 마리만)" : $"{ItemName(a.product)} · {(a.every == 1 ? "매일" : $"{a.every}일마다")}", a.price, () => animals.Add(new Animal { kind = aa.id }))); }
-                foreach (var (id, name, desc, price, buy) in list)
-                {
-                    var row = Rounded(Box(dayBody, 60, y, 960, 120, Card, "row"));
-                    IconAt(row, id.StartsWith("seed_") ? id.Substring(5) : id, 14, 10, 100);
-                    Text(row, name, 130, 14, 500, 50, 38, Ink, true); Text(row, desc, 130, 66, 560, 40, 24, Dim);
-                    bool ok = gold >= price; var b = Rounded(Box(row, 720, 18, 220, 84, ok ? Hex("#f2a83f") : Hex("#e6dccb"), "buy")); b.GetComponent<Image>().raycastTarget = true;
-                    Text(b, $"{price}골드", 0, 0, 220, 84, 34, Ink, true, TextAlignmentOptions.Center);
-                    int pr = price; var bb = buy; string nm = name;
-                    b.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (gold < pr) { Toast("골드가 모자라요"); return; } gold -= pr; bb(); Sfx("drop", .5f); SaveGame(); ShowDay("shop"); Toast($"{nm} 샀어요"); });
-                    y += 130;
-                }
-            }
-            else
-            {
-                var sell = items.Where(kv => SellPrice.ContainsKey(kv.Key) && kv.Value > 0).OrderByDescending(kv => SellPrice[kv.Key]).ToList();
-                if (sell.Count == 0) Text(dayBody, "팔 것이 없어요\n작물, 달걀, 양털, 물고기를 팔 수 있어요", 0, 500, 1080, 160, 36, Dim, true, TextAlignmentOptions.Center);
-                foreach (var kv in sell)
-                {
-                    string id = kv.Key; int price = SellPrice[id];
-                    var row = Rounded(Box(dayBody, 60, y, 960, 120, Card, "row"));
-                    IconAt(row, id, 14, 10, 100);
-                    Text(row, $"{ItemName(id)} ×{kv.Value}", 130, 14, 460, 50, 38, Ink, true); Text(row, $"하나에 {price}골드", 130, 66, 460, 40, 26, Dim);
-                    Btn(row, "1개", 560, 18, 160, 84, () => { Add(items, id, -1); gold += price; Sfx("drop", .4f); SaveGame(); ShowDay("shop"); }, Sky2, 32);
-                    Btn(row, "모두", 740, 18, 200, 84, () => { int n = Count(id); Add(items, id, -n); gold += n * price; Sfx("drop", .6f); SaveGame(); ShowDay("shop"); Toast($"{n * price}골드 벌었어요"); }, Hex("#f2a83f"), 32);
-                    y += 130;
-                }
-            }
-        }
-
         // ---- 그림
         readonly Dictionary<string, Sprite> icons = new();
         Sprite Icon(string id)
@@ -522,7 +347,8 @@ namespace MazeProto
             plots[0].crop = "wheat"; plots[0].daysLeft = 0; plots[1].crop = "carrot"; plots[1].daysLeft = 1; plots[2].crop = "pumpkin"; plots[2].daysLeft = 2;
             animals = new() { new Animal { kind = "chicken", fed = true }, new Animal { kind = "chicken", fed = true }, new Animal { kind = "cow", fed = true }, new Animal { kind = "dog", fed = true } };
             dayLog = new() { "실비엔이 찾아왔어요", "다 자랐어요 · 밀", "가축이 내놓았어요 · 달걀 2, 우유 1" };
-            foreach (var t in Tabs) if (debug.StartsWith("day_" + t.id)) { ShowDay(t.id); if (debug.Contains("detail")) HeroDetail(roster[0]); return; }
+            foreach (var t in new[] { "home", "heroes", "animals", "fish", "shop", "bag", "seed", "house", "gate", "morning" })
+                if (debug.StartsWith("day_" + t)) { ShowDay(t); if (debug.Contains("detail")) HeroDetail(roster[0]); return; }
             if (debug.Contains("night")) night = debug[debug.IndexOf("night") + 5] - '0'; else night = escapes + 1;
             if (debug.StartsWith("win")) { NewNight(); nightGold = 120; Add(nightItems, "seed_berry", 2); rescued = "sheep"; Result(true); }
             else if (debug.StartsWith("timeout")) { NewNight(); playing = true; fallen.Add("핌"); Result(false, true); }
