@@ -55,7 +55,7 @@ $U -batchmode -nographics -projectPath . -executeMethod DemonKing.EditorTools.Bu
 
 ## 대타 용사는 마왕: "끝났다"의 기준
 1. `SelfTest.Run`이 `SELFTEST PASS`
-2. 봇 승률이 기준 안: 장 보스 자동 60~90%, 직접 80~95%, 일반 스테이지 90% 이상 (크게 벗어나면 조정하고 다시 돌림)
+2. 봇 승률이 기준 안 (스펙을 올린 봇 `auto+`·`hand+`: 다시 깨기 경험치 + 장비): 장 보스 자동 60~90%, 직접 80~95%, 일반 스테이지 90% 이상. 스펙을 안 올린 봇(`auto`·`hand`: 이야기대로만, 장비 없음)은 3장부터 낮게 (크게 벗어나면 조정하고 다시 돌림). 빠른 시험: `SelfTest.Wall` (`WALL_HP`, `WALL_ATK`, `STAGES`, `SEEDS`)
 3. 바꾼 화면을 웹 빌드에서 스크린샷으로 직접 확인
 4. `docs/demon-king/dev-plan.md`에 무엇을 왜 바꿨는지 기록
 5. 커밋하고 작업 브랜치에 푸시
