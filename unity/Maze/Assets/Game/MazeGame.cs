@@ -11,7 +11,7 @@ using UnityEngine.UI;
 
 namespace MazeProto
 {
-    public sealed class MazeGame : MonoBehaviour
+    public sealed partial class MazeGame : MonoBehaviour
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() { if (FindAnyObjectByType<MazeGame>() == null) new GameObject("MazeGame").AddComponent<MazeGame>(); }
@@ -23,7 +23,7 @@ namespace MazeProto
         const float ViewH = 1180;                        // 위쪽 1180이 미로 화면, 아래는 조작판
 
         // ---- 상태
-        MazeGen maze; int night = 1, loot, nightLoot, hp; const int MaxHp = 5;
+        MazeGen maze; int night = 1, loot, nightLoot;
         float timeLeft, timeLimit; bool playing;
         (int x, int y) pos; int dir;                     // 0 북 1 동 2 남 3 서
         Vector3 camFrom, camTo; float yawFrom, yawTo, moveT = 1, bump;
@@ -33,9 +33,6 @@ namespace MazeProto
         SpriteRenderer door; bool[,] seen;
         float hurtFlash, swing;
         string queued, held;                            // 움직이는 동안 누른 버튼 하나는 기억, 누르고 있는 방향
-        Mon foe; float myNext;                          // 자동 전투 중인 괴물, 내 다음 공격 시각
-        const int MyAtk = 1; const float MyGap = .7f, FoeGap = 1.4f;
-        RectTransform foeBar; Image foeFill; TextMeshProUGUI foeName;
 
         sealed class Mon { public (int x, int y) p; public Vector3 vis; public int hp = 3, max = 3; public float next, hit, flash, lunge; public SpriteRenderer sr; }
 
@@ -62,8 +59,11 @@ namespace MazeProto
             matBase = Resources.Load<Material>("Mats/Unlit");
             world = new GameObject("World").transform;
             BuildUi();
+            DefaultParty();
+            if (debug.Contains("night")) night = debug[debug.IndexOf("night") + 5] - '0';
             if (debug.StartsWith("win")) { NewNight(); nightLoot = 3; Result(true); }
             else if (debug.StartsWith("dead")) { NewNight(); Result(false); }
+            else if (debug.Contains("form")) { NewNight(); StartCard(); }
             else if (debug.Length > 0) { NewNight(); playing = true; overlay.gameObject.SetActive(false); }
             else { NewNight(); StartCard(); }
         }
@@ -74,13 +74,13 @@ namespace MazeProto
         void NewNight()
         {
             foreach (Transform c in world) Destroy(c.gameObject);
-            shaded.Clear(); mons.Clear(); chests.Clear(); foe = null; held = null; queued = null; if (foeBar != null) foeBar.gameObject.SetActive(false);
+            shaded.Clear(); mons.Clear(); chests.Clear(); held = null; queued = null; inBattle = false; if (arena != null) { Destroy(arena.gameObject); arena = null; } HealParty();
             int cells = 4 + night, seed = debug.Length > 0 ? 7 : Random.Range(1, 99999);
             maze = new MazeGen(cells, seed, 2 + night / 2, night);
             seen = new bool[maze.W, maze.H];
             pos = maze.Start; dir = 0;
             for (int k = 0; k < 4; k++) { var d = MazeGen.Dirs[k]; if (!maze.Wall[pos.x + d.dx, pos.y + d.dy]) { dir = k; break; } }   // 열린 쪽을 보고 시작
-            hp = MaxHp; nightLoot = 0; timeLimit = timeLeft = 50 + cells * 14; moveT = 1;
+            nightLoot = 0; timeLimit = timeLeft = 50 + cells * 14; moveT = 1;
             camTo = CellPos(pos); yawTo = dir * 90; Place();
             for (int x = 0; x < maze.W; x++) for (int y = 0; y < maze.H; y++)
             {
@@ -101,10 +101,10 @@ namespace MazeProto
             door = Billboard("door", maze.Exit, 1.9f, true);
             foreach (var c in maze.Chests) chests[c] = Billboard("chest", c, .7f, false);
             foreach (var m in maze.Monsters) { int mh = 2 + night; var mo = new Mon { p = m, vis = CellPos(m), next = Time.time + 2, hp = mh, max = mh }; mo.sr = Billboard("monster", m, 1.6f, false); mons.Add(mo); }
-            if (debug.StartsWith("mon") || debug.StartsWith("duel"))   // 시험: 바로 앞에 몬스터 (mon은 끝나지 않는 싸움)
+            if (debug.Contains("battle"))   // 시험: 바로 앞에 괴물 → 곧 전투
             {
                 var d = MazeGen.Dirs[dir]; var p = (pos.x + d.dx, pos.y + d.dy);
-                if (mons.Count > 0) { mons[0].p = p; mons[0].vis = CellPos(p); if (debug.StartsWith("mon")) mons[0].hp = mons[0].max = 999; }
+                if (mons.Count > 0) { mons[0].p = p; mons[0].vis = CellPos(p); }
             }
             Look(); DrawMap();
             nightText.text = $"{night}번째 밤";
@@ -190,13 +190,14 @@ namespace MazeProto
                 var f = Quaternion.Euler(0, yawTo, 0) * Vector3.forward;
                 cam.transform.position = camTo + Vector3.up * Eye + f * Mathf.Sin(bump * Mathf.PI) * .25f;
             }
-            if (playing)
+            if (formDirty) { formDirty = false; StartCard(); }
+            if (playing && inBattle) BattleTick(dt);   // 전투 중에는 미로 시간이 멈춤
+            else if (playing)
             {
                 timeLeft -= dt;
                 if (timeLeft <= 0) { timeLeft = 0; Result(false, true); }
                 MonstersAct();
-                if (held != null && moveT >= 1 && bump <= 0 && foe == null) Do(held);   // 누르고 있으면 계속 걸음
-                Fight(dt);
+                if (held != null && moveT >= 1 && bump <= 0 && !inBattle) Do(held);   // 누르고 있으면 계속 걸음
             }
             // 횃불 빛: 가까울수록 밝고 따뜻하게, 멀수록 밤빛으로
             var eye = cam.transform.position; var mpb = new MaterialPropertyBlock();
@@ -218,7 +219,7 @@ namespace MazeProto
             TickPops();
             int s = Mathf.CeilToInt(timeLeft);
             timeText.text = $"{s / 60}:{s % 60:00}"; timeText.color = timeLeft < 20 ? Red : Ink;
-            hpText.text = $"체력 {hp}<size=30><color=#7d6e57> / {MaxHp}</color></size>";
+            hpText.text = $"일행 {Alive}<size=30><color=#7d6e57> / {Placed}</color></size>";
             lootText.text = $"전리품 {nightLoot}  <size=24><color=#7d6e57>모은 것 {loot}</color></size>";
             FitCamera();
         }
@@ -248,7 +249,7 @@ namespace MazeProto
         {
             if (!playing) return;
             if (a == "map") { bigMap.gameObject.SetActive(!bigMap.gameObject.activeSelf); return; }
-            if (foe != null) return;   // 자동 전투 중에는 못 움직임
+            if (inBattle) return;
             if (moveT < 1) { queued = a; return; }
             if (a == "left" || a == "right")
             {
@@ -270,7 +271,8 @@ namespace MazeProto
             if (chests.TryGetValue(pos, out var c))
             {
                 int got = Random.Range(1, 4); nightLoot += got; Destroy(c.gameObject); chests.Remove(pos);
-                Sfx("drop", .7f); Say($"상자에서 전리품 {got}개");
+                if (Random.value < .4f) { foreach (var h in party) if (h != null && h.hp > 0) h.hp = Mathf.Min(h.def.hp, h.hp + h.def.hp * .35f); Sfx("heal", .7f); Say($"전리품 {got}개 · 회복약으로 일행 회복"); }
+                else { Sfx("drop", .7f); Say($"상자에서 전리품 {got}개"); }
             }
             if (pos == maze.Exit) Result(true);
         }
@@ -293,7 +295,7 @@ namespace MazeProto
                 int dist = distMap[m.p.x, m.p.y];
                 if (dist == 1)   // 붙으면 자동 전투 (한 번에 한 마리)
                 {
-                    if (foe == null && moveT >= 1) StartFight(m);
+                    if (!inBattle && moveT >= 1 && bump <= 0) { StartBattle(m); return; }
                     continue;
                 }
                 if (Time.time < m.next) continue;
@@ -305,50 +307,10 @@ namespace MazeProto
             }
         }
 
-        /// <summary>괴물과 붙으면 그쪽을 보고 자동으로 주고받음. 시간은 계속 흐름.</summary>
-        void StartFight(Mon m)
-        {
-            foe = m; held = null; queued = null; bigMap.gameObject.SetActive(false);
-            int want = System.Array.FindIndex(MazeGen.Dirs, d => (pos.x + d.dx, pos.y + d.dy) == m.p);
-            if (want >= 0 && want != dir)
-            {
-                int turn = (want - dir + 4) % 4; yawFrom = dir * 90; yawTo = yawFrom + (turn == 3 ? -90 : turn * 90);
-                dir = want; camFrom = camTo; moveT = 0;
-            }
-            myNext = Time.time + .45f; m.hit = Time.time + 1.0f;
-            foeBar.gameObject.SetActive(true); foeName.text = debug.StartsWith("mon") ? "덩굴 괴물 · 시험" : $"덩굴 괴물 · 체력 {m.max}";
-            Sfx("wave", .5f); Say("자동 전투!");
-        }
-
-        void Fight(float dt)
-        {
-            if (foe == null) return;
-            foeFill.fillAmount = Mathf.Lerp(foeFill.fillAmount, foe.hp / (float)foe.max, 1 - Mathf.Exp(-12 * dt));
-            if (moveT < 1) return;   // 돌아보는 중
-            if (Time.time >= myNext)
-            {
-                myNext = Time.time + MyGap; swing = 1; foe.hp -= MyAtk; foe.flash = 1; Sfx("hit_big", .6f);
-                Pop($"-{MyAtk}", Color.white, new Vector2(540 + Random.Range(-80, 80), 330));
-                if (foe.hp <= 0)
-                {
-                    int got = Random.Range(2, 4); nightLoot += got; Destroy(foe.sr.gameObject); mons.Remove(foe); foe = null;
-                    foeBar.gameObject.SetActive(false); Sfx("ko", .7f); Say($"물리쳤어요 · 전리품 {got}개"); DrawMap(); return;
-                }
-            }
-            if (Time.time >= foe.hit)
-            {
-                foe.hit = Time.time + FoeGap; foe.lunge = 1;
-                if (debug.StartsWith("mon")) return;
-                hp--; hurtFlash = 1; Sfx("hit", .7f);
-                Pop("-1", Hex("#ff6b5e"), new Vector2(540, 880));
-                if (hp <= 0) { foe = null; foeBar.gameObject.SetActive(false); Result(false); }
-            }
-        }
-
         /// <summary>떠오르며 사라지는 숫자.</summary>
-        void Pop(string s, Color c, Vector2 at)
+        void Pop(string s, Color c, Vector2 at, float size = 110)
         {
-            var t = Text(root, s, at.x - 200, at.y, 400, 140, 110, c, true, TextAlignmentOptions.Center); t.outlineWidth = .3f; t.outlineColor = new Color32(40, 30, 60, 255);
+            var t = Text(root, s, at.x - 200, at.y, 400, 140, size, c, true, TextAlignmentOptions.Center); t.outlineWidth = .3f; t.outlineColor = new Color32(40, 30, 60, 255);
             pops.Add((t, Time.time));
         }
         readonly List<(TextMeshProUGUI t, float born)> pops = new();
@@ -400,12 +362,6 @@ namespace MazeProto
             var mr = mapImg.rectTransform; mr.SetParent(mapBack, false); mr.anchorMin = mr.anchorMax = new Vector2(0, 1); mr.pivot = new Vector2(0, 1); mr.anchoredPosition = new Vector2(10, -10); mr.sizeDelta = new Vector2(240, 240); mapImg.raycastTarget = false;
             var ar = Box(mapImg.rectTransform, 0, 0, 10, 10, Red, "arrow"); ar.anchorMin = ar.anchorMax = Vector2.zero; ar.pivot = new Vector2(.5f, .5f); ar.GetComponent<Image>().sprite = MakeArrow();
             msg = Text(root, "", 0, 1020, 1080, 60, 36, Color.white, true, TextAlignmentOptions.Center); msg.outlineWidth = .2f; msg.outlineColor = new Color32(40, 40, 70, 255);
-            // 괴물 체력 (자동 전투 중)
-            foeBar = Rounded(Box(root, 40, 175, 720, 110, new Color(.15f, .18f, .3f, .7f), "foebar"));
-            foeName = Text(foeBar, "", 24, 8, 680, 46, 34, Color.white, true);
-            var fb = Rounded(Box(foeBar, 24, 58, 672, 34, new Color(0, 0, 0, .35f)));
-            foeFill = Box(fb, 4, 4, 664, 26, Hex("#e0604f")).GetComponent<Image>(); foeFill.type = Image.Type.Filled; foeFill.fillMethod = Image.FillMethod.Horizontal; foeFill.fillAmount = 1;
-            foeBar.gameObject.SetActive(false);
             // 조작판: 왼쪽 십자 패드, 오른쪽 지도
             var pad = Box(root, 0, ViewH, 1080, 1920 - ViewH, Cream, "pad");
             Box(pad, 0, 0, 1080, 6, Hex("#e0b84a"));
@@ -418,30 +374,22 @@ namespace MazeProto
             PadKey(pad, "right", PX + C * 2, PY + C, C, C, -90, "돌기");
             var hub = Box(pad, PX + C + 48, PY + C + 48, C - 96, C - 96, Hex("#c9bc9f")); hub.GetComponent<Image>().sprite = Circle();
             Btn(pad, "지도", 730, 90, 300, 170, () => Do("map"), Hex("#f3dc9a"));
-            Text(pad, "괴물과 마주치면\n자동으로 싸워요", 700, 300, 360, 120, 32, Ink, false, TextAlignmentOptions.Center);
-            Text(pad, "싸우는 동안에도\n시간은 흘러요", 700, 430, 360, 120, 28, Dim, false, TextAlignmentOptions.Center);
+            Text(pad, "괴물과 마주치면\n일행이 자동 전투", 700, 300, 360, 120, 32, Ink, false, TextAlignmentOptions.Center);
+            Text(pad, "전투 중에는\n미로 시간이 멈춰요", 700, 430, 360, 120, 28, Dim, false, TextAlignmentOptions.Center);
             Text(pad, "키보드: W A S D 또는 화살표, M 지도 · 누르고 있으면 계속 걸음", 0, 680, 1080, 46, 24, Dim, false, TextAlignmentOptions.Center);
             // 큰 지도
             bigMap = Box(root, 90, 200, 900, 900, new Color(.15f, .18f, .3f, .85f), "bigmap"); Rounded(bigMap);
             var bi = new GameObject("img", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>(); var br = bi.rectTransform; br.SetParent(bigMap, false);
             br.anchorMin = br.anchorMax = new Vector2(.5f, .5f); br.sizeDelta = new Vector2(860, 860); bi.raycastTarget = false;
             bigMap.gameObject.SetActive(false);
-            overlay = Box(root, 0, 0, 1080, 1920, new Color(.97f, .94f, .87f, .96f), "overlay");
+            overlay = Box(root, 0, 0, 1080, 1920, new Color(.97f, .94f, .87f, 1), "overlay");
             overlay.GetComponent<Image>().raycastTarget = true;
         }
 
-        void StartCard()
-        {
-            playing = false; Clear(overlay); overlay.gameObject.SetActive(true);
-            Text(overlay, $"{night}번째 밤", 0, 560, 1080, 120, 96, Gold, true, TextAlignmentOptions.Center);
-            Text(overlay, $"미로의 문이 닫혔어요.\n{Mathf.CeilToInt(timeLimit)}초 안에 출구(빛나는 문)를 찾지 못하면 쓰러져요.\n상자에는 전리품이. 덩굴 괴물과 마주치면 자동으로 싸워요.", 80, 720, 920, 240, 34, Ink, false, TextAlignmentOptions.Center);
-            Btn(overlay, "미로로 들어가기", 290, 1040, 500, 150, () => { overlay.gameObject.SetActive(false); playing = true; Sfx("wave", .6f); }, Hex("#f2a83f"), 44);
-        }
-
-        void Result(bool win, bool timeout = false)
+        void Result(bool win, bool timeout = false, string why = null)
         {
             if (!playing && debug.Length == 0 && overlay.gameObject.activeSelf) return;
-            playing = false; foe = null; held = null; foeBar.gameObject.SetActive(false); bigMap.gameObject.SetActive(false); Clear(overlay); overlay.gameObject.SetActive(true);
+            playing = false; held = null; if (arena != null) { Destroy(arena.gameObject); arena = null; } inBattle = false; bigMap.gameObject.SetActive(false); Clear(overlay); overlay.gameObject.SetActive(true);
             if (win)
             {
                 loot += nightLoot; Sfx("win", .8f);
@@ -452,7 +400,7 @@ namespace MazeProto
             else
             {
                 Sfx("lose", .8f);
-                Text(overlay, timeout ? "시간이 다 됐어요" : "쓰러졌어요", 0, 520, 1080, 140, 90, Red, true, TextAlignmentOptions.Center);
+                Text(overlay, why ?? (timeout ? "미로 시간이 다 됐어요" : "쓰러졌어요"), 0, 520, 1080, 140, 76, Red, true, TextAlignmentOptions.Center);
                 Text(overlay, $"{night}번째 밤의 미로에 갇혔어요.\n이번 밤 전리품 {nightLoot}개를 잃었어요.", 80, 700, 920, 140, 36, Ink, false, TextAlignmentOptions.Center);
                 Btn(overlay, "다시 1번째 밤부터", 290, 920, 500, 150, () => { night = 1; loot = 0; NewNight(); StartCard(); }, Hex("#f4b7a6"), 40);
             }
