@@ -84,13 +84,13 @@ namespace MazeProto
                 if (maze.Wall[x, y])
                 {
                     if (!Touches(x, y)) continue;   // 길에 닿는 벽만 세움
-                    var w = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(w.GetComponent<Collider>());
+                    var w = Solid("wall", BoxMesh);
                     w.transform.SetParent(world); w.transform.position = new Vector3(x * S, WallH / 2, y * S); w.transform.localScale = new Vector3(S, WallH, S);
                     var r = w.GetComponent<Renderer>(); r.sharedMaterial = Mat("wall"); shaded.Add((r, w.transform.position));
                 }
                 else
                 {
-                    var f = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(f.GetComponent<Collider>());
+                    var f = Solid("floor", QuadMesh);
                     f.transform.SetParent(world); f.transform.position = new Vector3(x * S, 0, y * S); f.transform.rotation = Quaternion.Euler(90, 0, 0); f.transform.localScale = new Vector3(S, S, 1);
                     var r = f.GetComponent<Renderer>(); r.sharedMaterial = Mat("floor"); shaded.Add((r, f.transform.position));
                 }
@@ -115,6 +115,32 @@ namespace MazeProto
                 if (nx >= 0 && ny >= 0 && nx < maze.W && ny < maze.H && !maze.Wall[nx, ny]) return true;
             }
             return false;
+        }
+
+        // 웹 빌드는 물리 모듈이 빠져 CreatePrimitive(충돌체를 붙임)가 실패함: 메시를 직접 만듦
+        static Mesh boxMesh, quadMesh;
+        static Mesh QuadMesh => quadMesh ??= MakeMesh(new[] { (Vector3.back, Vector3.right, Vector3.up) });
+        static Mesh BoxMesh => boxMesh ??= MakeMesh(new[] {
+            (Vector3.back, Vector3.right, Vector3.up), (Vector3.forward, Vector3.left, Vector3.up),
+            (Vector3.right, Vector3.forward, Vector3.up), (Vector3.left, Vector3.back, Vector3.up),
+            (Vector3.up, Vector3.right, Vector3.forward), (Vector3.down, Vector3.right, Vector3.back) });
+        /// <summary>한 변 1짜리 면들 (n: 바깥 방향, u·v: 면 위의 오른쪽·위쪽).</summary>
+        static Mesh MakeMesh((Vector3 n, Vector3 u, Vector3 v)[] faces)
+        {
+            var vs = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
+            bool quad = faces.Length == 1;
+            foreach (var (n, u, v) in faces)
+            {
+                var c = quad ? Vector3.zero : n * .5f; int b = vs.Count;
+                vs.Add(c - u * .5f - v * .5f); vs.Add(c + u * .5f - v * .5f); vs.Add(c + u * .5f + v * .5f); vs.Add(c - u * .5f + v * .5f);
+                uvs.Add(new(0, 0)); uvs.Add(new(1, 0)); uvs.Add(new(1, 1)); uvs.Add(new(0, 1));
+                tris.AddRange(new[] { b, b + 2, b + 1, b, b + 3, b + 2 });
+            }
+            var m = new Mesh(); m.SetVertices(vs); m.SetUVs(0, uvs); m.SetTriangles(tris, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
+        }
+        GameObject Solid(string name, Mesh mesh)
+        {
+            var g = new GameObject(name); g.AddComponent<MeshFilter>().sharedMesh = mesh; g.AddComponent<MeshRenderer>(); return g;
         }
 
         Vector3 CellPos((int x, int y) c) => new(c.x * S, 0, c.y * S);
@@ -257,7 +283,7 @@ namespace MazeProto
                 int dist = distMap[m.p.x, m.p.y];
                 if (dist == 1)   // 붙어 있으면 때림
                 {
-                    if (Time.time >= m.hit) { m.hit = Time.time + 1.3f; hp--; hurtFlash = 1; Sfx("hit", .7f); Say("공격받았어요!"); if (hp <= 0) { Result(false); return; } }
+                    if (Time.time >= m.hit && !debug.StartsWith("mon")) { m.hit = Time.time + 1.3f; hp--; hurtFlash = 1; Sfx("hit", .7f); Say("공격받았어요!"); if (hp <= 0) { Result(false); return; } }
                     continue;
                 }
                 if (Time.time < m.next) continue;
