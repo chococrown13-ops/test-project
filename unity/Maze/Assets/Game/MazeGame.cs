@@ -348,6 +348,9 @@ namespace MazeProto
         void BuildUi()
         {
             view = Box(root, 0, 0, 1080, ViewH, new Color(0, 0, 0, 0), "view");
+            // 화면을 좌우로 밀면 90도 돌기 (화면을 끄는 느낌: 왼쪽으로 밀면 오른쪽을 봄). 패드·지도는 이 위에 있어 먼저 눌림
+            var swipe = Box(root, 0, 0, 1080, ViewH, new Color(0, 0, 0, 0), "swipe"); swipe.GetComponent<Image>().raycastTarget = true;
+            swipe.gameObject.AddComponent<SwipeArea>().turn = dir => Do(dir < 0 ? "right" : "left");
             hurtImg = Box(root, 0, 0, 1080, ViewH, new Color(0, 0, 0, 0)).GetComponent<Image>();
             swingImg = Box(root, 560, 620, 520, 40, new Color(1, 1, 1, 0)).GetComponent<Image>(); swingImg.rectTransform.pivot = new Vector2(.5f, .5f);
             // 위쪽 띠: 밤, 남은 시간, 체력, 전리품
@@ -492,5 +495,20 @@ namespace MazeProto
         public void OnPointerDown(PointerEventData e) { on = true; down?.Invoke(); }
         public void OnPointerUp(PointerEventData e) { if (on) { on = false; up?.Invoke(); } }
         public void OnPointerExit(PointerEventData e) { if (on) { on = false; up?.Invoke(); } }
+    }
+
+    /// <summary>화면을 옆으로 밀면 한 번 돌기 (밀던 중 문턱을 넘는 순간 바로, 한 번 밀 때 한 번만).</summary>
+    public sealed class SwipeArea : MonoBehaviour, IPointerDownHandler, IDragHandler, IBeginDragHandler, IEndDragHandler
+    {
+        public System.Action<int> turn; bool fired;
+        public void OnPointerDown(PointerEventData e) => fired = false;
+        public void OnBeginDrag(PointerEventData e) => fired = false;
+        public void OnEndDrag(PointerEventData e) { }
+        public void OnDrag(PointerEventData e)
+        {
+            if (fired) return;
+            var d = e.position - e.pressPosition;
+            if (Mathf.Abs(d.x) > Screen.width * .08f && Mathf.Abs(d.x) > Mathf.Abs(d.y) * 1.2f) { fired = true; turn?.Invoke(d.x < 0 ? -1 : 1); }
+        }
     }
 }
