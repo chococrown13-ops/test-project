@@ -66,6 +66,7 @@ namespace MazeProto
             public int day, escapes, gold, bait; public string arrived, leader;
             public List<SaveHero> heroes = new(); public List<Plot> plots = new(); public List<Animal> animals = new();
             public List<string> keys = new(); public List<int> vals = new(); public List<string> log = new(); public List<string> partyIds = new();
+            public List<string> objIds = new(); public List<int> objX = new(), objY = new(), paths = new();   // 농장 꾸미기
         }
         int day = 1, escapes, gold, bait = BaitPerDay; string arrivedToday, leaderId;
         /// <summary>농장을 걸어 다니는 내 캐릭터: 대표로 정한 영웅, 그 영웅이 떠났으면 가장 오래 함께한 영웅 (roster는 온 순서).</summary>
@@ -85,6 +86,8 @@ namespace MazeProto
             foreach (var h in roster) d.heroes.Add(new SaveHero { id = h.def.Id, hp = h.hp, hpB = h.hpB, atkB = h.atkB, defB = h.defB, lv = h.lv, xp = h.xp });
             foreach (var kv in items) { d.keys.Add(kv.Key); d.vals.Add(kv.Value); }
             d.partyIds = party.Select(h => h?.def.Id ?? "").ToList();
+            foreach (var kv in objPos) { d.objIds.Add(kv.Key); d.objX.Add(kv.Value.x); d.objY.Add(kv.Value.y); }
+            d.paths = pathCells.ToList();
             try { PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(d)); PlayerPrefs.Save(); } catch { }
         }
 
@@ -104,6 +107,12 @@ namespace MazeProto
             }
             for (int i = 0; i < d.keys.Count; i++) items[d.keys[i]] = d.vals[i];
             for (int i = 0; i < 5 && i < d.partyIds.Count; i++) party[i] = roster.FirstOrDefault(h => h.def.Id == d.partyIds[i]);
+            DefaultLayout();
+            if (d.objIds != null && d.objIds.Count > 0)
+            {
+                for (int i = 0; i < d.objIds.Count; i++) if (objPos.ContainsKey(d.objIds[i])) objPos[d.objIds[i]] = new Vector2Int(d.objX[i], d.objY[i]);
+                pathCells = new HashSet<int>(d.paths ?? new());
+            }
         }
 
         void NewGame()
@@ -111,7 +120,7 @@ namespace MazeProto
             day = 1; escapes = 0; gold = 60; bait = BaitPerDay; leaderId = null; roster.Clear(); items.Clear(); animals = new(); dayLog = new();
             plots = Enumerable.Range(0, Plots).Select(_ => new Plot()).ToList();
             for (int i = 0; i < 5; i++) party[i] = null;
-            items["seed_wheat"] = 4; items["seed_carrot"] = 2; items["wheat"] = 2;
+            items["seed_wheat"] = 4; items["seed_carrot"] = 2; items["wheat"] = 2; DefaultLayout();
             dayLog.Add("미로 옆 작은 집에서 첫날이 밝았어요");
             NewHero(); SaveGame(); showMorning = true;
         }
@@ -252,13 +261,13 @@ namespace MazeProto
         void FishTab()
         {
             var pond = Rounded(Box(dayBody, 60, 20, 960, 1180, Hex("#7fb8d8"), "pond")); pond.GetComponent<Image>().raycastTarget = true;
-            var bg = Resources.Load<Texture2D>("Art/items/pond");
+            var bg = Resources.Load<Texture2D>("Art/farm/river");
             if (bg != null) { bg.filterMode = FilterMode.Point; var img = pond.GetComponent<Image>(); img.sprite = Sprite.Create(bg, new Rect(0, 0, bg.width, bg.height), Vector2.one * .5f); img.type = Image.Type.Simple; img.color = Color.white; }
             fishWater = pond;
-            bobber = Box(pond, 450, 660, 60, 60, Color.white, "bobber"); bobber.GetComponent<Image>().sprite = Circle(); bobber.GetComponent<Image>().color = Hex("#e8483c");
+            bobber = Box(pond, 450, 840, 60, 60, Color.white, "bobber"); bobber.GetComponent<Image>().sprite = Circle(); bobber.GetComponent<Image>().color = Hex("#e8483c");
             Box(bobber, 0, 0, 60, 28, Color.white).GetComponent<Image>().sprite = Circle();
             bobber.gameObject.SetActive(false);
-            fishResultImg = Box(pond, 380, 520, 200, 200, Color.white, "catch").GetComponent<Image>(); fishResultImg.preserveAspect = true; fishResultImg.gameObject.SetActive(false);
+            fishResultImg = Box(pond, 380, 640, 200, 200, Color.white, "catch").GetComponent<Image>(); fishResultImg.preserveAspect = true; fishResultImg.gameObject.SetActive(false);
             fishText = Text(dayBody, "", 0, 1220, 1080, 60, 40, Ink, true, TextAlignmentOptions.Center);
             Btn(dayBody, bait > 0 ? $"던지기 · 미끼 {bait} / {BaitPerDay}" : "오늘 미끼를 다 썼어요", 160, 1300, 760, 150, FishPress, bait > 0 ? Hex("#a9c8ef") : Hex("#ddd3bd"), 44);
             fishBtn = dayBody.GetChild(dayBody.childCount - 1).GetComponentInChildren<TextMeshProUGUI>();
@@ -299,12 +308,12 @@ namespace MazeProto
             if (dayRoot == null || !dayRoot.gameObject.activeSelf || dayTab != "fish" || bobber == null) return;
             if (fishState == 1)
             {
-                fishT += Time.deltaTime; bobber.anchoredPosition = new Vector2(450, -660 + Mathf.Sin(fishT * 3) * 6);
+                fishT += Time.deltaTime; bobber.anchoredPosition = new Vector2(450, -840 + Mathf.Sin(fishT * 3) * 6);
                 if (fishT >= biteAt) { fishState = 2; fishT = 0; Sfx("hit", .5f); fishText.text = "지금!"; }
             }
             else if (fishState == 2)
             {
-                fishT += Time.deltaTime; bobber.anchoredPosition = new Vector2(450, -660 - 30 + Mathf.Sin(fishT * 40) * 8);
+                fishT += Time.deltaTime; bobber.anchoredPosition = new Vector2(450, -840 - 30 + Mathf.Sin(fishT * 40) * 8);
                 if (fishT > .75f) { fishState = 3; bobber.gameObject.SetActive(false); fishText.text = "놓쳤어요"; RefreshFishBtn(); }
             }
         }

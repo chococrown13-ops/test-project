@@ -21,15 +21,15 @@
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="loading"><div class="box"><h1>미로 탈출</h1><div class="bar"><i id="bar"></i></div><p id="msg">미로를 만드는 중이에요…</p></div></div>
-  <script src="Build/30ddfa951d4460c9a6a9f784e37a66bb.loader.js"></script>
+  <script src="Build/ad05eb895cfca5de20ca94cac626bd14.loader.js"></script>
   <script>
     var canvas = document.getElementById('unity-canvas');
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
     createUnityInstance(canvas, {
-      dataUrl: "Build/8e03c51fa971f3f9916cd3d823513939.data.unityweb",
+      dataUrl: "Build/6e0d562b0d34e4f9736d6a18aeaec04b.data.unityweb",
       frameworkUrl: "Build/663f3c60fe5ae8fe242140c8961c6391.framework.js.unityweb",
-      codeUrl: "Build/1fe42229501cb0c7c15702d8fe783c34.wasm.unityweb",
+      codeUrl: "Build/0136fce65815d7b546ba7b0cc7e53c10.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "chococrown",
       productName: "미로 탈출 시제품",

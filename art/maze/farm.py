@@ -57,6 +57,7 @@ if __name__ == '__main__':
             try: return f(*a)
             except Exception as e: print('다시', a[0], type(e).__name__)
     if want('grass'): tries(flat, 'grass', 256, 256, 'plain lush green grass meadow ground texture seen from above, tiny flowers, evenly filled, no objects, no paths')
+    if want('river'): tries(flat, 'river', 300, 400, 'riverside fishing spot seen from above: a small wooden dock reaching into a wide gently flowing blue river, grassy bank with reeds and flowers at the bottom, no people', 'high top-down')
     if want('store'): tries(flat, 'store', 400, 300, 'cozy general store interior, wooden shelves full of jars, seed bags and goods, warm lantern light, wooden counter in the front, no people', 'side')
     for n, (w, h, d) in OBJ.items():
         if want(n): tries(obj, n, w, h, d)

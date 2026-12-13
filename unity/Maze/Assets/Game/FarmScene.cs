@@ -21,11 +21,43 @@ namespace MazeProto
         readonly List<(RectTransform rt, Vector2 pos, Vector2 to, float wait, float speed, Rect area, Image img)> critters = new();
         readonly List<(RectTransform rt, int plot)> cropViews = new();
         bool showMorning;
+        readonly List<RectTransform> riverWaves = new();
+        Dictionary<string, Vector2Int> objPos = new(); HashSet<int> pathCells = new();
+        string editMode = "";   // "" 보통, "move" 건물 옮기기, "path" 길 깔기, "erase" 길 지우기
+        RectTransform pathLayer; const float EditScale = .78f;
+
+        /// <summary>처음 농장: 길 위에 아무것도 겹치지 않게.</summary>
+        void DefaultLayout()
+        {
+            objPos = new() { ["house"] = new(1, 6), ["shop"] = new(12, 6), ["field"] = new(0, 13), ["barn"] = new(12, 13), ["pen"] = new(10, 19) };
+            pathCells = new();
+            for (int y = 5; y < RiverRow; y++) { pathCells.Add(y * Cols + 8); pathCells.Add(y * Cols + 9); }
+            for (int x = 3; x <= 14; x++) pathCells.Add(11 * Cols + x);
+            for (int x = 10; x <= 14; x++) pathCells.Add(18 * Cols + x);
+            for (int x = 2; x <= 7; x++) pathCells.Add(19 * Cols + x);
+        }
+        string OccupiedBy(int x, int y, string except = null)
+        {
+            foreach (var m in Movables) { if (m.id == except || !objPos.TryGetValue(m.id, out var p)) continue; if (x >= p.x && x < p.x + m.w && y >= p.y && y < p.y + m.h) return m.id; }
+            return null;
+        }
+        bool CanPlace(string id, Vector2Int at)
+        {
+            var m = Movables.First(x => x.id == id);
+            if (at.x < 0 || at.y < 0 || at.x + m.w > Cols || at.y + m.h > RiverRow) return false;
+            for (int x = at.x; x < at.x + m.w; x++) for (int y = at.y; y < at.y + m.h; y++) if (Fixed(x, y) || OccupiedBy(x, y, id) != null) return false;
+            return true;
+        }
 
         // 장면 속 자리 (세상 좌표, 왼쪽 위 기준, 아래가 +)
-        static readonly Rect HouseR = new(40, 360, 320, 320), ShopR = new(720, 380, 320, 320), GateR = new(380, 10, 320, 320),
-                             PondR = new(20, 1250, 384, 320), BarnR = new(720, 1160, 320, 320), PenR = new(520, 1500, 540, 470);
-        static Vector2 PlotPos(int i) => new(300 + (i % 3) * 165, 800 + (i / 3) * 165);   // 밭 한 칸 150
+        // 농장은 60 칸 격자 (18 × 33). 미로 입구(맨 위)와 강(맨 아래)은 고정, 나머지 건물과 길은 내가 꾸밈.
+        const int Cell = 60, Cols = 18, Rows = 33, RiverRow = 30;
+        static readonly (string id, string name, int w, int h)[] Movables = { ("house", "집", 5, 5), ("shop", "상점", 5, 5), ("field", "텃밭", 8, 6), ("barn", "헛간", 5, 5), ("pen", "목장", 8, 7) };
+        static readonly Rect GateR = new(360, 0, 360, 300), RiverR = new(0, RiverRow * Cell, 1080, (Rows - RiverRow) * Cell);
+        static readonly Vector2 Dock = new(540, RiverRow * Cell - 20);   // 낚시하는 나루
+        Rect ObjR(string id) { var m = Movables.First(x => x.id == id); var p = objPos[id]; return new Rect(p.x * Cell, p.y * Cell, m.w * Cell, m.h * Cell); }
+        Vector2 PlotPos(int i) { var f = ObjR("field"); return new Vector2(f.x + 8 + (i % 3) * 160, f.y + 14 + (i / 3) * 165); }   // 밭 한 칸 150
+        static bool Fixed(int x, int y) => y >= RiverRow || (y <= 4 && x >= 6 && x <= 11);
 
         // ================================================================= 화면 세우기
         void ShowDay(string tab)
@@ -33,7 +65,8 @@ namespace MazeProto
             playing = false; overlay.gameObject.SetActive(false); bigMap.gameObject.SetActive(false); fishState = 0;
             if (dayRoot == null) { dayRoot = Box(root, 0, 0, 1080, 1920, DayBg, "day"); dayRoot.GetComponent<Image>().raycastTarget = true; }
             dayRoot.SetSiblingIndex(overlay.GetSiblingIndex()); dayRoot.gameObject.SetActive(true);
-            dayTab = tab; Clear(dayRoot); dayPanel = null; popup = null; critters.Clear(); cropViews.Clear();
+            if (tab != "home") editMode = "";
+            dayTab = tab; Clear(dayRoot); dayPanel = null; popup = null; critters.Clear(); cropViews.Clear(); riverWaves.Clear();
             BuildFarm();
             // 위: 날짜, 골드, 깊이
             var top = Box(dayRoot, 0, 0, 1080, ViewTop, new Color(.98f, .95f, .88f, .96f), "top");
@@ -42,13 +75,15 @@ namespace MazeProto
             var gi = Icon("gold"); if (gi != null) { var g = Box(top, 690, 40, 64, 64, Color.white); g.GetComponent<Image>().sprite = gi; }
             Text(top, $"{gold:N0}", 760, 36, 280, 76, 56, Ink, true, TextAlignmentOptions.Right);
             Box(top, 0, ViewTop - 4, 1080, 4, Line_);
-            // 아래: 영웅, 가방, 미로, 잠자기
+            if (editMode != "") { BuildEditUi(); dayToast = Text(dayRoot, "", 0, 1660, 1080, 60, 34, Color.white, true, TextAlignmentOptions.Center); dayToast.outlineWidth = .25f; dayToast.outlineColor = new Color32(50, 40, 25, 255); PlaceFarm(); return; }
+            // 아래: 영웅, 가방, 미로, 잠자기, 꾸미기
             var bar = Box(dayRoot, 0, 1740, 1080, 180, new Color(.98f, .95f, .88f, .96f), "bar");
             Box(bar, 0, 0, 1080, 4, Line_);
             (string id, string name, string icon, System.Action act)[] bs =
             {
                 ("heroes", "영웅", "sword", () => ShowDay("heroes")), ("bag", "가방", "seed", () => ShowDay("bag")),
-                ("gate", "미로", "torch", () => WalkTo(Door(GateR), GatePopup)), ("house", "잠자기", "house", () => WalkTo(Door(HouseR), HousePopup)),
+                ("gate", "미로", "torch", () => WalkTo(Door(GateR), GatePopup)), ("house", "잠자기", "house", () => WalkTo(Door(ObjR("house")), HousePopup)),
+                ("edit", "꾸미기", "seed", () => { editMode = "move"; ShowDay("home"); }),
             };
             for (int i = 0; i < bs.Length; i++)
             {
@@ -63,7 +98,7 @@ namespace MazeProto
             {
                 case "heroes": OpenPanel("영웅", HeroesTab); break;
                 case "animals": OpenPanel("가축", AnimalsTab); break;
-                case "fish": OpenPanel("연못", FishTab); break;
+                case "fish": OpenPanel("강가", FishTab); break;
                 case "bag": OpenPanel("가방", BagTab); break;
                 case "shop": OpenShop(); break;
                 case "seed": SeedPopup(0); break;
@@ -81,8 +116,15 @@ namespace MazeProto
         {
             farmView = Box(dayRoot, 0, ViewTop, 1080, ViewHgt, Hex("#7cc35a"), "farmview"); farmView.gameObject.AddComponent<RectMask2D>();
             farmView.GetComponent<Image>().raycastTarget = true;
-            var pan = farmView.gameObject.AddComponent<FarmPan>(); pan.drag = dy => { farmScroll = Mathf.Clamp(farmScroll + dy, 0, WorldH - ViewHgt); };
-            pan.tap = sp => { RectTransformUtility.ScreenPointToLocalPointInRectangle(farmWorld, sp, null, out var lp); WalkTo(new Vector2(lp.x, -lp.y), null); };
+            var pan = farmView.gameObject.AddComponent<FarmPan>();
+            pan.drag = dy => { if (editMode == "") farmScroll = Mathf.Clamp(farmScroll + dy, 0, WorldH - ViewHgt); };
+            pan.paint = sp => { if (editMode is "path" or "erase") PaintAt(sp); };
+            pan.tap = sp =>
+            {
+                if (editMode is "path" or "erase") { PaintAt(sp); return; }
+                if (editMode != "") return;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(farmWorld, sp, null, out var lp); WalkTo(new Vector2(lp.x, -lp.y), null);
+            };
             farmWorld = Box(farmView, 0, 0, 1080, WorldH, new Color(0, 0, 0, 0), "world");
             // 풀밭 (작은 그림을 반복)
             var grass = Resources.Load<Texture2D>("Art/farm/grass");
@@ -101,43 +143,55 @@ namespace MazeProto
                 if (kind < 7) { Box(farmWorld, x, y, 6, 14, Hex("#5fa548")); Box(farmWorld, x + 8, y - 4, 6, 18, Hex("#6fb855")); Box(farmWorld, x + 16, y + 2, 6, 12, Hex("#5fa548")); }
                 else Box(farmWorld, x, y, 10, 10, kind == 7 ? Hex("#fff3a8") : kind == 8 ? Hex("#ffc6d9") : Color.white);
             }
-            // 흙길: 미로 입구에서 아래로, 집과 상점 사이 가로
-            Color path = Hex("#d9b77e"), edge = Hex("#c49e66");
-            Rounded(Box(farmWorld, 490, 300, 100, 1680, edge)); Rounded(Box(farmWorld, 496, 300, 88, 1680, path));
-            Rounded(Box(farmWorld, 180, 680, 740, 96, edge)); Rounded(Box(farmWorld, 186, 686, 728, 84, path));
-            Rounded(Box(farmWorld, 380, 1500, 160, 70, edge)); Rounded(Box(farmWorld, 386, 1506, 154, 58, path));
-            // 나무와 덤불 (가장자리)
-            Prop("pine", 20, 20, 190); Prop("tree", 180, 120, 180); Prop("pine", 760, 10, 190); Prop("tree", 900, 150, 170);
-            Prop("tree", -20, 980, 200); Prop("pine", 920, 860, 170); Prop("bush", 380, 1210, 90); Prop("bush", 650, 1220, 80);
-            Prop("tree", 20, 1640, 200); Prop("bush", 230, 1880, 90); Prop("bush", 860, 320, 80);
-            // 밭 6칸
+            // 강 (낚시터): 맨 아래, 물결이 흐름
+            Box(farmWorld, 0, RiverR.y - 24, 1080, 30, Hex("#e2cf9a"));   // 모래 둔치
+            Box(farmWorld, 0, RiverR.y, 1080, RiverR.height, Hex("#4fa3d8"));
+            Box(farmWorld, 0, RiverR.y, 1080, 16, Hex("#3a86bd"));
+            riverWaves.Clear();
+            for (int k = 0; k < 26; k++) { var w = Box(farmWorld, (k * 173) % 1080, RiverR.y + 30 + (k * 37) % (RiverR.height - 50), 46, 6, Hex("#a9d8f2")); riverWaves.Add(w); }
+            Prop("bush", 40, RiverR.y - 70, 80); Prop("bush", 960, RiverR.y - 64, 70);
+            // 나루 (여기서 낚시)
+            var dock = Box(farmWorld, Dock.x - 70, RiverR.y - 10, 140, 120, Hex("#a87a4a"), "dock");
+            for (int k = 0; k < 4; k++) Box(dock, 0, 10 + k * 28, 140, 4, Hex("#7a5232"));
+            dock.GetComponent<Image>().raycastTarget = true; dock.gameObject.AddComponent<Button>().onClick.AddListener(() => WalkTo(Dock, () => ShowDay("fish")));
+            var water = Box(farmWorld, 0, RiverR.y + 120, 1080, RiverR.height - 120, new Color(0, 0, 0, 0), "river"); water.GetComponent<Image>().raycastTarget = true;
+            water.gameObject.AddComponent<Button>().onClick.AddListener(() => WalkTo(Dock, () => ShowDay("fish")));
+            // 길 (칸마다, 이웃이 없는 쪽만 테두리)
+            pathLayer = Box(farmWorld, 0, 0, 1080, WorldH, new Color(0, 0, 0, 0), "paths"); pathLayer.GetComponent<Image>().raycastTarget = false;
+            DrawPaths();
+            // 미로 입구 옆 나무 (고정 자리)
+            Prop("pine", 30, 10, 170); Prop("tree", 190, 90, 150); Prop("pine", 760, 0, 170); Prop("tree", 900, 100, 160);
+            // 텃밭
+            var fr = ObjR("field");
+            Rounded(Box(farmWorld, fr.x, fr.y, fr.width, fr.height, new Color(.45f, .3f, .15f, .18f), "fieldbg"));
             for (int i = 0; i < plots.Count; i++)
             {
                 var p0 = PlotPos(i); int ii = i;
-                var soil = Prop("soil", p0.x, p0.y, 150, () => WalkTo(p0 + new Vector2(75, 165), () => PlotAction(ii)));
+                var soil = Prop("soil", p0.x, p0.y, 150, () => WalkTo(p0 + new Vector2(75, 160), () => PlotAction(ii)));
                 if (soil.GetComponent<Image>().sprite == null) soil.GetComponent<Image>().color = Hex("#8a6038");
                 var crop = Box(soil, 15, -10, 120, 120, Color.white, "crop"); crop.GetComponent<Image>().preserveAspect = true; crop.GetComponent<Image>().raycastTarget = false;
                 cropViews.Add((crop, i));
             }
             DrawCrops();
             // 건물
-            Prop("gate", GateR.x, GateR.y, GateR.width, () => WalkTo(Door(GateR), GatePopup));
-            Prop("house", HouseR.x, HouseR.y, HouseR.width, () => WalkTo(Door(HouseR), HousePopup));
-            Prop("shop", ShopR.x, ShopR.y, ShopR.width, () => WalkTo(Door(ShopR), OpenShop));
-            Prop("pond", PondR.x, PondR.y, PondR.width, () => WalkTo(new Vector2(PondR.xMax + 10, PondR.y + 230), () => ShowDay("fish")), PondR.height);
-            Prop("barn", BarnR.x, BarnR.y, BarnR.width, () => WalkTo(Door(BarnR), () => ShowDay("animals")));
-            // 울타리
-            for (float x = PenR.x; x < PenR.xMax - 10; x += 100) { FenceAt(x, PenR.y - 30); FenceAt(x, PenR.yMax - 30); }
-            for (float y = PenR.y; y < PenR.yMax; y += 52) { Box(farmWorld, PenR.x - 6, y, 14, 46, Hex("#8a6038")); Box(farmWorld, PenR.xMax - 8, y, 14, 46, Hex("#8a6038")); }
-            // 가축: 울타리 안을 돌아다님 (개는 농장 어디든)
+            Prop("gate", GateR.x + 30, GateR.y, 300, () => WalkTo(Door(GateR), GatePopup));
+            var hr = ObjR("house"); Prop("house", hr.x, hr.y, hr.width, () => WalkTo(Door(hr), HousePopup));
+            var sr = ObjR("shop"); Prop("shop", sr.x, sr.y, sr.width, () => WalkTo(Door(sr), OpenShop));
+            var br = ObjR("barn"); Prop("barn", br.x, br.y, br.width, () => WalkTo(Door(br), () => ShowDay("animals")));
+            // 목장 울타리
+            var pr = ObjR("pen");
+            Box(farmWorld, pr.x + 10, pr.y + 10, pr.width - 20, pr.height - 20, new Color(.35f, .55f, .2f, .18f), "penbg");
+            for (float x = pr.x + 4; x < pr.xMax - 60; x += 100) { FenceAt(x, pr.y + 4); FenceAt(x, pr.yMax - 56); }
+            for (float y = pr.y + 4; y < pr.yMax - 50; y += 52) { Box(farmWorld, pr.x + 4, y, 14, 46, Hex("#8a6038")); Box(farmWorld, pr.xMax - 18, y, 14, 46, Hex("#8a6038")); }
+            // 가축: 목장 안을 돌아다님 (개는 농장 어디든)
             foreach (var a in animals)
             {
                 float size = a.kind switch { "chicken" => 84, "pig" => 104, "cow" => 140, "dog" => 92, _ => 116 };
-                var area = a.kind == "dog" ? new Rect(120, 700, 840, 560) : new Rect(PenR.x + 20, PenR.y + 10, PenR.width - 40 - size, PenR.height - 30 - size);
+                var area = a.kind == "dog" ? new Rect(60, 320, 960, 1400) : new Rect(pr.x + 24, pr.y + 30, Mathf.Max(10, pr.width - 48 - size), Mathf.Max(10, pr.height - 80 - size));
                 var start = new Vector2(Random.Range(area.xMin, area.xMax), Random.Range(area.yMin, area.yMax));
                 var rt = Box(farmWorld, start.x, start.y, size, size, Color.white, a.kind); var im = rt.GetComponent<Image>(); im.sprite = Icon(a.kind); im.preserveAspect = true; im.raycastTarget = true;
                 if (a.kind == "glowsheep") im.color = new Color(.85f, .95f, 1f);
-                rt.pivot = new Vector2(.5f, 0); rt.gameObject.AddComponent<Button>().onClick.AddListener(() => WalkTo(Door(BarnR), () => ShowDay("animals")));
+                rt.pivot = new Vector2(.5f, 0); rt.gameObject.AddComponent<Button>().onClick.AddListener(() => WalkTo(Door(br), () => ShowDay("animals")));
                 critters.Add((rt, start, start, Random.Range(0f, 2f), a.kind == "chicken" ? 90 : a.kind == "dog" ? 140 : 55, area, im));
             }
             // 농부
@@ -147,6 +201,83 @@ namespace MazeProto
             Box(farmer, 26, 140, 80, 18, new Color(0, 0, 0, .25f)).SetAsFirstSibling();
             farmer.pivot = new Vector2(.5f, 0); farmerTo = farmerPos; onArrive = null;
             PlaceFarm();
+        }
+
+        void DrawPaths()
+        {
+            Clear(pathLayer);
+            Color pathC = Hex("#d9b77e"), edge = Hex("#c49e66");
+            foreach (int c in pathCells)
+            {
+                int x = c % Cols, y = c / Cols; float px = x * Cell, py = y * Cell;
+                Box(pathLayer, px, py, Cell, Cell, pathC, "path");
+                if (y == 0 || !pathCells.Contains(c - Cols)) Box(pathLayer, px, py, Cell, 5, edge);
+                if (!pathCells.Contains(c + Cols)) Box(pathLayer, px, py + Cell - 5, Cell, 5, edge);
+                if (x == 0 || !pathCells.Contains(c - 1)) Box(pathLayer, px, py, 5, Cell, edge);
+                if (x == Cols - 1 || !pathCells.Contains(c + 1)) Box(pathLayer, px + Cell - 5, py, 5, Cell, edge);
+            }
+        }
+
+        // ================================================================= 꾸미기: 건물 옮기기, 길 깔기·지우기
+        Vector2Int CellAt(Vector2 screen) { RectTransformUtility.ScreenPointToLocalPointInRectangle(farmWorld, screen, null, out var lp); return new Vector2Int(Mathf.FloorToInt(lp.x / Cell), Mathf.FloorToInt(-lp.y / Cell)); }
+
+        void PaintAt(Vector2 screen)
+        {
+            var c = CellAt(screen); if (c.x < 0 || c.y < 0 || c.x >= Cols || c.y >= Rows) return;
+            int k = c.y * Cols + c.x; bool changed = false;
+            if (editMode == "path") { if (!Fixed(c.x, c.y) && OccupiedBy(c.x, c.y) == null && pathCells.Add(k)) changed = true; }
+            else if (editMode == "erase") changed = pathCells.Remove(k);
+            if (changed) { DrawPaths(); Sfx("tap", .25f); }
+        }
+
+        void BuildEditUi()
+        {
+            farmWorld.localScale = new Vector3(EditScale, EditScale, 1);
+            // 격자와 고정 자리
+            var grid = Box(farmWorld, 0, 0, 1080, WorldH, new Color(0, 0, 0, 0), "grid"); grid.GetComponent<Image>().raycastTarget = false;
+            for (int x = 1; x < Cols; x++) Box(grid, x * Cell - 1, 0, 2, RiverRow * Cell, new Color(1, 1, 1, .25f));
+            for (int y = 1; y < RiverRow; y++) Box(grid, 0, y * Cell - 1, 1080, 2, new Color(1, 1, 1, .25f));
+            Box(grid, 6 * Cell, 0, 6 * Cell, 5 * Cell, new Color(.9f, .3f, .3f, .18f));
+            // 옮길 수 있는 것: 테두리와 이름표, 끌어서 옮김
+            if (editMode == "move")
+                foreach (var m in Movables)
+                {
+                    var r = ObjR(m.id); string id = m.id;
+                    var h = Box(farmWorld, r.x, r.y, r.width, r.height, new Color(1, 1, 1, .12f), "handle"); h.GetComponent<Image>().raycastTarget = true;
+                    var line = new Color(1f, .85f, .3f, .95f);
+                    Box(h, 0, 0, r.width, 6, line); Box(h, 0, r.height - 6, r.width, 6, line); Box(h, 0, 0, 6, r.height, line); Box(h, r.width - 6, 0, 6, r.height, line);
+                    var tag = Rounded(Box(h, 10, 10, 150, 56, new Color(.2f, .15f, .1f, .75f))); Text(tag, m.name, 0, 0, 150, 56, 32, Color.white, true, TextAlignmentOptions.Center);
+                    var d = h.gameObject.AddComponent<DragItem>(); Vector2Int grab = default, at = objPos[id];
+                    d.begin = e => { grab = CellAt(e.position) - objPos[id]; h.SetAsLastSibling(); };
+                    d.drag = e =>
+                    {
+                        at = CellAt(e.position) - grab; h.anchoredPosition = new Vector2(at.x * Cell, -at.y * Cell);
+                        h.GetComponent<Image>().color = CanPlace(id, at) ? new Color(.3f, 1f, .3f, .3f) : new Color(1f, .2f, .2f, .35f);
+                    };
+                    d.end = e =>
+                    {
+                        if (CanPlace(id, at))
+                        {
+                            objPos[id] = at; var mm = Movables.First(x => x.id == id);
+                            for (int x = at.x; x < at.x + mm.w; x++) for (int y = at.y; y < at.y + mm.h; y++) pathCells.Remove(y * Cols + x);   // 건물 밑의 길은 걷음
+                            Sfx("drop", .5f); SaveGame();
+                        }
+                        else { Toast("겹치거나 밖이라 놓을 수 없어요"); Sfx("tap", .4f); }
+                        ShowDay("home");
+                    };
+                    d.click = () => Toast($"{m.name}을(를) 끌어서 옮겨요");
+                }
+            // 아래 도구 막대
+            var bar = Box(dayRoot, 0, 1740, 1080, 180, new Color(.98f, .95f, .88f, .98f), "editbar"); bar.GetComponent<Image>().raycastTarget = true;
+            Box(bar, 0, 0, 1080, 4, Line_);
+            (string mode, string name)[] tools = { ("move", "건물 옮기기"), ("path", "길 깔기"), ("erase", "길 지우기"), ("", "다 했어요") };
+            for (int i = 0; i < tools.Length; i++)
+            {
+                var (mode, name) = tools[i]; bool on = mode == editMode && mode != "";
+                Btn(bar, name, 20 + i * 265, 30, 245, 120, () => { if (mode == "") SaveGame(); editMode = mode; ShowDay("home"); }, mode == "" ? Hex("#f2a83f") : on ? Hex("#f2c14e") : Sky2, 34);
+            }
+            var hint = Rounded(Box(dayRoot, 40, ViewTop + 10, 1000, 70, new Color(.2f, .15f, .1f, .75f), "hint"));
+            Text(hint, editMode == "move" ? "건물을 끌어서 옮겨요 · 길 위에 놓으면 그 밑의 길은 걷혀요" : editMode == "path" ? "누르거나 끌어서 길을 깔아요" : "누르거나 끌어서 길을 지워요", 0, 0, 1000, 70, 30, Color.white, true, TextAlignmentOptions.Center);
         }
 
         RectTransform Prop(string name, float x, float y, float w, System.Action tap = null, float h = -1)
@@ -200,7 +331,7 @@ namespace MazeProto
         void PlaceFarm()
         {
             if (farmWorld == null) return;
-            farmWorld.anchoredPosition = new Vector2(0, farmScroll);
+            farmWorld.anchoredPosition = editMode != "" ? new Vector2((1080 - 1080 * EditScale) / 2, 0) : new Vector2(0, farmScroll);
             farmer.anchoredPosition = new Vector2(farmerPos.x, -farmerPos.y);
         }
 
@@ -224,7 +355,8 @@ namespace MazeProto
             farmer.localScale = new Vector3(farmerFace, 1 + (walkT > 0 ? 0 : Mathf.Sin(Time.time * 2) * .02f), 1);
             farmer.anchoredPosition = new Vector2(farmerPos.x, -(farmerPos.y - bob));
             farmer.SetAsLastSibling();
-            farmWorld.anchoredPosition = new Vector2(0, farmScroll);
+            farmWorld.anchoredPosition = editMode != "" ? new Vector2((1080 - 1080 * EditScale) / 2, 0) : new Vector2(0, farmScroll);
+            for (int k = 0; k < riverWaves.Count; k++) if (riverWaves[k] != null) { var p = riverWaves[k].anchoredPosition; p.x += dt * (30 + k % 3 * 12); if (p.x > 1080) p.x -= 1130; riverWaves[k].anchoredPosition = p; }
             // 가축
             for (int i = 0; i < critters.Count; i++)
             {
@@ -483,8 +615,8 @@ namespace MazeProto
     /// <summary>농장 화면: 위아래로 끌면 둘러보기, 짧게 누르면 그곳으로 걸어감.</summary>
     public sealed class FarmPan : MonoBehaviour, IDragHandler, IPointerClickHandler
     {
-        public System.Action<float> drag; public System.Action<Vector2> tap;
-        public void OnDrag(PointerEventData e) { var c = GetComponentInParent<Canvas>(); drag?.Invoke(e.delta.y / (c != null ? c.scaleFactor : 1)); }
+        public System.Action<float> drag; public System.Action<Vector2> tap, paint;
+        public void OnDrag(PointerEventData e) { var c = GetComponentInParent<Canvas>(); drag?.Invoke(e.delta.y / (c != null ? c.scaleFactor : 1)); paint?.Invoke(e.position); }
         public void OnPointerClick(PointerEventData e) { if (!e.dragging) tap?.Invoke(e.position); }
     }
 }
