@@ -57,6 +57,7 @@ namespace MazeProto.EditorTools
     /// <summary>픽셀 그림은 픽셀 그대로: 점 필터, 압축 없음, 밉맵 없음.</summary>
     public class ArtImport : AssetPostprocessor
     {
+        public override uint GetVersion() => 2;   // 바꾸면 그림을 다시 가져옴
         void OnPreprocessTexture()
         {
             if (!assetPath.Contains("/Resources/Art/")) return;
@@ -65,6 +66,8 @@ namespace MazeProto.EditorTools
             t.filterMode = FilterMode.Point;
             t.textureCompression = TextureImporterCompression.Uncompressed;
             t.mipmapEnabled = false;
+            t.npotScale = TextureImporterNPOTScale.None;   // 2의 거듭제곱으로 늘이지 않음 (효과 시트·캐릭터 칸이 깨짐)
+            t.maxTextureSize = 4096;
             t.alphaIsTransparency = true;
             t.wrapMode = assetPath.Contains("/tex/") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
         }
