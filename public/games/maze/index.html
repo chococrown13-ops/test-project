@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#14111b">
+  <title>미로 탈출 (시제품)</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #e9e1cf; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+    /* 세로 게임: 휴대폰에서는 화면 가득, 넓은 화면에서는 가운데 9:16 기둥 */
+    #unity-canvas { position: fixed; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); height: 100%; width: min(100vw, calc(100dvh * 9 / 16)); /* dvh: 주소창을 뺀 실제로 보이는 높이 */ display: block; background: #f3ecdc; touch-action: none;  outline: none; -webkit-tap-highlight-color: transparent;}
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; font: 600 16px/1.5 "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #3a2a18; background: #f3ecdc; }
+    #loading .box { width: min(300px, 80vw); text-align: center; }
+    #loading h1 { font-size: 28px; margin: 0 0 16px; color: #e0a93a; }
+    #loading .bar { height: 8px; border-radius: 4px; background: #d9c9a3; overflow: hidden; }
+    #loading .bar i { display: block; height: 100%; width: 0; background: #f2a83f; transition: width .2s; }
+    #loading p { margin: 10px 0 0; color: #9b93a8; font-size: 13px; }
+      #unity-canvas:focus, #unity-canvas:focus-visible { outline: none; box-shadow: none; }   /* 휴대폰 브라우저의 파란 선택 테두리 없애기 */
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading"><div class="box"><h1>미로 탈출</h1><div class="bar"><i id="bar"></i></div><p id="msg">미로를 만드는 중이에요…</p></div></div>
+  <script src="Build/ad05eb895cfca5de20ca94cac626bd14.loader.js"></script>
+  <script>
+    var canvas = document.getElementById('unity-canvas');
+    canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
+    createUnityInstance(canvas, {
+      dataUrl: "Build/6e0d562b0d34e4f9736d6a18aeaec04b.data.unityweb",
+      frameworkUrl: "Build/663f3c60fe5ae8fe242140c8961c6391.framework.js.unityweb",
+      codeUrl: "Build/0136fce65815d7b546ba7b0cc7e53c10.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "chococrown",
+      productName: "미로 탈출 시제품",
+      productVersion: "0.1.0",
+      matchWebGLToCanvasSize: true,
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    }, function (p) { document.getElementById('bar').style.width = Math.round(p * 100) + '%'; })
+      .then(function (u) { window.unityInstance = u; document.getElementById('loading').remove(); canvas.focus(); })
+      .catch(function (e) {
+        document.getElementById('msg').innerHTML = '불러오지 못했어요.<br><small>' + e + '</small><br><button id="retry" style="margin-top:14px;padding:10px 22px;font-size:16px;border-radius:10px;border:0;background:#f2a83f;color:#3a2a1c">다시 불러오기</button>';
+        document.getElementById('retry').onclick = function () {   // 브라우저에 남은 옛 게임 데이터를 지우고 다시
+          try { indexedDB.deleteDatabase('UnityCache'); } catch (x) {}
+          location.reload();
+        };
+      });
+  </script>
+</body>
+</html>
