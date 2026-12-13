@@ -20,7 +20,7 @@ namespace MazeProto
         static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
         static readonly Color Cream = Hex("#f6efe0"), Ink = Hex("#3a2a18"), Dim = Hex("#7d6e57"), Gold = Hex("#c27a10"), Red = Hex("#d9534a"), Sky = Hex("#a9c8ef"), Night = Hex("#3d4a7a");
         const float S = 2f, WallH = 2.4f, Eye = 1.05f;   // 칸 크기, 벽 높이, 눈높이
-        const float ViewH = 1180;                        // 위쪽 1180이 미로 화면, 아래는 조작판
+        const float ViewH = 1920;                        // 미로 화면이 화면 전체, 조작은 그 위에 반투명으로
 
         // ---- 상태
         MazeGen maze; int night = 1, loot, nightLoot;
@@ -356,29 +356,25 @@ namespace MazeProto
             timeText = Text(top, "", 340, 10, 400, 90, 72, Ink, true, TextAlignmentOptions.Center);
             hpText = Text(top, "", 760, 20, 290, 60, 46, Red, true, TextAlignmentOptions.Right);
             lootText = Text(top, "", 36, 86, 700, 50, 30, Ink, true);
-            // 작은 지도 (오른쪽 위)
-            var mapBack = Box(root, 800, 170, 260, 260, new Color(.15f, .18f, .3f, .55f)); Rounded(mapBack);
+            // 작은 지도 (오른쪽 위): 누르면 큰 지도
+            var mapBack = Box(root, 800, 170, 260, 260, new Color(.15f, .18f, .3f, .55f), "minimap"); Rounded(mapBack);
+            mapBack.GetComponent<Image>().raycastTarget = true; mapBack.gameObject.AddComponent<Button>().onClick.AddListener(() => Do("map"));
             mapImg = new GameObject("map", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
             var mr = mapImg.rectTransform; mr.SetParent(mapBack, false); mr.anchorMin = mr.anchorMax = new Vector2(0, 1); mr.pivot = new Vector2(0, 1); mr.anchoredPosition = new Vector2(10, -10); mr.sizeDelta = new Vector2(240, 240); mapImg.raycastTarget = false;
             var ar = Box(mapImg.rectTransform, 0, 0, 10, 10, Red, "arrow"); ar.anchorMin = ar.anchorMax = Vector2.zero; ar.pivot = new Vector2(.5f, .5f); ar.GetComponent<Image>().sprite = MakeArrow();
-            msg = Text(root, "", 0, 1020, 1080, 60, 36, Color.white, true, TextAlignmentOptions.Center); msg.outlineWidth = .2f; msg.outlineColor = new Color32(40, 40, 70, 255);
-            // 조작판: 왼쪽 십자 패드, 오른쪽 지도
-            var pad = Box(root, 0, ViewH, 1080, 1920 - ViewH, Cream, "pad");
-            Box(pad, 0, 0, 1080, 6, Hex("#e0b84a"));
-            const float C = 196, PX = 40, PY = 60;
-            var plate = Box(pad, PX - 14, PY - 14, C * 3 + 28, C * 3 + 28, new Color(0, 0, 0, 0));
-            Rounded(Box(plate, C + 6, 0, C + 4, C * 3 + 28, Hex("#d8cdb4"))); Rounded(Box(plate, 0, C + 6, C * 3 + 28, C + 4, Hex("#d8cdb4")));
-            PadKey(pad, "fwd", PX + C, PY, C, C, 0, "앞");
-            PadKey(pad, "back", PX + C, PY + C * 2, C, C, 180, "뒤");
-            PadKey(pad, "left", PX, PY + C, C, C, 90, "돌기");
-            PadKey(pad, "right", PX + C * 2, PY + C, C, C, -90, "돌기");
-            var hub = Box(pad, PX + C + 48, PY + C + 48, C - 96, C - 96, Hex("#c9bc9f")); hub.GetComponent<Image>().sprite = Circle();
-            Btn(pad, "지도", 730, 90, 300, 170, () => Do("map"), Hex("#f3dc9a"));
-            Text(pad, "괴물과 마주치면\n일행이 자동 전투", 700, 300, 360, 120, 32, Ink, false, TextAlignmentOptions.Center);
-            Text(pad, "전투 중에는\n미로 시간이 멈춰요", 700, 430, 360, 120, 28, Dim, false, TextAlignmentOptions.Center);
-            Text(pad, "키보드: W A S D 또는 화살표, M 지도 · 누르고 있으면 계속 걸음", 0, 680, 1080, 46, 24, Dim, false, TextAlignmentOptions.Center);
+            msg = Text(root, "", 0, 1180, 1080, 60, 38, Color.white, true, TextAlignmentOptions.Center); msg.outlineWidth = .2f; msg.outlineColor = new Color32(40, 40, 70, 255);
+            // 십자 패드: 왼쪽 아래, 반투명
+            const float C = 150, PX = 36, PY = 1920 - 40 - C * 3;
+            var plate = Box(root, PX - 10, PY - 10, C * 3 + 20, C * 3 + 20, new Color(0, 0, 0, 0), "pad");
+            Rounded(Box(plate, C + 4, 0, C + 2, C * 3 + 20, new Color(1, 1, 1, .18f))); Rounded(Box(plate, 0, C + 4, C * 3 + 20, C + 2, new Color(1, 1, 1, .18f)));
+            PadKey(root, "fwd", PX + C, PY, C, C, 0);
+            PadKey(root, "back", PX + C, PY + C * 2, C, C, 180);
+            PadKey(root, "left", PX, PY + C, C, C, 90);
+            PadKey(root, "right", PX + C * 2, PY + C, C, C, -90);
+            var hub = Box(root, PX + C + 40, PY + C + 40, C - 80, C - 80, new Color(1, 1, 1, .25f)); hub.GetComponent<Image>().sprite = Circle();
             // 큰 지도
-            bigMap = Box(root, 90, 200, 900, 900, new Color(.15f, .18f, .3f, .85f), "bigmap"); Rounded(bigMap);
+            bigMap = Box(root, 90, 460, 900, 900, new Color(.15f, .18f, .3f, .85f), "bigmap"); Rounded(bigMap);
+            bigMap.GetComponent<Image>().raycastTarget = true; bigMap.gameObject.AddComponent<Button>().onClick.AddListener(() => Do("map"));   // 누르면 닫힘
             var bi = new GameObject("img", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>(); var br = bi.rectTransform; br.SetParent(bigMap, false);
             br.anchorMin = br.anchorMax = new Vector2(.5f, .5f); br.sizeDelta = new Vector2(860, 860); bi.raycastTarget = false;
             bigMap.gameObject.SetActive(false);
@@ -415,6 +411,7 @@ namespace MazeProto
         {
             var cs = new Vector3[4]; view.GetWorldCorners(cs);
             cam.pixelRect = new Rect(cs[0].x, cs[0].y, cs[2].x - cs[0].x, cs[2].y - cs[0].y);
+            cam.fieldOfView = Mathf.Min(100, Camera.HorizontalToVerticalFieldOfView(70, cam.aspect));   // 세로로 긴 화면이라 가로 시야 70도에 맞춤
         }
 
         // ---- 작은 UI 도구 (1080×1920, 왼쪽 위 기준)
@@ -438,15 +435,14 @@ namespace MazeProto
             Text(rt, label, 0, 0, w, h, size, Ink, true, TextAlignmentOptions.Center);
         }
         /// <summary>십자 패드 한 칸: 누르면 바로 한 번, 앞·뒤는 누르고 있으면 계속.</summary>
-        void PadKey(Transform p, string a, float x, float y, float w, float h, float rot, string label)
+        void PadKey(Transform p, string a, float x, float y, float w, float h, float rot)
         {
-            Rounded(Box(p, x + 2, y + 8, w, h, new Color(.3f, .2f, .1f, .22f)));
-            var rt = Rounded(Box(p, x, y, w, h, a == "fwd" ? Sky : Hex("#d7e6f7"), a)); var img = rt.GetComponent<Image>(); img.raycastTarget = true;
-            var ar = Box(rt, w / 2, h / 2 - 14, 78, 78, Ink); ar.pivot = new Vector2(.5f, .5f); ar.anchoredPosition = new Vector2(w / 2, -h / 2 + 12); ar.localRotation = Quaternion.Euler(0, 0, rot); ar.GetComponent<Image>().sprite = MakeArrow();
-            Text(rt, label, 0, h - 62, w, 50, 30, Dim, true, TextAlignmentOptions.Center);
+            Color idle = new Color(1, 1, 1, .32f), on = new Color(.66f, .8f, .96f, .6f);
+            var rt = Rounded(Box(p, x + 3, y + 3, w - 6, h - 6, idle, a)); var img = rt.GetComponent<Image>(); img.raycastTarget = true;
+            var ar = Box(rt, 0, 0, 64, 64, new Color(.16f, .12f, .08f, .6f)); ar.pivot = new Vector2(.5f, .5f); ar.anchoredPosition = new Vector2((w - 6) / 2, -(h - 6) / 2); ar.localRotation = Quaternion.Euler(0, 0, rot); ar.GetComponent<Image>().sprite = MakeArrow();
             var k = rt.gameObject.AddComponent<PadButton>();
-            k.down = () => { img.color = Hex("#8fb4e3"); if (a == "fwd" || a == "back") held = a; Do(a); };
-            k.up = () => { img.color = a == "fwd" ? Sky : Hex("#d7e6f7"); if (held == a) held = null; };
+            k.down = () => { img.color = on; if (a == "fwd" || a == "back") held = a; Do(a); };
+            k.up = () => { img.color = idle; if (held == a) held = null; };
         }
         Sprite circle;
         Sprite Circle()
