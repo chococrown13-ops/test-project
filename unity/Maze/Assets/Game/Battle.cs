@@ -218,7 +218,6 @@ namespace MazeProto
             flashImg = Box(arena, 0, 156, 1080, 1130, new Color(1, 1, 1, 0)).GetComponent<Image>();
             bannerText = Text(arena, "", 0, 600, 1080, 130, 84, Color.white, true, TextAlignmentOptions.Center);
             bannerText.outlineWidth = .25f; bannerText.outlineColor = new Color32(60, 40, 20, 255);
-            Banner($"{units.Count(u => !u.mine)}마리와 전투!", Gold);
         }
 
         Unit AddUnit(Def d, Hero h, bool mine, Vector2 foot, float hp, float atk, float scale)
@@ -271,8 +270,8 @@ namespace MazeProto
                     if (s.t >= 1) { Destroy(s.rt.gameObject); shots.RemoveAt(i); s.hit(); }
                 }
                 if (units.Where(u => !u.mine).All(u => u.dead > 0)) { battleState = 1; endT = 1.4f; Banner("승리!", Gold); Sfx("win", .7f); }
-                else if (units.Where(u => u.mine).All(u => u.dead > 0)) { battleState = 2; endT = 1.4f; Banner("일행이 쓰러졌어요", Red); Sfx("lose", .7f); }
-                else if (bTime <= 0) { bTime = 0; battleState = 2; endT = 1.4f; Banner("전투 시간 끝", Red); Sfx("lose", .7f); }
+                else if (units.Where(u => u.mine).All(u => u.dead > 0)) { battleState = 2; endT = 1.4f; Sfx("lose", .7f); }
+                else if (bTime <= 0) { bTime = 0; battleState = 2; endT = 1.4f; Sfx("lose", .7f); }
             }
             else
             {
@@ -349,7 +348,6 @@ namespace MazeProto
             if (t.mine && shieldT > 0) dmg *= .5f;
             int d = Mathf.Max(1, Mathf.RoundToInt(dmg));
             t.hp -= d; t.hurt = 1; t.energy = Mathf.Min(100, t.energy + 8);
-            Pop($"-{d}", t.mine ? Hex("#ff6b5e") : Color.white, new Vector2(t.home.x + Random.Range(-30, 30), t.home.y - 250), 70);
             Sfx(t.mine ? "hit" : "hit_big", .45f);
             if (t.hp <= 0) { t.hp = 0; t.dead = .01f; Sfx("ko", .5f); }
             if (t.hero != null) t.hero.hp = Mathf.Max(0, t.hp);
@@ -360,13 +358,12 @@ namespace MazeProto
             if (t.dead > 0) return;
             int a = Mathf.RoundToInt(Mathf.Min(amt, t.max - t.hp)); if (a <= 0) return;
             t.hp += a; if (t.hero != null) t.hero.hp = t.hp;
-            Pop($"+{a}", Hex("#7be07a"), new Vector2(t.home.x, t.home.y - 300), 64); Sfx("heal", .4f);
+            Sfx("heal", .4f);
         }
 
         void Ult(Unit u)
         {
             u.energy = 0; u.anim = 1; flashImg.color = new Color(1, .95f, .7f, .55f);
-            Banner($"{u.def.name} · {u.def.ult}", Hex("#ffe08a"));
             var foes = units.Where(o => !o.mine && o.dead == 0).ToList();
             switch (u.def.id)
             {
