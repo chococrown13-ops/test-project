@@ -137,7 +137,7 @@ namespace MazeProto
         // 궁극기는 기력이 차면. 글자는 "승리"만.
         static readonly Color GreenBar = Hex("#3c9b3c"), RedBar = Hex("#cf4a3f"), BlueBar = Hex("#4f9ae6");
         static readonly Color[] SceneSky = { Hex("#e9eef6"), Hex("#f2e2cf"), Hex("#e3efd2"), Hex("#eef4fa"), Hex("#e6e0d6"), Hex("#e4ecf4"), Hex("#e8e2f0"), Hex("#dceaff"), Hex("#f4f0ff"), Hex("#ece8f4"), Hex("#e8eef8") };
-        static int ThemeOf(int night) => new[] { 2, 2, 5, 6, 7, 8, 9, 10 }[Mathf.Clamp(night - 1, 0, 7)];   // 밤이 깊을수록 마왕 게임 뒤쪽 장의 무대
+        static int ThemeOf(int night) => 2;   // 미로가 숲이라 전투 무대도 늘 숲 (마왕 게임 엘프의 숲 바탕)
         const float StageY = 210, RunSpeed = 300;
 
         sealed class Unit
