@@ -320,36 +320,54 @@ namespace DemonKing.EditorTools
             if (keep != null) PlayerPrefs.SetString(key, keep); else PlayerPrefs.DeleteKey(key);
         }
 
+        /// <summary>벽 맞추기: WALL_HP·WALL_ATK·GRIND·STAGES·SEEDS 환경 변수로 빠르게. story = 처음 한 번씩만, grind = 스테이지마다 GRIND번 더 깬 경험치.</summary>
+        public static void Wall()
+        {
+            float F(string k, float d) => float.TryParse(System.Environment.GetEnvironmentVariable(k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : d;
+            Data.WallHp = F("WALL_HP", Data.WallHp); Data.WallAtk = F("WALL_ATK", Data.WallAtk);
+            var stages = (System.Environment.GetEnvironmentVariable("STAGES") ?? "0,1,2,3,4,5,6,10,15,20").Split(',').Select(int.Parse).ToArray();
+            int seeds = (int)F("SEEDS", 30);
+            foreach (var grind in new[] { 0f, F("GRIND", 2) })
+                foreach (var mode in BotModes)
+                    foreach (int stage in stages) BotLine(mode, stage, seeds, grind);
+            if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
         static string[] BotModes = { "auto", "hand" };
         static int[] BotStages = { 0, 1, 2, 3, 4, 5, 6, 10, 15, 19, 20, 21, 25, 30, 34, 35, 36, 44, 49, 55, 56, 64, 69, 75, 76, 84, 89, 95, 96, 104, 109, 115, 116, 124, 129, 135, 136, 144, 149, 155 };   // 1장 전부, 2~5장은 처음·강적·보스와 몇 곳
         static void Bots()
         {
-            foreach (var mode in BotModes)
-                foreach (int stage in BotStages)
+            foreach (var grind in new[] { 0f, Grind })
+                foreach (var mode in BotModes)
+                    foreach (int stage in BotStages) BotLine(mode, stage, 60, grind);
+        }
+        public const float Grind = 2;   // 스펙을 올린 사람: 스테이지마다 두 번 더 깬 만큼의 경험치
+
+        static void BotLine(string mode, int stage, int seeds, float grind)
+        {
+            int wins = 0; float time = 0; int lost = 0; var dealt = new Dictionary<string, float>();
+            for (int seed = 0; seed < seeds; seed++)
+            {
+                var s = Save.NewStory();
+                for (int k = 0; k < stage; k++)   // 이야기대로 앞 스테이지를 깬 상태 (grind면 경험치를 더)
                 {
-                    int wins = 0; float time = 0; int lost = 0; var dealt = new Dictionary<string, float>();
-                    for (int seed = 0; seed < 60; seed++)
-                    {
-                        var s = Save.NewStory();
-                        for (int k = 0; k < stage; k++)   // 이야기대로 앞 스테이지를 한 번씩 깬 상태
-                        {
-                            foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp);
-                            s.FirstClear(k);
-                        }
-                        while (s.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in s.Roster) c.Resolve(-1);
-                        // 3장부터 전용 무기: 장비 굴·소환·상점으로 3장 5번째쯤 한 명, 10번째쯤 세 명 (무기를 만들면 고유 궁극기)
-                        int armed = stage >= 36 ? 5 : stage >= Data.GearStage + 9 ? 3 : stage >= Data.GearStage + 4 ? 1 : 0;   // 4장부터 파티 모두 무기
-                        foreach (var c in s.PartyMembers.Take(armed)) { s.AddShards(c, Data.WeaponShards); s.Forge(c, GearSlot.Weapon); }
-                        foreach (var c in s.PartyMembers.Take(stage >= 76 ? 5 : stage >= 56 ? 3 : 0)) { s.AddShards(c, Data.CharmShards); s.Forge(c, GearSlot.Charm); }   // 5장: 장신구 셋, 6장부터 모두
-                        if (stage >= 96) foreach (var c in s.PartyMembers) { s.AddShards(c, 20); s.Forge(c, GearSlot.Weapon); }   // 7장: 무기 별 하나 더
-                        var b = new Battle(s, seed + 100, stage);
-                        while (b.Result == 0) { Play(b, mode); b.Tick(); }
-                        if (b.Result == 1) wins++;
-                        time += b.Time; lost += b.Allies.Count(a => !a.Alive);
-                        foreach (var kv in b.Dealt) { dealt.TryGetValue(kv.Key, out var x); dealt[kv.Key] = x + kv.Value; }
-                    }
-                    Debug.Log($"BOT {mode,-5} stage {stage + 1}: win {wins * 100 / 60}%  avg {time / 60:0.0}s  fallen {lost / 60f:0.00}  share " + string.Join(" ", dealt.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value * 100 / dealt.Values.Sum():0}%")));
+                    foreach (var c in s.PartyMembers) c.GainXp((int)(Data.Stages[k].xp * (1 + grind)));
+                    s.FirstClear(k);
                 }
+                while (s.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in s.Roster) c.Resolve(-1);
+                // 3장부터 전용 무기: 장비 굴·소환·상점으로 3장 5번째쯤 한 명, 10번째쯤 세 명 (무기를 만들면 고유 궁극기)
+                int armed = stage >= 36 ? 5 : stage >= Data.GearStage + 9 ? 3 : stage >= Data.GearStage + 4 ? 1 : 0;   // 4장부터 파티 모두 무기
+                foreach (var c in s.PartyMembers.Take(armed)) { s.AddShards(c, Data.WeaponShards); s.Forge(c, GearSlot.Weapon); }
+                foreach (var c in s.PartyMembers.Take(stage >= 76 ? 5 : stage >= 56 ? 3 : 0)) { s.AddShards(c, Data.CharmShards); s.Forge(c, GearSlot.Charm); }   // 5장: 장신구 셋, 6장부터 모두
+                if (stage >= 96) foreach (var c in s.PartyMembers) { s.AddShards(c, 20); s.Forge(c, GearSlot.Weapon); }   // 7장: 무기 별 하나 더
+                var b = new Battle(s, seed + 100, stage);
+                while (b.Result == 0) { Play(b, mode); b.Tick(); }
+                if (b.Result == 1) wins++;
+                time += b.Time; lost += b.Allies.Count(a => !a.Alive);
+                foreach (var kv in b.Dealt) { dealt.TryGetValue(kv.Key, out var x); dealt[kv.Key] = x + kv.Value; }
+            }
+            string tag = grind > 0 ? mode + "+" : mode;
+            Debug.Log($"BOT {tag,-5} stage {stage + 1}: win {wins * 100 / seeds}%  avg {time / seeds:0.0}s  fallen {lost / (float)seeds:0.00}  share " + string.Join(" ", dealt.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value * 100 / Math.Max(1, dealt.Values.Sum()):0}%")));
         }
 
         /// <summary>auto = what the auto button does (always the oldest block, chain as it lies; the king when ready).
