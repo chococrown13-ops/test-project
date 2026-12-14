@@ -347,7 +347,7 @@ namespace DemonKing.EditorTools
             Data.WallHp = F("WALL_HP", Data.WallHp); Data.WallAtk = F("WALL_ATK", Data.WallAtk);
             var stages = (System.Environment.GetEnvironmentVariable("STAGES") ?? "0,1,2,3,4,5,6,10,15,20").Split(',').Select(int.Parse).ToArray();
             int seeds = (int)F("SEEDS", 30);
-            foreach (var grind in new[] { 0f, F("GRIND", 2) })
+            foreach (var grind in System.Environment.GetEnvironmentVariable("SPEC_ONLY") != null ? new[] { F("GRIND", 2) } : new[] { 0f, F("GRIND", 2) })
                 foreach (var mode in BotModes)
                     foreach (int stage in stages) BotLine(mode, stage, seeds, grind);
             if (Application.isBatchMode) EditorApplication.Exit(0);
