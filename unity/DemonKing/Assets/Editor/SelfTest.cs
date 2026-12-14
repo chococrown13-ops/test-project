@@ -364,6 +364,7 @@ namespace DemonKing.EditorTools
                 foreach (var c in s.PartyMembers.Take(armed)) { s.AddShards(c, Data.WeaponShards); s.Forge(c, GearSlot.Weapon); }
                 foreach (var c in s.PartyMembers.Take(grind <= 0 ? 0 : stage >= 76 ? 5 : stage >= 56 ? 3 : 0)) { s.AddShards(c, Data.CharmShards); s.Forge(c, GearSlot.Charm); }   // 5장: 장신구 셋, 6장부터 모두
                 if (grind > 0 && stage >= 96) foreach (var c in s.PartyMembers) { s.AddShards(c, 20); s.Forge(c, GearSlot.Weapon); }   // 7장: 무기 별 하나 더
+                Arrange(s, seed);
                 var b = new Battle(s, seed + 100, stage);
                 while (b.Result == 0) { Play(b, mode); b.Tick(); }
                 if (b.Result == 1) wins++;
@@ -372,6 +373,23 @@ namespace DemonKing.EditorTools
             }
             string tag = grind > 0 ? mode + "+" : mode;
             Debug.Log($"BOT {tag,-5} stage {stage + 1}: win {wins * 100 / seeds}%  avg {time / seeds:0.0}s  fallen {lost / (float)seeds:0.00}  share " + string.Join(" ", dealt.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value * 100 / Math.Max(1, dealt.Values.Sum()):0}%")));
+        }
+
+        /// <summary>배치 시험 (PLACE 환경 변수): default = 기본 칸, random = 15칸 중 아무 데나, flip = 근접은 뒷줄·원거리는 앞줄, line = 다섯 모두 앞줄.</summary>
+        static void Arrange(Save s, int seed)
+        {
+            string place = System.Environment.GetEnvironmentVariable("PLACE") ?? "default";
+            if (place == "default") return;
+            var r = new System.Random(seed * 7 + 3); var used = new HashSet<int>();
+            for (int k = 0; k < Save.Slots; k++)
+            {
+                if (s.Party[k] < 0) continue;
+                bool ranged = s.Roster[s.Party[k]].Def.Ranged; int cell;
+                if (place == "random") { do cell = r.Next(Save.Cells); while (used.Contains(cell)); }
+                else if (place == "line") cell = new[] { 0, 1, 2, 3, 4 }.First(c => !used.Contains(c));
+                else cell = (ranged ? new[] { 1, 3, 2, 0, 4, 6, 8, 7, 5, 9 } : new[] { 11, 13, 12, 10, 14, 6, 8, 7, 5, 9 }).First(c => !used.Contains(c));
+                used.Add(cell); s.Cell[k] = cell;
+            }
         }
 
         /// <summary>auto = what the auto button does (always the oldest block, chain as it lies; the king when ready).
