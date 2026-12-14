@@ -127,7 +127,7 @@ def animate(uid, action, name, force=False):
     else: raise RuntimeError(f'{uid} {name} 시간 초과')
     imgs = [unb64(i) for i in j['last_response']['images']]
     sh = Image.new('RGBA', (RES * len(imgs), RES), (0, 0, 0, 0))
-    for i, im in enumerate(imgs): sh.paste(im.resize((RES, RES), Image.NEAREST) if im.size != (R, R) else im, (i * R, 0))
+    for i, im in enumerate(imgs): sh.paste(im.resize((RES, RES), Image.NEAREST) if im.size != (RES, RES) else im, (i * RES, 0))
     sh.save(p)
 
 
