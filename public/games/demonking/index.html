@@ -21,15 +21,15 @@
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="loading"><div class="box"><h1>대타 용사는 마왕</h1><div class="bar"><i id="bar"></i></div><p id="msg">회색 상자 시험판을 불러오는 중이에요…</p></div></div>
-  <script src="Build/25b8efcd00c1237c6b2e292c8764c542.loader.js"></script>
+  <script src="Build/d99209a2cf5ffbe7fcc7babc1a6c348e.loader.js"></script>
   <script>
     var canvas = document.getElementById('unity-canvas');
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
     createUnityInstance(canvas, {
-      dataUrl: "Build/d9ee568d6344a5c0ea62fd53b25f526f.data.unityweb",
+      dataUrl: "Build/36860a332e1b5439aa251385193b5c35.data.unityweb",
       frameworkUrl: "Build/663f3c60fe5ae8fe242140c8961c6391.framework.js.unityweb",
-      codeUrl: "Build/e9b64cfae106097f30b77d0f9e2edfd1.wasm.unityweb",
+      codeUrl: "Build/bebeec436bc57834da7097242ef45b58.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "chococrown",
       productName: "대타 용사는 마왕",

@@ -763,7 +763,7 @@ namespace DemonKing.View
             // 적 배치 미리 보기: 무리마다 탭, 3줄 × 5칸 (맨 위가 적 뒷줄). 뛰어듦·뒷줄 노림·줄/열/주변 공격 표시
             slotRects.Clear();
             float by = ey + 6;
-            var waves = st.waves; int pw = Math.Min(previewWave, waves.Length - 1);
+            var waves = st.waves; int pw = Math.Min(previewWave, waves.Length - 1); float enemyTop = by;
             Text(s, "적 배치", 48, by, 200, 40, 28, Red, title: true);
             for (int w = 0; w < waves.Length; w++)
             {
@@ -785,7 +785,7 @@ namespace DemonKing.View
                 var role = Data.RoleOf(d.Id); if (role == Role.Dive) etags.Add("뛰어듦"); else if (role == Role.Backline) etags.Add("뒷줄 노림");
                 if (Data.EnemySkills.TryGetValue(d.Id, out var esk)) foreach (var k in esk) { var sh = k.Effect == Effect.Row ? "줄 공격" : k.Effect == Effect.Column ? "열 공격" : k.Effect == Effect.Splash ? "주변 공격" : null; if (sh != null && !etags.Contains(sh)) etags.Add(sh); }
                 if (etags.Count == 0) etags.Add(d.Ranged ? "원거리" : "근접");
-                Text(bx, string.Join("\n", etags.Take(2)), 60, 4, 124, 58, 20, etags[0] == "원거리" || etags[0] == "근접" ? Dim : Red, TextAlignmentOptions.Left, true);
+                Text(bx, string.Join("\n", etags.Take(2)), 58, 2, 128, 62, 25, etags[0] == "원거리" || etags[0] == "근접" ? Dim : Red, TextAlignmentOptions.Left, true);
             }
 
             // 판: 우리 편 3줄 × 5칸. 위쪽 줄이 적과 가까움. 5명까지 아무 칸에나 (끌어서 놓기, 칸끼리 끌면 자리 바꿈, 판 밖으로 끌면 빠짐, 누르면 상세)
@@ -819,16 +819,16 @@ namespace DemonKing.View
             // 함께하는 동료: 끌어서 판에 올림 (누르면 상세)
             Text(s, "동료", 48, ey, 900, 40, 28, Dim, title: true);
             var list = Enumerable.Range(0, save.Roster.Count).Where(i => save.Joined.Contains(save.Roster[i].Def.Id)).ToList();
-            float cardH = 148, top = ey + 44;
+            float cardH = 128, top = ey + 44;   // 한 줄 6칸 (동료가 많아도 출격 버튼 위에 들어가게)
             for (int n = 0; n < list.Count; n++)
             {
                 int i = list[n]; var c = save.Roster[i];
-                float x = 44 + (n % 5) * 199, y = top + (n / 5) * (cardH + 8);
+                float x = 44 + (n % 6) * 166, y = top + (n / 6) * (cardH + 8);
                 bool inParty = save.Party.IndexOf(i) >= 0;
-                var card = Btn(s, "", x, y, 191, cardH, () => Detail(c, ShowFormation), inParty ? Hex("#d3e0f5") : Panel);
-                var cf = Frames(c.Def.Id); if (cf != null) Pic(card.transform, cf[0], 58, 6, 76, 88);
-                Text(card.transform, $"{c.Name} <size=16><color=#7d6e57>Lv {c.Level}</color></size>", 4, 92, 183, 28, 21, Ink, TextAlignmentOptions.Center, true);
-                Text(card.transform, new string('★', c.Star) + "<color=#c9bfa8>" + new string('★', Companion.MaxStar - c.Star) + "</color>", 4, 118, 183, 24, 17, Hex("#e0a020"), TextAlignmentOptions.Center);
+                var card = Btn(s, "", x, y, 158, cardH, () => Detail(c, ShowFormation), inParty ? Hex("#d3e0f5") : Panel);
+                var cf = Frames(c.Def.Id); if (cf != null) Pic(card.transform, cf[0], 45, 4, 66, 74);
+                Text(card.transform, $"{c.Name} <size=15><color=#7d6e57>Lv {c.Level}</color></size>", 2, 78, 154, 26, 20, Ink, TextAlignmentOptions.Center, true);
+                Text(card.transform, new string('★', c.Star) + "<color=#c9bfa8>" + new string('★', Companion.MaxStar - c.Star) + "</color>", 2, 102, 154, 22, 16, Hex("#e0a020"), TextAlignmentOptions.Center);
                 if (inParty) { var cg = card.gameObject.AddComponent<CanvasGroup>(); cg.alpha = .55f; }   // 이미 판에 있는 동료는 흐리게
                 MakeDraggable(card.gameObject, i, false);
             }
@@ -837,7 +837,9 @@ namespace DemonKing.View
             if (dungeon < 0) {
             if (current == 0) Coach("place", "영웅 배치", "아래 동료를 끌어서 판에 올려요. 판 밖으로 끌어내면 빠져요. 위쪽 줄이 적과 가까워요.\n근접 동료는 가장 가까운 적에게 걸어가 싸우고, 원거리 동료는 사거리(칸 수) 안에서 쏴요. 튼튼한 동료를 앞에, 원거리·회복 동료는 뒤에 두면 좋아요.\n동료를 누르면 기술과 장비를 볼 수 있어요.", 40, 232, 1000, 490);
             else if (current >= 2 && current < Data.TutorialStages) Coach("synergy", "시너지 (특성)", "같은 종족·직업·조각을 가진 동료가 2명이면 특성이 켜져요(노란 칩). 아래에 켜진 효과가 보여요.\n조각을 되찾으면 칩을 눌러 마왕 인장으로 +1을 줄 수도 있어요.", 40, 726, 1000, ey - 726);
-            if (current >= 3 && current < Data.TutorialStages) Coach("chainkind", "동료마다 맞는 연결", "동료를 누르면 궁극기가 1·2·3연결 때 무엇을 하는지 보여요. 노란 줄이 그 동료에게 가장 잘 맞는 연결이에요.\n1연결형은 바로, 2연결형은 둘, 3연결형은 셋 모아서 쓰세요.", 40, ey, 1000, 44 + ((list.Count + 4) / 5) * 156);
+            if (current >= 3 && current < Data.TutorialStages) Coach("chainkind", "동료마다 맞는 연결", "동료를 누르면 궁극기가 1·2·3연결 때 무엇을 하는지 보여요. 노란 줄이 그 동료에게 가장 잘 맞는 연결이에요.\n1연결형은 바로, 2연결형은 둘, 3연결형은 셋 모아서 쓰세요.", 40, ey, 1000, 44 + ((list.Count + 5) / 6) * 136);
+            bool tricky = waves.SelectMany(w => w).Select(Battle.Id).Any(id => Data.RoleOf(id) != Role.None || (Data.EnemySkills.TryGetValue(id, out var k) && k.Any(x => x.Effect >= Effect.Row && x.Effect <= Effect.Splash)));
+            if (current >= Data.TutorialStages && tricky) Coach("enemyview", "적 배치 보고 놓기", "위에 적이 설 자리가 보여요. 무리 탭을 눌러 다음 무리도 봐요.\n· 뛰어듦: 첫걸음에 가장 뒷줄 동료 옆으로 뛰어들어요\n· 뒷줄 노림: 가장 뒷줄 동료를 쏴요\n· 줄·열·주변 공격: 그 모양 안의 동료가 함께 맞아요\n기사 바로 뒤(같은 열)에 둔 동료는 '보호'로 받는 피해 −25%.", 40, enemyTop - 8, 1000, 290);
             if (current == 5) Coach("combo", "조합", "보스전이에요. 조합을 생각해 보세요.\n앞줄의 브로크와 둠바르가 길을 막고, 모아가 뒤에서 회복해요.\n둠바르 2·3연결로 약화를 쌓아 보스 공격을 줄이고\n· 루미·핌은 3연결로 크게. 3연결을 쓰면 마왕이 동료 모두 공격 +35%\n· 마왕 필살기 뒤 5초는 동료 방어 +30%라 위험할 때 쓰기 좋아요", 40, 232, 1000, 490);
 
             }
