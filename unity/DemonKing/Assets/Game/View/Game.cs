@@ -90,6 +90,7 @@ namespace DemonKing.View
             else if (url.Contains("debug=map9")) { Skip(140); seen.Add("tut:done"); ShowMap(); }
             else if (url.Contains("debug=map4")) { Skip(40); seen.Add("tut:done"); ShowMap(); }
             else if (url.Contains("debug=map5")) { Skip(60); seen.Add("tut:done"); ShowMap(); }
+            else if (url.Contains("debug=seal")) { Skip(80); seen.Add("tut:done"); current = 80; SealPicker(); }   // 조각 셋: 인장 고르기
             else if (url.Contains("debug=losefight")) { Skip(30); seen.Add("tut:done"); current = 30; StartBattle(); auto = true; speed = 2; }   // 스펙 없이 3장: 지는 화면 (안내 확인)
             else if (url.Contains("debug=frostfight")) { Skip(35); seen.Add("tut:done"); current = 35; StartBattle(); }
             else if (url.Contains("debug=frost")) { Skip(36); seen.Add("tut:done"); current = 35; ShowFormation(); }
@@ -731,12 +732,9 @@ namespace DemonKing.View
             if (save.SealSlots > 0)
             {
                 Text(s, "마왕 인장", 48, sy, 200, 50, 30, Red, title: true);
-                for (int k = 0; k < save.SealSlots; k++)
-                {
-                    int kk = k; Tag? cur = k == 0 ? save.Seal : save.Seal2;
-                    var sb = Btn(s, "", 230 + k * 300, sy - 4, 280, 56, () => SealPicker(kk), cur.HasValue ? Hex("#f2b8a8") : Panel, 26);
-                    Text(sb.transform, cur.HasValue ? $"인장 {k + 1}: {cur.Value}" : $"인장 {k + 1}: 비어 있음 (눌러서)", 0, 0, 280, 56, 26, cur.HasValue ? Red : Dim, TextAlignmentOptions.Center, true);
-                }
+                Tag? cur = save.Seal;
+                var sb = Btn(s, "", 230, sy - 4, 360, 56, SealPicker, cur.HasValue ? Hex("#f2b8a8") : Panel, 26);
+                Text(sb.transform, cur.HasValue ? $"{cur.Value} 인장" + (save.KingShards > 1 ? " · 바꾸기" : "") : "고르기", 0, 0, 360, 56, 26, cur.HasValue ? Red : Dim, TextAlignmentOptions.Center, true);
                 sy += 62;
             }
             Text(s, "특성", 48, sy, 984, 40, 26, Dim, title: true);
@@ -744,7 +742,7 @@ namespace DemonKing.View
             for (int k = 0; k < tags.Count; k++)
             {
                 var t = tags[k]; int n = syn.Count(t); int si = Array.FindIndex(Synergies.All, x => x.tag == t);
-                bool on = si >= 0 && syn.On(si); bool sealed_ = save.Seal == t || (save.SealSlots >= 2 && save.Seal2 == t);
+                bool on = si >= 0 && syn.On(si); bool sealed_ = save.Seal == t;
                 float chipX = 48 + (k % 4) * 248, chipY = sy + 44 + (k / 4) * 62;
                 var chip = Btn(s, "", chipX, chipY, 236, 54, () =>
                 {
@@ -821,22 +819,21 @@ namespace DemonKing.View
         }
 
         /// <summary>Choose what a seal slot stands for: any synergy tag, or empty.</summary>
-        void SealPicker(int slot)
+        /// <summary>마왕 인장 고르기: 되찾은 조각의 인장 중 하나만 찍음. 아직 못 되찾은 조각은 잠겨 보임.</summary>
+        void SealPicker()
         {
             var s = NewScreen();
-            Text(s, $"마왕 인장 {slot + 1}", 48, 50, 700, 80, 60, Gold, title: true);
+            Text(s, "마왕 인장", 48, 50, 700, 80, 60, Gold, title: true);
             Btn(s, "돌아가기", 780, 50, 250, 90, ShowFormation, Hex("#ece0c4"), 34);
-            Text(s, "인장을 하나의 표시에 찍으면 그 표시가 한 명 더 있는 것처럼 세요. 파티에 없는 표시도 고를 수 있어요.", 48, 150, 984, 80, 28, Ink);
-            var syn = save.Synergy;
-            for (int i = 0; i < Synergies.All.Length; i++)
+            Text(s, "되찾은 조각의 인장 하나만 찍어요 · 찍은 속성은 동료가 한 명 더 있는 것처럼 세요", 48, 150, 984, 80, 28, Ink);
+            var syn = save.Synergy; var all = new[] { Shard.Fire, Shard.Frost, Shard.Shadow, Shard.Storm, Shard.Void };
+            for (int i = 0; i < all.Length; i++)
             {
-                var t = Synergies.All[i].tag; int ii = i; int n = syn.Count(t);
-                bool here = (slot == 0 ? save.Seal : save.Seal2) == t;
-                var b = Btn(s, "", 48 + (i % 2) * 500, 260 + (i / 2) * 150, 480, 136, () => { save.SetSeal(slot, Synergies.All[ii].tag); Persist.Save(save, seen); ShowFormation(); }, here ? Hex("#f2b8a8") : Panel, 26);
-                Text(b.transform, $"{Synergies.All[i].name}  <size=24>지금 {n}명</size>", 20, 12, 440, 50, 34, here ? Red : Ink, title: true);
-                Text(b.transform, Synergies.Desc(i, Math.Max(1, syn.Tier(i) + (here ? 0 : 1))), 20, 66, 440, 60, 22, Dim);
+                var t = new Tag(all[i]); int si = Array.FindIndex(Synergies.All, x => x.tag == t); bool have = save.CanSeal(t), here = save.Seal == t;
+                var b = Btn(s, "", 48, 260 + i * 170, 984, 156, () => { if (!have) return; save.SetSeal(t); Persist.Save(save, seen); ShowFormation(); }, here ? Hex("#f2b8a8") : have ? Panel : Hex("#e6e0d2"), 26);
+                Text(b.transform, have ? $"{Synergies.All[si].name} 인장" + (here ? "  <size=26>찍은 인장</size>" : "") : $"{Synergies.All[si].name} 인장  <size=26>조각을 되찾으면</size>", 24, 14, 930, 56, 38, here ? Red : have ? Ink : Dim, TextAlignmentOptions.Left, true);
+                Text(b.transform, have ? Synergies.Desc(si, Math.Max(1, syn.Tier(si) + (here ? 0 : 1))) : "", 24, 82, 930, 56, 26, Dim);
             }
-            Btn(s, "인장 비우기", 290, 1300 + 60, 500, 100, () => { save.SetSeal(slot, null); Persist.Save(save, seen); ShowFormation(); }, Hex("#ece0c4"), 36);
         }
 
         /// <summary>특성 칩을 누르면 바로 아래에 작은 말풍선: 효과와 인원별 수치 (지금 단계는 금색). 아무 데나 누르면 닫힘.</summary>

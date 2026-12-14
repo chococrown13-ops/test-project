@@ -49,6 +49,7 @@ namespace DemonKing.View
                 s.KingShards = d.shards; s.Gold = d.gold; s.Gems = d.gems; s.Pity = d.pity; s.IdleSince = d.idleSince;
                 s.Seal = !d.hasSeal ? null : d.sealKind == 0 ? new Tag((Race)d.sealValue) : d.sealKind == 1 ? new Tag((Job)d.sealValue) : new Tag((Shard)d.sealValue);
                 s.Seal2 = !d.hasSeal2 ? null : d.seal2Kind == 0 ? new Tag((Race)d.seal2Value) : d.seal2Kind == 1 ? new Tag((Job)d.seal2Value) : new Tag((Shard)d.seal2Value);
+                s.FixSeal();   // 인장은 한 칸, 되찾은 조각만
                 s.Joined.Clear(); foreach (var j in d.joined) s.Joined.Add(j);
                 for (int k = 0; k < Logic.Save.Slots; k++) s.Party[k] = k < d.party.Count && d.party[k] < s.Roster.Count ? d.party[k] : -1;
                 if (d.cells != null && d.cells.Length == Logic.Save.Slots && d.cells.Where((c, k) => s.Party[k] >= 0).Distinct().Count() == s.PartyCount && d.cells.All(c => c >= 0 && c < Logic.Save.Cells)) for (int k = 0; k < Logic.Save.Slots; k++) s.Cell[k] = d.cells[k];   // 옛 저장은 기본 칸 (앞 2, 뒤 3)

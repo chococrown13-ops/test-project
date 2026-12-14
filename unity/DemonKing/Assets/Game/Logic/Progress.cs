@@ -199,8 +199,8 @@ namespace DemonKing.Logic
             Party[e] = r; Cell[e] = cell; return true;
         }
         public readonly HashSet<string> Joined = new(Data.Companions.Select(d => d.Id));   // 함께하는 동료
-        public Tag? Seal = new Tag(Shard.Fire);                      // 되찾은 조각 1개 → 인장 1칸
-        public Tag? Seal2;                                           // 조각 2개 → 인장 2칸
+        public Tag? Seal = new Tag(Shard.Fire);                      // 마왕 인장 한 칸: 되찾은 조각의 속성 중 하나만
+        public Tag? Seal2;                                           // 옛 저장의 두 번째 칸 (쓰지 않음, 열 때 비움)
         public int Stage;                                            // 다음에 깰 스테이지 (여기까지 열림)
         public int KingShards = 1;                                   // 되찾은 조각 수 (불꽃 = 1단계)
         public bool IntroSeen;
@@ -231,7 +231,7 @@ namespace DemonKing.Logic
                 while (joined.Pending.Count > 0) joined.Resolve(-1);
                 AddToParty(idx);   // 빈 자리가 있으면 바로 넣음
             }
-            if (Story.ShardAfter.TryGetValue(stage, out var shard) && KingShards < Story.ShardAfter.Keys.Count(k => k <= stage)) { KingShards++; if (Seal == null) Seal = new Tag(shard); else if (KingShards >= 2 && Seal2 == null && Seal != new Tag(shard)) Seal2 = new Tag(shard); }
+            if (Story.ShardAfter.TryGetValue(stage, out var shard) && KingShards < Story.ShardAfter.Keys.Count(k => k <= stage)) { KingShards++; Seal = new Tag(shard); Seal2 = null; }   // 새 조각을 되찾으면 그 인장으로 바꿔 찍음 (편성에서 예전 인장으로 바꿀 수 있음)
             return joined;
         }
 
@@ -402,22 +402,20 @@ namespace DemonKing.Logic
         public int PartyCount => Party.Count(i => i >= 0);
 
         public void Remove(int r) { int k = Party.IndexOf(r); if (k >= 0) Party[k] = -1; }
-        public Synergies Synergy => Synergies.Of(PartyMembers.Select(c => c.Def), Seal, KingShards >= 2 ? Seal2 : null);
-        public int SealSlots => Math.Min(KingShards, 2);
-        /// <summary>Tap a tag on the formation screen: take the seal off it, or put one on (an empty slot first, else the second slot moves).</summary>
-        /// <summary>Set seal slot 0 or 1 to a tag (or empty); the same tag can't be in both.</summary>
-        public void SetSeal(int slot, Tag? t)
+        public Synergies Synergy => Synergies.Of(PartyMembers.Select(c => c.Def), Seal, null);
+        /// <summary>마왕 인장은 한 칸 (조각을 하나라도 되찾으면).</summary>
+        public int SealSlots => KingShards > 0 ? 1 : 0;
+        /// <summary>되찾은 조각 (되찾은 차례대로): 인장으로 쓸 수 있는 속성.</summary>
+        public IEnumerable<Shard> Recovered => Story.ShardAfter.OrderBy(kv => kv.Key).Take(KingShards).Select(kv => kv.Value);
+        public bool CanSeal(Tag t) => t.Kind == 2 && Recovered.Contains((Shard)t.Value);
+        /// <summary>인장을 되찾은 조각 중 하나로 (다른 표시는 안 됨).</summary>
+        public void SetSeal(Tag t) { if (CanSeal(t)) Seal = t; }
+        /// <summary>옛 저장: 인장이 되찾은 조각이 아니면 마지막으로 되찾은 조각으로, 두 번째 칸은 비움.</summary>
+        public void FixSeal()
         {
-            if (slot == 0) { Seal = t; if (t.HasValue && Seal2 == t) Seal2 = null; }
-            else if (SealSlots >= 2) { Seal2 = t; if (t.HasValue && Seal == t) Seal = null; }
-        }
-        public void ToggleSeal(Tag t)
-        {
-            if (Seal == t) { Seal = null; return; }
-            if (Seal2 == t) { Seal2 = null; return; }
-            if (SealSlots >= 1 && Seal == null) Seal = t;
-            else if (SealSlots >= 2) Seal2 = t;
-            else if (SealSlots >= 1) Seal = t;
+            Seal2 = null;
+            if (KingShards <= 0) { Seal = null; return; }
+            if (!Seal.HasValue || !CanSeal(Seal.Value)) Seal = new Tag(Recovered.Last());
         }
     }
 }
