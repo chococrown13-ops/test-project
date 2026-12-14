@@ -264,7 +264,10 @@ namespace DemonKing.Logic
         /// <summary>기사 보호: 편성 때 같은 열 앞쪽에 살아 있는 기사가 있으면 받는 피해가 줄어요.</summary>
         public static float GuardCut = .25f;
         /// <summary>뛰어드는 적·뒷줄 노리는 적의 공격 배율 (뒷줄에 바로 닿으니 약하게).</summary>
-        public static float DiveAtk = .5f, BacklineAtk = .75f;
+        public static float DiveAtk = .7f, BacklineAtk = .75f;
+        /// <summary>6장부터 강적 무리 체력 배율 (자동으로도 90초 안에).</summary>
+        public static float EliteHp = .7f;
+        public static int EliteFrom => ChapterLength(0) + ChapterLength(1) + ChapterLength(2) + ChapterLength(3) + ChapterLength(4);
 
         /// <summary>Stages: waves of enemy ids with a level that scales their stats.</summary>
         /// <summary>Stages: waves of enemy ids with a level that scales their stats. 1장 축제 끝난 왕도, 2장 불타는 대장간 거리.</summary>
