@@ -1,6 +1,8 @@
 """PixelLab으로 마왕 캐릭터 전체 그림 만들기 (서 있는 그림 → 공격·맞음 동작 → 게임 시트).
 
-python roster.py still [id ...] [--force]   → out/<id>_still.png      (생성 1번)
+python roster.py still [id ...] [--force]   → out128/<id>_still_a·b.png (생성 2번, PL_RES=64면 예전)
+python roster.py cands [id ...]             → out128/cands_<n>.png (지금·a·b 비교)
+python roster.py pick guard=a mage=b ...     → 고른 후보를 <id>_still.png로
 python roster.py anim  [id ...] [--force]   → out/<id>_attack.png, out/<id>_hurt.png (생성 2번)
 python roster.py pack  [id ...]             → Assets/Resources/Art/units/<id>.png, <id>_gray.png
 python roster.py sheet                      → compare_all.png (전체 미리보기)
@@ -13,12 +15,16 @@ from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen import call, b64, unb64, ref_frame, OUT, ROOT, UNITS
+OUT64 = OUT
+RES = int(os.environ.get('PL_RES', '128'))   # 그림 한 변 (128: 화면에 거의 1:1). 64는 예전 그림
+if RES != 64: OUT = os.path.join(os.path.dirname(OUT64), f'out{RES}'); os.makedirs(OUT, exist_ok=True)
 
 STYLE = ('cute chibi fantasy RPG character, big head, bright cheerful colors, full body standing, '
          'three-quarter view facing right with both eyes visible, clean pixel art, '
          'big expressive anime eyes with colored irises and white highlights')
 NEG = 'pure side profile, only one eye visible, tiny black dot eyes, beady eyes, pill shaped black eyes, closed eyes, eyes without whites'
-FW, FH, N = 66, 78, 5
+K = RES / 64
+FW, FH, N = round(66 * K), round(78 * K), 5
 
 M, R, MG, P, B = 'swinging weapon forward in a strong melee attack', 'shooting an arrow with a bow', \
     'casting a magic spell with glowing hands', 'raising staff and casting a glowing healing spell', 'lunging forward with a bite attack'
@@ -82,20 +88,29 @@ BIG = 'big exaggerated clearly visible motion: '   # 서 있는 그림과 차이
 
 
 def still(uid, force=False):
-    p = os.path.join(OUT, f'{uid}_still.png')
-    if os.path.exists(p) and not force: return f'{uid}: 있음'
-    desc, cov, _ = ROSTER[uid]
-    body = {'description': f'{desc}, {STYLE}', 'image_size': {'width': 64, 'height': 64}, 'no_background': True,
-            # 방향 south-east: 완전한 옆모습(east)은 눈이 하나만 보임
-            'view': 'side', 'direction': 'south-east', 'outline': 'single color outline', 'shading': 'medium shading',
-            'detail': 'medium detail', 'coverage_percentage': cov, 'text_guidance_scale': 8,
-            'negative_description': NEG}
-    # 화풍·색 참고: 그 캐릭터의 원래 손 픽셀 그림 (하나로 통일하면 색이 다 끌려감)
-    ref = ref_frame(uid, 64)
-    if ref is not None: body['style_image'] = b64(ref); body['style_strength'] = 25   # 35는 옛 그림의 점 눈까지 따라 옴
-    r = call('POST', '/v2/create-image-bitforge', body)
-    unb64(r['image']).save(p)
-    return f'{uid}: 서 있는 그림'
+    """서 있는 그림 후보 둘 (_a, _b). 고른 것을 <id>_still.png로 복사 (pick)."""
+    done = []
+    for tag in 'ab':
+        p = os.path.join(OUT, f'{uid}_still_{tag}.png')
+        if os.path.exists(p) and not force: continue
+        desc, cov, _ = ROSTER[uid]
+        body = {'description': f'{desc}, {STYLE}', 'image_size': {'width': RES, 'height': RES}, 'no_background': True,
+                'view': 'side', 'direction': 'south-east', 'outline': 'single color outline', 'shading': 'detailed shading' if RES > 64 else 'medium shading',
+                'detail': 'highly detailed' if RES > 64 else 'medium detail', 'coverage_percentage': cov, 'text_guidance_scale': 8,
+                'negative_description': NEG, 'seed': 11 if tag == 'a' else 29}
+        # 화풍·색 참고: 지금(64) 그림을 키워서 (디자인이 크게 바뀌지 않게)
+        old = os.path.join(OUT64, f'{uid}_still.png')
+        if RES != 64 and os.path.exists(old): body['style_image'] = b64(Image.open(old).convert('RGBA').resize((RES, RES), Image.NEAREST)); body['style_strength'] = 30
+        else:
+            ref = ref_frame(uid, RES)
+            if ref is not None: body['style_image'] = b64(ref); body['style_strength'] = 25
+        r = call('POST', '/v2/create-image-bitforge', body)
+        unb64(r['image']).save(p); done.append(tag)
+    return f'{uid}: 후보 {"".join(done) or "있음"}'
+
+
+def pick(uid, tag):
+    import shutil; shutil.copy(os.path.join(OUT, f'{uid}_still_{tag}.png'), os.path.join(OUT, f'{uid}_still.png'))
 
 
 def animate(uid, action, name, force=False):
@@ -111,8 +126,8 @@ def animate(uid, action, name, force=False):
         if j.get('status') == 'failed': raise RuntimeError(f'{uid} {name} 실패')
     else: raise RuntimeError(f'{uid} {name} 시간 초과')
     imgs = [unb64(i) for i in j['last_response']['images']]
-    sh = Image.new('RGBA', (64 * len(imgs), 64), (0, 0, 0, 0))
-    for i, im in enumerate(imgs): sh.paste(im.resize((64, 64), Image.NEAREST) if im.size != (64, 64) else im, (i * 64, 0))
+    sh = Image.new('RGBA', (RES * len(imgs), RES), (0, 0, 0, 0))
+    for i, im in enumerate(imgs): sh.paste(im.resize((RES, RES), Image.NEAREST) if im.size != (R, R) else im, (i * R, 0))
     sh.save(p)
 
 
@@ -134,16 +149,16 @@ def diff(a, b):
 
 def frames_of(path):
     sh = Image.open(path).convert('RGBA')
-    return [sh.crop((i * 64, 0, i * 64 + 64, 64)) for i in range(sh.width // 64)]
+    return [sh.crop((i * RES, 0, i * RES + RES, RES)) for i in range(sh.width // RES)]
 
 
 def pack(uid):
     st = clean(Image.open(os.path.join(OUT, f'{uid}_still.png')).convert('RGBA'))
     atk = frames_of(os.path.join(OUT, f'{uid}_attack.png')); hurt = frames_of(os.path.join(OUT, f'{uid}_hurt.png'))
     # 대기1: 윗몸을 1px 내린 숨쉬기
-    bb = st.getbbox() or (0, 0, 64, 64); mid = (bb[1] + bb[3]) // 2
-    idle1 = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
-    idle1.paste(st.crop((0, mid, 64, 64)), (0, mid)); idle1.paste(st.crop((0, 0, 64, mid)), (0, 1))
+    bb = st.getbbox() or (0, 0, RES, RES); mid = (bb[1] + bb[3]) // 2; px = max(1, RES // 64)
+    idle1 = Image.new('RGBA', (RES, RES), (0, 0, 0, 0))
+    idle1.paste(st.crop((0, mid, RES, RES)), (0, mid)); idle1.paste(st.crop((0, 0, RES, mid)), (0, px))
     # 동작마다 서 있는 그림과 가장 많이 달라진 칸을 고름 (공격 준비는 그 앞 칸)
     k = max(range(2, len(atk)), key=lambda i: diff(st, atk[i]))
     h = max(range(1, len(hurt)), key=lambda i: diff(st, hurt[i]))
@@ -152,11 +167,11 @@ def pack(uid):
     area = sum(1 for p in st.getchannel('A').getdata() if p)
     if diff(st, atk[k]) < 0.5 * area:
         for j, dx in ((2, -2), (3, 4), (4, -2)):
-            g = Image.new('RGBA', (64, 64), (0, 0, 0, 0)); g.paste(seq[j], (dx, 0), seq[j]); seq[j] = g
-    dy = 63 - bb[3] + 1   # 서 있는 그림의 발을 칸 바닥에
+            g = Image.new('RGBA', (RES, RES), (0, 0, 0, 0)); g.paste(seq[j], (dx * px, 0), seq[j]); seq[j] = g
+    dy = RES - 1 - bb[3] + 1   # 서 있는 그림의 발을 칸 바닥에
     sheet = Image.new('RGBA', (FW * N, FH), (0, 0, 0, 0))
     for i, f in enumerate(seq):
-        sheet.paste(f, (i * FW + 1, FH - 64 + dy), f)
+        sheet.paste(f, (i * FW + round(K), FH - RES + dy), f)
     sheet.save(os.path.join(UNITS, f'{uid}.png'))
     g = sheet.convert('LA').convert('RGBA'); g.save(os.path.join(UNITS, f'{uid}_gray.png'))
     readable(uid); readable(uid + '_gray')
@@ -185,10 +200,26 @@ def sheet():
     c.save(os.path.join(os.path.dirname(OUT), 'compare_all.png')); print('compare_all.png', c.size)
 
 
+def cands(ids):
+    """후보 비교: 줄마다 지금 그림 · 후보 a · 후보 b (고르기용) → out<RES>/cands_<n>.png"""
+    D = 192; f = ImageFont.load_default(size=22)
+    for n in range(0, len(ids), 8):
+        part = ids[n:n + 8]
+        c = Image.new('RGBA', (60 + 3 * (D + 10) + 130, len(part) * (D + 10) + 10), (238, 232, 214, 255)); d = ImageDraw.Draw(c)
+        for r, u in enumerate(part):
+            d.text((6, r * (D + 10) + 10), u, fill=(40, 30, 20), font=f)
+            for k, p in enumerate([os.path.join(OUT64, f'{u}_still.png'), os.path.join(OUT, f'{u}_still_a.png'), os.path.join(OUT, f'{u}_still_b.png')]):
+                if not os.path.exists(p): continue
+                c.alpha_composite(Image.open(p).convert('RGBA').resize((D, D), Image.NEAREST), (130 + k * (D + 10), 10 + r * (D + 10)))
+        c.save(os.path.join(OUT, f'cands_{n // 8}.png'))
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]; force = '--force' in a; a = [x for x in a if x != '--force']
     cmd, ids = a[0], (a[1:] or list(ROSTER))
     if cmd == 'sheet': sheet(); sys.exit()
+    if cmd == 'cands': cands(ids); sys.exit()
+    if cmd == 'pick': [pick(*x.split('=')) for x in ids]; sys.exit()   # pick guard=a mage=b ...
     fn = {'still': still, 'anim': anim, 'pack': pack}[cmd]
     def run(i):
         try: return fn(i, force) if cmd != 'pack' else fn(i)
