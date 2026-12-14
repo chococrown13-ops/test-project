@@ -274,7 +274,13 @@ namespace DemonKing.Logic
         /// <summary>노리는 적: 살아 있으면 그대로, 아니면 가장 가까운 적 (같으면 같은 열에 가까운 쪽, 체력 적은 쪽).</summary>
         Fighter AimAt(Fighter f)
         {
-            if (f.Aim != null && f.Aim.Alive && Foes(f).Contains(f.Aim)) return f.Aim;
+            if (f.Aim != null && f.Aim.Alive && Foes(f).Contains(f.Aim))
+            {
+                if (f.Side != 0) return f.Aim;
+                var near = Foes(f).Where(e => e.Alive).OrderBy(e => Dist(f, e)).First();   // 우리 편: 훨씬 가까이 온 적(뛰어든 적)이 있으면 그쪽으로
+                if (Dist(f, near) <= Dist(f, f.Aim) - 2) f.Aim = near;
+                return f.Aim;
+            }
             if (f.Role != Role.None)   // 뛰어드는 적, 뒷줄 노리는 적: 가장 뒷줄 동료 (같으면 가까운 열)
                 return f.Aim = Foes(f).Where(e => e.Alive).OrderByDescending(e => e.Y).ThenBy(e => Math.Abs(e.X - f.X)).FirstOrDefault();
             f.Aim = Foes(f).Where(e => e.Alive).OrderBy(e => Dist(f, e)).ThenBy(e => Math.Abs(e.X - f.X)).ThenBy(e => e.Hp).FirstOrDefault();

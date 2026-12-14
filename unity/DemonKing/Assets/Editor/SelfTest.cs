@@ -287,7 +287,7 @@ namespace DemonKing.EditorTools
                     for (int seed = 0; seed < 60; seed++)
                     {
                         var s = Save.NewStory();
-                        for (int k = 0; k < stage; k++) { foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp); s.FirstClear(k); }
+                        for (int k = 0; k < stage; k++) { foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp * 3); s.FirstClear(k); }   // 스펙 봇과 같은 경험치
                         int lv = s.PartyMembers.First().Level;
                         foreach (var c in s.Roster) { s.Joined.Add(c.Def.Id); if (c.Level < lv) c.GainXp(Enumerable.Range(c.Level, lv - c.Level).Sum(Companion.XpToNext)); while (c.Pending.Count > 0) c.Resolve(-1); s.AddShards(c, Data.WeaponShards); s.Forge(c, GearSlot.Weapon); }
                         int R(string id) => s.Roster.FindIndex(c => c.Def.Id == id);
@@ -306,7 +306,7 @@ namespace DemonKing.EditorTools
         public static void Probe()
         {
             var s = Save.NewStory(); int stage = int.TryParse(System.Environment.GetEnvironmentVariable("PROBE_STAGE"), out var ps) ? ps : 19; string mode = System.Environment.GetEnvironmentVariable("PROBE_MODE") ?? "hand";
-            for (int k = 0; k < stage; k++) { foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp); s.FirstClear(k); }
+            for (int k = 0; k < stage; k++) { foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp * 3); s.FirstClear(k); }   // 스펙 봇과 같은 경험치
             while (s.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in s.Roster) c.Resolve(-1);
             int armed = stage >= 36 ? 5 : stage >= Data.GearStage + 9 ? 3 : stage >= Data.GearStage + 4 ? 1 : 0;   // 봇과 같은 장비
             foreach (var c in s.PartyMembers.Take(armed)) { s.AddShards(c, Data.WeaponShards); s.Forge(c, GearSlot.Weapon); }
