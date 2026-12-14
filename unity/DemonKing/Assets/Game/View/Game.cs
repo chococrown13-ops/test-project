@@ -33,6 +33,7 @@ namespace DemonKing.View
         static long Today => (long)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 86400);
         (string name, int level, string[][] waves, int xp) StageNow => dungeon >= 0 ? Data.DungeonAt(dungeon, save.Stage) : Data.Stages[current];
         int current;                                   // 지금 고른 스테이지
+        int previewWave;                               // 편성 화면 적 미리 보기: 몇 번째 무리
         readonly HashSet<string> seen = new();         // 본 이야기 장면
         RectTransform root, screen;
         TMP_FontAsset titleFont, bodyFont;
@@ -93,6 +94,7 @@ namespace DemonKing.View
             else if (url.Contains("debug=seal")) { Skip(80); seen.Add("tut:done"); current = 80; SealPicker(); }   // 조각 셋: 인장 고르기
             else if (url.Contains("debug=losefight")) { Skip(30); seen.Add("tut:done"); current = 30; StartBattle(); auto = true; speed = 2; }   // 스펙 없이 3장: 지는 화면 (안내 확인)
             else if (url.Contains("debug=frostfight")) { Skip(35); seen.Add("tut:done"); current = 35; StartBattle(); }
+            else if (url.Contains("debug=place")) { Skip(100); seen.Add("tut:done"); current = 99; previewWave = 1; ShowFormation(); }   // 6장 강적: 적 배치 미리 보기
             else if (url.Contains("debug=frost")) { Skip(36); seen.Add("tut:done"); current = 35; ShowFormation(); }
             else if (url.Contains("debug=map")) { Skip(12); seen.Add("tut:done"); ShowMap(); }
             else if (url.Contains("debug=mates")) { Skip(40); save.Roster.First(c => c.Def.Id == "mage").Memory = 12; save.Gold = 9000; seen.Add("tut:done"); ShowMates(); }
@@ -758,28 +760,59 @@ namespace DemonKing.View
             Text(s, active.Count > 0 ? string.Join("\n", active) : "켜진 특성이 없어요. 같은 종족·직업·조각을 2명 모아 보세요.", 48, ey, 984, 32 * Math.Max(1, active.Count), 23, Ink);
             ey += 32 * Math.Max(1, active.Count) + 14;
 
-            // 판: 우리 편 3줄 × 5칸. 위쪽 줄이 적과 가까움. 5명까지 아무 칸에나 (끌어서 놓기, 칸끼리 끌면 자리 바꿈, 판 밖으로 끌면 빠짐, 누르면 상세)
+            // 적 배치 미리 보기: 무리마다 탭, 3줄 × 5칸 (맨 위가 적 뒷줄). 뛰어듦·뒷줄 노림·줄/열/주변 공격 표시
             slotRects.Clear();
-            float by = ey + 6;   // 배치판은 특성 아래
-            Text(s, "▲ 적 쪽", 48, by, 300, 36, 26, Red, title: true);
+            float by = ey + 6;
+            var waves = st.waves; int pw = Math.Min(previewWave, waves.Length - 1);
+            Text(s, "적 배치", 48, by, 200, 40, 28, Red, title: true);
+            for (int w = 0; w < waves.Length; w++)
+            {
+                int ww = w; bool last = w == waves.Length - 1 && (st.name.Contains("(보스)") || st.name.Contains("(강적)"));
+                var tb = Btn(s, "", 220 + w * 150, by - 2, 140, 46, () => { previewWave = ww; ShowFormation(); }, w == pw ? Hex("#f2b8a8") : Panel, 22);
+                Text(tb.transform, last ? (st.name.Contains("(보스)") ? "보스" : "강적") : $"{w + 1}무리", 0, 0, 140, 46, 24, w == pw ? Red : Dim, TextAlignmentOptions.Center, true);
+            }
+            Box(s, 44, by + 48, 992, 3 * 70 + 8, Hex("#f3e1d8"));
+            for (int cell = 0; cell < 15; cell++) Box(s, 52 + cell % 5 * 196, by + 52 + cell / 5 * 70, 188, 66, Hex("#f8ece6"));
+            var eCells = Battle.EnemyCells(waves[pw]);
+            for (int i = 0; i < waves[pw].Length; i++)
+            {
+                var d = Data.Enemies[Battle.Id(waves[pw][i])]; var (ex, eyy) = eCells[i];
+                float x = 52 + ex * 196, y = by + 52 + eyy * 70;
+                bool boss = d.Id.StartsWith("boss") || d.Hp >= 700;
+                var bx = Box(s, x, y, 188, 66, boss ? Hex("#efc1b4") : Hex("#f1d3c8"));
+                var ef = Frames(d.Id); if (ef != null) Pic(bx, ef[0], 4, 2, 56, 62);
+                var etags = new List<string>();
+                var role = Data.RoleOf(d.Id); if (role == Role.Dive) etags.Add("뛰어듦"); else if (role == Role.Backline) etags.Add("뒷줄 노림");
+                if (Data.EnemySkills.TryGetValue(d.Id, out var esk)) foreach (var k in esk) { var sh = k.Effect == Effect.Row ? "줄 공격" : k.Effect == Effect.Column ? "열 공격" : k.Effect == Effect.Splash ? "주변 공격" : null; if (sh != null && !etags.Contains(sh)) etags.Add(sh); }
+                if (etags.Count == 0) etags.Add(d.Ranged ? "원거리" : "근접");
+                Text(bx, string.Join("\n", etags.Take(2)), 60, 4, 124, 58, 20, etags[0] == "원거리" || etags[0] == "근접" ? Dim : Red, TextAlignmentOptions.Left, true);
+            }
+
+            // 판: 우리 편 3줄 × 5칸. 위쪽 줄이 적과 가까움. 5명까지 아무 칸에나 (끌어서 놓기, 칸끼리 끌면 자리 바꿈, 판 밖으로 끌면 빠짐, 누르면 상세)
+            by += 48 + 218 + 8;
+            Text(s, "우리 편", 48, by, 300, 36, 26, Ink, title: true);
             Text(s, $"판 배치  {save.PartyCount}/{Save.Slots}명", 600, by, 432, 36, 26, Dim, TextAlignmentOptions.Right, true);
-            Box(s, 44, by + 40, 992, 468, Hex("#cfe0b4"));
+            const float CellH = 132;
+            Box(s, 44, by + 40, 992, 3 * (CellH + 8) + 8, Hex("#cfe0b4"));
             for (int cell = 0; cell < Save.Cells; cell++)
             {
                 int row = cell / Save.Cols, col = cell % Save.Cols, k = save.SlotAt(cell), cc = cell;
-                float x = 52 + col * 196, y = by + 48 + row * 152;
+                float x = 52 + col * 196, y = by + 48 + row * (CellH + 8);
                 var c = k >= 0 ? save.Roster[save.Party[k]] : null;
-                var slot = Btn(s, "", x, y, 188, 144, () => { int kk = save.SlotAt(cc); if (kk >= 0) Detail(save.Roster[save.Party[kk]], ShowFormation); },   // 누르면 그 영웅의 상세
+                var slot = Btn(s, "", x, y, 188, CellH, () => { int kk = save.SlotAt(cc); if (kk >= 0) Detail(save.Roster[save.Party[kk]], ShowFormation); },   // 누르면 그 영웅의 상세
                     c == null ? (row == 0 ? Hex("#e9efd9") : Hex("#f0f2e4")) : Color.Lerp(JobColor(c.Def.Job), Color.white, .55f));
                 slotRects.Add(slot.GetComponent<RectTransform>());
                 if (c != null)
                 {
-                    var fr = Frames(c.Def.Id); if (fr != null) Pic(slot.transform, fr[0], 60, 6, 68, 78);   // 그림을 줄여 아래 글 자리를 넉넉히
-                    Text(slot.transform, $"{c.Name} <size=16><color=#7d6e57>Lv {c.Level}</color></size>", 6, 84, 176, 28, 21, Ink, TextAlignmentOptions.Center, true);
-                    Text(slot.transform, new string('★', c.Star) + "<color=#c9bfa8>" + new string('★', Companion.MaxStar - c.Star) + "</color>", 6, 110, 176, 24, 17, Hex("#e0a020"), TextAlignmentOptions.Center);
+                    var fr = Frames(c.Def.Id); if (fr != null) Pic(slot.transform, fr[0], 60, 4, 64, 72);
+                    Text(slot.transform, $"{c.Name} <size=16><color=#7d6e57>Lv {c.Level}</color></size>", 6, 76, 176, 28, 21, Ink, TextAlignmentOptions.Center, true);
+                    Text(slot.transform, new string('★', c.Star) + "<color=#c9bfa8>" + new string('★', Companion.MaxStar - c.Star) + "</color>", 6, 102, 176, 24, 17, Hex("#e0a020"), TextAlignmentOptions.Center);
+                    bool guarded = c.Def.Job != Job.Knight && Enumerable.Range(0, row).Any(r => { int kk = save.SlotAt(r * Save.Cols + col); return kk >= 0 && save.Roster[save.Party[kk]].Def.Job == Job.Knight; });
+                    if (guarded) { var g = Box(slot.transform, 128, 4, 56, 30, Hex("#3f6fb5")); Text(g, "보호", 0, 0, 56, 30, 19, Color.white, TextAlignmentOptions.Center, true); }   // 같은 열 앞에 기사
                     MakeDraggable(slot.gameObject, save.Party[k], true);
                 }
             }
+            by -= 40;   // 판이 예전보다 40 낮음: 아래 글을 바로 붙임
             Text(s, "아래 동료를 판으로 끌어 올리고, 판 밖으로 끌어내면 빠져요. 누르면 상세를 봐요.", 48, by + 512, 984, 30, 20, Dim);
             ey = by + 548;
 
@@ -1146,6 +1179,7 @@ namespace DemonKing.View
 
         void StartBattle()
         {
+            previewWave = 0;
             battle = new Battle(save, seed++, current, dungeon >= 0 ? Data.DungeonAt(dungeon, save.Stage) : null);
             views.Clear(); pops.Clear(); shownWave = -1; acc = 0;
             int theme = dungeon >= 0 ? 4 : Data.SceneOf(current);   // 0 왕도, 1 대장간 거리, 2 엘프의 숲, 3 얼어붙은 성수, 4 보물 동굴

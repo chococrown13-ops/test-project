@@ -109,6 +109,23 @@ namespace DemonKing.EditorTools
             Check(b.Allies.All(a => a.X == s.Cell[a.Slot] % Save.Cols && a.Y == 3 + s.Cell[a.Slot] / Save.Cols), "battle puts each companion on its own cell");
             Check(b.Allies.First(a => a.RosterIndex == 1).Front && !b.Allies.First(a => a.RosterIndex == 2).Front, "the front row counts as front, the middle row does not");
             Check(b.Enemies.All(e => e.Y <= 2) && b.Enemies.Select(e => (e.X, e.Y)).Distinct().Count() == b.Enemies.Count, "enemies stand on their own cells in the top half");
+            // 배치 고민: 뛰어드는 적, 기사 보호, 줄 공격, 열을 정한 적
+            var ds = new Save(); var dive = new Battle(ds, 1, -1, ("시험", 10, new[] { new[] { "frostwolf" } }, 0));
+            var back = dive.Allies.OrderByDescending(a => a.Y).First().Y;
+            for (int t = 0; t < 10; t++) dive.Tick();
+            var wolf = dive.Enemies[0];
+            Check(wolf.Aim != null && wolf.Aim.Y == back && Battle.Dist(wolf, wolf.Aim) <= 1, "a diving wolf leaps next to a back-row companion");
+            Check(Battle.EnemyCells(new[] { "archer@4", "slime@0", "slime" }).SequenceEqual(new[] { (4, 0), (0, 1), (2, 1) }), "an enemy with @column stands in that column");
+            var gs = new Save(); int knight = gs.Roster.FindIndex(c => c.Def.Job == Job.Knight && gs.Party.Contains(gs.Roster.IndexOf(c)));
+            int other = gs.Party.First(r => r >= 0 && gs.Roster[r].Def.Job != Job.Knight);
+            gs.PlaceAt(knight, 2); gs.PlaceAt(other, 7);
+            var gb = new Battle(gs, 1, 0); var behind = gb.Allies.First(a => a.RosterIndex == other);
+            Check(gb.Guarded(behind) && !gb.Guarded(gb.Allies.First(a => a.RosterIndex == knight)), "a knight in front guards the companion behind it in the same column");
+            var rs = new Save(); var rb = new Battle(rs, 1, -1, ("시험", 10, new[] { new[] { "bosselder" } }, 0));
+            var elder = rb.Enemies[0]; var row = rb.Allies.Where(a => a.Y == 5).ToList(); var hpBefore = rb.Allies.ToDictionary(a => a, a => a.Hp);
+            elder.Aim = row[0];
+            typeof(Battle).GetMethod("Cast", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(rb, new object[] { elder, Data.EnemySkills["bosselder"][0], 1f, "skill", 1 });
+            Check(rb.Allies.Where(a => a.Y == 5).All(a => a.Hp < hpBefore[a]) && rb.Allies.Where(a => a.Y != 5).All(a => a.Hp == hpBefore[a]), "a row attack hits only the targeted row");
             var w = new Battle(new Save(), 1, 0); var melee = w.Allies.Where(a => !a.Def.Ranged).ToList();
             for (int t = 0; t < 80; t++) w.Tick();
             Check(melee.Any(a => a.Y < a.HomeY), "melee companions walk toward the enemy");
@@ -386,6 +403,12 @@ namespace DemonKing.EditorTools
                 if (s.Party[k] < 0) continue;
                 bool ranged = s.Roster[s.Party[k]].Def.Ranged; int cell;
                 if (place == "random") { do cell = r.Next(Save.Cells); while (used.Contains(cell)); }
+                else if (place == "guard") { var kn = s.Roster[s.Party[k]].Def.Job == Job.Knight; cell = (kn ? new[] { 1, 3, 2, 0, 4 } : ranged ? new[] { 11, 13, 6, 8, 12 } : new[] { 2, 0, 4, 7, 5 }).Concat(Enumerable.Range(0, 15)).First(c => !used.Contains(c)); }
+                else if (place == "spread")   // 열마다 한 명: 근접은 앞줄, 원거리는 뒷줄 (줄·열 공격에 한 명씩만)
+                {
+                    var cols = new[] { 2, 0, 4, 1, 3 }.Where(x => !used.Any(u => u % 5 == x)).ToList();
+                    cell = cols.Count > 0 ? (ranged ? 10 : 0) + cols[0] : Enumerable.Range(0, 15).First(c => !used.Contains(c));
+                }
                 else if (place == "line") cell = new[] { 0, 1, 2, 3, 4 }.First(c => !used.Contains(c));
                 else cell = (ranged ? new[] { 1, 3, 2, 0, 4, 6, 8, 7, 5, 9 } : new[] { 11, 13, 12, 10, 14, 6, 8, 7, 5, 9 }).First(c => !used.Contains(c));
                 used.Add(cell); s.Cell[k] = cell;
