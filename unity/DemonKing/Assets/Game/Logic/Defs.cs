@@ -198,9 +198,9 @@ namespace DemonKing.Logic
                 ["golem"] = U("golem", "불꽃 골렘", Race.Spirit, Job.Warrior, Shard.Fire, 1300, 30, 12, 1.6f, false, new (int, string)[0], null),
             };
             Enemies["bosscaptain"] = U("bosscaptain", "불꽃에 휘둘린 경비대장", Race.Human, Job.Warrior, Shard.Fire, 1500, 28, 10, 1.2f, false, new (int, string)[0], null);
-            EnemySkills["bosscaptain"] = new[] { new SkillDef("e_blaze", "불꽃 베기", Effect.Burn, 1.5f, 7, ""), new SkillDef("e_whirl", "불길 휘두르기", Effect.Splash, 1.25f, 10, "") };
+            EnemySkills["bosscaptain"] = new[] { new SkillDef("e_blaze", "불꽃 베기", Effect.Burn, 1.5f, 7, ""), new SkillDef("e_whirl", "불길 휘두르기", Effect.Splash, 1.1f, 10, "") };
             Enemies["bosselder"] = U("bosselder", "서리에 휘둘린 장로", Race.Elf, Job.Mage, Shard.Frost, 1950, 36, 10, 1.4f, true, new (int, string)[0], null);
-            EnemySkills["bosselder"] = new[] { new SkillDef("e_blizzard", "눈보라", Effect.Row, 1.4f, 9, ""), new SkillDef("e_freeze", "얼려 버리기", Effect.Chill, 1.6f, 6, "") };
+            EnemySkills["bosselder"] = new[] { new SkillDef("e_blizzard", "눈보라", Effect.Row, 1.2f, 9, ""), new SkillDef("e_freeze", "얼려 버리기", Effect.Chill, 1.6f, 6, "") };
             EnemySkills["wisp"] = new[] { new SkillDef("e_chill", "냉기", Effect.Chill, 1.2f, 8, "") };
             // 4장 국경 요새: 산적과 오우거
             Enemies["bandit"] = U("bandit", "국경 산적", Race.Human, Job.Rogue, Shard.None, 160, 20, 6, 1.1f, false, new (int, string)[0], null);
@@ -208,15 +208,15 @@ namespace DemonKing.Logic
             Enemies["ogre"] = U("ogre", "바위 오우거", Race.Beast, Job.Warrior, Shard.None, 1450, 32, 12, 1.8f, false, new (int, string)[0], null);
             Enemies["bossbandit"] = U("bossbandit", "국경 산적 두목", Race.Human, Job.Rogue, Shard.None, 1600, 32, 10, 1.1f, false, new (int, string)[0], null);
             EnemySkills["crossbow"] = new[] { new SkillDef("e_bolt", "꿰뚫는 화살", Effect.Snipe, 1.8f, 9, "") };
-            EnemySkills["ogre"] = new[] { new SkillDef("e_slam", "몽둥이 휘두르기", Effect.Splash, 1.4f, 9, "") };
-            EnemySkills["bossbandit"] = new[] { new SkillDef("e_twin", "쌍칼 난도질", Effect.Snipe, 1.8f, 7, ""), new SkillDef("e_spin", "칼바람", Effect.Splash, 1.4f, 9, "") };
+            EnemySkills["ogre"] = new[] { new SkillDef("e_slam", "몽둥이 휘두르기", Effect.Splash, 1.2f, 9, "") };
+            EnemySkills["bossbandit"] = new[] { new SkillDef("e_twin", "쌍칼 난도질", Effect.Snipe, 1.8f, 7, ""), new SkillDef("e_spin", "칼바람", Effect.Splash, 1.2f, 9, "") };
             // 5장 그림자 숲길·폐허 마왕성: 마왕군 잔당과 그림자
             Enemies["remnant"] = U("remnant", "마왕군 잔당", Race.Demon, Job.Warrior, Shard.Shadow, 190, 22, 8, 1.2f, false, new (int, string)[0], null);
             Enemies["shade"] = U("shade", "그림자 박쥐", Race.Beast, Job.Rogue, Shard.Shadow, 90, 22, 2, 1.3f, true, new (int, string)[0], null);
             Enemies["darkknight"] = U("darkknight", "그림자 기사", Race.Undead, Job.Knight, Shard.Shadow, 1400, 30, 14, 1.8f, false, new (int, string)[0], null);
             Enemies["bossgeneral"] = U("bossgeneral", "그림자에 휘둘린 장군", Race.Demon, Job.Knight, Shard.Shadow, 1450, 34, 12, 1.3f, false, new (int, string)[0], null);
             EnemySkills["shade"] = new[] { new SkillDef("e_dive", "그림자 내리꽂기", Effect.Snipe, 1.4f, 7, "") };
-            EnemySkills["darkknight"] = new[] { new SkillDef("e_dark", "어둠 베기", Effect.Row, 1.4f, 9, "") };
+            EnemySkills["darkknight"] = new[] { new SkillDef("e_dark", "어둠 베기", Effect.Row, 1.2f, 9, "") };
             // 6장 구름 계단, 7장 하늘 섬 신전: 폭풍
             Enemies["cloudsprite"] = U("cloudsprite", "구름 정령", Race.Spirit, Job.Mage, Shard.Storm, 110, 24, 3, 1.6f, true, new (int, string)[0], null);
             Enemies["harpy"] = U("harpy", "폭풍 하피", Race.Beast, Job.Rogue, Shard.Storm, 150, 24, 5, 0.9f, false, new (int, string)[0], null);
@@ -235,16 +235,16 @@ namespace DemonKing.Logic
             Enemies["bosssword"] = U("bosssword", "공허에 휘둘린 용사의 검", Race.Spirit, Job.Warrior, Shard.Void, 720, 34, 12, 1.2f, false, new (int, string)[0], null);
             EnemySkills["riftmage"] = new[] { new SkillDef("e_rift", "틈 화살", Effect.Snipe, 1.6f, 8, "") };
             EnemySkills["edgeknight"] = new[] { new SkillDef("e_edge", "가장자리 방패", Effect.Shield, 0.6f, 12, "") };
-            EnemySkills["riftbeast"] = new[] { new SkillDef("e_maw", "틈 물어뜯기", Effect.Splash, 1.5f, 9, "") };
-            EnemySkills["bosswarden"] = new[] { new SkillDef("e_seal", "봉인의 창", Effect.Column, 1.6f, 8, ""), new SkillDef("e_bind", "공허 묶기", Effect.Stun, 1.4f, 10, "") };
-            EnemySkills["bosssword"] = new[] { new SkillDef("e_void", "공허 베기", Effect.Row, 1.55f, 8, ""), new SkillDef("e_pierce", "틈 찌르기", Effect.Snipe, 1.9f, 7, "") };
-            EnemySkills["stormgolem"] = new[] { new SkillDef("e_thunder", "천둥 내려치기", Effect.Column, 1.6f, 9, "") };
+            EnemySkills["riftbeast"] = new[] { new SkillDef("e_maw", "틈 물어뜯기", Effect.Splash, 1.3f, 9, "") };
+            EnemySkills["bosswarden"] = new[] { new SkillDef("e_seal", "봉인의 창", Effect.Column, 1.4f, 8, ""), new SkillDef("e_bind", "공허 묶기", Effect.Stun, 1.4f, 10, "") };
+            EnemySkills["bosssword"] = new[] { new SkillDef("e_void", "공허 베기", Effect.Row, 1.35f, 8, ""), new SkillDef("e_pierce", "틈 찌르기", Effect.Snipe, 1.9f, 7, "") };
+            EnemySkills["stormgolem"] = new[] { new SkillDef("e_thunder", "천둥 내려치기", Effect.Column, 1.4f, 9, "") };
             EnemySkills["angelguard"] = new[] { new SkillDef("e_ward", "빛의 방패", Effect.Shield, 0.6f, 12, "") };
             EnemySkills["angelarcher"] = new[] { new SkillDef("e_light", "빛 화살", Effect.Snipe, 1.6f, 9, "") };
-            EnemySkills["bossharpy"] = new[] { new SkillDef("e_gale", "돌풍", Effect.Row, 1.4f, 8, ""), new SkillDef("e_talon", "발톱 낚아채기", Effect.Snipe, 1.8f, 7, "") };
-            EnemySkills["bossangel"] = new[] { new SkillDef("e_storm", "폭풍 심판", Effect.Row, 1.5f, 8, ""), new SkillDef("e_smite", "번개 내리치기", Effect.Stun, 1.4f, 10, "") };
-            EnemySkills["bossgeneral"] = new[] { new SkillDef("e_march", "군단 돌격", Effect.Column, 1.6f, 8, ""), new SkillDef("e_crush", "방패 찍기", Effect.Stun, 1.4f, 10, "") };
-            EnemySkills["golem"] = new[] { new SkillDef("e_quake", "땅 울림", Effect.Splash, 1.5f, 9, "") };
+            EnemySkills["bossharpy"] = new[] { new SkillDef("e_gale", "돌풍", Effect.Row, 1.2f, 8, ""), new SkillDef("e_talon", "발톱 낚아채기", Effect.Snipe, 1.8f, 7, "") };
+            EnemySkills["bossangel"] = new[] { new SkillDef("e_storm", "폭풍 심판", Effect.Row, 1.3f, 8, ""), new SkillDef("e_smite", "번개 내리치기", Effect.Stun, 1.4f, 10, "") };
+            EnemySkills["bossgeneral"] = new[] { new SkillDef("e_march", "군단 돌격", Effect.Column, 1.4f, 8, ""), new SkillDef("e_crush", "방패 찍기", Effect.Stun, 1.4f, 10, "") };
+            EnemySkills["golem"] = new[] { new SkillDef("e_quake", "땅 울림", Effect.Splash, 1.3f, 9, "") };
             Roles = new Dictionary<string, Role>
             {
                 ["frostwolf"] = Role.Dive, ["harpy"] = Role.Dive, ["voidling"] = Role.Dive, ["bossharpy"] = Role.Dive,
