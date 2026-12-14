@@ -263,8 +263,8 @@ namespace DemonKing.Logic
         public static Role RoleOf(string id) => Roles.TryGetValue(id, out var r) ? r : Role.None;
         /// <summary>기사 보호: 편성 때 같은 열 앞쪽에 살아 있는 기사가 있으면 받는 피해가 줄어요.</summary>
         public static float GuardCut = .25f;
-        /// <summary>뛰어드는 적의 공격 배율 (뒷줄에 바로 닿으니 약하게).</summary>
-        public static float DiveAtk = .7f;
+        /// <summary>뛰어드는 적·뒷줄 노리는 적의 공격 배율 (뒷줄에 바로 닿으니 약하게).</summary>
+        public static float DiveAtk = .5f, BacklineAtk = .75f;
 
         /// <summary>Stages: waves of enemy ids with a level that scales their stats.</summary>
         /// <summary>Stages: waves of enemy ids with a level that scales their stats. 1장 축제 끝난 왕도, 2장 불타는 대장간 거리.</summary>
