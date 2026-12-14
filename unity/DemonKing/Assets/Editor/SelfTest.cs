@@ -203,9 +203,11 @@ namespace DemonKing.EditorTools
             Check(Data.SummonOnly.All(id => Data.Recruitable.Contains(id) && !Story.JoinAfter.ContainsValue(id) && !Story.StartWith.Contains(id)) && !Data.SummonOnly.Any(id => s.Joined.Contains(id)) && Data.SummonOnly.Length >= 5, "summon-only companions never join through the story");
             Check(Data.Stages[55].name.Contains("(보스)") && Data.Stages[75].name.Contains("(보스)") && Data.SceneOf(40) == 5 && Data.SceneOf(60) == 6 && Data.SceneOf(80) == 7 && Data.SceneOf(100) == 8 && Data.Stages[95].name.Contains("(보스)") && Data.Stages[115].name.Contains("(보스)") && Data.Stages[135].name.Contains("(보스)") && Data.Stages[155].name.Contains("(보스)") && Data.SceneOf(120) == 9 && Data.SceneOf(140) == 10, "chapters 4-9 end in a boss and have their own scenes");
             Check(Story.Scenes.Keys.Where(k => k.Contains(":")).All(k => int.Parse(k.Substring(k.IndexOf(':') + 1)) < Data.Stages.Length) && Story.Scenes.Values.SelectMany(v => v).All(l => Story.Speaker.ContainsKey(l.who)), "every scene points at a real stage and a known speaker");
-            Check(s.Seal == new Tag(Shard.Fire) && s.Seal2 == new Tag(Shard.Frost) && s.SealSlots == 2, "two shards open two seals");
-            s.SetSeal(1, new Tag(Race.Demon)); Check(s.Seal2 == new Tag(Race.Demon), "a seal slot takes any tag");
-            s.SetSeal(0, new Tag(Race.Demon)); Check(s.Seal == new Tag(Race.Demon) && s.Seal2 == null, "the same tag is never in both seals");
+            Check(s.SealSlots == 1 && s.Seal == new Tag(Shard.Void) && s.Seal2 == null, "one seal only, the newest shard after recovering it");
+            s.SetSeal(new Tag(Race.Demon)); Check(s.Seal == new Tag(Shard.Void), "a seal can't take a race or job");
+            s.SetSeal(new Tag(Shard.Fire)); Check(s.Seal == new Tag(Shard.Fire), "a seal can go back to an older shard");
+            var s1 = Save.NewStory(); for (int k = 0; k <= 5; k++) s1.FirstClear(k);
+            s1.SetSeal(new Tag(Shard.Frost)); Check(s1.Seal == new Tag(Shard.Fire) && s1.Recovered.Count() == 1, "with only the fire shard, only the fire seal");
             var syn = Synergies.Of(new[] { Data.Companions.First(c => c.Id == "guard"), Data.Companions.First(c => c.Id == "imp") }, null);
             Check(syn.Truce, "a human and a demon together make the truce");
             var b = new Battle(s, 3, 35); float g0 = b.KingGauge; b.KingGauge = Data.KingCharge; b.UseKing();
@@ -313,6 +315,7 @@ namespace DemonKing.EditorTools
             var s = new Save(); var seen = new HashSet<string>();
             bool ok = DemonKing.View.Persist.Load(s, seen);
             Check(ok && s.Stage == 40 && s.Gold == 1234 && s.Roster.First(c => c.Def.Id == "guard").Level == 30, "an old save opens with its stage, gold and levels");
+            Check(s.Seal == new Tag(Shard.Frost) && s.Seal2 == null, "an old save gets one seal, the newest shard it has");
             Check(s.Party.Where(r => r >= 0).Select((r, k) => s.Cell[s.Party.IndexOf(r)]).Distinct().Count() == s.PartyCount, "an old save gets one board cell per companion");
             bool ran = true;
             try { var b = new Battle(s, 1, s.Stage); for (int t = 0; t < 400 && b.Result == 0; t++) { if (b.Bar.Count > 0) b.UseBlock(0); b.Tick(); } } catch (System.Exception e) { ran = false; Debug.LogError(e); }
