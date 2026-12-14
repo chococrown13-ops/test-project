@@ -223,7 +223,7 @@ namespace DemonKing.Logic
             Enemies["stormgolem"] = U("stormgolem", "번개 골렘", Race.Spirit, Job.Warrior, Shard.Storm, 1500, 34, 14, 1.8f, false, new (int, string)[0], null);
             Enemies["angelguard"] = U("angelguard", "신전 수호 천사", Race.Spirit, Job.Knight, Shard.None, 190, 22, 12, 1.6f, false, new (int, string)[0], null);
             Enemies["angelarcher"] = U("angelarcher", "천사 궁수", Race.Spirit, Job.Archer, Shard.None, 110, 26, 3, 1.6f, true, new (int, string)[0], null);
-            Enemies["bossharpy"] = U("bossharpy", "폭풍 하피 여왕", Race.Beast, Job.Rogue, Shard.Storm, 1350, 34, 10, 1.0f, false, new (int, string)[0], null);
+            Enemies["bossharpy"] = U("bossharpy", "폭풍 하피 여왕", Race.Beast, Job.Rogue, Shard.Storm, 1150, 34, 10, 1.0f, false, new (int, string)[0], null);
             Enemies["bossangel"] = U("bossangel", "폭풍에 휘둘린 대천사", Race.Spirit, Job.Knight, Shard.Storm, 950, 36, 12, 1.3f, false, new (int, string)[0], null);
             EnemySkills["cloudsprite"] = new[] { new SkillDef("e_zap", "찌릿", Effect.Strike, 1.4f, 8, "") };
             // 8장 세계의 가장자리, 9장 틈의 문: 공허
@@ -231,7 +231,7 @@ namespace DemonKing.Logic
             Enemies["riftmage"] = U("riftmage", "틈의 마법사", Race.Demon, Job.Mage, Shard.Void, 120, 28, 3, 1.6f, true, new (int, string)[0], null);
             Enemies["edgeknight"] = U("edgeknight", "가장자리 기사", Race.Undead, Job.Knight, Shard.None, 210, 24, 13, 1.6f, false, new (int, string)[0], null);
             Enemies["riftbeast"] = U("riftbeast", "틈의 짐승", Race.Beast, Job.Warrior, Shard.Void, 1350, 36, 14, 1.8f, false, new (int, string)[0], null);
-            Enemies["bosswarden"] = U("bosswarden", "틈의 파수꾼", Race.Spirit, Job.Knight, Shard.Void, 1050, 34, 12, 1.3f, false, new (int, string)[0], null);
+            Enemies["bosswarden"] = U("bosswarden", "틈의 파수꾼", Race.Spirit, Job.Knight, Shard.Void, 900, 34, 12, 1.3f, false, new (int, string)[0], null);
             Enemies["bosssword"] = U("bosssword", "공허에 휘둘린 용사의 검", Race.Spirit, Job.Warrior, Shard.Void, 720, 34, 12, 1.2f, false, new (int, string)[0], null);
             EnemySkills["riftmage"] = new[] { new SkillDef("e_rift", "틈 화살", Effect.Snipe, 1.6f, 8, "") };
             EnemySkills["edgeknight"] = new[] { new SkillDef("e_edge", "가장자리 방패", Effect.Shield, 0.6f, 12, "") };
@@ -266,7 +266,7 @@ namespace DemonKing.Logic
         /// <summary>뛰어드는 적·뒷줄 노리는 적의 공격 배율 (뒷줄에 바로 닿으니 약하게).</summary>
         public static float DiveAtk = .7f, BacklineAtk = .75f;
         /// <summary>6장부터 강적 무리 체력 배율 (자동으로도 90초 안에).</summary>
-        public static float EliteHp = .7f;
+        public static float EliteHp = .55f;
         public static int EliteFrom => ChapterLength(0) + ChapterLength(1) + ChapterLength(2) + ChapterLength(3) + ChapterLength(4);
 
         /// <summary>Stages: waves of enemy ids with a level that scales their stats.</summary>
