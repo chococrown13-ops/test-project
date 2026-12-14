@@ -367,7 +367,7 @@ namespace DemonKing.EditorTools
         static readonly string[] Plans = { "default", "guard", "spread", "random" };
         static void BotLine(string mode, int stage, int seeds, float grind)
         {
-            var place = System.Environment.GetEnvironmentVariable("PLACE") ?? "default";
+            var place = System.Environment.GetEnvironmentVariable("PLACE") ?? (grind > 0 ? "best" : "default");   // 스펙을 올린 사람은 배치도 고민함
             if (place != "best") { BotRun(mode, stage, seeds, grind, place, true); return; }
             var best = Plans.OrderByDescending(p => BotRun(mode, stage, seeds, grind, p, false)).First();
             BotRun(mode, stage, seeds, grind, best, true);
