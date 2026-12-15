@@ -317,6 +317,8 @@ namespace DemonKing.Logic
         public static float DiveAtk = .7f, BacklineAtk = .75f;
         /// <summary>6장부터 강적 무리 체력 배율 (자동으로도 90초 안에).</summary>
         public static float EliteHp = .45f;
+        /// <summary>2장 보스 체력 배율 (이야기대로만 깨도 넘을 수 있게).</summary>
+        public static float EarlyBossHp = .7f;
         public static int EliteFrom => ChapterLength(0) + ChapterLength(1) + ChapterLength(2) + ChapterLength(3) + ChapterLength(4);
 
         /// <summary>Stages: waves of enemy ids with a level that scales their stats.</summary>
@@ -470,7 +472,7 @@ namespace DemonKing.Logic
 
         public static string ChainName(ChainKind k) => k == ChainKind.Quick ? "1연결형" : k == ChainKind.Pair ? "2연결형" : "3연결형";
         public const float ActiveAsUlt = 1.9f;
-        public static float AllyAtk = 1.22f, AllyHp = 1.15f;   // 액티브가 스스로 안 나가는 만큼 동료 기본 힘을 올림 (봇으로 맞춤)   // 배운 액티브를 궁극기로 쓰면 위력 ×1.5 (연결 배율은 동료의 연결형대로)
+        public static float AllyAtk = 1.5f, AllyHp = 1.45f;   // 액티브가 스스로 안 나가는 만큼 동료 기본 힘을 올림 (봇으로 맞춤)   // 배운 액티브를 궁극기로 쓰면 위력 ×1.5 (연결 배율은 동료의 연결형대로)
         public static float Big3 = 6f;
         public static float[] ChainMul(SkillDef s) => s.Mul ?? ChainMul(s.Chain);
         public static float[] ChainMul(ChainKind k) => k == ChainKind.Quick ? new[] { 0, 1f, 1.8f, 2.5f } : k == ChainKind.Pair ? new[] { 0, 1f, 3.4f, 4.4f } : new[] { 0, 1f, 2.4f, Big3 };
