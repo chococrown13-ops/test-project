@@ -462,27 +462,8 @@ namespace DemonKing.View
                 {
                     int i = idxs[k]; var st = Data.Stages[i];
                     bool cleared = i < save.Stage, open = i <= save.Stage, boss = st.name.Contains("(보스)"), elite = st.name.Contains("(강적)"), now = i == save.Stage;
-                    float r = boss ? 66 : elite ? 58 : 50; var c0 = pts[k];
-                    Dot(paper, c0 + new Vector2(0, 8), r + 8, new Color(0, 0, 0, .18f));                                       // 그림자
-                    if (now) Dot(paper, c0, r + 24, new Color(1f, .75f, .25f, .35f));                                        // 빛
-                    // 테두리 색으로 구분 (글자 띠 없음): 보스 빨강, 강적 보라, 보통 금
-                    Dot(paper, c0, r + 10, boss ? Hex("#6e1420") : elite ? Hex("#3e2466") : Hex("#8a6a2a"));                  // 바깥 테
-                    Dot(paper, c0, r + 6, boss ? Hex("#d8323a") : elite ? Hex("#9a5ee0") : Hex("#e0b84a"));                 // 테
-                    var node = Dot(paper, c0, r, cleared ? Hex("#6fa6e0") : open ? Hex("#f2a83f") : Hex("#cdbf9e"));
-                    Dot(node, new Vector2(r * .6f, r * .55f), r * .28f, new Color(1, 1, 1, .45f));                            // 광택
-                    var btn = node.gameObject.AddComponent<Button>(); node.GetComponent<Image>().raycastTarget = true;
-                    btn.onClick.AddListener(() => { if (!open) { Banner("앞 스테이지를 먼저 깨 주세요", .9f, false); return; } Sfx("click", .5f); current = i; ShowFormation(); });
-                    string num = st.name.Substring(0, st.name.IndexOf(' '));
-                    var nt = Text(paper, num, c0.x - 100, c0.y - 30, 200, 60, boss ? 32 : 28, cleared ? Color.white : open ? Ink : Hex("#8a7a5a"), TextAlignmentOptions.Center, true);
-                    nt.textWrappingMode = TextWrappingModes.NoWrap;   // 표지 가운데에 번호
-                    // 스테이지 이름표는 지도에 띄우지 않음 (사용자 요청: 지도가 가려짐). 깬 곳은 표지 오른쪽 아래 금 별로
-                    if (cleared) { Dot(paper, c0 + new Vector2(r * .72f, r * .72f), 17, Hex("#8a6a2a")); Dot(paper, c0 + new Vector2(r * .72f, r * .72f), 14, Hex("#f2c14e")); Text(paper, "★", c0.x + r * .72f - 20, c0.y + r * .72f - 20, 40, 40, 22, Color.white, TextAlignmentOptions.Center, true); }
-                    if (now)
-                    {
-                        Box(paper, c0.x + r - 6, c0.y - r - 46, 5, 60, Hex("#6b4a2b"));                                    // 깃대
-                        Box(paper, c0.x + r - 1, c0.y - r - 46, 34, 22, Hex("#6fa6e0")); Box(paper, c0.x + r - 1, c0.y - r - 24, 20, 10, Hex("#6fa6e0"));   // 왕국 깃발
-                        Box(paper, c0.x + r + 10, c0.y - r - 40, 10, 10, Hex("#e0b84a"));
-                    }
+                    var c0 = pts[k]; float r = boss ? 66 : elite ? 58 : 50;
+                    StageNode(paper, c0, st.name.Substring(0, st.name.IndexOf(' ')), boss, elite, cleared, open, now, () => { if (!open) { Banner("앞 스테이지를 먼저 깨 주세요", .9f, false); return; } Sfx("click", .5f); current = i; ShowFormation(); });
                     if (Story.JoinAfter.TryGetValue(i, out var jid) && !save.Joined.Contains(jid) && open)
                         Text(paper, "새 동료?", c0.x - 70, c0.y - r - 36, 140, 30, 22, Hex("#d9612b"), TextAlignmentOptions.Center, true);
                 }
@@ -573,41 +554,62 @@ namespace DemonKing.View
             Text(tb.transform, "처음 깬 층만 보상 · 5층 장비 조각 · 10층 기억 조각", 236, 150, 700, 90, 28, topen ? Gold : Dim);
         }
 
+
+        /// <summary>지도·무한 탑의 동그라미 표지: 테 색으로 보스(빨강)·강적(보라)·보통(금), 깬 곳은 파랑과 금 별, 지금 곳은 빛과 깃발.</summary>
+        void StageNode(Transform paper, Vector2 c0, string num, bool boss, bool elite, bool cleared, bool open, bool now, Action onTap)
+        {
+            float r = boss ? 66 : elite ? 58 : 50;
+            Dot(paper, c0 + new Vector2(0, 8), r + 8, new Color(0, 0, 0, .18f));                                       // 그림자
+            if (now) Dot(paper, c0, r + 24, new Color(1f, .75f, .25f, .35f));                                        // 빛
+            Dot(paper, c0, r + 10, boss ? Hex("#6e1420") : elite ? Hex("#3e2466") : Hex("#8a6a2a"));                  // 바깥 테
+            Dot(paper, c0, r + 6, boss ? Hex("#d8323a") : elite ? Hex("#9a5ee0") : Hex("#e0b84a"));                 // 테
+            var node = Dot(paper, c0, r, cleared ? Hex("#6fa6e0") : open ? Hex("#f2a83f") : Hex("#cdbf9e"));
+            Dot(node, new Vector2(r * .6f, r * .55f), r * .28f, new Color(1, 1, 1, .45f));                            // 광택
+            var btn = node.gameObject.AddComponent<Button>(); node.GetComponent<Image>().raycastTarget = true;
+            btn.onClick.AddListener(() => onTap());
+            var nt = Text(paper, num, c0.x - 100, c0.y - 30, 200, 60, boss ? 32 : 28, cleared ? Color.white : open ? Ink : Hex("#8a7a5a"), TextAlignmentOptions.Center, true);
+            nt.textWrappingMode = TextWrappingModes.NoWrap;
+            if (cleared) { Dot(paper, c0 + new Vector2(r * .72f, r * .72f), 17, Hex("#8a6a2a")); Dot(paper, c0 + new Vector2(r * .72f, r * .72f), 14, Hex("#f2c14e")); var gem = Box(paper, 0, 0, 12, 12, Color.white); gem.pivot = new Vector2(.5f, .5f); gem.anchoredPosition = new Vector2(c0.x + r * .72f, -(c0.y + r * .72f)); gem.localRotation = Quaternion.Euler(0, 0, 45); }   // 글꼴에 ★이 없어 네모로 나와서 마름모로
+            if (now)
+            {
+                Box(paper, c0.x + r - 6, c0.y - r - 46, 5, 60, Hex("#6b4a2b"));                                    // 깃대
+                Box(paper, c0.x + r - 1, c0.y - r - 46, 34, 22, Hex("#6fa6e0")); Box(paper, c0.x + r - 1, c0.y - r - 24, 20, 10, Hex("#6fa6e0"));   // 왕국 깃발
+                Box(paper, c0.x + r + 10, c0.y - r - 40, 10, 10, Hex("#e0b84a"));
+            }
+        }
+
         // ================================================================== 무한 탑
+        // 탑 안 계단을 따라 층 동그라미 (그림 272×400 좌표, 아래에서 위로). 그림은 5배로 그리고 들어올 때 계단을 따라 위로 훑어 올라감
+        static readonly Vector2[] TowerSteps = { new(158, 318), new(167, 284), new(175, 250), new(135, 214), new(100, 180), new(128, 145), new(128, 112) };
+        RectTransform climb; float climbT;
         void ShowTower()
         {
             battle = null; dungeon = -1; tower = -1;
             var s = NewScreen();
-            BasePic(s, "tower_bg", -4, 196, 1088, 1600);                              // 272×400 그림을 4배
-            Box(s, 0, 196, 1080, 1600, new Color(1f, .98f, .94f, .2f));
-            Box(s, 0, 0, 1080, 268, new Color(1f, .98f, .94f, .92f));
+            var vp = Box(s, 0, 268, 1080, 1528, new Color(0, 0, 0, 0), "towerView"); vp.gameObject.AddComponent<RectMask2D>();
+            var layer = Box(vp, 0, -472, 1080, 2000, new Color(0, 0, 0, 0), "towerLayer");   // 처음엔 계단 아래, 끝나면 300 내려와 위층이 보임
+            BasePic(layer, "tower_in", -140, 0, 1360, 2000);                                     // 272×400 그림을 5배 (도트가 고르게)
+            int next = save.Tower;
+            for (int k = 0; k < TowerSteps.Length; k++)
+            {
+                int f = next - 2 + k; if (f < 0) continue;
+                var st = Data.TowerFloor(f);
+                var c0 = TowerSteps[k] * 5 - new Vector2(140, 0);
+                bool now = f == next, done = f < next;
+                StageNode(layer, c0, $"{f + 1}", st.name.Contains("(보스)"), st.name.Contains("(강적)"), done, now, now, () =>
+                {
+                    if (done) { Banner("이미 오른 층이에요", .9f, false); return; }
+                    if (!now) { Banner("아래 층부터 올라가요", .9f, false); return; }
+                    Sfx("click", .5f); tower = next; previewWave = 0; ShowFormation();
+                });
+            }
+            climb = layer; climbT = 0;
+            Box(s, 0, 0, 1080, 268, new Color(1f, .98f, .94f, .95f));
             Text(s, "무한 탑", 48, 50, 700, 80, 64, Gold, title: true);
             Btn(s, "동굴", 820, 50, 210, 90, ShowDungeon, Hex("#ece0c4"), 36);
             Hud(s, 140);
+            Text(s, next == 0 ? "아직 오른 층이 없어요" : $"가장 높이 오른 층  {next}층", 48, 210, 984, 50, 34, Ink);
             NavBar(s, 3);
-            int next = save.Tower;
-            Text(s, next == 0 ? "아직 오른 층이 없어요" : $"가장 높이 깬 층  {next}층", 48, 210, 984, 50, 34, Ink);
-            // 층 기둥: 위 셋은 잠김, 가운데가 도전할 층, 아래 둘은 깬 층
-            for (int k = 0; k < 6; k++)
-            {
-                int f = next + 3 - k; if (f < 0) continue;
-                bool now = f == next, done = f < next;
-                var st = Data.TowerFloor(f); var pr = Data.TowerPrize(f);
-                float y = 290 + k * 150, h = now ? 300 : 130;
-                if (k > 3) y += 170;
-                var b = Box(s, now ? 60 : 160, y, now ? 960 : 760, h, (now ? Hex("#f6e6b0") : done ? Hex("#d9e8d0") : Hex("#e6e0d2")) * new Color(1, 1, 1, .92f));
-                string mark = st.name.Contains("(보스)") ? "  보스" : st.name.Contains("(강적)") ? "  강적" : "";
-                Text(b, $"{f + 1}층{mark}", 30, 14, 400, 60, now ? 48 : 36, done ? Dim : Ink, title: true);
-                string gift = pr.memory > 0 ? "기억 조각" : pr.shards > 0 ? "장비 조각" : "";
-                Text(b, done ? "깸" : gift, 400, 20, now ? 530 : 330, 50, 30, done ? Hex("#5c8a4a") : Hex("#8a5ad0"), TextAlignmentOptions.Right, true);
-                if (!now) continue;
-                string shape = Data.TowerShapeNames[Data.TowerShape(f)];
-                Text(b, $"적 레벨 {st.level} · 무리 {st.waves.Length}개" + (shape != "" ? $" · 적이 {shape}" : ""), 30, 86, 900, 50, 30, Dim);
-                Text(b, $"처음 깨면 골드 {pr.gold:N0} · 소환석 {pr.gems}" + (pr.shards > 0 ? $" · 장비 조각 {pr.shards}×2" : "") + (pr.memory > 0 ? $" · 기억 조각 {pr.memory}" : ""), 30, 140, 900, 50, 28, Gold);
-                Btn(b, $"{f + 1}층 도전", 280, 200, 400, 84, () => { tower = next; previewWave = 0; ShowFormation(); }, Hex("#f2a83f"), 40);
-            }
-            var hint = Box(s, 40, 1690, 1000, 70, new Color(1f, .98f, .94f, .9f));
-            Text(hint, "져도 잃는 것 없이 다시 도전 · 막히면 동료를 키우고 다시", 0, 0, 1000, 70, 28, Dim, TextAlignmentOptions.Center);
         }
 
         void TowerResult(bool win, int xp)
@@ -1582,6 +1584,12 @@ namespace DemonKing.View
 
         void Update()
         {
+            if (climb != null)   // 무한 탑: 계단을 따라 위로 훑어 올라감
+            {
+                climbT += Time.deltaTime; float t = Mathf.Clamp01((climbT - .15f) / 1.1f); t = 1 - Mathf.Pow(1 - t, 3);
+                var p0 = climb.anchoredPosition; p0.y = 472 - 300 * t; climb.anchoredPosition = p0;
+                if (t >= 1) climb = null;
+            }
             if (battle == null) return;
             if (coach != null) return;   // 튜토리얼 안내가 떠 있으면 전투가 멈춤
             if (Time.unscaledTime < stopUntil) { TickPops(); return; }   // 큰 타격: 아주 잠깐 멈춤 (손맛)
