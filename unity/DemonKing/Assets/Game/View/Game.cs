@@ -812,7 +812,7 @@ namespace DemonKing.View
 
         // ================================================================== 편성 (끌어서 놓기)
         readonly List<RectTransform> slotRects = new();
-        readonly List<Image> slotVis = new();   // 편성 판의 칸: 끌 때만 보임
+        readonly List<Image[]> slotVis = new();   // 편성 판의 칸 테두리: 끌 때만 보임 (안은 투명)
         RectTransform ghost; int dragRoster = -1; bool dragFromSlot;
 
         void ShowFormation()
@@ -873,7 +873,9 @@ namespace DemonKing.View
                     var c = k >= 0 ? save.Roster[save.Party[k]] : null;
                     var hit = Box(board, q.x, q.y + 20, 160, RowH + 12, new Color(1, 1, 1, 0), "cell");
                     var ol = hit.gameObject.AddComponent<Outline>(); ol.effectColor = new Color(0, 0, 0, 0); ol.effectDistance = new Vector2(4, -4);
-                    slotRects.Add(hit); slotVis.Add(hit.GetComponent<Image>());
+                    slotRects.Add(hit);
+                    float ch = RowH + 12; const float E = 5;   // 테두리 4변
+                    slotVis.Add(new[] { Box(hit, 4, 4, 152, E, new Color(0, 0, 0, 0)), Box(hit, 4, ch - 4 - E, 152, E, new Color(0, 0, 0, 0)), Box(hit, 4, 4, E, ch - 8, new Color(0, 0, 0, 0)), Box(hit, 156 - E, 4, E, ch - 8, new Color(0, 0, 0, 0)) }.Select(r => r.GetComponent<Image>()).ToArray());
                     if (c == null) continue;
                     Box(board, q.x + 30, q.y + 140, 100, 16, new Color(0, 0, 0, .3f)); Round(board.GetChild(board.childCount - 1).GetComponent<RectTransform>());
                     var fr = Frames(c.Def.Id); if (fr != null) Pic(board, fr[0], q.x + 14, q.y - 6, 132, 156);
@@ -990,7 +992,7 @@ namespace DemonKing.View
             ghost = Box(root, 0, 0, 150, 177, new Color(1, 1, 1, .9f), "ghost");
             var img = ghost.GetComponent<Image>(); if (fr != null) { img.sprite = fr[0]; img.preserveAspect = true; }
             ghost.pivot = new Vector2(.5f, .5f);
-            foreach (var v in slotVis) if (v) v.color = new Color(1f, .98f, .9f, .16f);   // 끄는 동안만 칸이 보임
+            foreach (var e in slotVis) foreach (var v in e) if (v) v.color = Gold;   // 끄는 동안만 칸 테두리가 보임
             DragMove(screen);
         }
 
@@ -1002,8 +1004,8 @@ namespace DemonKing.View
             for (int k = 0; k < slotRects.Count; k++)
             {
                 bool over = RectTransformUtility.RectangleContainsScreenPoint(slotRects[k], screen, null);
-                slotRects[k].GetComponent<Outline>().effectColor = over ? Color.white : Gold * new Color(1, 1, 1, .7f);
-                if (k < slotVis.Count && slotVis[k]) slotVis[k].color = over ? new Color(1f, .95f, .6f, .4f) : new Color(1f, .98f, .9f, .16f);
+                
+                if (k < slotVis.Count) foreach (var v in slotVis[k]) if (v) v.color = over ? Color.white : Gold;
             }
         }
 
