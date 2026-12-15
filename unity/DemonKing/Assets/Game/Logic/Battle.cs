@@ -155,9 +155,10 @@ namespace DemonKing.Logic
                 (e.X, e.Y) = cells[i]; e.Role = Data.RoleOf(d.Id); e.Leap = e.Role == Role.Dive;
                 e.HomeX = e.X; e.HomeY = e.Y; e.FrontRow = !d.Ranged;
                 e.MaxHp *= Data.EnemyHpMul; e.Hp = e.MaxHp; e.Atk *= Data.EnemyAtkMul; if (e.Role == Role.Dive) e.Atk *= Data.DiveAtk; else if (e.Role == Role.Backline) e.Atk *= Data.BacklineAtk;
-                if (StageIndex >= Data.WallFrom) { e.MaxHp *= Data.WallHp; e.Hp = e.MaxHp; e.Atk *= Data.WallAtk; }   // 3장부터: 처음 깬 그대로면 버겁고, 스펙을 올리면 깨짐
+                bool tower = Stage.name.StartsWith("탑 ");   // 무한 탑: 3장부터 같은 벽, 강적 무리도 같게
+                if (StageIndex >= Data.WallFrom || tower) { e.MaxHp *= Data.WallHp; e.Hp = e.MaxHp; e.Atk *= Data.WallAtk; }   // 3장부터: 처음 깬 그대로면 버겁고, 스펙을 올리면 깨짐
                 if (Wave == Stage.waves.Length - 1 && Stage.name.Contains("(보스)")) { bool tut = Stage.level <= Data.TutorialStages; e.Atk *= tut ? Data.BossAtk * .9f : Data.BossAtk; e.MaxHp *= tut ? Data.BossHp * .9f : StageIndex >= 0 && StageIndex < Data.WallFrom ? Data.BossHp * Data.EarlyBossHp : StageIndex >= Data.LateFrom ? Data.BossHp * Data.LateBossHp : Data.BossHp; e.Hp = e.MaxHp; }   // 장 보스 무리: 고유 궁극기 없이도 깰 수 있게
-                if (Wave == Stage.waves.Length - 1 && Stage.name.Contains("(강적)") && StageIndex >= Data.EliteFrom) { e.MaxHp *= Data.EliteHp; e.Hp = e.MaxHp; }
+                if (Wave == Stage.waves.Length - 1 && Stage.name.Contains("(강적)") && (StageIndex >= Data.EliteFrom || tower)) { e.MaxHp *= Data.EliteHp; e.Hp = e.MaxHp; }
                 if (Syn.Val(12) > 0) e.Haste *= 1 - Syn.Val(12);   // 서리: 적 공격 속도
                 Enemies.Add(e);
             }
@@ -695,7 +696,7 @@ namespace DemonKing.Logic
             var sk = owner.UltSkill ?? owner.Def.Ultimate;
             float mul = Data.ChainMul(owner.Def.Ultimate.Chain)[len] * Data.ActiveAsUlt;   // 어떤 액티브든 같은 식: 위력 ×1.5 × 동료의 연결형 배율
             Cast(owner, sk, mul * owner.UltMul * best * (1 + Syn.Val(14)), "ult", len);   // 폭풍 특성: 궁극기 위력
-            if (owner.Has("mage") && owner.Alive && rng.NextDouble() < .15) { Events.Add(new BattleEvent { Kind = "buff", Dst = owner, Text = "한 번 더!" }); Cast(owner, sk, mul * owner.UltMul * best * (1 + Syn.Val(14)), "ult", len); }   // 루미: 덜렁 주문
+            if (owner.Has("mage") && owner.Alive && rng.NextDouble() < .15) { Events.Add(new BattleEvent { Kind = "buff", Dst = owner, Text = "한 번 더!" }); Cast(owner, sk, mul * owner.UltMul * best * (1 + Syn.Val(14)), "ult", len); }   // 루미: 메아리 주문
             if (owner.TeamHeal > 0) foreach (var a in Allies.Where(a => a.Alive)) Mend(a, a.MaxHp * owner.TeamHeal);
             castingUlt = false; hitTier = 0;   // 캐릭터마다 좋아하는 연결 수가 다름
             return true;

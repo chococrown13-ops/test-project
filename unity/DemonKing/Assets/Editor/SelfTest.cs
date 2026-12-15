@@ -18,8 +18,9 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave(); Tower();
             Bots();
+            TowerBots();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
         }
@@ -345,6 +346,7 @@ namespace DemonKing.EditorTools
             bool ran = true;
             try { var b = new Battle(s, 1, s.Stage); for (int t = 0; t < 400 && b.Result == 0; t++) { if (b.Bar.Count > 0) b.UseBlock(0); b.Tick(); } } catch (System.Exception e) { ran = false; Debug.LogError(e); }
             Check(ran, "a battle runs with an old save");
+            Check(s.Tower == 0, "an old save starts the tower at floor 1");
             if (keep != null) PlayerPrefs.SetString(key, keep); else PlayerPrefs.DeleteKey(key);
         }
 
@@ -386,6 +388,24 @@ namespace DemonKing.EditorTools
             int wins = 0; float time = 0; int lost = 0; var dealt = new Dictionary<string, float>();
             for (int seed = 0; seed < seeds; seed++)
             {
+                var s = SpecSave(stage, grind);
+                Arrange(s, seed, place);
+                var b = new Battle(s, seed + 100, stage);
+                while (b.Result == 0) { Play(b, mode); b.Tick(); }
+                if (b.Result == 1) wins++;
+                time += b.Time; lost += b.Allies.Count(a => !a.Alive);
+                foreach (var kv in b.Dealt) { dealt.TryGetValue(kv.Key, out var x); dealt[kv.Key] = x + kv.Value; }
+            }
+            string tag = grind > 0 ? mode + "+" : mode;
+            if (!log) return wins;
+            Debug.Log($"BOT {tag,-5} stage {stage + 1}: win {wins * 100 / seeds}% [{place}]  avg {time / seeds:0.0}s  fallen {lost / (float)seeds:0.00}  share " + string.Join(" ", dealt.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value * 100 / Math.Max(1, dealt.Values.Sum()):0}%")));
+            return wins;
+        }
+
+        /// <summary>이야기대로 stage까지 깬 저장 (grind면 경험치를 더 벌고 장비도 갖춤).</summary>
+        static Save SpecSave(int stage, float grind)
+        {
+            {
                 var s = Save.NewStory();
                 for (int k = 0; k < stage; k++)   // 이야기대로 앞 스테이지를 깬 상태 (grind면 경험치를 더)
                 {
@@ -399,17 +419,70 @@ namespace DemonKing.EditorTools
                 foreach (var c in s.PartyMembers.Take(armed)) { s.AddShards(c, Data.WeaponShards); s.Forge(c, GearSlot.Weapon); }
                 foreach (var c in s.PartyMembers.Take(grind <= 0 ? 0 : stage >= 76 ? 5 : stage >= 56 ? 3 : 0)) { s.AddShards(c, Data.CharmShards); s.Forge(c, GearSlot.Charm); }   // 5장: 장신구 셋, 6장부터 모두
                 if (grind > 0 && stage >= 96) foreach (var c in s.PartyMembers) { s.AddShards(c, 20); s.Forge(c, GearSlot.Weapon); }   // 7장: 무기 별 하나 더
-                Arrange(s, seed, place);
-                var b = new Battle(s, seed + 100, stage);
-                while (b.Result == 0) { Play(b, mode); b.Tick(); }
-                if (b.Result == 1) wins++;
-                time += b.Time; lost += b.Allies.Count(a => !a.Alive);
-                foreach (var kv in b.Dealt) { dealt.TryGetValue(kv.Key, out var x); dealt[kv.Key] = x + kv.Value; }
+                return s;
             }
-            string tag = grind > 0 ? mode + "+" : mode;
-            if (!log) return wins;
-            Debug.Log($"BOT {tag,-5} stage {stage + 1}: win {wins * 100 / seeds}% [{place}]  avg {time / seeds:0.0}s  fallen {lost / (float)seeds:0.00}  share " + string.Join(" ", dealt.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value * 100 / Math.Max(1, dealt.Values.Sum()):0}%")));
-            return wins;
+        }
+
+        /// <summary>무한 탑 규칙: 층 모양, 보스·강적 층, 처음 깬 층만 보상, 싸움이 돌아감.</summary>
+        static void Tower()
+        {
+            var f4 = Data.TowerFloor(4); var f9 = Data.TowerFloor(9); var f0 = Data.TowerFloor(0);
+            Check(f4.name.Contains("(강적)") && f9.name.Contains("(보스)") && !f0.name.Contains("("), "tower: floor 5 is an elite, floor 10 a boss");
+            Check(Enumerable.Range(0, 10).Count(f => Data.TowerFloor(f).waves[0].Any(id => id.Contains("@"))) >= 5, "tower: most floors fix where the enemies stand");
+            Check(Data.TowerFloor(20).level > Data.TowerFloor(10).level && Data.TowerFloor(500).level > 0, "tower: floors get stronger without end");
+            var s = SpecSave(Data.TowerStage, 2);
+            Check(s.TowerOpen && !SpecSave(Data.TowerStage - 1, 2).TowerOpen, "tower opens once chapter 3 is cleared");
+            long g = s.Gold; int gems = s.Gems; var rng = new System.Random(1);
+            var got = s.TowerClear(0, rng);
+            Check(s.Tower == 1 && s.Gold > g && s.Gems > gems && got.Count >= 2, "tower: the first win of a floor pays and climbs one");
+            g = s.Gold; Check(s.TowerClear(0, rng).Count == 0 && s.Gold == g && s.Tower == 1, "tower: winning a floor again pays nothing");
+            for (int f = 1; f < 9; f++) s.TowerClear(f, rng);
+            int mem = s.PartyMembers.Sum(c => c.Memory); s.TowerClear(9, rng);
+            Check(s.PartyMembers.Sum(c => c.Memory) == mem + 10, "tower: floor 10 gives memory pieces");
+            bool ran = true;
+            try { var b = new Battle(s, 1, -1, Data.TowerFloor(9)); for (int t = 0; t < 4000 && b.Result == 0; t++) { if (b.Bar.Count > 0) b.UseBlock(0); b.Tick(); } } catch (System.Exception e) { ran = false; Debug.LogError(e); }
+            Check(ran, "tower: a boss floor battle runs");
+        }
+
+        /// <summary>탑 봇: 이야기 어디쯤(스펙 봇)에서 몇 층까지 오르나. 층마다 배치 둘(기본·기사 보호) 중 나은 것, 직접 하기로 50% 넘게 이기는 가장 높은 층.
+        /// TOWER_AT(스테이지들), TOWER_SEEDS, TOWER_GRIND로 바꿈. 이야기 끝(156) 뒤는 GRIND를 늘려 '며칠 더 키운' 것으로 봄.</summary>
+        public static void TowerWall()
+        {
+            float F(string k, float d) => float.TryParse(System.Environment.GetEnvironmentVariable(k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : d;
+            Data.TowerLv0 = F("TOWER_LV0", Data.TowerLv0); Data.TowerPer = F("TOWER_PER", Data.TowerPer);
+            TowerBots();
+            if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+        static void TowerBots()
+        {
+            var at = (System.Environment.GetEnvironmentVariable("TOWER_AT") ?? "36,56,76,96,116,136,156").Split(',').Select(int.Parse).ToArray();
+            int seeds = int.TryParse(System.Environment.GetEnvironmentVariable("TOWER_SEEDS"), out var sd) ? sd : 10;
+            float extra = float.TryParse(System.Environment.GetEnvironmentVariable("TOWER_GRIND"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var eg) ? eg : 0;
+            foreach (int stage in at)
+                foreach (var mode in BotModes)
+                {
+                    int top = 0; var line = new List<string>();
+                    for (int f = 0; f < 400; f += 2)
+                    {
+                        int best = 0;
+                        foreach (var place in new[] { "default", "guard" })
+                        {
+                            int w = 0;
+                            for (int seed = 0; seed < seeds; seed++)
+                            {
+                                var s = SpecSave(stage, Grind + extra); Arrange(s, seed, place);
+                                var b = new Battle(s, seed + 100, -1, Data.TowerFloor(f));
+                                while (b.Result == 0) { Play(b, mode); b.Tick(); }
+                                if (b.Result == 1) w++;
+                            }
+                            best = Math.Max(best, w);
+                        }
+                        if (f % 10 == 0 || best * 2 <= seeds) line.Add($"{f + 1}:{best * 100 / seeds}");
+                        if (best * 2 <= seeds) break;
+                        top = f + 1;
+                    }
+                    Debug.Log($"TOWER {mode + "+",-5} story {stage + 1}{(extra > 0 ? $" grind+{extra}" : "")}: reaches ~{top}F  [{string.Join(" ", line)}]");
+                }
         }
 
         /// <summary>배치 시험 (PLACE 환경 변수): default = 기본 칸, random = 15칸 중 아무 데나, flip = 근접은 뒷줄·원거리는 앞줄, line = 다섯 모두 앞줄.</summary>

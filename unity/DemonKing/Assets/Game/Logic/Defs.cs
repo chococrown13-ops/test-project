@@ -153,7 +153,7 @@ namespace DemonKing.Logic
             T("guard", "야근", "전투 10초마다 방어 +6% (최대 +30%)");
             T("dwarf", "수리비", "같은 적을 때릴 때마다 그 적 방어 −8% (최대 3번)");
             T("captain", "불씨", "화상 걸린 적을 치면 화상이 1초 늘어나요");
-            T("mage", "덜렁 주문", "궁극기가 15% 확률로 한 번 더 터져요");
+            T("mage", "메아리 주문", "궁극기가 15% 확률로 한 번 더 터져요");
             T("imp", "숨어들기", "무리마다 첫걸음에 체력이 가장 적은 적 뒤로 뛰어들어요");
             T("sprite", "새싹 바닥", "둘레 3×3 동료가 초당 최대 체력 1% 회복");
             T("elf", "백발백중(자칭)", "기본 공격 10% 빗나감, 맞으면 20% 확률로 2배");
@@ -326,6 +326,8 @@ namespace DemonKing.Logic
 
         /// <summary>Stages: waves of enemy ids with a level that scales their stats.</summary>
         /// <summary>Stages: waves of enemy ids with a level that scales their stats. 1장 축제 끝난 왕도, 2장 불타는 대장간 거리.</summary>
+        /// <summary>장마다 적 무리 (무한 탑이 10층마다 돌려 씀). BuildStages가 채움.</summary>
+        static readonly List<(int ch, string[] pool, string[] mini, string[] boss)> Themes = new();
         public static readonly (string name, int level, string[][] waves, int xp)[] Stages = BuildStages();
 
         /// <summary>1장 튜토리얼 6스테이지(손으로), 2장부터 장마다 15스테이지 (5·10번째 중간 보스, 15번째 장 보스).</summary>
@@ -370,6 +372,7 @@ namespace DemonKing.Logic
 
         static void Chapter(List<(string, int, string[][], int)> list, int ch, float lv0, string[] names, string[] pool, string[] mini, string[] boss)
         {
+            Themes.Add((ch, pool, mini, boss));
             if (names.Length != ChapterLength(ch - 1)) throw new Exception($"{ch}장은 {ChapterLength(ch - 1)}스테이지여야 함");
             int last = names.Length - 1;
             for (int i = 0; i < names.Length; i++)
@@ -383,6 +386,34 @@ namespace DemonKing.Logic
                 list.Add(($"{ch}-{i + 1} {names[i]}{tag}", lv, waves, 220 + 14 * (list.Count - 6)));
             }
         }
+        // ---------------------------------------------------------------- 무한 탑: 3장을 깨면 열림, 위로만, 처음 깬 층만 보상
+        /// <summary>탑이 열리는 스테이지 (3장을 깨면 = 4장 첫 스테이지).</summary>
+        public static int TowerStage => ChapterLength(0) + ChapterLength(1) + ChapterLength(2);
+        /// <summary>층마다 적 레벨: 1층 TowerLv0, 한 층에 TowerPer. 봇으로 맞춤 (하루 30분~1시간에 몇 층씩).</summary>
+        public static float TowerLv0 = 22, TowerPer = .8f;
+        /// <summary>층의 적 배치 모양: 그대로 · 왼쪽 · 오른쪽 · 양 끝 · 가운데 (적이 몰린 쪽에 맞춰 놓게).</summary>
+        static readonly int[][] TowerShapes = { null, new[] { 0, 1 }, new[] { 4, 3 }, new[] { 0, 4 }, new[] { 2, 1, 3 } };
+        public static readonly string[] TowerShapeNames = { "", "왼쪽에 몰림", "오른쪽에 몰림", "양 끝", "가운데" };
+        public static int TowerShape(int f) => f % 10 == 9 ? 0 : (f * 3 + f / 10) % TowerShapes.Length;
+        /// <summary>층 f(0부터)의 장: 3장부터 9장까지 10층마다 돌아감.</summary>
+        static (int ch, string[] pool, string[] mini, string[] boss) TowerTheme(int f) { var t = Themes.Where(x => x.ch >= 3).ToList(); return t[f / 10 % t.Count]; }
+        public static int TowerScene(int f) { int ch = TowerTheme(f).ch, at = 0; for (int c = 0; c < ch - 1; c++) at += ChapterLength(c); return SceneOf(at); }
+        public static (string name, int level, string[][] waves, int xp) TowerFloor(int f)
+        {
+            var t = TowerTheme(f); int i = f % 10, n = f < 30 ? 4 : 5;
+            var sh = TowerShapes[TowerShape(f)];
+            string At(string id, int k) => sh == null ? id : $"{id}@{sh[k % sh.Length]}";
+            var w1 = new string[n]; var w2 = new string[n];
+            for (int k = 0; k < n; k++) { w1[k] = At(t.pool[(f + k) % t.pool.Length], k); w2[k] = At(t.pool[(f * 2 + k + 1) % t.pool.Length], k + 1); }
+            bool boss = i == 9, elite = i == 4;
+            var last = boss ? t.boss : elite ? t.mini.Select((id, k) => At(id, k)).ToArray() : w2;
+            string tag = boss ? " (보스)" : elite ? " (강적)" : "";
+            return ($"탑 {f + 1}층{tag}", (int)(TowerLv0 + f * TowerPer), new[] { w1, last }, 400 + 30 * f);
+        }
+        /// <summary>처음 깬 층 보상: 골드·소환석, 5층마다 장비 조각, 10층마다 기억 조각과 소환석 더.</summary>
+        public static (long gold, int gems, int shards, int memory) TowerPrize(int f)
+            => (500 + 40L * f, f % 10 == 9 ? 120 : 20, f % 5 == 4 ? 5 : 0, f % 10 == 9 ? 10 : 0);
+
         /// <summary>Who can come out of the summoning circle (story companions too, once you could meet them).</summary>
         /// <summary>보물 동굴(던전): 굴 셋, 굴마다 하루 2번. 골드 굴 = 골드, 수련 굴 = 경험치 물약, 장비 굴(3장부터) = 장비 조각.</summary>
         public static readonly (string name, int level, string[][] waves, int xp)[] Dungeons =
