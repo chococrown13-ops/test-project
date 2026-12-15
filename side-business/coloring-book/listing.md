@@ -11,28 +11,32 @@ KDP 종이책(Paperback) 등록 화면에 그대로 붙여 넣는 값. 영어 �
 | Subtitle | 50 Bold and Easy Designs for Adults and Teens with Cute Animals, Sweet Treats and Cozy Scenes |
 | Series | 비움 |
 | Edition Number | 비움 |
-| Author | Little Otter Press (First name 칸은 비우고 Last name 칸에 넣거나, 이름 칸 하나에 그대로) |
-| Contributors | 비움 |
+| Author | First name: `Little Otter` · Last name: `Press` (나머지 칸 비움) |
+| Contributors | 비움 (빈 줄은 Remove) |
 
 - 제목은 표지 글자와 같아야 함 (표지: "Cozy Valentine Coloring Book").
 - 부제는 표지보다 길어도 되지만 키워드 나열은 금지. 위 부제는 책 내용을 그대로 설명하는 말이라 괜찮음.
 
-## 2. 설명 (Description, HTML)
+## 2. 설명 (Description)
+KDP 설명 칸은 글자 편집기라 HTML 태그를 넣으면 태그가 글자로 보임. 아래 글을 붙여 넣고 **굵게** 표시한 줄은 B 버튼, `-` 줄은 글머리표 버튼으로 바꿈.
 
-```html
-<p><b>Slow down, grab your markers and color something sweet.</b></p>
-<p>This cozy Valentine coloring book is full of simple, cheerful pictures made for relaxing. Every page has thick, clean lines and big shapes, so coloring feels easy and calm, whether you have ten minutes or a whole evening.</p>
-<p><b>Inside you will find:</b></p>
-<ul>
-<li>50 original designs: cute animal couples, heart-shaped treats, cozy rooms, flower gardens and sweet little surprises</li>
-<li>Bold and easy style with thick outlines and large areas, great for markers, colored pencils and gel pens</li>
-<li>Single-sided pages, so colors will not ruin the next picture</li>
-<li>Large 8.5 x 11 inch pages</li>
-<li>A color test page to try your colors first</li>
-</ul>
-<p>Color two penguins sharing a scarf, otters holding hands, a bear in a cafe, heart pancakes, a sleepy puppy by the fireplace, a hot air balloon over the hills and many more.</p>
-<p>A thoughtful Valentine's Day gift for friends, partners, teens and anyone who loves cute and cozy art.</p>
-<p><b>Scroll up and click Add to Cart to start coloring today.</b></p>
+```
+**Slow down, grab your markers and color something sweet.**
+
+This cozy Valentine coloring book is full of simple, cheerful pictures made for relaxing. Every page has thick, clean lines and big shapes, so coloring feels easy and calm, whether you have ten minutes or a whole evening.
+
+**Inside you will find:**
+- 50 original designs: cute animal couples, heart-shaped treats, cozy rooms, flower gardens and sweet little surprises
+- Bold and easy style with thick outlines and large areas, great for markers, colored pencils and gel pens
+- Single-sided pages, so colors will not ruin the next picture
+- Large 8.5 x 11 inch pages
+- A color test page to try your colors first
+
+Color two penguins sharing a scarf, otters holding hands, a bear in a cafe, heart pancakes, a sleepy puppy by the fireplace, a hot air balloon over the hills and many more.
+
+A thoughtful Valentine's Day gift for friends, partners, teens and anyone who loves cute and cozy art.
+
+**Scroll up and click Add to Cart to start coloring today.**
 ```
 
 ## 3. 키워드 7칸 (Keywords)
@@ -49,7 +53,7 @@ KDP 종이책(Paperback) 등록 화면에 그대로 붙여 넣는 값. 영어 �
 ## 4. 분류 (Categories, 3개)
 KDP 화면에서 고름. 이름이 조금 다르면 가장 가까운 것으로.
 1. Crafts, Hobbies & Home › Coloring Books for Grown-Ups › Animals
-2. Crafts, Hobbies & Home › Coloring Books for Grown-Ups › Cartoons
+2. Crafts, Hobbies & Home › Coloring Books for Grown-Ups › Flowers & Landscapes (Cartoons는 목록에 없음. Comics & Manga는 만화책 분류라 고르지 않음)
 3. Crafts, Hobbies & Home › Coloring Books for Grown-Ups › General (Holidays 칸이 보이면 그쪽)
 
 ## 5. 나머지 설정
