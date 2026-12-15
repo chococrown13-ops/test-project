@@ -353,6 +353,23 @@ namespace DemonKing.Logic
         public bool UsePotion(Companion c) { if (XpPotions <= 0 || c.Level >= Companion.MaxLevel) return false; XpPotions--; c.GainXp(Data.PotionXp(Stage)); return true; }
 
         // 보물 동굴: 굴마다 하루 2번 (골드 굴, 수련 굴, 장비 굴은 3장부터)
+        // ---------------------------------------------------------------- 무한 탑
+        public int Tower;                                            // 다음에 오를 층 (0부터, 깬 층 수)
+        public bool TowerOpen => Stage >= Data.TowerStage;
+        /// <summary>층을 처음 깸: 보상을 주고 한 층 올라감. 기억 조각은 파티에서 별이 가장 낮은 동료에게.</summary>
+        public List<(Companion c, string line)> TowerClear(int f, Random rng)
+        {
+            var list = new List<(Companion, string)>();
+            if (f != Tower) return list;
+            Tower++;
+            var p = Data.TowerPrize(f);
+            Gold += p.gold; Gems += p.gems; list.Add((null, $"골드 +{p.gold:N0}")); list.Add((null, $"소환석 +{p.gems}"));
+            var party = PartyMembers.ToList();
+            if (p.shards > 0) foreach (var c in party.OrderBy(_ => rng.Next()).Take(2)) { AddShards(c, p.shards); list.Add((c, $"{c.Name}의 장비 조각 +{p.shards}")); }
+            if (p.memory > 0 && party.Count > 0) { var c = party.Where(x => x.Star < Companion.MaxStar).OrderBy(x => x.Star).ThenBy(_ => rng.Next()).FirstOrDefault() ?? party[0]; c.Memory += p.memory; list.Add((c, $"{c.Name}의 기억 조각 +{p.memory}")); }
+            return list;
+        }
+
         public long DungeonDay = -1; public readonly int[] DungeonRuns = new int[3];
         public int DungeonLeft(long day, int d) => day == DungeonDay ? Math.Max(0, Data.DungeonRunsPerDay - DungeonRuns[d]) : Data.DungeonRunsPerDay;
         public int DungeonLeft(long day) => Enumerable.Range(0, 3).Where(DungeonOpen).Sum(d => DungeonLeft(day, d));

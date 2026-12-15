@@ -18,7 +18,7 @@ namespace DemonKing.View
             public long gold; public int gems = 300, pity; public double idleSince = -1;
             public List<string> joined = new(), seen = new(); public List<int> party = new(); public List<Mate> mates = new();
             public long dungeonDay = -1, shopDay = -1; public int dungeonRuns, shopBought, potions; public int[] caveRuns = new int[3];
-            public List<string> shardIds = new(); public List<int> shardCounts = new(); public int[] facility = new int[4]; public int[] cells;
+            public List<string> shardIds = new(); public List<int> shardCounts = new(); public int[] facility = new int[4]; public int[] cells; public int tower;
         }
 
         public static void Save(Save s, HashSet<string> seen)
@@ -30,7 +30,7 @@ namespace DemonKing.View
                 if (s.Seal2.HasValue) { d.hasSeal2 = true; d.seal2Kind = s.Seal2.Value.Kind; d.seal2Value = s.Seal2.Value.Value; }
                 foreach (var c in s.Roster)
                     d.mates.Add(new Mate { id = c.Def.Id, level = c.Level, xp = c.Xp, star = c.Star, memory = c.Memory, evolved = c.Evolved, chosen = c.Chosen ?? "", weaponRank = c.GearRank[0], weaponPlus = c.GearPlus[0], charmRank = c.GearRank[1], charmPlus = c.GearPlus[1], skills = c.Skills.ToList(), forgotten = c.Forgotten.ToList(), pending = c.Pending.ToList() });
-                d.dungeonDay = s.DungeonDay; d.caveRuns = s.DungeonRuns.ToArray(); d.shopDay = s.ShopDay; d.shopBought = s.ShopBought; d.potions = s.XpPotions; d.facility = s.Facility.ToArray(); d.cells = s.Cell.ToArray();
+                d.dungeonDay = s.DungeonDay; d.caveRuns = s.DungeonRuns.ToArray(); d.shopDay = s.ShopDay; d.shopBought = s.ShopBought; d.potions = s.XpPotions; d.facility = s.Facility.ToArray(); d.cells = s.Cell.ToArray(); d.tower = s.Tower;
                 foreach (var kv in s.GearShards) { d.shardIds.Add(kv.Key); d.shardCounts.Add(kv.Value); }
                 PlayerPrefs.SetString(Key, JsonUtility.ToJson(d)); PlayerPrefs.Save();
             }
@@ -66,9 +66,18 @@ namespace DemonKing.View
                             if (lv <= c.Level && c.Skills.Count < Companion.Slots && !c.Skills.Contains(id)) { c.Skills.Add(id); c.Forgotten.Remove(id); }
                     }
                     c.Pending.Clear(); foreach (var p in m.pending) c.Pending.Enqueue(p);
+                    var trait = "t_" + c.Def.Id;   // 고유 특성 전 저장: Lv 1 패시브 → 고유 특성
+                    if (Data.Skills.ContainsKey(trait) && !c.Skills.Contains(trait))
+                    {
+                        int at = Data.OldFirstPassive.TryGetValue(c.Def.Id, out var old) ? c.Skills.IndexOf(old) : -1;
+                        if (at >= 0) { c.Skills[at] = trait; if (c.Chosen == old) c.Chosen = null; }
+                        else if (c.Skills.Count < Companion.Slots) c.Skills.Add(trait);
+                        else c.Forgotten.Add(trait);   // 칸이 꽉 찼으면 서고에서 다시 배움
+                    }
                 }
                 s.DungeonDay = d.dungeonDay; for (int k = 0; k < 3; k++) s.DungeonRuns[k] = d.caveRuns != null && k < d.caveRuns.Length ? d.caveRuns[k] : 0;
                 s.ShopDay = d.ver >= 3 ? d.shopDay : -1; s.ShopBought = d.shopBought; s.XpPotions = d.potions; for (int k = 0; k < 4; k++) s.Facility[k] = d.facility != null && k < d.facility.Length ? Math.Clamp(d.facility[k], 0, Data.FacilityMax) : 0;
+                s.Tower = Math.Max(0, d.tower);   // 무한 탑 (옛 저장은 0층)
                 s.GearShards.Clear(); for (int k = 0; k < d.shardIds.Count && k < d.shardCounts.Count; k++) s.GearShards[d.shardIds[k]] = d.shardCounts[k];
                 seen.Clear(); foreach (var k in d.seen) seen.Add(k);
                 return true;
