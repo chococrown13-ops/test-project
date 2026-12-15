@@ -3,9 +3,9 @@
 앱(ChatGPT·Gemini)에 **공통 스타일 + 장면 1개**를 한 번에 보냅니다. 받은 그림은 이 대화에 올리면 정리합니다.
 책은 그림 50장까지 (속지 108쪽, 인쇄비가 가장 싼 110쪽 안). 샘플 5장(1~5번)은 이미 받음.
 
-## 공통 스타일 (샘플 뒤 고침: 자잘한 무늬를 줄이는 말 추가)
+## 공통 스타일 (샘플 뒤 고침: 자잘한 무늬 줄이기, 시키지 않은 것 빼기, 칸 분명하게, 몸 구조 바르게)
 ```
-Black and white coloring book page for adults and teens, "bold and easy" cozy style. Thick, clean, uniform black outlines, closed shapes, large simple areas to color. Keep it simple: about 10-20 large shapes, few tiny details, no dense patterns. No shading, no gray, no hatching, no gradients, no filled black areas. Pure white background, no border frame, no text, no letters, no signature, no watermark. Cute rounded characters with two simple oval eyes and gentle smiles, friendly and wholesome. Centered composition that fills a portrait page with a little white margin. Portrait 3:4 aspect ratio, high resolution. Original design, not in the style of any specific brand or artist.
+Black and white coloring book page for adults and teens, "bold and easy" cozy style. Thick, clean, uniform black outlines, closed shapes, large simple areas to color. Keep it simple: about 10-20 large shapes, few tiny details, no dense patterns. No shading, no gray, no hatching, no gradients, no filled black areas. Pure white background, no border frame, no text, no letters, no signature, no watermark. Cute rounded characters with two simple oval eyes and gentle smiles, friendly and wholesome. Centered composition that fills a portrait page with a little white margin. Portrait 3:4 aspect ratio, high resolution. Only draw the characters and objects named in the scene, nothing extra. Every object clearly separated with its own closed outline, no overlapping tangles. Correct simple anatomy: each animal has the right number of ears, eyes and limbs. Original design, not in the style of any specific brand or artist.
 ```
 
 ## 장면 (6~50번)
