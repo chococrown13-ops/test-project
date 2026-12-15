@@ -180,6 +180,20 @@ namespace NaeDosi.Render
             sun.shadowResolution = high ? UnityEngine.Rendering.LightShadowResolution.High : UnityEngine.Rendering.LightShadowResolution.Medium;
         }
 
+        public void NoShadows() { sun.shadows = LightShadows.None; }
+
+        /// <summary>?prof: the latest PROF line in the corner, so it can be read on a phone.</summary>
+        void OnGUI()
+        {
+            if (!Prof.On || Prof.last == "") return;
+            var st = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 70), wordWrap = true };
+            st.normal.textColor = Color.black;
+            GUI.color = new Color(1, 1, 1, 0.85f);
+            GUI.DrawTexture(new Rect(4, Screen.height * 0.55f, Screen.width - 8, Screen.height * 0.44f), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.Label(new Rect(10, Screen.height * 0.55f + 4, Screen.width - 20, Screen.height * 0.44f - 8), Prof.last.Replace("; ", " · "), st);
+        }
+
         static float Smooth(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
         static Color Lerp(Color a, Color b, float t) => new Color(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t);
 

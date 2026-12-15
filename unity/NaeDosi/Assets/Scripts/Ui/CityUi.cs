@@ -89,6 +89,9 @@ namespace NaeDosi.Ui
                 Begin();
                 double sp = 3; if (pi + 5 < url.Length && url[pi + 4] == '=') double.TryParse(url.Substring(pi + 5, 1), out sp);
                 SetSpeed(sp);
+                // &low: the lighter quality setting; &noshadow: no sun shadows (to weigh what the GPU spends on them).
+                if (url.Contains("low")) G.SetQuality(false);
+                if (url.Contains("noshadow")) G.NoShadows();
             }
         }
 
