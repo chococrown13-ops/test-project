@@ -265,12 +265,12 @@ namespace NaeDosi.Render
         void Update()
         {
             float dt = Mathf.Min(0.1f, Time.deltaTime);
-            SimLoop.tick(sim, dt, speed);
+            Prof.Begin("sim"); SimLoop.tick(sim, dt, speed); Prof.End();
             var w = sim.w;
             view.Update(dt);
             sky.transform.position = view.cam.transform.position;
             Shader.SetGlobalFloat(TIME0, Time.time);
-            Lighting(dayLock ? 14 : sim.clock, w.day);
+            Prof.Begin("lighting"); Lighting(dayLock ? 14 : sim.clock, w.day); Prof.End();
 
             string bk = $"{w.ver.transit}:{w.ver.roads}:{w.lines.Count}";
             if (bk != busKey)
@@ -280,13 +280,13 @@ namespace NaeDosi.Render
                 foreach (var l in w.lines) if (l.kind == "bus") { var route = Transit.busRoute(w, l.stops, l.id); if (route != null) foreach (int n in route) if (n < Graph.NN) busCells.Add(n); }
             }
             int month = SimLoop.calendarMonth(w.day);
-            roads.Update(w, bk, busCells, month, night);
-            ground.Shape(w);
+            Prof.Begin("roads"); roads.Update(w, bk, busCells, month, night); Prof.End();
+            Prof.Begin("groundShape"); ground.Shape(w); Prof.End();
             ground.month = month;
             float want = month == 12 ? 0.45f : month == 1 ? 0.9f : month == 2 ? 0.6f : 0;
             snow += (want - snow) * Mathf.Min(1, dt * 0.8f);
             Shader.SetGlobalFloat(SNOW, snow);
-            buildings.Update(w, night);
+            Prof.Begin("buildings"); buildings.Update(w, night); Prof.End();
             // Laying out a line (or looking at the transit map): buildings sink flat.
             float want2 = transitDraft || overlay == "transit" ? 0.04f : 1f;
             var bs = buildings.root.transform.localScale;
@@ -301,8 +301,7 @@ namespace NaeDosi.Render
             {
                 paintTimer = 0.5f; paintCool = 1f;
                 paintVer = ver; paintMajor = major;
-                ground.Paint(w);
-                ground.PlantTrees(w);
+                Prof.Begin("groundPaint"); ground.Paint(w); ground.PlantTrees(w); Prof.End();
             }
             // Snow lying on the roads (row 0 is the map's north edge, as the shader reads it); a pass over the whole map, so
             // a few times a second is plenty.
@@ -317,14 +316,15 @@ namespace NaeDosi.Render
 
             double pace = speed * SimLoop.GAME_PACE;
             Synth.Night(night);
-            vehicles.Update(w, sim.tr);
-            streets.Update(w, sim.tr.clock, view.dist);
-            people.Update(w, sim.tr, dt, pace, night, view.dist, vehicles.spots);
+            Prof.Begin("vehicles"); vehicles.Update(w, sim.tr); Prof.End();
+            Prof.Begin("streets"); streets.Update(w, sim.tr.clock, view.dist); Prof.End();
+            Prof.Begin("people"); people.Update(w, sim.tr, dt, pace, night, view.dist, vehicles.spots); Prof.End();
             var ui = NaeDosi.Ui.CityUi.I;
             transit.showRoutes = transitDraft || overlay == "transit";
-            transit.Update(w, w.day * SimLoop.DAY_SECONDS + sim.acc, ui != null ? ui.draft : null, vehicles.busPoses);
-            effects.Update(w, dt, view.tx, view.tz, night);
+            Prof.Begin("transit"); transit.Update(w, w.day * SimLoop.DAY_SECONDS + sim.acc, ui != null ? ui.draft : null, vehicles.busPoses); Prof.End();
+            Prof.Begin("effects"); effects.Update(w, dt, view.tx, view.tz, night); Prof.End();
             iconTimer -= dt;
+            Prof.Begin("badges");
             if (iconTimer <= 0)
             {
                 iconTimer = 0.5f;
@@ -332,7 +332,9 @@ namespace NaeDosi.Render
                 badges.UpdateJams(w);
                 if ((stallTimer -= 0.5f) <= 0) { stallTimer = 3; badges.UpdateStalls(w); }
             }
+            Prof.End();
             badges.hidden = transitDraft || overlay == "transit";
+            Prof.Begin("draw");
             ground.Draw();
             roads.Draw();
             buildings.Draw();
@@ -343,6 +345,8 @@ namespace NaeDosi.Render
             effects.Draw();
             badges.Draw();
             if (quality) { UpdateClouds(); clouds.Draw(); }
+            Prof.End();
+            Prof.Frame(Time.unscaledDeltaTime * 1000, 3, () => $"day {w.day} pop {w.stats.pop} cars {sim.tr.cars.Count} speed {speed}");
         }
 
         /// <summary>

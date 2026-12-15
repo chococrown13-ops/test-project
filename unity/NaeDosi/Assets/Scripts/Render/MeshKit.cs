@@ -189,6 +189,7 @@ namespace NaeDosi.Render
             {
                 var rp = new RenderParams(mat) { matProps = blocks[i], shadowCastingMode = shadowsOnly ? ShadowCastingMode.ShadowsOnly : shadows ? ShadowCastingMode.On : ShadowCastingMode.Off, receiveShadows = true, worldBounds = new Bounds(new Vector3(1280, 0, -1280), new Vector3(8000, 400, 8000)) };
                 Graphics.RenderMeshInstanced(rp, mesh, 0, mats[i], counts[i]);
+                Prof.batches++;
             }
         }
     }
