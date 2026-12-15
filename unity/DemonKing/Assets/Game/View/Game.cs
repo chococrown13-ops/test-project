@@ -238,6 +238,28 @@ namespace DemonKing.View
 
         static Sprite rounded;
         /// <summary>Rounded corners with a darker rim (9-slice): buttons, panels, chips.</summary>
+        /// <summary>편성 칸 모양: 평소(끄는 중) 옅게, 손가락 아래는 밝게.</summary>
+        static void SlotLook(Image[] e, bool over)
+        {
+            if (e[0]) e[0].color = over ? new Color(1f, .95f, .72f, .55f) : new Color(.62f, .8f, .97f, .32f);   // 하늘색 (밝은 바닥에서도 보이게), 손가락 아래는 금빛
+            if (e[1]) e[1].color = over ? new Color(1f, .82f, .35f, 1f) : new Color(.5f, .73f, .96f, .9f);
+        }
+        static Sprite ring;
+        /// <summary>둥근 테두리만 있는 9조각 그림 (안은 비어 있음).</summary>
+        static Sprite RingSprite()
+        {
+            if (ring != null) return ring;
+            const int N = 48, R0 = 16, B = 4; var t = new Texture2D(N, N); var px = new Color[N * N];
+            for (int yy = 0; yy < N; yy++) for (int xx = 0; xx < N; xx++)
+            {
+                float cx = Mathf.Clamp(xx + .5f, R0, N - R0), cy = Mathf.Clamp(yy + .5f, R0, N - R0);
+                float d = Mathf.Sqrt((xx + .5f - cx) * (xx + .5f - cx) + (yy + .5f - cy) * (yy + .5f - cy));
+                float outer = Mathf.Clamp01(R0 - d + .5f), inner = Mathf.Clamp01(d - (R0 - B) + .5f);
+                px[yy * N + xx] = new Color(1, 1, 1, outer * inner);
+            }
+            t.SetPixels(px); t.Apply(); t.wrapMode = TextureWrapMode.Clamp;
+            return ring = Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, new Vector4(R0, R0, R0, R0));
+        }
         RectTransform Round(RectTransform rt)
         {
             if (rounded == null)
@@ -874,8 +896,11 @@ namespace DemonKing.View
                     var hit = Box(board, q.x, q.y + 20, 160, RowH + 12, new Color(1, 1, 1, 0), "cell");
                     var ol = hit.gameObject.AddComponent<Outline>(); ol.effectColor = new Color(0, 0, 0, 0); ol.effectDistance = new Vector2(4, -4);
                     slotRects.Add(hit);
-                    float ch = RowH + 12; const float E = 5;   // 테두리 4변
-                    slotVis.Add(new[] { Box(hit, 4, 4, 152, E, new Color(0, 0, 0, 0)), Box(hit, 4, ch - 4 - E, 152, E, new Color(0, 0, 0, 0)), Box(hit, 4, 4, E, ch - 8, new Color(0, 0, 0, 0)), Box(hit, 156 - E, 4, E, ch - 8, new Color(0, 0, 0, 0)) }.Select(r => r.GetComponent<Image>()).ToArray());
+                    float ch = RowH + 12;   // 둥근 타일: 칸 사이 틈, 옅은 흰 바탕 + 흰 테
+                    var tileFill = Round(Box(hit, 8, 8, 144, ch - 16, new Color(0, 0, 0, 0))).GetComponent<Image>();
+                    var tileRing = Box(hit, 8, 8, 144, ch - 16, new Color(0, 0, 0, 0)).GetComponent<Image>();
+                    tileRing.sprite = RingSprite(); tileRing.type = Image.Type.Sliced; tileRing.pixelsPerUnitMultiplier = 1;
+                    slotVis.Add(new[] { tileFill, tileRing });
                     if (c == null) continue;
                     Box(board, q.x + 30, q.y + 140, 100, 16, new Color(0, 0, 0, .3f)); Round(board.GetChild(board.childCount - 1).GetComponent<RectTransform>());
                     var fr = Frames(c.Def.Id); if (fr != null) Pic(board, fr[0], q.x + 14, q.y - 6, 132, 156);
@@ -992,7 +1017,7 @@ namespace DemonKing.View
             ghost = Box(root, 0, 0, 150, 177, new Color(1, 1, 1, .9f), "ghost");
             var img = ghost.GetComponent<Image>(); if (fr != null) { img.sprite = fr[0]; img.preserveAspect = true; }
             ghost.pivot = new Vector2(.5f, .5f);
-            foreach (var e in slotVis) foreach (var v in e) if (v) v.color = Gold;   // 끄는 동안만 칸 테두리가 보임
+            foreach (var e in slotVis) SlotLook(e, false);   // 끄는 동안만 칸이 보임
             DragMove(screen);
         }
 
@@ -1005,7 +1030,7 @@ namespace DemonKing.View
             {
                 bool over = RectTransformUtility.RectangleContainsScreenPoint(slotRects[k], screen, null);
                 
-                if (k < slotVis.Count) foreach (var v in slotVis[k]) if (v) v.color = over ? Color.white : Gold;
+                if (k < slotVis.Count) SlotLook(slotVis[k], over);
             }
         }
 
