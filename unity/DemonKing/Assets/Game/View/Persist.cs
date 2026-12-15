@@ -66,6 +66,14 @@ namespace DemonKing.View
                             if (lv <= c.Level && c.Skills.Count < Companion.Slots && !c.Skills.Contains(id)) { c.Skills.Add(id); c.Forgotten.Remove(id); }
                     }
                     c.Pending.Clear(); foreach (var p in m.pending) c.Pending.Enqueue(p);
+                    var trait = "t_" + c.Def.Id;   // 고유 특성 전 저장: Lv 1 패시브 → 고유 특성
+                    if (Data.Skills.ContainsKey(trait) && !c.Skills.Contains(trait))
+                    {
+                        int at = Data.OldFirstPassive.TryGetValue(c.Def.Id, out var old) ? c.Skills.IndexOf(old) : -1;
+                        if (at >= 0) { c.Skills[at] = trait; if (c.Chosen == old) c.Chosen = null; }
+                        else if (c.Skills.Count < Companion.Slots) c.Skills.Add(trait);
+                        else c.Forgotten.Add(trait);   // 칸이 꽉 찼으면 서고에서 다시 배움
+                    }
                 }
                 s.DungeonDay = d.dungeonDay; for (int k = 0; k < 3; k++) s.DungeonRuns[k] = d.caveRuns != null && k < d.caveRuns.Length ? d.caveRuns[k] : 0;
                 s.ShopDay = d.ver >= 3 ? d.shopDay : -1; s.ShopBought = d.shopBought; s.XpPotions = d.potions; for (int k = 0; k < 4; k++) s.Facility[k] = d.facility != null && k < d.facility.Length ? Math.Clamp(d.facility[k], 0, Data.FacilityMax) : 0;

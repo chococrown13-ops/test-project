@@ -984,7 +984,7 @@ namespace DemonKing.View
                 bool have = c.Skills.Contains(id), dropped = c.Forgotten.Contains(id), locked = lv > c.Level;
                 var row = Box(s, 60, y, 960, 118, have ? Hex("#d3e0f5") : Panel);
                 Text(row, $"Lv {lv}", 20, 16, 120, 50, 32, locked ? Dim : Gold, title: true);
-                Text(row, $"{k.Name}  <size=26><color=#7d6e57>{Kind(k)}</color></size>", 150, 12, 620, 60, 40, locked ? Dim : Ink, title: true);
+                Text(row, $"{k.Name}  <size=26><color={(Data.IsTrait(id) ? "#c27a10" : "#7d6e57")}>{Kind(k)}</color></size>", 150, 12, 620, 60, 40, locked ? Dim : Ink, title: true);
                 var km = Data.ChainMul(c.Def.Ultimate.Chain);
                 Text(row, k.Desc, 150, 66, 790, 44, 24, Dim);
                 bool asUlt = have && !k.Passive && c.UltChoice == k;
@@ -1694,6 +1694,7 @@ namespace DemonKing.View
                             break;
                         }
                     case "burn": break;
+                    case "miss": if (v != null) { PopAt(v, e.Text, Hex("#7d8a99"), 28, -30); Sfx("shield", .3f); } break;
                     case "heal": if (v != null && e.Amount >= 1) { PopAt(v, $"+{Mathf.RoundToInt(e.Amount)}", Green, 34, 0, 1.3f); Sfx("heal", .5f); } break;
                     case "shield": if (v != null) { PopAt(v, "방어막", Blue, 28); Sfx("shield", .5f); } break;
                     case "stun": if (v != null) PopAt(v, "기절!", Hex("#d98a00"), 30); break;
@@ -1966,7 +1967,7 @@ namespace DemonKing.View
             Text(s, "버리거나 배우지 않은 기술은 나중에 동료 상세에서 골드로 다시 배울 수 있어요.", 60, 790 + Companion.Slots * 160, 960, 80, 28, Dim, TextAlignmentOptions.Center);
         }
 
-        static string Kind(SkillDef s) => s.Passive ? "패시브" : "액티브";
+        static string Kind(SkillDef s) => Data.IsTrait(s.Id) ? "고유 특성" : s.Passive ? "패시브" : "액티브";
 
         // ================================================================== 서고: 버렸거나 배우지 않은 기술을 골드로
         void LibraryLearn(Companion c, string id, long cost)

@@ -126,6 +126,13 @@ namespace DemonKing.EditorTools
             elder.Aim = row[0];
             typeof(Battle).GetMethod("Cast", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(rb, new object[] { elder, Data.EnemySkills["bosselder"][0], 1f, "skill", 1 });
             Check(rb.Allies.Where(a => a.Y == 5).All(a => a.Hp < hpBefore[a]) && rb.Allies.Where(a => a.Y != 5).All(a => a.Hp == hpBefore[a]), "a row attack hits only the targeted row");
+            // 영웅 차별화: 고유 특성은 Lv 1 패시브, 고유 궁극기는 영웅마다
+            Check(Data.Companions.All(u => u.Learnset.Any(l => l.level == 1 && l.skill == "t_" + u.Id)), "every hero learns its own trait at level 1");
+            var ts = new Save(); var tb = new Battle(ts, 1, -1, ("시험", 10, new[] { new[] { "slime", "slime", "slime" } }, 0));
+            var guardF = tb.Allies.First(a => a.Def.Id == "guard");
+            Check(guardF.Has("guard"), "the guard fights with his overtime trait");
+            typeof(Battle).GetMethod("Cast", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(tb, new object[] { guardF, guardF.Def.Ultimate, 3f, "ult", 1 });
+            Check(guardF.TauntLeft > 0 && tb.Enemies.All(e => tb.GetType().GetMethod("AimAt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(tb, new object[] { e }) == guardF), "the guard's wall taunts every enemy");
             var w = new Battle(new Save(), 1, 0); var melee = w.Allies.Where(a => !a.Def.Ranged).ToList();
             for (int t = 0; t < 80; t++) w.Tick();
             Check(melee.Any(a => a.Y < a.HomeY), "melee companions walk toward the enemy");
@@ -333,6 +340,7 @@ namespace DemonKing.EditorTools
             bool ok = DemonKing.View.Persist.Load(s, seen);
             Check(ok && s.Stage == 40 && s.Gold == 1234 && s.Roster.First(c => c.Def.Id == "guard").Level == 30, "an old save opens with its stage, gold and levels");
             Check(s.Seal == new Tag(Shard.Frost) && s.Seal2 == null, "an old save gets one seal, the newest shard it has");
+            Check(s.Roster.First(c => c.Def.Id == "guard").Skills.Contains("t_guard") && !s.Roster.First(c => c.Def.Id == "guard").Skills.Contains("guard"), "an old save swaps the old level-1 passive for the hero's own trait");
             Check(s.Party.Where(r => r >= 0).Select((r, k) => s.Cell[s.Party.IndexOf(r)]).Distinct().Count() == s.PartyCount, "an old save gets one board cell per companion");
             bool ran = true;
             try { var b = new Battle(s, 1, s.Stage); for (int t = 0; t < 400 && b.Result == 0; t++) { if (b.Bar.Count > 0) b.UseBlock(0); b.Tick(); } } catch (System.Exception e) { ran = false; Debug.LogError(e); }
