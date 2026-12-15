@@ -83,6 +83,8 @@ def build(pages: list[Path], out: Path, title: str, subtitle: str, author: str, 
     centered(c, "Thank You for Coloring!", H * 0.6, 26, "Helvetica-Bold")
     centered(c, "If you enjoyed this book, a short review on Amazon helps a lot.", H * 0.52, 13)
     c.showPage()
+    if (6 + 2 * len(pages) + 1) % 2:  # 쪽수를 짝수로 (표지 책등 계산과 똑같게)
+        c.showPage()
     c.save()
 
 
@@ -92,15 +94,16 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--title", default="Cozy Valentine Coloring Book")
     ap.add_argument("--subtitle", default="Bold and Easy Designs for Adults and Teens")
-    ap.add_argument("--author", default="Pen Name")
-    ap.add_argument("--year", type=int, default=2027)
+    ap.add_argument("--author", default="Little Otter Press")
+    ap.add_argument("--year", type=int, default=2026)
     a = ap.parse_args()
     pages = sorted(Path(a.pages_dir).glob("page_*.png"))
     if not pages:
         raise SystemExit("page_*.png 가 없습니다")
     build(pages, Path(a.out), a.title, a.subtitle, a.author, a.year)
     total = 6 + 2 * len(pages) + 1
-    print(f"{a.out}: 그림 {len(pages)}장, 전체 {total}쪽 (KDP는 짝수로 맞춰 마지막에 빈 면을 붙임)")
+    total += total % 2
+    print(f"{a.out}: 그림 {len(pages)}장, 전체 {total}쪽 (짝수, 마지막은 빈 면)")
 
 
 if __name__ == "__main__":
