@@ -579,8 +579,8 @@ namespace DemonKing.View
         }
 
         // ================================================================== 무한 탑
-        // 탑 안 계단을 따라 층 동그라미 (그림 272×400 좌표, 아래에서 위로). 그림은 5배로 그리고 들어올 때 계단을 따라 위로 훑어 올라감
-        static readonly Vector2[] TowerSteps = { new(158, 318), new(167, 284), new(175, 250), new(135, 214), new(100, 180), new(128, 145), new(128, 112) };
+        // 탑 안: 층 동그라미가 아래에서 위로 지그재그, 지도처럼 길로 이어짐 (층 판 좌표 1080×2000). 그림은 272×400을 5배, 들어올 때 위로 훑어 올라감
+        static readonly Vector2[] TowerSteps = { new(400, 1620), new(680, 1400), new(400, 1180), new(680, 960), new(400, 740), new(680, 520), new(400, 300) };
         RectTransform climb; float climbT;
         void ShowTower()
         {
@@ -589,12 +589,26 @@ namespace DemonKing.View
             var vp = Box(s, 0, 268, 1080, 1528, new Color(0, 0, 0, 0), "towerView"); vp.gameObject.AddComponent<RectMask2D>();
             var layer = Box(vp, 0, -472, 1080, 2000, new Color(0, 0, 0, 0), "towerLayer");   // 처음엔 계단 아래, 끝나면 300 내려와 위층이 보임
             BasePic(layer, "tower_in", -140, 0, 1360, 2000);                                     // 272×400 그림을 5배 (도트가 고르게)
-            int next = save.Tower;
+            int next = save.Tower, k0 = Math.Max(0, 2 - next);   // 1층 아래로는 길을 그리지 않음
+            // 길: 층 사이를 부드러운 곡선으로, 지나온 곳엔 금 점
+            var road = new List<Vector2>(); var walked = new List<bool>();
+            for (int k = k0; k < TowerSteps.Length - 1; k++)
+                for (float t = 0; t < 1; t += .025f)
+                {
+                    Vector2 a = TowerSteps[k], b = TowerSteps[k + 1];
+                    road.Add(new Vector2(Mathf.Lerp(a.x, b.x, t * t * (3 - 2 * t)), Mathf.Lerp(a.y, b.y, t))); walked.Add(k < 2);
+                }
+            road.Add(TowerSteps[^1]); walked.Add(false);
+            if (next < 2) { road.Insert(0, TowerSteps[k0] + new Vector2(0, 160)); walked.Insert(0, false); }   // 1층 아래: 입구에서 시작
+            foreach (var q in road) Dot(layer, q, 26, new Color(.25f, .17f, .08f, .55f));   // 그림 위에서 길이 잘 보이게
+            foreach (var q in road) Dot(layer, q, 22, Hex("#a8885a"));
+            foreach (var q in road) Dot(layer, q, 16, Hex("#fbf1d6"));
+            for (int k = 0; k < road.Count; k += 6) if (walked[k]) Dot(layer, road[k], 6, Hex("#e0a93a"));
             for (int k = 0; k < TowerSteps.Length; k++)
             {
                 int f = next - 2 + k; if (f < 0) continue;
                 var st = Data.TowerFloor(f);
-                var c0 = TowerSteps[k] * 5 - new Vector2(140, 0);
+                var c0 = TowerSteps[k];
                 bool now = f == next, done = f < next;
                 StageNode(layer, c0, $"{f + 1}", st.name.Contains("(보스)"), st.name.Contains("(강적)"), done, now, now, () =>
                 {

@@ -16,6 +16,9 @@ BG = {
                'three cave tunnel entrances, soft light from above, the middle area is plain open stone floor',
  'tower_in': 'inside a tall round white stone magic tower seen from inside, a wooden spiral staircase winding upward along the walls '
                 'from the bottom to the top, arched windows with warm sunlight, blue and gold banners, small plants, bright skylight at the very top',
+ 'tower_hall': 'inside a tall round white stone magic tower seen from inside looking up, no stairs, no staircase, '
+                  'smooth round stone walls with rows of arched windows with warm sunlight going up floor after floor, blue and gold banners, '
+                  'small plants, bright skylight at the very top, the middle of the image is open empty space',
     'tower_bg': 'looking up at a very tall white stone magic tower rising into a bright blue sky with clouds, '
                 'many floors with small arched windows and gold trim, green forest hills at the bottom',
 }
@@ -34,7 +37,7 @@ ICON = {  # 이름: (크기, 설명)
 
 def bg(name, desc, n):
     body = {'description': desc + ', ' + STYLE, 'image_size': {'width': 272, 'height': 400},
-            'outline': 'lineless', 'shading': 'medium shading', 'detail': 'highly detailed', 'seed': 100 + n * 17 + (7 if name == 'tower_in' else 0)}
+            'outline': 'lineless', 'shading': 'medium shading', 'detail': 'highly detailed', 'seed': 100 + n * 17 + (7 if name == 'tower_in' else 3 if name == 'tower_hall' else 0)}
     r = call('POST', '/v2/create-image-pixflux', body)
     unb64(r['image']).save(os.path.join(OUT, f'{name}_{n}.png')); return name, n
 
