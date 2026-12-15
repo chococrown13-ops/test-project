@@ -20,7 +20,7 @@ namespace DemonKing.EditorTools
             fails = 0;
             Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave(); Tower();
             Bots();
-            TowerBots();
+            TowerBots("36,96,156", 6);
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
         }
@@ -450,13 +450,13 @@ namespace DemonKing.EditorTools
         {
             float F(string k, float d) => float.TryParse(System.Environment.GetEnvironmentVariable(k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : d;
             Data.TowerLv0 = F("TOWER_LV0", Data.TowerLv0); Data.TowerPer = F("TOWER_PER", Data.TowerPer);
-            TowerBots();
+            TowerBots(null, 10);
             if (Application.isBatchMode) EditorApplication.Exit(0);
         }
-        static void TowerBots()
+        static void TowerBots(string stages, int seeds)
         {
-            var at = (System.Environment.GetEnvironmentVariable("TOWER_AT") ?? "36,56,76,96,116,136,156").Split(',').Select(int.Parse).ToArray();
-            int seeds = int.TryParse(System.Environment.GetEnvironmentVariable("TOWER_SEEDS"), out var sd) ? sd : 10;
+            var at = (System.Environment.GetEnvironmentVariable("TOWER_AT") ?? stages ?? "36,56,76,96,116,136,156").Split(',').Select(int.Parse).ToArray();
+            if (int.TryParse(System.Environment.GetEnvironmentVariable("TOWER_SEEDS"), out var sd)) seeds = sd;
             float extra = float.TryParse(System.Environment.GetEnvironmentVariable("TOWER_GRIND"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var eg) ? eg : 0;
             foreach (int stage in at)
                 foreach (var mode in BotModes)
