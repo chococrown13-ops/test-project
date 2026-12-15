@@ -9,13 +9,20 @@ import argparse
 from pathlib import Path
 
 from reportlab.lib.units import inch
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
+
+# KDP는 PDF 안에 글꼴이 모두 들어 있어야 함 (기본 Helvetica는 안 들어감) → Fredoka를 넣어서 씀
+FONT_DIR = Path(__file__).parent / "fonts"
+pdfmetrics.registerFont(TTFont("Body", str(FONT_DIR / "Fredoka-Regular.ttf")))
+pdfmetrics.registerFont(TTFont("Bold", str(FONT_DIR / "Fredoka-SemiBold.ttf")))
 
 W, H = 8.5 * inch, 11 * inch
 MARGIN = 0.5 * inch
 
 
-def centered(c, text, y, size, font="Helvetica"):
+def centered(c, text, y, size, font="Body"):
     c.setFont(font, size)
     c.drawCentredString(W / 2, y, text)
 
@@ -32,24 +39,24 @@ def picture(c, path: Path):
 
 
 def build(pages: list[Path], out: Path, title: str, subtitle: str, author: str, year: int):
-    c = canvas.Canvas(str(out), pagesize=(W, H))
+    c = canvas.Canvas(str(out), pagesize=(W, H), initialFontName="Body", initialFontSize=12)
     c.setTitle(title)
     c.setAuthor(author)
 
     # 1 제목
-    centered(c, title, H * 0.62, 34, "Helvetica-Bold")
+    centered(c, title, H * 0.62, 34, "Bold")
     centered(c, subtitle, H * 0.55, 16)
     centered(c, author, H * 0.18, 14)
     c.showPage()
     # 2 빈 면
     c.showPage()
     # 3 이 책의 주인
-    centered(c, "This Book Belongs To", H * 0.6, 26, "Helvetica-Bold")
+    centered(c, "This Book Belongs To", H * 0.6, 26, "Bold")
     c.setLineWidth(1.5)
     c.line(W * 0.2, H * 0.5, W * 0.8, H * 0.5)
     c.showPage()
     # 4 색 시험
-    centered(c, "Color Test Page", H - MARGIN - 30, 20, "Helvetica-Bold")
+    centered(c, "Color Test Page", H - MARGIN - 30, 20, "Bold")
     c.setLineWidth(2)
     cols, rows = 4, 6
     cw, ch = (W - 2 * MARGIN) / cols, (H - 2 * MARGIN - 80) / rows
@@ -60,7 +67,7 @@ def build(pages: list[Path], out: Path, title: str, subtitle: str, author: str, 
             c.roundRect(x, y, cw - 16, ch - 16, 10)
     c.showPage()
     # 5 저작권
-    c.setFont("Helvetica", 10)
+    c.setFont("Body", 10)
     lines = [
         f"{title}",
         f"Copyright (c) {year} {author}. All rights reserved.",
@@ -80,7 +87,7 @@ def build(pages: list[Path], out: Path, title: str, subtitle: str, author: str, 
         c.showPage()
         c.showPage()  # 뒷면 비움
 
-    centered(c, "Thank You for Coloring!", H * 0.6, 26, "Helvetica-Bold")
+    centered(c, "Thank You for Coloring!", H * 0.6, 26, "Bold")
     centered(c, "If you enjoyed this book, a short review on Amazon helps a lot.", H * 0.52, 13)
     c.showPage()
     if (6 + 2 * len(pages) + 1) % 2:  # 쪽수를 짝수로 (표지 책등 계산과 똑같게)
