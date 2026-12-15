@@ -327,7 +327,7 @@ namespace DemonKing.Logic
         /// <summary>Stages: waves of enemy ids with a level that scales their stats.</summary>
         /// <summary>Stages: waves of enemy ids with a level that scales their stats. 1장 축제 끝난 왕도, 2장 불타는 대장간 거리.</summary>
         /// <summary>장마다 적 무리 (무한 탑이 10층마다 돌려 씀). BuildStages가 채움.</summary>
-        static readonly List<(int ch, string[] pool, string[] mini, string[] boss)> Themes = new();
+        static readonly List<(int ch, float lv0, string[] pool, string[] mini, string[] boss)> Themes = new();
         public static readonly (string name, int level, string[][] waves, int xp)[] Stages = BuildStages();
 
         /// <summary>1장 튜토리얼 6스테이지(손으로), 2장부터 장마다 15스테이지 (5·10번째 중간 보스, 15번째 장 보스).</summary>
@@ -372,7 +372,7 @@ namespace DemonKing.Logic
 
         static void Chapter(List<(string, int, string[][], int)> list, int ch, float lv0, string[] names, string[] pool, string[] mini, string[] boss)
         {
-            Themes.Add((ch, pool, mini, boss));
+            Themes.Add((ch, lv0, pool, mini, boss));
             if (names.Length != ChapterLength(ch - 1)) throw new Exception($"{ch}장은 {ChapterLength(ch - 1)}스테이지여야 함");
             int last = names.Length - 1;
             for (int i = 0; i < names.Length; i++)
@@ -390,13 +390,19 @@ namespace DemonKing.Logic
         /// <summary>탑이 열리는 스테이지 (3장을 깨면 = 4장 첫 스테이지).</summary>
         public static int TowerStage => ChapterLength(0) + ChapterLength(1) + ChapterLength(2);
         /// <summary>층마다 적 레벨: 1층 TowerLv0, 한 층에 TowerPer. 봇으로 맞춤 (하루 30분~1시간에 몇 층씩).</summary>
-        public static float TowerLv0 = 22, TowerPer = .8f;
+        public static float TowerLv0 = 40, TowerPer = .8f;
         /// <summary>층의 적 배치 모양: 그대로 · 왼쪽 · 오른쪽 · 양 끝 · 가운데 (적이 몰린 쪽에 맞춰 놓게).</summary>
         static readonly int[][] TowerShapes = { null, new[] { 0, 1 }, new[] { 4, 3 }, new[] { 0, 4 }, new[] { 2, 1, 3 } };
         public static readonly string[] TowerShapeNames = { "", "왼쪽에 몰림", "오른쪽에 몰림", "양 끝", "가운데" };
         public static int TowerShape(int f) => f % 10 == 9 ? 0 : (f * 3 + f / 10) % TowerShapes.Length;
-        /// <summary>층 f(0부터)의 장: 3장부터 9장까지 10층마다 돌아감.</summary>
-        static (int ch, string[] pool, string[] mini, string[] boss) TowerTheme(int f) { var t = Themes.Where(x => x.ch >= 3).ToList(); return t[f / 10 % t.Count]; }
+        /// <summary>층 f(0부터)의 적 무리: 그 층 적 레벨에 맞는 장 (이야기와 같은 세기). 9장 레벨을 넘으면 7·8·9장을 10층마다 돌아감.</summary>
+        static (int ch, float lv0, string[] pool, string[] mini, string[] boss) TowerTheme(int f)
+        {
+            float lv = TowerLv0 + (f / 10 * 10) * TowerPer;   // 10층 묶음의 첫 층 레벨로 (묶음 안에서는 같은 장)
+            var last = Themes[Themes.Count - 1];
+            if (lv >= last.lv0 + 10) { var late = Themes.Where(x => x.ch >= 7).ToList(); return late[f / 10 % late.Count]; }
+            return Themes.Where(x => x.ch >= 3 && x.lv0 <= lv).DefaultIfEmpty(Themes.First(x => x.ch == 3)).Last();
+        }
         public static int TowerScene(int f) { int ch = TowerTheme(f).ch, at = 0; for (int c = 0; c < ch - 1; c++) at += ChapterLength(c); return SceneOf(at); }
         public static (string name, int level, string[][] waves, int xp) TowerFloor(int f)
         {
