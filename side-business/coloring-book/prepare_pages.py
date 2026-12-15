@@ -1,12 +1,13 @@
 """받은 선화를 인쇄용 페이지로 정리 (흑백 · 벡터로 키움 · 선 굵기 보강).
 
 쓰는 법: python3 prepare_pages.py <원본 폴더> <출력 폴더> [--thicken N]
-- 원본(png/jpg/webp)을 이름 순서대로 page_01.png, page_02.png ... 로 만듦
+- 원본(png/jpg/webp) 이름의 숫자를 장면 번호로 써서 page_NN.png 로 만듦 (scene_06.webp → page_06.png). 숫자가 없으면 순서대로
 - potrace 로 선을 벡터로 바꾼 뒤 2250x3000px(7.5x10in, 300dpi)로 다시 그려서 계단 없이 선명하게
 - --thicken: 선을 몇 px 더 굵게 (bold & easy 느낌을 맞출 때). 기본 3
 필요: potrace (apt), cairosvg, Pillow
 """
 import argparse
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -45,13 +46,18 @@ def main() -> None:
     ap.add_argument("src")
     ap.add_argument("out")
     ap.add_argument("--thicken", type=int, default=3)
+    ap.add_argument("--only", type=int, nargs="*", help="이 번호들만 다시 만듦")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     files = sorted(p for p in Path(a.src).iterdir() if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"})
     for i, f in enumerate(files, 1):
-        prepare(f, out / f"page_{i:02d}.png", a.thicken)
-        print("done", f.name, "->", f"page_{i:02d}.png", flush=True)
+        m = re.search(r"(\d+)", f.stem)
+        n = int(m.group(1)) if m else i
+        if a.only and n not in a.only:
+            continue
+        prepare(f, out / f"page_{n:02d}.png", a.thicken)
+        print("done", f.name, "->", f"page_{n:02d}.png", flush=True)
 
 
 if __name__ == "__main__":
