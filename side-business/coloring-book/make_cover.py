@@ -159,10 +159,11 @@ def badge(base, cx, cy, r, lines, fill=DEEP):
         d.text((cx - w / 2, cy - total / 2 + i * r * 0.42), t, font=f, fill="#FFFFFF")
 
 
-def cover_a(arts, title, sub, author):
-    """카드형: 분홍 하트 무늬 바탕 + 칠한 그림 한 장."""
-    img = Image.new("RGBA", (W, H), BLUSH)
-    heart_pattern(img, "#F8C6D2")
+def cover_a(arts, title, sub, author, transparent=False):
+    """카드형: 분홍 하트 무늬 바탕 + 칠한 그림 한 장. transparent=True면 바탕 없이 (펼침 표지에 얹을 때)."""
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0) if transparent else BLUSH)
+    if not transparent:
+        heart_pattern(img, "#F8C6D2")
     d = ImageDraw.Draw(img)
     center_text(d, 150, title[0], font(250), DEEP, 14, "#FFFFFF")
     center_text(d, 430, title[1], font(170, weight="SemiBold"), DEEP, 12, "#FFFFFF")
@@ -241,7 +242,7 @@ def main():
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     lines = sorted(a.pages.glob("page_*.png"))
-    arts = [colorize(pth, seed=i + 7) for i, pth in enumerate(lines)]
+    arts = [colorize(pth, seed=i + 7) for i, pth in enumerate(lines[:5])]
     arts[0] = colorize_picked(lines[0], OTTER_PICKS, OTTER_BOXES)
     title = ("Cozy Valentine", "Coloring Book")
     for name, im in [("cover_A_card", cover_a(arts, title, a.subtitle, a.author)),
