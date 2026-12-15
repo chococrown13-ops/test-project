@@ -62,17 +62,17 @@ namespace DemonKing.EditorTools
 
         static void Learning()
         {
-            var c = new Companion(Data.Companions[0]);   // guard: bash, guard at 1; cover 10; thorn 20; whirl 30
-            Check(c.Skills.SequenceEqual(new[] { "bash", "guard" }) && !c.Skills.Contains(c.Def.Ultimate.Id), "level 1: one active and one passive; the signature ultimate takes no slot");
+            var c = new Companion(Data.Companions[0]);   // guard: bash, t_guard(고유 특성) at 1; cover 10; taunt 20; shove 30
+            Check(c.Skills.SequenceEqual(new[] { "bash", "t_guard" }) && !c.Skills.Contains(c.Def.Ultimate.Id), "level 1: one active and one passive; the signature ultimate takes no slot");
             c.GainXp(10000000);
-            Check(c.Skills.Count == 4 && c.Pending.Count == 1 && c.Pending.Peek() == "whirl", "fifth skill waits for a choice");
+            Check(c.Skills.Count == 4 && c.Pending.Count == 1 && c.Pending.Peek() == "shove", "fifth skill waits for a choice");
             c.Resolve(0);
-            Check(c.Skills[0] == "whirl" && c.Forgotten.Contains("bash"), "replace slot 0 → whirl, bash forgotten");
+            Check(c.Skills[0] == "shove" && c.Forgotten.Contains("bash"), "replace slot 0 → shove, bash forgotten");
             // 서고: 버린 기술을 다시 배움 (칸이 차 있으면 바꿀 칸을 골라야 함)
-            Check(c.Relearnable.Any(l => l.skill == "bash") && !c.Relearn("bash", -1) && c.Relearn("bash", 1) && c.Skills[1] == "bash" && c.Forgotten.Contains("guard") && !c.Forgotten.Contains("bash"), "the library brings a dropped skill back in place of another");
+            Check(c.Relearnable.Any(l => l.skill == "bash") && !c.Relearn("bash", -1) && c.Relearn("bash", 1) && c.Skills[1] == "bash" && c.Forgotten.Contains("t_guard") && !c.Forgotten.Contains("bash"), "the library brings a dropped skill back in place of another");
             Check(!c.Relearnable.Any(l => l.level > c.Level), "the library only has skills from levels already passed");
             var d = new Companion(Data.Companions[0]); d.GainXp(10000000); d.Resolve(-1);
-            Check(!d.Skills.Contains("whirl") && d.Forgotten.Contains("whirl") && d.Skills.Count == 4, "not learning keeps the four");
+            Check(!d.Skills.Contains("shove") && d.Forgotten.Contains("shove") && d.Skills.Count == 4, "not learning keeps the four");
             Check(d.Level == Companion.MaxLevel, "level stops at 300");
             var e = new Companion(Data.Companions[0]); e.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));
             Check(e.Level == 10 && e.Skills.Count == 3, "level 10 brings the third skill");
@@ -215,7 +215,7 @@ namespace DemonKing.EditorTools
             s.Stage = Data.GearStage; s.AddShards(m, Data.WeaponShards); s.Forge(m, GearSlot.Weapon);
             Check(m.SignatureUlt && !m.Skills.Contains(m.Def.Ultimate.Id), "making the weapon opens the signature ultimate (it takes no skill slot)");
             m.Choose("bolt"); Check(m.UltChoice.Id == "bolt", "an active can still be chosen after that");
-            Check(F().AtkUp > 0, "passives stay on");
+            Check(F().Has("mage"), "passives stay on (the level-1 trait)");
         }
 
         static void Frost()
