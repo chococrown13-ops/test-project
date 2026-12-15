@@ -58,7 +58,8 @@ def colorize(line_png: Path, seed: int, bg=CREAM) -> Image.Image:
 # 표지(시안 A) 수달 그림의 칠하기 지정: 반 크기 그림 좌표 (x, y) → 색
 OTTER_PICKS = [
     ((270, 800), "#C98F62"),  # 왼쪽 수달 몸
-    ((300, 950), "#F6E3C4"),  # 왼쪽 수달 배
+    ((300, 950), "#C98F62"),  # 왼쪽 수달 아래 몸 (배가 아니라 발 위 허벅지 쪽이라 몸 색)
+    ((420, 1010), "#C98F62"),  # 왼쪽 수달 아래 발 (배와 붙어 있던 칸, OTTER_CLOSES로 떼어 냄)
     ((700, 800), "#E0B48C"),  # 오른쪽 수달 몸
     ((575, 810), "#E0B48C"),  # 맞잡은 손
     ((840, 705), "#E0B48C"),  # 풍선 잡은 손
@@ -71,6 +72,9 @@ OTTER_PICKS = [
     ((140, 335), "#B5DCA5"), ((500, 268), "#9FCF94"), ((990, 600), "#B5DCA5"),  # 연잎
     ((150, 1240), "#9FCF94"), ((890, 1280), "#B5DCA5"),
 ]
+# 왼쪽 수달 아래 발: 발 왼쪽 선 끝이 배 쪽으로 열려 있어 배 색이 발까지 번졌음 → 끊긴 곳을 이음
+OTTER_CLOSES = [((762, 2088, 774, 2156), 13)]
+
 OTTER_BOXES = [  # 상자 안 나머지 칸: 꽃은 분홍, 풀잎은 초록
     ((70, 1000, 240, 1130), ["#F7A8B8", "#FBD3DC"]),
     ((950, 1090, 1050, 1160), ["#F7A8B8", "#FBD3DC"]),
@@ -78,9 +82,15 @@ OTTER_BOXES = [  # 상자 안 나머지 칸: 꽃은 분홍, 풀잎은 초록
 ]
 
 
-def colorize_picked(line_png: Path, picks, boxes, bg=CREAM) -> Image.Image:
-    """칸마다 색을 직접 지정해서 칠함 (표지 그림처럼 꼭 예뻐야 하는 한 장용)."""
+def colorize_picked(line_png: Path, picks, boxes, bg=CREAM, closes=()) -> Image.Image:
+    """칸마다 색을 직접 지정해서 칠함 (표지 그림처럼 꼭 예뻐야 하는 한 장용).
+    closes: 선이 끊겨 두 칸이 한 칸으로 붙은 곳을 잇는 짧은 선 (원본 좌표, 색칠할 때만 씀)."""
     line = Image.open(line_png).convert("L")
+    if closes:
+        line = line.copy()
+        ld = ImageDraw.Draw(line)
+        for (x0, y0, x1, y1), wdt in closes:
+            ld.line((x0, y0, x1, y1), fill=0, width=wdt)
     small = line.resize((line.width // 2, line.height // 2), Image.LANCZOS)
     a = np.array(small) > 128
     labels, n = ndimage.label(a)
@@ -243,7 +253,7 @@ def main():
     a.out.mkdir(parents=True, exist_ok=True)
     lines = sorted(a.pages.glob("page_*.png"))
     arts = [colorize(pth, seed=i + 7) for i, pth in enumerate(lines[:5])]
-    arts[0] = colorize_picked(lines[0], OTTER_PICKS, OTTER_BOXES)
+    arts[0] = colorize_picked(lines[0], OTTER_PICKS, OTTER_BOXES, closes=OTTER_CLOSES)
     title = ("Cozy Valentine", "Coloring Book")
     for name, im in [("cover_A_card", cover_a(arts, title, a.subtitle, a.author)),
                      ("cover_B_half", cover_b(lines, arts, title, a.subtitle, a.author)),

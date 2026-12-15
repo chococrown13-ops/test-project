@@ -30,7 +30,7 @@ def f(size, title=True):
 
 
 def otters():
-    im = mc.colorize_picked(BOOK / "art/pages/page_01.png", mc.OTTER_PICKS, mc.OTTER_BOXES)
+    im = mc.colorize_picked(BOOK / "art/pages/page_01.png", mc.OTTER_PICKS, mc.OTTER_BOXES, closes=mc.OTTER_CLOSES)
     return im.crop((300, 600, 2000, 2300))  # 두 마리와 풍선
 
 
@@ -38,9 +38,9 @@ def night_bg(w, h, seed=3):
     img = Image.new("RGB", (w, h), NIGHT)
     d = ImageDraw.Draw(img)
     rnd = random.Random(seed)
-    for _ in range(int(w * h / 9000)):
+    for _ in range(int(w * h / 22000)):
         x, y, r = rnd.randrange(w), rnd.randrange(h), rnd.choice([1, 2, 2, 3])
-        d.ellipse((x - r, y - r, x + r, y + r), fill=rnd.choice([SOFT, CREAM, MOON]))
+        d.ellipse((x - r, y - r, x + r, y + r), fill=rnd.choice([NIGHT2, SOFT]))
     return img
 
 
@@ -87,62 +87,78 @@ def bullets(d, x, y, items, size=54):
     return y
 
 
+def label(d, xy, text, size=40, fill=None):
+    d.text(xy, text, font=f(size, False), fill=fill or SOFT)
+
+
 def cards(out: Path):
+    """한 장에 한 생각, 크게. 꾸밈 목록 대신 실제 그림(다시 만든 그림, 선 전후)을 보여 줌."""
     art = otters()
     total = 7
     pages = []
 
+    # 1 표지
     img, d = frame(1, total)
-    d.text((70, 90), "퇴근 후 실험 #1", font=f(44), fill=MOON)
-    text_block(d, 70, 170, ["AI로 컬러링북 만들어", "아마존에 올렸다"], 84, CREAM, gap=1.2, title=True)
-    round_paste(img, art, (190, 430, 890, 1130))
-    d.text((W // 2, 1170), "만드는 과정 · 숫자 · 실수 전부", font=f(40, False), fill=SOFT, anchor="ma")
+    text_block(d, 70, 110, ["퇴근하고", "컬러링북을 만들었다"], 92, CREAM, gap=1.18, title=True)
+    label(d, (70, 350), "AI로 그림 50장, 아마존에 올리기까지", 44)
+    round_paste(img, art, (170, 460, 910, 1200))
     pages.append(img)
 
-    def simple(n, head, items, extra=None):
-        img, d = frame(n, total)
-        text_block(d, 70, 110, head.split("\n"), 76, MOON, gap=1.2, title=True)
-        y = 110 + int(76 * 1.2) * len(head.split("\n")) + 70
-        y = bullets(d, 70, y, items)
-        if extra:
-            extra(img, d, y)
-        else:  # 아래 빈 곳에 작은 수달
-            round_paste(img, art, (W - 70 - 380, H - 150 - 380, W - 70, H - 150), radius=40)
-        pages.append(img)
+    # 2 왜
+    img, d = frame(2, total)
+    label(d, (70, 120), "왜 하필 컬러링북이냐면", 46, MOON)
+    text_block(d, 70, 220, ["얼굴도", "목소리도", "안 나가니까."], 120, CREAM, gap=1.15, title=True)
+    text_block(d, 70, 760, ["재고도 없어요.", "주문이 들어오면 아마존이", "한 권씩 찍어서 보내 줘요."], 48, SOFT, gap=1.5)
+    pages.append(img)
 
-    simple(2, "왜 컬러링북?", ["얼굴·목소리 노출 없음", "재고 없음\n주문마다 아마존이 인쇄해서 보냄", "시작 비용 거의 0"])
-    simple(3, "주제는 시즌으로", ["2월 발렌타인 전에 검색이 오름", "발렌타인 + 귀여운 동물\n+ 굵은 선", "마커로 칠하기 쉬운\n'bold & easy' 스타일"])
+    # 3 시즌
+    img, d = frame(3, total)
+    label(d, (70, 120), "주제는", 46, MOON)
+    text_block(d, 70, 200, ["발렌타인."], 120, CREAM, title=True)
+    text_block(d, 70, 400, ["2월 전에 검색이 오르니까", "12월에 만들었어요."], 48, SOFT, gap=1.5)
+    for k, p in enumerate([7, 17, 45]):
+        t = Image.open(BOOK / f"art/pages/page_{p:02d}.png").convert("RGB")
+        x0 = 70 + k * 320
+        round_paste(img, t, (x0, 640, x0 + 300, 1040), radius=28)
+    pages.append(img)
 
-    def thumbs(img, d, y):
-        y += 10
-        for k, p in enumerate([7, 17, 45]):
-            t = Image.open(BOOK / f"art/pages/page_{p:02d}.png").convert("RGB")
-            x0 = 70 + k * 320
-            round_paste(img, t, (x0, y, x0 + 300, y + 400), radius=28)
+    # 4 AI의 실수: 실제로 다시 만든 그림
+    img, d = frame(4, total)
+    text_block(d, 70, 110, ["AI는 자꾸", "크리스마스를 그렸다"], 84, CREAM, gap=1.18, title=True)
+    a = Image.open(BOOK / "art/alt/scene_27_a.webp").convert("RGB")
+    b_ = Image.open(BOOK / "art/pages/page_27.png").convert("RGB")
+    round_paste(img, a, (70, 400, 520, 1000), radius=28)
+    round_paste(img, b_, (560, 400, 1010, 1000), radius=28)
+    label(d, (70, 1025), "처음: 양말이 걸린 벽난로", 38)
+    label(d, (560, 1025), "다시: 하트 장식으로", 38, MOON)
+    label(d, (70, 1110), "50장 중 5장을 이렇게 다시 만들었어요.", 40, CREAM)
+    pages.append(img)
 
-    simple(4, "그림 50장은 AI로", ["공통 규칙 + 장면 한 줄", "시키지 않은 물건 → '적힌 것만'", "귀가 셋인 동물 → '귀·눈·다리 수 바르게'", "50장 중 5장은 다시 만듦"], thumbs)
-    simple(5, "인쇄용으로 바꾸기", ["선으로 다시 그려 300dpi로", "선을 조금 더 굵게", "그림 뒷면은 비움\n마커가 번져도 다음 그림은 그대로", "8.5×11인치 · 108쪽"])
+    # 5 선 전후
+    img, d = frame(5, total)
+    text_block(d, 70, 110, ["선은 사람이", "다시 다듬었다"], 84, CREAM, gap=1.18, title=True)
+    r = Image.open(BOOK / "art/raw/scene_27.webp").convert("RGB").crop((260, 735, 460, 920))
+    q = Image.open(BOOK / "art/pages/page_27.png").convert("RGB").crop((677, 1914, 1198, 2396))
+    round_paste(img, r.resize((470, 434), Image.NEAREST), (70, 420, 520, 836), radius=28)
+    round_paste(img, q, (560, 420, 1010, 836), radius=28)
+    label(d, (70, 860), "AI가 준 그대로", 38)
+    label(d, (560, 860), "인쇄용으로 정리", 38, MOON)
+    text_block(d, 70, 980, ["흐린 선을 또렷하게, 조금 더 굵게.", "그림 뒷면은 비워서 마커가 번져도 괜찮게."], 42, SOFT, gap=1.5)
+    pages.append(img)
 
+    # 6 숫자
     img, d = frame(6, total)
-    text_block(d, 70, 110, ["한 권 팔리면"], 76, MOON, title=True)
-    d.text((W // 2, 300), "$3.15", font=f(230), fill=CREAM, anchor="ma")
-    d.text((W // 2, 560), "내 몫 (인세)", font=f(46, False), fill=SOFT, anchor="ma")
-    rows = [("판매가", "$9.99"), ("인세율 ($9.99 이상)", "60%"), ("인쇄비 (아마존이 뗌)", "- $2.84")]
-    y = 700
-    for a, b in rows:
-        d.text((110, y), a, font=f(46, False), fill=CREAM)
-        d.text((W - 110, y), b, font=f(50), fill=MOON, anchor="ra")
-        y += 70
-        d.line((110, y, W - 110, y), fill=NIGHT2, width=3)
-        y += 40
-    d.text((110, y + 20), "9.99 × 60% − 2.84 ≈ 3.15", font=f(40, False), fill=SOFT)
+    label(d, (70, 120), "$9.99짜리 한 권이 팔리면", 46, MOON)
+    d.text((W // 2, 260), "$3.15", font=f(250), fill=CREAM, anchor="ma")
+    label(d, (W // 2 - 140, 540), "이게 내 몫", 50, SOFT)
+    text_block(d, 70, 740, ["판매가의 60%에서", "인쇄비 $2.84를 빼고 받아요.", "", "9.99 × 60% - 2.84 = 3.15"], 44, SOFT, gap=1.55)
     pages.append(img)
 
+    # 7 약속
     img, d = frame(7, total)
-    text_block(d, 70, 150, ["한 달 뒤", "몇 권 팔렸는지", "그대로 올립니다"], 88, CREAM, gap=1.2, title=True)
-    round_paste(img, art, (560, 640, 1010, 1090), radius=40)
-    text_block(d, 70, 700, ["0권이어도", "올립니다"], 50, MOON, title=True)
-    text_block(d, 70, 900, ["팔로우하면", "다음 실험도", "같이 볼 수 있어요"], 40, SOFT, title=False)
+    text_block(d, 70, 150, ["한 달 뒤에", "몇 권 팔렸는지", "올릴게요."], 96, CREAM, gap=1.18, title=True)
+    text_block(d, 70, 560, ["0권이어도요."], 64, MOON, title=True)
+    round_paste(img, art, (560, 760, 1010, 1210), radius=40)
     pages.append(img)
 
     for i, p in enumerate(pages, 1):

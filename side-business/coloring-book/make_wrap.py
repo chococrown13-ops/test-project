@@ -103,7 +103,7 @@ def main():
     heart_pattern(img, "#F8C6D2")
 
     lines = sorted(a.pages_dir.glob("page_*.png"))
-    art = colorize_picked(lines[0], mc.OTTER_PICKS, mc.OTTER_BOXES)
+    art = colorize_picked(lines[0], mc.OTTER_PICKS, mc.OTTER_BOXES, closes=mc.OTTER_CLOSES)
     front = mc.cover_a([art], ("Cozy Valentine", "Coloring Book"), a.subtitle, a.author, transparent=True)
     fx = px(BLEED + TRIM_W + spine)
     img.alpha_composite(front, (fx, px(BLEED)))
