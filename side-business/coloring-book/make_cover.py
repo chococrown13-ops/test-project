@@ -55,6 +55,62 @@ def colorize(line_png: Path, seed: int, bg=CREAM) -> Image.Image:
     return Image.fromarray(rgb).resize(line.size, Image.LANCZOS)
 
 
+# 표지(시안 A) 수달 그림의 칠하기 지정: 반 크기 그림 좌표 (x, y) → 색
+OTTER_PICKS = [
+    ((270, 800), "#C98F62"),  # 왼쪽 수달 몸
+    ((300, 950), "#F6E3C4"),  # 왼쪽 수달 배
+    ((700, 800), "#E0B48C"),  # 오른쪽 수달 몸
+    ((575, 810), "#E0B48C"),  # 맞잡은 손
+    ((840, 705), "#E0B48C"),  # 풍선 잡은 손
+    ((470, 545), "#F4A7B5"), ((520, 530), "#F4A7B5"),  # 귀 안쪽
+    ((395, 640), "#E8738A"), ((645, 568), "#E8738A"),  # 코
+    ((810, 250), "#E8576B"), ((858, 378), "#E8576B"),  # 하트 풍선, 매듭
+    ((770, 200), "#F9C0CB"),  # 풍선 반짝임
+    ((870, 690), "#BFD3E6"),  # 조개
+    ((945, 470), "#F7A8B8"), ((125, 688), "#E8576B"),  # 작은 하트
+    ((140, 335), "#B5DCA5"), ((500, 268), "#9FCF94"), ((990, 600), "#B5DCA5"),  # 연잎
+    ((150, 1240), "#9FCF94"), ((890, 1280), "#B5DCA5"),
+]
+OTTER_BOXES = [  # 상자 안 나머지 칸: 꽃은 분홍, 풀잎은 초록
+    ((70, 1000, 240, 1130), ["#F7A8B8", "#FBD3DC"]),
+    ((950, 1090, 1050, 1160), ["#F7A8B8", "#FBD3DC"]),
+    ((330, 1250, 800, 1480), ["#8CC79A", "#A9D8A0"]),
+]
+
+
+def colorize_picked(line_png: Path, picks, boxes, bg=CREAM) -> Image.Image:
+    """칸마다 색을 직접 지정해서 칠함 (표지 그림처럼 꼭 예뻐야 하는 한 장용)."""
+    line = Image.open(line_png).convert("L")
+    small = line.resize((line.width // 2, line.height // 2), Image.LANCZOS)
+    a = np.array(small) > 128
+    labels, n = ndimage.label(a)
+    border = set(np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]])))
+    hexrgb = lambda c: tuple(int(c[k:k + 2], 16) for k in (1, 3, 5))
+    lut = np.tile(np.array(hexrgb("#FFFFFF"), np.uint8), (n + 1, 1))
+    for i in border:
+        lut[i] = hexrgb(bg)
+    for (x0, y0, x1, y1), cols in boxes:
+        ids = [i for i in np.unique(labels[y0:y1, x0:x1]) if i and i not in border]
+        for k, i in enumerate(ids):
+            lut[i] = hexrgb(cols[k % len(cols)])
+    for (x, y), c in picks:
+        i = labels[y, x]
+        if not i or i in border:  # 점이 선 위면 가까운 칸을 찾음
+            for r in range(1, 25):
+                win = labels[y - r:y + r + 1, x - r:x + r + 1]
+                cand = [j for j in np.unique(win) if j and j not in border]
+                if cand:
+                    i = cand[0]
+                    break
+        if i and i not in border:
+            lut[i] = hexrgb(c)
+        else:
+            print("칸을 못 찾음:", (x, y))
+    rgb = lut[labels]
+    rgb[~a] = (40, 28, 32)
+    return Image.fromarray(rgb).resize(line.size, Image.LANCZOS)
+
+
 def heart(d: ImageDraw.ImageDraw, cx, cy, s, fill):
     d.ellipse([cx - s, cy - s * 0.6, cx, cy + s * 0.4], fill=fill)
     d.ellipse([cx, cy - s * 0.6, cx + s, cy + s * 0.4], fill=fill)
@@ -186,6 +242,7 @@ def main():
     a.out.mkdir(parents=True, exist_ok=True)
     lines = sorted(a.pages.glob("page_*.png"))
     arts = [colorize(pth, seed=i + 7) for i, pth in enumerate(lines)]
+    arts[0] = colorize_picked(lines[0], OTTER_PICKS, OTTER_BOXES)
     title = ("Cozy Valentine", "Coloring Book")
     for name, im in [("cover_A_card", cover_a(arts, title, a.subtitle, a.author)),
                      ("cover_B_half", cover_b(lines, arts, title, a.subtitle, a.author)),
