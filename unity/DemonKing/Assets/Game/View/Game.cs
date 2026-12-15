@@ -241,8 +241,8 @@ namespace DemonKing.View
         /// <summary>편성 칸 모양: 평소(끄는 중) 옅게, 손가락 아래는 밝게.</summary>
         static void SlotLook(Image[] e, bool over)
         {
-            if (e[0]) e[0].color = over ? new Color(1f, .95f, .72f, .55f) : new Color(.62f, .8f, .97f, .32f);   // 하늘색 (밝은 바닥에서도 보이게), 손가락 아래는 금빛
-            if (e[1]) e[1].color = over ? new Color(1f, .82f, .35f, 1f) : new Color(.5f, .73f, .96f, .9f);
+            if (e[0]) e[0].color = new Color(1, 1, 1, over ? .5f : .26f);   // 흰 타일 (사용자 선택), 손가락 아래는 더 밝게
+            if (e[1]) e[1].color = new Color(1, 1, 1, over ? 1f : .7f);
         }
         static Sprite ring;
         /// <summary>둥근 테두리만 있는 9조각 그림 (안은 비어 있음).</summary>
