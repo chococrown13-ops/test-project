@@ -534,10 +534,14 @@ namespace DemonKing.View
         {
             battle = null; dungeon = -1; tower = -1;
             var s = NewScreen();
+            BasePic(s, "cave_bg", -4, 196, 1088, 1600);                               // 272×400 그림을 4배 (도트가 고르게)
+            Box(s, 0, 196, 1080, 1600, new Color(1f, .98f, .94f, .22f));
+            Box(s, 0, 0, 1080, 268, new Color(1f, .98f, .94f, .92f));
             Text(s, "보물 동굴", 48, 50, 700, 80, 64, Gold, title: true);
             Hud(s, 140);
             NavBar(s, 3);
             Text(s, "굴마다 하루 두 번. 이겨야 줄어들고, 매일 다시 채워져요.", 48, 210, 984, 50, 30, Ink);
+            string[] arts = { "cave_gold", "cave_train", "cave_gear" };
             string[] gets = { $"골드 {Data.CaveGold(save.Stage):N0}", "경험치 물약 3~4개 (가방에서 동료에게 먹여요)", "파티 동료 두 명의 장비 조각 3~5개씩, 골드 200" };
             string[] looks = { "#f3d9a4", "#d3e0f5", "#e6d3f2" };
             for (int i = 0; i < Data.Dungeons.Length; i++)
@@ -549,18 +553,24 @@ namespace DemonKing.View
                     if (save.DungeonLeft(Today, ii) <= 0) { Banner("오늘 도전은 다 했어요. 내일 다시!", 1.2f, false); return; }
                     dungeon = ii; ShowFormation();
                 }, open && left > 0 ? Hex(looks[i]) : Hex("#e6e0d2"));
-                Text(b.transform, d.name, 30, 24, 600, 70, 50, open ? Ink : Dim, title: true);
-                Text(b.transform, open ? $"남은 도전 {left}번" : "잠김", 600, 30, 330, 60, 34, open && left > 0 ? Gold : Dim, TextAlignmentOptions.Right, true);
-                Text(b.transform, open ? $"적 레벨 {d.level}, 웨이브 {d.waves.Length}개" : "전용 장비는 3장부터 열려요. 2장을 깨면 이 굴도 열려요", 30, 104, 900, 50, 30, Dim);
-                Text(b.transform, gets[i], 30, 170, 900, 70, 32, open ? Gold : Dim);
+                b.GetComponent<Image>().color *= new Color(1, 1, 1, .93f);
+                var art = BasePic(b.transform, arts[i], 20, 39, 192, 192);           // 64칸 그림을 3배
+                if (art != null && !open) art.color = new Color(.6f, .6f, .6f, .7f);
+                Text(b.transform, d.name, 236, 24, 420, 70, 50, open ? Ink : Dim, title: true);
+                Text(b.transform, open ? $"남은 도전 {left}번" : "잠김", 620, 30, 310, 60, 34, open && left > 0 ? Gold : Dim, TextAlignmentOptions.Right, true);
+                Text(b.transform, open ? $"권장 레벨 {d.level}" : "2장을 깨면 열려요", 236, 104, 700, 50, 30, Dim);
+                Text(b.transform, gets[i], 236, 160, 700, 90, 28, open ? Gold : Dim);
             }
             // 무한 탑: 하루 횟수 없이 위로. 처음 깬 층만 보상
             bool topen = save.TowerOpen;
             var tb = Btn(s, "", 60, 1200, 960, 250, () => { if (!save.TowerOpen) { Banner("3장을 깨면 열려요", 1.2f, false); return; } ShowTower(); }, topen ? Hex("#f6e6b0") : Hex("#e6e0d2"));
-            Text(tb.transform, "무한 탑", 30, 24, 600, 70, 50, topen ? Ink : Dim, title: true);
-            Text(tb.transform, topen ? $"{save.Tower + 1}층 도전" : "잠김", 560, 30, 370, 60, 34, topen ? Gold : Dim, TextAlignmentOptions.Right, true);
-            Text(tb.transform, topen ? "횟수 제한 없이 위로 · 층마다 적 배치가 달라요" : "3장을 깨면 열려요", 30, 104, 900, 50, 30, Dim);
-            Text(tb.transform, "처음 깬 층만 보상 · 5층마다 장비 조각 · 10층마다 기억 조각", 30, 166, 900, 60, 30, topen ? Gold : Dim);
+            tb.GetComponent<Image>().color *= new Color(1, 1, 1, .93f);
+            var tart = BasePic(tb.transform, "tower_icon", 20, 29, 192, 192);
+            if (tart != null && !topen) tart.color = new Color(.6f, .6f, .6f, .7f);
+            Text(tb.transform, "무한 탑", 236, 24, 420, 70, 50, topen ? Ink : Dim, title: true);
+            Text(tb.transform, topen ? $"{save.Tower + 1}층 도전" : "잠김", 620, 30, 310, 60, 34, topen ? Gold : Dim, TextAlignmentOptions.Right, true);
+            Text(tb.transform, topen ? "횟수 제한 없이 위로 · 층마다 적 배치가 달라요" : "3장을 깨면 열려요", 236, 104, 700, 50, 28, Dim);
+            Text(tb.transform, "처음 깬 층만 보상 · 5층 장비 조각 · 10층 기억 조각", 236, 150, 700, 90, 28, topen ? Gold : Dim);
         }
 
         // ================================================================== 무한 탑
@@ -568,6 +578,9 @@ namespace DemonKing.View
         {
             battle = null; dungeon = -1; tower = -1;
             var s = NewScreen();
+            BasePic(s, "tower_bg", -4, 196, 1088, 1600);                              // 272×400 그림을 4배
+            Box(s, 0, 196, 1080, 1600, new Color(1f, .98f, .94f, .2f));
+            Box(s, 0, 0, 1080, 268, new Color(1f, .98f, .94f, .92f));
             Text(s, "무한 탑", 48, 50, 700, 80, 64, Gold, title: true);
             Btn(s, "동굴", 820, 50, 210, 90, ShowDungeon, Hex("#ece0c4"), 36);
             Hud(s, 140);
@@ -582,7 +595,7 @@ namespace DemonKing.View
                 var st = Data.TowerFloor(f); var pr = Data.TowerPrize(f);
                 float y = 290 + k * 150, h = now ? 300 : 130;
                 if (k > 3) y += 170;
-                var b = Box(s, now ? 60 : 160, y, now ? 960 : 760, h, now ? Hex("#f6e6b0") : done ? Hex("#d9e8d0") : Hex("#e6e0d2"));
+                var b = Box(s, now ? 60 : 160, y, now ? 960 : 760, h, (now ? Hex("#f6e6b0") : done ? Hex("#d9e8d0") : Hex("#e6e0d2")) * new Color(1, 1, 1, .92f));
                 string mark = st.name.Contains("(보스)") ? "  보스" : st.name.Contains("(강적)") ? "  강적" : "";
                 Text(b, $"{f + 1}층{mark}", 30, 14, 400, 60, now ? 48 : 36, done ? Dim : Ink, title: true);
                 string gift = pr.memory > 0 ? "기억 조각" : pr.shards > 0 ? "장비 조각" : "";
@@ -593,7 +606,8 @@ namespace DemonKing.View
                 Text(b, $"처음 깨면 골드 {pr.gold:N0} · 소환석 {pr.gems}" + (pr.shards > 0 ? $" · 장비 조각 {pr.shards}×2" : "") + (pr.memory > 0 ? $" · 기억 조각 {pr.memory}" : ""), 30, 140, 900, 50, 28, Gold);
                 Btn(b, $"{f + 1}층 도전", 280, 200, 400, 84, () => { tower = next; previewWave = 0; ShowFormation(); }, Hex("#f2a83f"), 40);
             }
-            Text(s, "지면 잃는 것 없이 다시 도전해요. 막히면 동료를 키우고 다시 와요.", 48, 1700, 984, 50, 28, Dim);
+            var hint = Box(s, 40, 1690, 1000, 70, new Color(1f, .98f, .94f, .9f));
+            Text(hint, "져도 잃는 것 없이 다시 도전 · 막히면 동료를 키우고 다시", 0, 0, 1000, 70, 28, Dim, TextAlignmentOptions.Center);
         }
 
         void TowerResult(bool win, int xp)
@@ -634,9 +648,10 @@ namespace DemonKing.View
             var pend = save.IdlePending(Now()); var rate = save.IdleRate;
             Text(t, "보물고 (방치 보상)", 30, 20, 700, 60, 42, Gold, title: true);
             int hh = (int)(pend.secs / 3600), mm = (int)(pend.secs % 3600 / 60);
-            Text(t, $"{hh}시간 {mm}분 쌓였어요 (최대 {save.IdleCapNow / 3600:0}시간)", 30, 86, 900, 44, 30, Dim);
-            Text(t, $"골드 {pend.gold:N0}   경험치 {pend.xp:N0}   소환석 {pend.gems:N0}", 30, 136, 940, 50, 36, Ink);
-            Text(t, $"한 시간에 골드 {rate.gold:0}, 경험치 {rate.xp:0}, 소환석 {rate.gems:0}", 30, 196, 940, 40, 24, Dim);
+            BasePic(t, "chest", 24, 116, 144, 144);                                   // 48칸 상자를 3배
+            Text(t, $"{hh}시간 {mm}분 쌓였어요 (최대 {save.IdleCapNow / 3600:0}시간)", 190, 96, 780, 44, 30, Dim);
+            Text(t, $"골드 {pend.gold:N0}   경험치 {pend.xp:N0}   소환석 {pend.gems:N0}", 190, 146, 790, 50, 34, Ink);
+            Text(t, $"한 시간에 골드 {rate.gold:0} · 경험치 {rate.xp:0} · 소환석 {rate.gems:0}", 190, 206, 790, 40, 24, Dim);
             Btn(t.transform, "받기", 760, 20, 210, 90, () =>
             {
                 var got = save.ClaimIdle(Now());
@@ -675,8 +690,9 @@ namespace DemonKing.View
                     {
                         int lv = save.Facility[f], ff = f; bool max = lv >= Data.FacilityMax; long cost = Save.FacilityCost(lv);
                         var row = Box(c, 14, 8 + f * 70, 972, 64, f % 2 == 0 ? Hex("#efe4f6") : Hex("#f6eefa"));
-                        Text(row, $"{Data.FacilityNames[f]}  <size=24><color=#7a4ab0>Lv {lv}/{Data.FacilityMax}</color></size>", 16, 0, 300, 64, 32, Ink, TextAlignmentOptions.Left, true);
-                        Text(row, lv > 0 ? Data.FacilityText(f, lv) : $"다음: {Data.FacilityText(f, 1)}", 300, 0, 420, 64, 22, lv > 0 ? Ink : Dim, TextAlignmentOptions.Left);
+                        BasePic(row, facArt[f], 6, 0, 64, 64);                               // 32칸 아이콘을 2배
+                        Text(row, $"{Data.FacilityNames[f]}  <size=24><color=#7a4ab0>Lv {lv}/{Data.FacilityMax}</color></size>", 80, 0, 260, 64, 32, Ink, TextAlignmentOptions.Left, true);
+                        Text(row, lv > 0 ? Data.FacilityText(f, lv) : $"다음: {Data.FacilityText(f, 1)}", 340, 0, 384, 64, 22, lv > 0 ? Ink : Dim, TextAlignmentOptions.Left);
                         Btn(row, max ? "최고" : $"올리기 {cost:N0}", 730, 6, 236, 52, () =>
                         {
                             if (save.Upgrade(ff)) { Sfx("buff", .7f); Persist.Save(save, seen); ShowBase(); Banner($"{Data.FacilityNames[ff]} Lv {save.Facility[ff]}! {Data.FacilityText(ff, save.Facility[ff])}", 1.6f, false); }
@@ -708,6 +724,7 @@ namespace DemonKing.View
         }
 
         int baseTab;
+        static readonly string[] facArt = { "fac_vault", "fac_forge", "fac_train", "fac_throne" };   // Data.FacilityNames 순서
         void GearPullN(int n)
         {
             if (!save.GearOpen) { Banner("전용 장비는 3장부터 열려요", 1.2f, false); return; }
