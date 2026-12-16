@@ -56,7 +56,8 @@
       productVersion: "1.2",
       matchWebGLToCanvasSize: true,
       // Full pixel density (up to 3x) so text and buttons are sharp; the game draws the 3-D city itself at a lower scale on phones (CityGame.SetQuality).
-      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 3),
+      // ?dpr=N caps it (to weigh a lighter canvas: on an iPhone a 1.5x canvas made a frame about 40% cheaper, city pixels unchanged).
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 3, parseFloat((/[?&]dpr=([\d.]+)/.exec(location.search) || [])[1]) || 3),
     }, function (p) { document.getElementById('bar').style.width = Math.round(p * 100) + '%'; })
       .then(function (u) { window.unityInstance = u; document.getElementById('loading').remove(); canvas.focus(); })
       .catch(function (e) { document.getElementById('msg').textContent = '불러오지 못했어요: ' + e; });
