@@ -61,7 +61,7 @@ def profile(out: Path):
     mask = Image.new("L", art.size, 0)
     ImageDraw.Draw(mask).ellipse((0, 0, 900, 900), fill=255)
     img.paste(art, (90, 90), mask)
-    img.save(out / "profile.png")
+    img.save(out / "profile_moon.png")  # 예전 프로필 (지금 프로필 profile.png는 AI로 만든 그림이라 여기서 만들지 않음)
 
 
 def frame(n, total):

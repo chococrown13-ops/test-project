@@ -14,7 +14,8 @@
 | `02_KDP_등록_막히는_칸.md` | 둘째 글 |
 | `03_직장인_고충별_AI툴.md` | 셋째 글 |
 | `make_cards.py` | 프로필·카드뉴스 그림 만들기: `python3 make_cards.py cards` |
-| `cards/profile.png` | 프로필 이미지 |
+| `cards/profile.png` | 프로필 이미지 (노트북 앞 수달, AI로 만들고 오른쪽 아래 표시만 지움) |
+| `cards/profile_moon.png` | 예전 프로필 (달 안의 수달 두 마리) |
 | `cards/post01_1~7.png` | 첫 글 카드뉴스 (1080×1350) |
 | `fonts/` | Jua, Gowun Dodum (SIL OFL) |
 
