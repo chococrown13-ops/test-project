@@ -41,7 +41,8 @@ namespace NaeDosi.Render
         }
 
         Mesh plain, real;
-        public void SetReal(bool r) { mesh.mesh = r ? real : plain; }
+        // 실사 walkers further than this are drawn plain: they are a few pixels tall there.
+        public void SetReal(bool r) { mesh.mesh = r ? real : plain; mesh.lod = r ? plain : null; mesh.lodDist = 220; }
 
         /// <summary>실사: two legs and shoes, a shirt with arms, hands, a neck, a rounder head with hair.</summary>
         static Mesh RealWalker()

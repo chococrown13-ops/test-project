@@ -153,7 +153,10 @@ namespace NaeDosi.Render
         public static Color Lin(string hex) { var r = Rgb.Hex(hex); return new Color(r.r, r.g, r.b); }
     }
 
-    /// <summary>Draws one mesh many times with a colour each, in batches of 1023 (Unity's limit per call).</summary>
+    /// <summary>Draws one mesh many times with a colour each, in batches of 1023 (Unity's limit per call).
+    /// Only what the camera can see is sent (with a margin for shadows falling into view), and past <see cref="lodDist"/>
+    /// the plainer <see cref="lod"/> mesh stands in: a phone was drawing every tree, car and walker on the map, at full detail,
+    /// three times a frame (shadows, depth and normals, colour).</summary>
     public sealed class Instances
     {
         public Mesh mesh;
@@ -161,40 +164,109 @@ namespace NaeDosi.Render
         public bool shadows = true;
         /// <summary>Cast shadows but never draw (the web's colorWrite:false clouds).</summary>
         public bool shadowsOnly;
+        /// <summary>A plainer mesh for instances further than lodDist metres from the camera (null: always the full one).</summary>
+        public Mesh lod;
+        public float lodDist = 300;
+        /// <summary>False: always send every instance (billboards that face the camera, cloud shadows cast from far off).</summary>
+        public bool cull = true;
+
+        /// <summary>The camera this frame (CityGame sets it; none in editor tools, where everything is drawn).</summary>
+        public static Plane[] planes;
+        public static Vector3 camPos;
+        public static int camVer;
+        /// <summary>How far outside the view an instance still matters: its shadow can reach in.</summary>
+        const float SHADOW_MARGIN = 30f;
+
+        // Everything given to Set, kept so the visible part can be picked again when the camera moves.
+        Matrix4x4[] srcM = new Matrix4x4[0];
+        Vector4[] srcT = new Vector4[0];
+        int srcN, srcVer, packedSrc = -1, packedCam = -1;
+        Mesh packedMesh, packedLod;
+        readonly Pack near = new Pack(), far = new Pack();
+        static readonly int TINT = Shader.PropertyToID("_Tint");
+
         // Chunks of up to 1023 instances. The arrays and property blocks are kept and refilled, not rebuilt: cars and people
         // are set every frame, and fresh arrays there were most of the game's garbage.
-        readonly List<Matrix4x4[]> mats = new List<Matrix4x4[]>();
-        readonly List<Vector4[]> tints = new List<Vector4[]>();
-        readonly List<MaterialPropertyBlock> blocks = new List<MaterialPropertyBlock>();
-        readonly List<int> counts = new List<int>();
-        int used;
-        static readonly int TINT = Shader.PropertyToID("_Tint");
+        sealed class Pack
+        {
+            public readonly List<Matrix4x4[]> mats = new List<Matrix4x4[]>();
+            public readonly List<Vector4[]> tints = new List<Vector4[]>();
+            public readonly List<MaterialPropertyBlock> blocks = new List<MaterialPropertyBlock>();
+            public readonly List<int> counts = new List<int>();
+            public int used, fill;
+            public void Begin() { used = 0; fill = 0; }
+            public void Add(in Matrix4x4 m, in Vector4 t)
+            {
+                if (used == 0 || fill == 1023)
+                {
+                    if (used > 0) counts[used - 1] = fill;
+                    if (used == mats.Count) { mats.Add(new Matrix4x4[1023]); tints.Add(new Vector4[1023]); blocks.Add(new MaterialPropertyBlock()); counts.Add(0); }
+                    used++; fill = 0;
+                }
+                mats[used - 1][fill] = m; tints[used - 1][fill] = t; fill++;
+            }
+            public void End()
+            {
+                if (used > 0) counts[used - 1] = fill;
+                for (int i = 0; i < used; i++) blocks[i].SetVectorArray(TINT, tints[i]);
+            }
+        }
 
         public Instances(Mesh mesh, Material mat) { this.mesh = mesh; this.mat = mat; }
 
         public void Set(List<Matrix4x4> m, List<Color> c)
         {
-            used = 0;
-            for (int s = 0; s < m.Count; s += 1023)
+            srcN = m.Count;
+            if (srcM.Length < srcN) { int cap = Mathf.Max(srcN, srcM.Length * 2); srcM = new Matrix4x4[cap]; srcT = new Vector4[cap]; }
+            for (int i = 0; i < srcN; i++) { srcM[i] = m[i]; var k = c != null ? c[i] : Color.white; srcT[i] = new Vector4(k.r, k.g, k.b, 1); }
+            srcVer++;
+        }
+
+        void Repack()
+        {
+            packedSrc = srcVer; packedCam = camVer; packedMesh = mesh; packedLod = lod;
+            near.Begin(); far.Begin();
+            var cull = this.cull ? planes : null;
+            var b = mesh.bounds;
+            float r0 = b.extents.magnitude, margin = shadows || shadowsOnly ? SHADOW_MARGIN : 0f;
+            bool useLod = lod != null && cull != null;
+            float lod2 = lodDist * lodDist;
+            for (int i = 0; i < srcN; i++)
             {
-                int n = Mathf.Min(1023, m.Count - s);
-                if (used == mats.Count) { mats.Add(new Matrix4x4[1023]); tints.Add(new Vector4[1023]); blocks.Add(new MaterialPropertyBlock()); counts.Add(0); }
-                var a = mats[used]; var t = tints[used];
-                for (int i = 0; i < n; i++) { a[i] = m[s + i]; var k = c != null ? c[s + i] : Color.white; t[i] = new Vector4(k.r, k.g, k.b, 1); }
-                blocks[used].SetVectorArray(TINT, t);
-                counts[used] = n;
-                used++;
+                ref var m = ref srcM[i];
+                if (cull != null)
+                {
+                    // A sphere round the mesh's bounds, scaled by the largest axis of the instance.
+                    float sx = m.m00 * m.m00 + m.m10 * m.m10 + m.m20 * m.m20, sy = m.m01 * m.m01 + m.m11 * m.m11 + m.m21 * m.m21, sz = m.m02 * m.m02 + m.m12 * m.m12 + m.m22 * m.m22;
+                    float r = r0 * Mathf.Sqrt(Mathf.Max(sx, Mathf.Max(sy, sz))) + margin;
+                    var p = m.MultiplyPoint3x4(b.center);
+                    bool inside = true;
+                    for (int k = 0; k < cull.Length; k++) if (cull[k].GetDistanceToPoint(p) < -r) { inside = false; break; }
+                    if (!inside) continue;
+                    if (useLod && (p - camPos).sqrMagnitude > lod2) { far.Add(m, srcT[i]); continue; }
+                }
+                near.Add(m, srcT[i]);
             }
+            near.End(); far.End();
         }
 
         public void Draw()
         {
             if (mesh == null) return;
-            for (int i = 0; i < used; i++)
+            if (packedSrc != srcVer || packedMesh != mesh || packedLod != lod || (cull && planes != null && packedCam != camVer)) Repack();
+            Draw(near, mesh);
+            if (lod != null) Draw(far, lod);
+        }
+
+        void Draw(Pack k, Mesh me)
+        {
+            for (int i = 0; i < k.used; i++)
             {
-                var rp = new RenderParams(mat) { matProps = blocks[i], shadowCastingMode = shadowsOnly ? ShadowCastingMode.ShadowsOnly : shadows ? ShadowCastingMode.On : ShadowCastingMode.Off, receiveShadows = true, worldBounds = new Bounds(new Vector3(1280, 0, -1280), new Vector3(8000, 400, 8000)) };
-                Graphics.RenderMeshInstanced(rp, mesh, 0, mats[i], counts[i]);
+                if (k.counts[i] == 0) continue;
+                var rp = new RenderParams(mat) { matProps = k.blocks[i], shadowCastingMode = shadowsOnly ? ShadowCastingMode.ShadowsOnly : shadows ? ShadowCastingMode.On : ShadowCastingMode.Off, receiveShadows = true, worldBounds = new Bounds(new Vector3(1280, 0, -1280), new Vector3(8000, 400, 8000)) };
+                Graphics.RenderMeshInstanced(rp, me, 0, k.mats[i], k.counts[i]);
                 Prof.batches++;
+                if (Prof.CountTris) Prof.Tris(me.name, (long)me.GetIndexCount(0) / 3 * k.counts[i], k.counts[i]);
             }
         }
     }

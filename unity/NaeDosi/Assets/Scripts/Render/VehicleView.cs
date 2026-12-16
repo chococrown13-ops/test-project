@@ -105,11 +105,14 @@ namespace NaeDosi.Render
         }
 
         Mesh[] plain, real;
+        /// <summary>실사 cars further than this from the camera are drawn with the plain model (a few pixels long there).</summary>
+        const float LOD = 380;
         public void SetReal(bool r)
         {
             var m = r ? real : plain;
-            for (int k = 0; k < 3; k++) models[k].mesh = m[k];
+            for (int k = 0; k < 3; k++) { models[k].mesh = m[k]; models[k].lod = r ? plain[k] : null; models[k].lodDist = LOD; }
             parked.mesh = m[0]; busesByLine.mesh = m[1];
+            parked.lod = r ? plain[0] : null; busesByLine.lod = r ? plain[1] : null; parked.lodDist = busesByLine.lodDist = LOD;
         }
 
         static Color C(string hex) { ColorUtility.TryParseHtmlString(hex, out var c); return c.linear; }

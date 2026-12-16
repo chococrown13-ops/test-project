@@ -92,5 +92,11 @@ namespace NaeDosi
             UnityEngine.Debug.Log(last);
             frames = 0; frameSum = 0; frameMax = 0; batchSum = 0; over16 = 0; over33 = 0;
         }
+    
+        /// <summary>Editor tool (CityProfile.Tris): triangles drawn by instanced meshes this frame, by mesh name.</summary>
+        public static bool CountTris;
+        public static readonly System.Collections.Generic.Dictionary<string, long> tris = new();
+        public static readonly System.Collections.Generic.Dictionary<string, long> insts = new();
+        public static void Tris(string name, long n, int count = 0) { tris.TryGetValue(name ?? "", out var v); tris[name ?? ""] = v + n; insts.TryGetValue(name ?? "", out var c); insts[name ?? ""] = c + count; }
     }
 }
