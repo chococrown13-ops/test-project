@@ -55,8 +55,10 @@
       productName: "내 도시 더 크게",
       productVersion: "1.2",
       matchWebGLToCanvasSize: true,
-      // Full pixel density (up to 3x) so text and buttons are sharp; the game draws the 3-D city itself at a lower scale on phones (CityGame.SetQuality).
-      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 3),
+      // At most 2 canvas pixels per CSS pixel: text stays sharp enough on a 3x phone, and the full 3x canvas (copying,
+      // HUD, the browser putting the page together) cost an iPhone ~40% of a frame. The city's own scale follows
+      // (CityGame.SetQuality), so it is drawn at the same pixels either way. ?dpr=N sets another cap (up to 3) to compare.
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, Math.min(3, parseFloat((/[?&]dpr=([\d.]+)/.exec(location.search) || [])[1]) || 2)),
     }, function (p) { document.getElementById('bar').style.width = Math.round(p * 100) + '%'; })
       .then(function (u) { window.unityInstance = u; document.getElementById('loading').remove(); canvas.focus(); })
       .catch(function (e) { document.getElementById('msg').textContent = '불러오지 못했어요: ' + e; });
