@@ -42,7 +42,7 @@ namespace NaeDosi.Render
             ghost = new Material(ghostShader);
             var bus = new Model().Part(10.5f, 2.3f, 2.45f, 0, 0.35f, 0, 1).Part(10.55f, 0.85f, 2.5f, 0, 1.35f, 0, 0.16f, 0.6f).Part(0.1f, 0.35f, 1.8f, 5.3f, 2.25f, 0, 1.6f, 1.5f).Part(9.6f, 0.25f, 2.1f, 0, 2.65f, 0, 0.9f).Mesh("citybus");
             var train = new Model(); for (int k = 0; k < 4; k++) train.Part(4.6f, 2.2f, 2.6f, -k * 5, 0, 0, 1, 0.4f);
-            buses = new Instances(bus, glow) { blocks = 16 };
+            buses = new Instances(bus, glow);
             trains = new Instances(train.Mesh("train"), glow);
         }
 

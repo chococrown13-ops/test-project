@@ -106,8 +106,6 @@ public static class CityProfile
     /// <summary>Triangles one frame draws, 로우폴리 against 실사 (each geometry pass — shadows, depth/normals, colour — draws them again).</summary>
     public static void TrisCount()
     {
-        // CITY_BLOCKS=1: the 블록 look (?blocks) instead.
-        NaeDosi.Render.Voxel.On = System.Environment.GetEnvironmentVariable("CITY_BLOCKS") == "1";
         var w = Save.unpack(Resources.Load<TextAsset>("Cities/demo").text);
         var sim = SimLoop.createSim(w);
         var shader = Shader.Find("NaeDosi/City"); var ghost = Shader.Find("NaeDosi/Ghost");
@@ -127,7 +125,7 @@ public static class CityProfile
         var planes = new Plane[6];
         foreach (var (real, dist) in new[] { (false, 0.0), (true, 0.0), (false, 380.0), (true, 380.0), (true, 150.0) })
         {
-            string tag = (NaeDosi.Render.Voxel.On ? "blocks " : "") + (real ? "real" : "lowpoly") + (dist > 0 ? $" cam{dist}" : " all");
+            string tag = (real ? "real" : "lowpoly") + (dist > 0 ? $" cam{dist}" : " all");
             if (dist > 0)
             {
                 view.Jump(cx, cz, dist, -0.6, 0.82); view.Update(1);
@@ -165,6 +163,41 @@ public static class CityProfile
             var list = new List<KeyValuePair<string, long>>(all); list.Sort((x, y) => y.Value.CompareTo(x.Value));
             for (int k = 0; k < System.Math.Min(7, list.Count); k++) UnityEngine.Debug.Log($"TRIS {tag}   {list[k].Key} {list[k].Value:N0}" + (Prof.insts.TryGetValue(list[k].Key, out var ic) && ic > 0 ? $" = {list[k].Value / ic:N0} x {ic:N0}" : ""));
         }
+        if (Application.isBatchMode) EditorApplication.Exit(0);
+    }
+
+    /// <summary>Rhino-style blocks: how many distinct building shapes ("definitions") the demo city has, if each building's
+    /// parts are taken relative to its lot centre (and, second count, turned so its main part faces one way).</summary>
+    public static void Defs()
+    {
+        var w = Save.unpack(Resources.Load<TextAsset>("Cities/demo").text);
+        SimLoop.createSim(w);
+        var raw = new Dictionary<string, int>(); var turned = new Dictionary<string, int>(); var byKind = new Dictionary<string, HashSet<string>>();
+        int nb = 0; long parts = 0;
+        foreach (var b in w.buildings.Values)
+        {
+            var ps = BuildingParts.parts(b, w); nb++; parts += ps.Count;
+            double cx = (b.x + b.sx / 2.0) * NaeDosi.Defs.CELL, cz = (b.y + b.sy / 2.0) * NaeDosi.Defs.CELL;
+            double rot0 = 0; double big = -1; foreach (var p in ps) if (p.sx * p.sz > big) { big = p.sx * p.sz; rot0 = p.rot; }
+            var sb1 = new System.Text.StringBuilder(); var sb2 = new System.Text.StringBuilder();
+            var l1 = new List<string>(); var l2 = new List<string>();
+            foreach (var p in ps)
+            {
+                double dx = p.x - cx, dz = p.z - cz;
+                l1.Add($"{p.shape}|{dx:0.0}|{p.y:0.0}|{dz:0.0}|{p.sx:0.0}|{p.sy:0.0}|{p.sz:0.0}|{p.rot:0.00}|{p.color}|{p.style}|{p.sign}");
+                double c = System.Math.Cos(-rot0), sn = System.Math.Sin(-rot0);
+                double rx = dx * c + dz * sn, rz = -dx * sn + dz * c;
+                l2.Add($"{p.shape}|{rx:0.0}|{p.y:0.0}|{rz:0.0}|{p.sx:0.0}|{p.sy:0.0}|{p.sz:0.0}|{(p.rot - rot0):0.00}|{p.color}|{p.style}|{p.sign}");
+            }
+            l1.Sort(System.StringComparer.Ordinal); l2.Sort(System.StringComparer.Ordinal);
+            string k1 = string.Join(";", l1), k2 = string.Join(";", l2);
+            raw.TryGetValue(k1, out var n1); raw[k1] = n1 + 1;
+            turned.TryGetValue(k2, out var n2); turned[k2] = n2 + 1;
+            if (!byKind.TryGetValue(b.kind, out var hs)) byKind[b.kind] = hs = new HashSet<string>(); hs.Add(k2);
+        }
+        int once = 0; foreach (var v in turned.Values) if (v == 1) once++;
+        UnityEngine.Debug.Log($"DEFS buildings {nb} parts {parts} distinct(raw) {raw.Count} distinct(turned) {turned.Count} used-once {once}");
+        foreach (var kv in byKind) { int n = 0; foreach (var b in w.buildings.Values) if (b.kind == kv.Key) n++; UnityEngine.Debug.Log($"DEFS kind {kv.Key} buildings {n} distinct {kv.Value.Count}"); }
         if (Application.isBatchMode) EditorApplication.Exit(0);
     }
 

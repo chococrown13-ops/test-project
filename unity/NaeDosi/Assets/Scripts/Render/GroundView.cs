@@ -127,8 +127,8 @@ namespace NaeDosi.Render
             var treeMat = new Material(shader) { name = "trees", enableInstancing = true };
             treeMat.SetFloat("_Mode", 1); treeMat.SetFloat("_Smooth", 0.1f);
             // The trees themselves are Blender models (tools/blender/models/trees.py); the shapes above are the fallback.
-            pines = new Instances(ModelBank.ToMesh("tree_pine") ?? pine.ToMesh("pine"), treeMat) { blocks = 7 };
-            rounds = new Instances(ModelBank.ToMesh("tree_round") ?? round.ToMesh("round"), treeMat) { blocks = 6 };
+            pines = new Instances(ModelBank.ToMesh("tree_pine") ?? pine.ToMesh("pine"), treeMat);
+            rounds = new Instances(ModelBank.ToMesh("tree_round") ?? round.ToMesh("round"), treeMat);
             pineMeshes = new[] { pines.mesh, ModelBank.ToMesh("tree_pine_real") ?? RealPine(trunkC) };
             roundMeshes = new[] { rounds.mesh, ModelBank.ToMesh("tree_round_real") ?? RealRound(trunkC) };
         }
@@ -203,8 +203,8 @@ namespace NaeDosi.Render
         {
             split = false; splitAt = at; splitTime = Time.unscaledTime;
             if (!real) { pines.Set(allPM, allPC); rounds.Set(allRM, allRC); pinesFar?.Set(new List<Matrix4x4>(), null); roundsFar?.Set(new List<Matrix4x4>(), null); return; }
-            pinesFar ??= new Instances(pineMeshes[0], pines.mat) { blocks = 7 };
-            roundsFar ??= new Instances(roundMeshes[0], rounds.mat) { blocks = 6 };
+            pinesFar ??= new Instances(pineMeshes[0], pines.mat);
+            roundsFar ??= new Instances(roundMeshes[0], rounds.mat);
             // Full detail within a reach that grows with the camera's height, so a close look is always detailed.
             float reach = Mathf.Clamp(at.y * 2.2f, 220f, 700f), r2 = reach * reach;
             void part(List<Matrix4x4> m, List<Color> c, Instances near, Instances far)

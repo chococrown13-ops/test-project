@@ -99,7 +99,7 @@ namespace NaeDosi.Render
                 var list = new List<Matrix4x4>(); var cols = new List<Color>();
                 foreach (var L in chunks.Values) { foreach (var t in L.treeM) list.Add(m * t); cols.AddRange(L.treeC); }
                 if (list.Count == 0 && lotTrees == null) return;
-                lotTrees ??= new Instances(Geo.ToMesh("treeR"), plainMat) { lod = Geo.ToMesh("tree"), lodDist = 380, blocks = 5 };
+                lotTrees ??= new Instances(Geo.ToMesh("treeR"), plainMat) { lod = Geo.ToMesh("tree"), lodDist = 380 };
                 lotTrees.Set(list, cols);
             }
             lotTrees?.Draw();
@@ -243,7 +243,6 @@ namespace NaeDosi.Render
                 ps = r;
             }
             if (Real && b.id >= 0) ps = WithLedges(WithRoofKit(b, ps));
-            if (Voxel.On) ps = Blockify(ps, treesApart);
             foreach (var p in ps)
             {
                 if (treesApart && p.shape == "tree")
@@ -257,46 +256,6 @@ namespace NaeDosi.Render
                 if (!L.batches.TryGetValue(mk, out var bt)) { bt = new Batch(); L.batches[mk] = bt; }
                 Geo.Add(bt, p, b, g, bas);
             }
-        }
-
-        /// <summary>
-        /// 블록 look (?blocks, a trial): pitched roofs, domes and cones become stacked boxes that step in towards the
-        /// ridge or tip, round towers become square ones, and lot trees two cubes. Walls (already boxes) stay, windows and all.
-        /// </summary>
-        static readonly Dictionary<List<Part>, List<Part>> blocked = new Dictionary<List<Part>, List<Part>>();
-        static List<Part> Blockify(List<Part> ps, bool keepTrees)
-        {
-            if (blocked.TryGetValue(ps, out var done)) return done;
-            if (blocked.Count > 4096) blocked.Clear();
-            var o = new List<Part>(ps.Count + 8);
-            foreach (var p in ps)
-            {
-                string sh = p.shape;
-                if (sh == "box" || sh == "neon" || (sh == "tree" && keepTrees)) { o.Add(p); continue; }
-                if (sh == "cyl") { var q = Copy(p); q.shape = "box"; q.style = BuildingParts.S_PLAIN; o.Add(q); continue; }
-                if (sh == "tree")
-                {
-                    var lo = Copy(p); lo.shape = "box"; lo.style = BuildingParts.S_PLAIN; lo.sx *= 0.85; lo.sz *= 0.85; lo.sy *= 0.6; o.Add(lo);
-                    var hi = Copy(p); hi.shape = "box"; hi.style = BuildingParts.S_PLAIN; hi.sx *= 0.5; hi.sz *= 0.5; hi.sy *= 0.4; hi.y = p.y + p.sy * 0.6; o.Add(hi);
-                    continue;
-                }
-                // Steps: narrower across z (gable, vault, hanok: a ridge along x), on both axes (hip, cone), or towards
-                // the high side at +z (prism, a lean-to).
-                bool both = sh == "hip" || sh == "cone", lean = sh == "prism";
-                int n = Mathf.Clamp(Mathf.RoundToInt((float)p.sy / 0.9f), 2, 5);
-                for (int i = 0; i < n; i++)
-                {
-                    double f = 1 - (double)i / n; // this step's share of the full width
-                    var q = Copy(p); q.shape = "box"; q.style = BuildingParts.S_PLAIN;
-                    q.y = p.y + p.sy * i / n; q.sy = p.sy / n;
-                    q.sz = p.sz * f;
-                    if (both) q.sx = p.sx * (sh == "cone" ? f : 0.5 + 0.5 * f);
-                    if (lean) { double lz = (p.sz - q.sz) / 2; q.x = p.x + lz * Math.Sin(p.rot); q.z = p.z + lz * Math.Cos(p.rot); }
-                    o.Add(q);
-                }
-            }
-            blocked[ps] = o;
-            return o;
         }
 
         static Part Copy(Part p) => new Part { shape = p.shape, x = p.x, y = p.y, z = p.z, sx = p.sx, sy = p.sy, sz = p.sz, rot = p.rot, color = p.color, style = p.style, sign = p.sign };

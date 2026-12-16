@@ -82,7 +82,6 @@ namespace NaeDosi.Ui
             // ?prof (or ?prof=3 for the speed): load the demo city, run it and log a PROF line every few seconds.
             string url = Application.absoluteURL ?? "";
             int pi = url.IndexOf("prof", StringComparison.Ordinal);
-            if (url.Contains("blocks")) Voxel.On = true; // ?blocks: the 블록 look, a trial (any city, not only ?prof)
             if (pi >= 0 && Resources.Load<TextAsset>("Cities/demo") is TextAsset demo)
             {
                 Prof.On = true;

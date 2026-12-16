@@ -99,9 +99,9 @@ namespace NaeDosi.Render
             var truckR = new Model().Box(1.9f, 1.5f, 1.75f, 1.6f, 0.45f, 0, 1).Cabin(1.0f, 2.55f, 1.0f, 2.2f, 1.25f, 1.85f, 0.88f, 0.86f, 0.12f).Box(3.1f, 0.6f, 1.8f, -0.9f, 0.5f, 0, 0.75f).Box(3.2f, 0.15f, 1.6f, -0.3f, 0.35f, 0, 0.15f)
                 .Wheel(1.75f, 0.8f, 0.36f).Wheel(1.75f, -0.8f, 0.36f).Wheel(-1.4f, 0.8f, 0.36f).Wheel(-1.4f, -0.8f, 0.36f).Lights(5.0f, 0.6f, 1.8f, 0.05f).Mesh("truck-real");
             plain = new[] { car, bus, truck }; real = new[] { carR, busR, truckR };
-            for (int k = 0; k < 4; k++) models[k] = new Instances(meshes[k], mat) { blocks = k == 1 ? 16 : 9 };
-            parked = new Instances(car, mat) { blocks = 9 };
-            busesByLine = new Instances(bus, mat) { blocks = 16 };
+            for (int k = 0; k < 4; k++) models[k] = new Instances(meshes[k], mat);
+            parked = new Instances(car, mat);
+            busesByLine = new Instances(bus, mat);
         }
 
         Mesh[] plain, real;

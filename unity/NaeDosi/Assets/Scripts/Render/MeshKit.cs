@@ -169,8 +169,6 @@ namespace NaeDosi.Render
         public float lodDist = 300;
         /// <summary>False: always send every instance (billboards that face the camera, cloud shadows cast from far off).</summary>
         public bool cull = true;
-        /// <summary>Cells across the longest side in the 블록 look (Voxel.On); 0 keeps the model as it is.</summary>
-        public int blocks;
 
         /// <summary>The camera this frame (CityGame sets it; none in editor tools, where everything is drawn).</summary>
         public static Plane[] planes;
@@ -256,9 +254,8 @@ namespace NaeDosi.Render
         {
             if (mesh == null) return;
             if (packedSrc != srcVer || packedMesh != mesh || packedLod != lod || (cull && planes != null && packedCam != camVer)) Repack();
-            var me = Voxel.On && blocks > 0 ? Voxel.Of(mesh, blocks) : mesh;
-            Draw(near, me);
-            if (lod != null) Draw(far, me != mesh ? me : lod);
+            Draw(near, mesh);
+            if (lod != null) Draw(far, lod);
         }
 
         void Draw(Pack k, Mesh me)
