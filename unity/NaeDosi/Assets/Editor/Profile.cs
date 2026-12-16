@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Collections.Generic;
 using NaeDosi;
+using NaeDosi.Render;
 using UnityEditor;
 using UnityEngine;
 
@@ -41,5 +43,80 @@ public static class CityProfile
             Prof.Begin("sim"); SimLoop.tick(sim, dt, 3); Prof.End();
             Prof.Frame(sw.Elapsed.TotalMilliseconds, 1e9, () => $"{label} cars {sim.tr.cars.Count}", f == 3599);
         }
+    }
+
+    /// <summary>
+    /// The whole frame without the GPU: the sim plus every view's update and draw submission, as CityGame.Update runs them,
+    /// on the demo city at 3x for 3600 frames (one minute at 60 fps). The numbers to compare before and after a change.
+    /// Run: -executeMethod CityProfile.Frames
+    /// </summary>
+    public static void Frames()
+    {
+        var w = Save.unpack(Resources.Load<TextAsset>("Cities/demo").text);
+        var sim = SimLoop.createSim(w);
+        var shader = Shader.Find("NaeDosi/City"); var ghost = Shader.Find("NaeDosi/Ghost");
+        var root = new GameObject("BenchWorld").transform;
+        var ground = new GroundView(w, root, shader);
+        var roads = new RoadView(root, shader, ground.tex);
+        var buildings = new BuildingView(root, shader) { heightAt = (x, z) => ground.HeightAt(x, z) };
+        var vehicles = new VehicleView(shader);
+        var people = new PeopleView(shader);
+        var streets = new StreetView(root, shader, ghost);
+        var transit = new TransitView(root, shader, ghost);
+        var effects = new EffectsView(ghost, shader) { heightAt = (x, z) => ground.HeightAt(x, z) };
+        var badges = new BadgeView(Shader.Find("NaeDosi/Badge"));
+        var busCells = new HashSet<int>();
+        string paintVer = ""; float paintCool = 0, iconTimer = 0; double camDist = 260;
+        // Warm up (JIT, first builds) before measuring.
+        for (int pass = 0; pass < 2; pass++)
+        {
+            Prof.On = pass == 1; Prof.LogSpikes = true;
+            int n = pass == 0 ? 300 : 3600;
+            var sw = new Stopwatch();
+            for (int f = 0; f < n; f++)
+            {
+                sw.Restart();
+                const float dt = 1f / 60;
+                Prof.Begin("sim"); SimLoop.tick(sim, dt, 3); Prof.End();
+                int month = SimLoop.calendarMonth(w.day);
+                string bk = $"{w.ver.transit}:{w.ver.roads}:{w.lines.Count}";
+                Prof.Begin("roads"); roads.Update(w, bk, busCells, month, 0); Prof.End();
+                Prof.Begin("groundShape"); ground.Shape(w); Prof.End();
+                Prof.Begin("buildings"); buildings.Update(w, 0); Prof.End();
+                string ver = $"{w.ver.roads}:{w.ver.zones}:{month}:{w.ver.buildings}";
+                paintCool -= dt;
+                if (ver != paintVer && paintCool <= 0) { paintCool = 1; paintVer = ver; Prof.Begin("groundPaint"); ground.Paint(w); ground.PlantTrees(w); Prof.End(); }
+                Prof.Begin("vehicles"); vehicles.Update(w, sim.tr); Prof.End();
+                Prof.Begin("streets"); streets.Update(w, sim.tr.clock, camDist); Prof.End();
+                Prof.Begin("people"); people.Update(w, sim.tr, dt, 3 * SimLoop.GAME_PACE, 0, camDist, vehicles.spots); Prof.End();
+                Prof.Begin("transit"); transit.Update(w, w.day * SimLoop.DAY_SECONDS + sim.acc, null, vehicles.busPoses); Prof.End();
+                Prof.Begin("effects"); effects.Update(w, dt, 1280, -1280, 0); Prof.End();
+                Prof.Begin("badges");
+                if ((iconTimer -= dt) <= 0) { iconTimer = 0.5f; badges.UpdateIcons(w, false, false); badges.UpdateJams(w); badges.UpdateStalls(w); }
+                Prof.End();
+                Prof.Begin("draw");
+                ground.Draw(); roads.Draw(); buildings.Draw(); vehicles.Draw(); people.Draw(); streets.Draw(); transit.Draw(); effects.Draw(); badges.Draw();
+                Prof.End();
+                Prof.Frame(sw.Elapsed.TotalMilliseconds, 1e9, () => $"frames day {w.day} pop {w.stats.pop} cars {sim.tr.cars.Count}", f == n - 1);
+            }
+        }
+        if (Application.isBatchMode) EditorApplication.Exit(0);
+    }
+
+    /// <summary>How long BuildingParts.parts takes per building kind (the shape of a building when it appears or grows).</summary>
+    public static void Parts()
+    {
+        var w = Save.unpack(Resources.Load<TextAsset>("Cities/demo").text);
+        SimLoop.createSim(w);
+        foreach (var b in w.buildings.Values) BuildingParts.parts(b, w); // warm up
+        var t = new Dictionary<string, (double ms, int n, double max)>();
+        for (int r = 0; r < 3; r++)
+            foreach (var b in w.buildings.Values)
+            {
+                var sw = Stopwatch.StartNew(); BuildingParts.parts(b, w); double ms = sw.Elapsed.TotalMilliseconds;
+                t.TryGetValue(b.kind, out var e); t[b.kind] = (e.ms + ms, e.n + 1, System.Math.Max(e.max, ms));
+            }
+        foreach (var kv in t) UnityEngine.Debug.Log($"PARTS {kv.Key} n {kv.Value.n / 3} avg {kv.Value.ms / kv.Value.n:0.000} max {kv.Value.max:0.00} ms");
+        if (Application.isBatchMode) EditorApplication.Exit(0);
     }
 }

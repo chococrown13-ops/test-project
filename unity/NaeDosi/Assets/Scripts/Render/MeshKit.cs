@@ -161,31 +161,36 @@ namespace NaeDosi.Render
         public bool shadows = true;
         /// <summary>Cast shadows but never draw (the web's colorWrite:false clouds).</summary>
         public bool shadowsOnly;
+        // Chunks of up to 1023 instances. The arrays and property blocks are kept and refilled, not rebuilt: cars and people
+        // are set every frame, and fresh arrays there were most of the game's garbage.
         readonly List<Matrix4x4[]> mats = new List<Matrix4x4[]>();
+        readonly List<Vector4[]> tints = new List<Vector4[]>();
         readonly List<MaterialPropertyBlock> blocks = new List<MaterialPropertyBlock>();
         readonly List<int> counts = new List<int>();
+        int used;
         static readonly int TINT = Shader.PropertyToID("_Tint");
 
         public Instances(Mesh mesh, Material mat) { this.mesh = mesh; this.mat = mat; }
 
         public void Set(List<Matrix4x4> m, List<Color> c)
         {
-            mats.Clear(); blocks.Clear(); counts.Clear();
+            used = 0;
             for (int s = 0; s < m.Count; s += 1023)
             {
                 int n = Mathf.Min(1023, m.Count - s);
-                var a = new Matrix4x4[n]; var t = new Vector4[n];
+                if (used == mats.Count) { mats.Add(new Matrix4x4[1023]); tints.Add(new Vector4[1023]); blocks.Add(new MaterialPropertyBlock()); counts.Add(0); }
+                var a = mats[used]; var t = tints[used];
                 for (int i = 0; i < n; i++) { a[i] = m[s + i]; var k = c != null ? c[s + i] : Color.white; t[i] = new Vector4(k.r, k.g, k.b, 1); }
-                var b = new MaterialPropertyBlock();
-                b.SetVectorArray(TINT, t);
-                mats.Add(a); blocks.Add(b); counts.Add(n);
+                blocks[used].SetVectorArray(TINT, t);
+                counts[used] = n;
+                used++;
             }
         }
 
         public void Draw()
         {
             if (mesh == null) return;
-            for (int i = 0; i < mats.Count; i++)
+            for (int i = 0; i < used; i++)
             {
                 var rp = new RenderParams(mat) { matProps = blocks[i], shadowCastingMode = shadowsOnly ? ShadowCastingMode.ShadowsOnly : shadows ? ShadowCastingMode.On : ShadowCastingMode.Off, receiveShadows = true, worldBounds = new Bounds(new Vector3(1280, 0, -1280), new Vector3(8000, 400, 8000)) };
                 Graphics.RenderMeshInstanced(rp, mesh, 0, mats[i], counts[i]);
