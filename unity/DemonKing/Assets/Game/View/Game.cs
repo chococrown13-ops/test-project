@@ -1080,13 +1080,21 @@ namespace DemonKing.View
         /// <summary>이름(도현, 흰 글씨 + 갈색 테두리)과 그 아래 리본 칭호(주아). 칭호가 이름 아래라 위 장식에 잘리지 않음.</summary>
         void NamePlate(Transform p, Companion c, float cx, float y, float nameSize, string extra = "")
         {
-            var nm = Text(p, c.Name, cx - 300, y, 600, nameSize * 1.25f, nameSize, Color.white, TextAlignmentOptions.Center, true);
-            nm.outlineWidth = .22f; nm.outlineColor = new Color32(176, 115, 26, 255);
+            OutlinedName(p, c.Name, cx - 300, y, 600, nameSize * 1.25f, nameSize, TextAlignmentOptions.Center);
             string t = c.Title + extra; float tw = Mathf.Max(220, t.Length * nameSize * .5f + 60), ty = y + nameSize * 1.25f + 4;
             Round(Box(p, cx - tw / 2, ty, tw, nameSize * .72f, Hex("#d9a93a")));
             Round(Box(p, cx - tw / 2 + 4, ty + 4, tw - 8, nameSize * .72f - 8, Hex("#fff3c8")));
             var tt = Text(p, t, cx - tw / 2, ty, tw, nameSize * .72f, nameSize * .44f, Hex("#7a4300"), TextAlignmentOptions.Center);
             tt.font = labelFont;
+        }
+
+        /// <summary>흰 이름 + 갈색 테두리: 갈색 글자를 사방으로 조금씩 밀어 깔고 위에 흰 글자 (동적 글꼴은 TMP 테두리가 안 보여서).</summary>
+        void OutlinedName(Transform p, string name, float x, float y, float w, float h, float size, TextAlignmentOptions align)
+        {
+            var brown = Hex("#b0731a"); float o = Mathf.Max(3, size * .06f);
+            Text(p, name, x, y + o * 1.6f, w, h, size, new Color(.35f, .2f, .05f, .35f), align, true);   // 아래 그림자
+            foreach (var (dx, dy) in new[] { (-o, 0f), (o, 0f), (0f, -o), (0f, o), (-o, -o), (o, -o), (-o, o), (o, o) }) Text(p, name, x + dx, y + dy, w, h, size, brown, align, true);
+            Text(p, name, x, y, w, h, size, Color.white, align, true);
         }
 
         /// <summary>장비까지 넣은 체력·공격·방어 (화면 표시용, Battle의 장비 식과 같음).</summary>
@@ -1111,7 +1119,9 @@ namespace DemonKing.View
             var fr = Frames(c.Def.Id);
             if (c.Evolved) Round(Box(st, 330, 260, 340, 360, new Color(1f, .85f, .35f, .28f), "aura"));
             if (fr != null) Pic(st, fr[0], 310, 196, 380, 449);
-            Text(st, Stars(c.Star, Companion.MaxStar) + (c.Evolved ? "  <color=#d98a00>진화</color>" : ""), 250, 700, 500, 60, 44, Hex("#f1b51c"), TextAlignmentOptions.Center);
+            float sw = c.Evolved ? 330 : 250;   // 별: 무대 앞 크림 알약 위에 (잔디·돌 위에서도 잘 보이게)
+            Round(Box(st, 500 - sw / 2, 706, sw, 56, Hex("#d9a93a"))); Round(Box(st, 500 - sw / 2 + 3, 709, sw - 6, 50, Hex("#fff8e4")));
+            Text(st, Stars(c.Star, Companion.MaxStar) + (c.Evolved ? " <size=26><color=#d98a00>진화</color></size>" : ""), 500 - sw / 2, 706, sw, 56, 38, Hex("#f1b51c"), TextAlignmentOptions.Center);
             // 양옆 장비 칸: 왼쪽 무기, 오른쪽 장신구 (누르면 장비 화면)
             foreach (GearSlot g in new[] { GearSlot.Weapon, GearSlot.Charm })
             {
@@ -1124,9 +1134,9 @@ namespace DemonKing.View
                 if (pl > 0) { Round(Box(b, 150, 52, 60, 36, Hex("#e08a2c"))); Text(b, $"+{pl}", 150, 52, 60, 36, 26, Color.white, TextAlignmentOptions.Center, true); }
                 if (rk > 0)
                 {
-                    Text(b, Stars(rk, Data.GearMaxRank), 0, 182, 220, 34, 26, Hex("#e0a010"), TextAlignmentOptions.Center);
-                    Text(b, g == GearSlot.Weapon ? $"공격 +{Data.GearStat(rk, pl) * 100:0}%" : $"체력 +{Data.GearStat(rk, pl) * 100:0}%", 0, 220, 220, 34, 24, Dim, TextAlignmentOptions.Center);
-                    Text(b, gd.Name, 8, 250, 204, 30, 20, Gold, TextAlignmentOptions.Center);
+                    Text(b, Stars(rk, Data.GearMaxRank), 0, 178, 220, 32, 24, Hex("#e0a010"), TextAlignmentOptions.Center);
+                    Text(b, g == GearSlot.Weapon ? $"공격 +{Data.GearStat(rk, pl) * 100:0}%" : $"체력 +{Data.GearStat(rk, pl) * 100:0}%", 0, 208, 220, 32, 24, Dim, TextAlignmentOptions.Center);
+                    Text(b, gd.Name, 10, 240, 200, 30, 19, Gold, TextAlignmentOptions.Center);
                 }
                 else if (!save.GearOpen) Text(b, "3장부터\n조각으로 만들어요", 0, 190, 220, 80, 22, Dim, TextAlignmentOptions.Center);
                 else
@@ -1226,8 +1236,7 @@ namespace DemonKing.View
             var st = Stage(s, 40, 262, 1000, 220, 190);
             var fr = Frames(c.Def.Id);
             if (fr != null) Pic(st, fr[0], 40, 8, 180, 213);
-            var nm = Text(st, c.Name, 250, 30, 600, 80, 64, Color.white, TextAlignmentOptions.Left, true);
-            nm.outlineWidth = .22f; nm.outlineColor = new Color32(176, 115, 26, 255);
+            OutlinedName(st, c.Name, 250, 30, 600, 80, 64, TextAlignmentOptions.Left);
             Round(Box(st, 250, 122, 400, 56, Hex("#d9a93a"))); Round(Box(st, 254, 126, 392, 48, Hex("#fff3c8")));
             var tt = Text(st, $"{c.Title} · Lv {c.Level}", 250, 122, 400, 56, 30, Hex("#7a4300"), TextAlignmentOptions.Center); tt.font = labelFont;
 
