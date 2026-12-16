@@ -403,7 +403,7 @@ namespace DemonKing.View
             int pages = Data.Chapters.Length;   // 한 장에 한 쪽
             if (mapPage < 0) mapPage = Data.ChapterOf(Math.Min(save.Stage, Data.Stages.Length - 1));
             // 아래 줄: 양옆 작은 장 넘기기, 가운데 큰 '다음 판 출격' (지도에서 동그라미를 찾지 않아도 엄지로 바로)
-            Btn(s, $"이전 장\n<size=24>{mapPage + 1} / {pages}</size>", 40, 1664, 190, 112, () => { mapPage = Math.Max(0, mapPage - 1); ShowMap(); }, mapPage > 0 ? (Color?)null : Hex("#e6e0d2"), 32);
+            Btn(s, $"<line-height=30>이전 장\n<size=24>{mapPage + 1} / {pages}</size>", 40, 1664, 190, 112, () => { mapPage = Math.Max(0, mapPage - 1); ShowMap(); }, mapPage > 0 ? (Color?)null : Hex("#e6e0d2"), 32);
             Btn(s, "다음 장", 850, 1664, 190, 112, () => { mapPage = Math.Min(pages - 1, mapPage + 1); ShowMap(); }, mapPage < pages - 1 ? (Color?)null : Hex("#e6e0d2"), 32);
             if (save.Stage < Data.Stages.Length)
             {
@@ -411,7 +411,7 @@ namespace DemonKing.View
                 string code = sp > 0 ? ns.Substring(0, sp) : ns, rest = sp > 0 ? ns.Substring(sp + 1) : "";
                 bool boss = ns.Contains("(보스)");
                 int power = save.PartyMembers.Sum(Power);
-                Btn(s, $"{code} 출격\n<size=26>{rest} · 편성 전투력 {power:N0}</size>", 250, 1664, 580, 112,
+                Btn(s, $"<line-height=36>{code} 출격\n<size=26>{rest} · 편성 전투력 {power:N0}</size>", 250, 1664, 580, 112,
                     () => { current = next; ShowFormation(); }, boss ? Hex("#f2b8a8") : Hex("#f2c14e"), 46);
             }
             else Text(s, $"{mapPage + 1} / {pages}", 250, 1664, 580, 112, 34, Dim, TextAlignmentOptions.Center, true);
