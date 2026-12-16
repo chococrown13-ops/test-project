@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: cbc1f4eea082e92329ce878d9bfc08a4
+guid: 72a6202f068dab38f8327878728848a4
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Black Han Sans
+  - Do Hyeon
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

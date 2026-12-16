@@ -38,7 +38,7 @@ namespace DemonKing.View
         int previewWave;                               // 편성 화면 적 미리 보기: 몇 번째 무리
         readonly HashSet<string> seen = new();         // 본 이야기 장면
         RectTransform root, screen;
-        TMP_FontAsset titleFont, bodyFont;
+        TMP_FontAsset titleFont, bodyFont, labelFont;   // 제목 도현, 본문 고운돋움, 칭호 리본 주아
         Sprite white, kingSprite;
 
         void Awake()
@@ -59,7 +59,8 @@ namespace DemonKing.View
             root.SetParent(canvas.transform, false); root.sizeDelta = new Vector2(1080, 1920);
 
             muted = PlayerPrefs.GetInt("demonking.mute", 0) == 1;
-            titleFont = MakeFont("Fonts/BlackHanSans-Regular"); bodyFont = MakeFont("Fonts/GowunDodum-Regular");
+            bodyFont = MakeFont("Fonts/GowunDodum-Regular"); titleFont = MakeFont("Fonts/DoHyeon-Regular"); labelFont = MakeFont("Fonts/Jua-Regular");
+            titleFont.fallbackFontAssetTable = new List<TMP_FontAsset> { bodyFont }; labelFont.fallbackFontAssetTable = new List<TMP_FontAsset> { bodyFont };   // 가운데점(·)·★ 같은 글자는 본문 글꼴로
             var tex = new Texture2D(1, 1); tex.SetPixel(0, 0, Color.white); tex.Apply();
             white = Sprite.Create(tex, new Rect(0, 0, 1, 1), new Vector2(.5f, .5f));
             kingSprite = Resources.Load<Sprite>("Art/demonking");
@@ -1047,26 +1048,110 @@ namespace DemonKing.View
 
         // ================================================================== 동료 상세
         Action detailBack;
-        /// <summary>동료 한 명의 모든 것: 궁극기·기술(다시 배우기), 별 올리기, 진화, 전용 장비. back = 돌아갈 화면.</summary>
+        int detailTab;   // 0 정보(무대), 1 기술·궁극기
+        /// <summary>동료 한 명의 모든 것. 정보 탭: 왕국 무대 가운데 큰 그림, 양옆 장비 칸, 전투력과 능력치, 진화·별.
+        /// 기술·궁극기 탭: 궁극기 고르기와 기술 표(다시 배우기). back = 돌아갈 화면 (새로 들어오면 정보 탭부터).</summary>
         void Detail(Companion c, Action back = null)
         {
-            if (back != null) detailBack = back;
+            if (back != null) { detailBack = back; detailTab = 0; }
             var s = NewScreen();
-            Btn(s, "돌아가기", 780, 50, 250, 90, () => (detailBack ?? ShowMates)(), Hex("#ece0c4"), 34);
+            Btn(s, "돌아가기", 780, 24, 250, 86, () => (detailBack ?? ShowMates)(), Hex("#ece0c4"), 34);
+            for (int i = 0; i < 2; i++)   // 탭
+            {
+                int ti = i; bool on = detailTab == i;
+                var tb = Btn(s, i == 0 ? "정보" : "기술 · 궁극기", 40 + i * 507, 150, 493, 92, () => { if (detailTab != ti) { detailTab = ti; Detail(c); } }, on ? Hex("#f2c565") : Hex("#e6eef4"), 38);
+                if (!on) tb.GetComponentInChildren<TextMeshProUGUI>().color = Dim;
+            }
+            if (detailTab == 0) DetailInfo(s, c); else DetailSkills(s, c);
+        }
+
+        /// <summary>무대 액자: 금 테두리 + 하늘색 바깥선 안에 Art/base/stage_bg (성벽·정원).</summary>
+        RectTransform Stage(Transform s, float x, float y, float w, float h, float bgOffset = 0)
+        {
+            Round(Box(s, x - 14, y - 14, w + 28, h + 28, Hex("#9fd0ee")));
+            Round(Box(s, x - 9, y - 9, w + 18, h + 18, Hex("#d9a93a")));
+            var st = Box(s, x, y, w, h, Hex("#bfe3f6"), "stage");
+            st.gameObject.AddComponent<RectMask2D>();
+            var bg = BasePic(st, "stage_bg", 0, -bgOffset, w, w * 200f / 248f);
+            if (bg == null) Box(st, 0, h * .62f, w, h * .38f, Hex("#8fd06e"));   // 그림이 없으면 하늘·잔디만
+            return st;
+        }
+
+        /// <summary>이름(도현, 흰 글씨 + 갈색 테두리)과 그 아래 리본 칭호(주아). 칭호가 이름 아래라 위 장식에 잘리지 않음.</summary>
+        void NamePlate(Transform p, Companion c, float cx, float y, float nameSize, string extra = "")
+        {
+            OutlinedName(p, c.Name, cx - 300, y, 600, nameSize * 1.25f, nameSize, TextAlignmentOptions.Center);
+            string t = c.Title + extra; float tw = Mathf.Max(220, t.Length * nameSize * .5f + 60), ty = y + nameSize * 1.25f + 4;
+            Round(Box(p, cx - tw / 2, ty, tw, nameSize * .72f, Hex("#d9a93a")));
+            Round(Box(p, cx - tw / 2 + 4, ty + 4, tw - 8, nameSize * .72f - 8, Hex("#fff3c8")));
+            var tt = Text(p, t, cx - tw / 2, ty, tw, nameSize * .72f, nameSize * .44f, Hex("#7a4300"), TextAlignmentOptions.Center);
+            tt.font = labelFont;
+        }
+
+        /// <summary>흰 이름 + 갈색 테두리: 갈색 글자를 사방으로 조금씩 밀어 깔고 위에 흰 글자 (동적 글꼴은 TMP 테두리가 안 보여서).</summary>
+        void OutlinedName(Transform p, string name, float x, float y, float w, float h, float size, TextAlignmentOptions align)
+        {
+            var brown = Hex("#b0731a"); float o = Mathf.Max(3, size * .06f);
+            Text(p, name, x, y + o * 1.6f, w, h, size, new Color(.35f, .2f, .05f, .35f), align, true);   // 아래 그림자
+            foreach (var (dx, dy) in new[] { (-o, 0f), (o, 0f), (0f, -o), (0f, o), (-o, -o), (o, -o), (-o, o), (o, o) }) Text(p, name, x + dx, y + dy, w, h, size, brown, align, true);
+            Text(p, name, x, y, w, h, size, Color.white, align, true);
+        }
+
+        /// <summary>장비까지 넣은 체력·공격·방어 (화면 표시용, Battle의 장비 식과 같음).</summary>
+        static (float hp, float atk, float def, float atkGear) GearedStats(Companion c)
+        {
+            float hp = c.Def.Hp * c.Scale, atk = c.Def.Atk * c.Scale, def = c.Def.Def * c.Scale, ag = 0;
+            if (c.GearRank[0] > 0) { ag = atk * Data.GearStat(c.GearRank[0], c.GearPlus[0]); atk += ag; }
+            if (c.GearRank[1] > 0) { float st = Data.GearStat(c.GearRank[1], c.GearPlus[1]); hp *= 1 + st; def *= 1 + st / 2; }
+            return (hp, atk, def, ag);
+        }
+        /// <summary>전투력: 한눈에 비교하는 숫자 하나. 체력 + 공격×10 + 방어×5 (장비 포함).</summary>
+        public static int Power(Companion c) { var (hp, atk, def, _) = GearedStats(c); return Mathf.RoundToInt(hp + atk * 10 + def * 5); }
+
+        void DetailInfo(RectTransform s, Companion c)
+        {
+            var st = Stage(s, 40, 262, 1000, 800);
+            // Lv 알약
+            Round(Box(st, 22, 22, 170, 58, Hex("#7fb6dc"))); Round(Box(st, 25, 25, 164, 52, new Color(1, 1, 1, .9f)));
+            Text(st, $"Lv {c.Level}", 22, 22, 170, 58, 34, Hex("#3f6f99"), TextAlignmentOptions.Center, true);
+            NamePlate(st, c, 500, 14, 76);
+            // 가운데 큰 그림 (진화하면 금빛)
             var fr = Frames(c.Def.Id);
-            if (c.Evolved) Box(s, 70, 150, 310, 340, new Color(1f, .8f, .3f, .14f), "aura");   // 진화한 동료: 금빛
-            if (fr != null) Pic(s, fr[0], 60, 120, 330, 390);
-            Text(s, c.Title, 430, 118, 620, 40, 30, Hex("#d9772b"));
-            Text(s, c.Name, 430, 150, 620, 80, 60, Gold, title: true);
-            Text(s, $"Lv {c.Level} / {Companion.MaxLevel}   경험치 {c.Xp} / {Companion.XpToNext(c.Level)}", 430, 240, 620, 50, 32, Ink);
-            Text(s, $"{Names.Of(c.Def.Race)} {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $", {Names.Of(c.Def.Shard)} 조각" : "") + (c.Def.Ranged ? ", 원거리" : ", 근접"), 430, 300, 620, 50, 32, Dim);
-            Text(s, $"체력 {c.Def.Hp * c.Scale:0}   공격 {c.Def.Atk * c.Scale:0}   방어 {c.Def.Def * c.Scale:0}", 430, 360, 620, 50, 32, Ink);
-            Text(s, new string('★', c.Star) + "<color=#c9dba6>" + new string('★', Companion.MaxStar - c.Star) + "</color>" + (c.Evolved ? "  <color=#d98a00>진화</color>" : ""), 60, 470, 330, 44, 30, Gold, TextAlignmentOptions.Center);
+            if (c.Evolved) Round(Box(st, 330, 260, 340, 360, new Color(1f, .85f, .35f, .28f), "aura"));
+            if (fr != null) Pic(st, fr[0], 310, 196, 380, 449);
+            float sw = c.Evolved ? 330 : 250;   // 별: 무대 앞 크림 알약 위에 (잔디·돌 위에서도 잘 보이게)
+            Round(Box(st, 500 - sw / 2, 706, sw, 56, Hex("#d9a93a"))); Round(Box(st, 500 - sw / 2 + 3, 709, sw - 6, 50, Hex("#fff8e4")));
+            Text(st, Stars(c.Star, Companion.MaxStar) + (c.Evolved ? " <size=26><color=#d98a00>진화</color></size>" : ""), 500 - sw / 2, 706, sw, 56, 38, Hex("#f1b51c"), TextAlignmentOptions.Center);
+            // 양옆 장비 칸: 왼쪽 무기, 오른쪽 장신구 (누르면 장비 화면)
+            foreach (GearSlot g in new[] { GearSlot.Weapon, GearSlot.Charm })
+            {
+                var gd = c.GearOf(g); int rk = c.GearRank[(int)g], pl = c.GearPlus[(int)g]; var gg = g;
+                var b = Btn(st, "", g == GearSlot.Weapon ? 34 : 746, 236, 220, 290, () => GearView(c, gg), rk > 0 ? GearColor : Panel, 26).transform;
+                Text(b, g == GearSlot.Weapon ? "무기" : "장신구", 0, 14, 220, 36, 26, Dim, TextAlignmentOptions.Center);
+                Round(Box(b, 50, 54, 120, 120, rk > 0 ? Hex("#e3f1fa") : Hex("#efe9da")));
+                Icon(b, g == GearSlot.Weapon ? "gear" : "charm", 60, 64, 100);
+                if (rk == 0) foreach (var im in b.GetComponentsInChildren<Image>()) if (im.name == "icon") im.color = new Color(1, 1, 1, .4f);
+                if (pl > 0) { Round(Box(b, 150, 52, 60, 36, Hex("#e08a2c"))); Text(b, $"+{pl}", 150, 52, 60, 36, 26, Color.white, TextAlignmentOptions.Center, true); }
+                if (rk > 0)
+                {
+                    Text(b, Stars(rk, Data.GearMaxRank), 0, 178, 220, 32, 24, Hex("#e0a010"), TextAlignmentOptions.Center);
+                    Text(b, g == GearSlot.Weapon ? $"공격 +{Data.GearStat(rk, pl) * 100:0}%" : $"체력 +{Data.GearStat(rk, pl) * 100:0}%", 0, 208, 220, 32, 24, Dim, TextAlignmentOptions.Center);
+                    Text(b, gd.Name, 10, 240, 200, 30, 19, Gold, TextAlignmentOptions.Center);
+                }
+                else if (!save.GearOpen) Text(b, "3장부터\n조각으로 만들어요", 0, 190, 220, 80, 22, Dim, TextAlignmentOptions.Center);
+                else
+                {
+                    int have = save.ShardsOf(c), need = Save.ShardsNeeded(g, 0);
+                    Text(b, g == GearSlot.Charm && c.GearRank[0] == 0 ? "무기 먼저" : $"조각 {have} / {need}", 0, 190, 220, 34, 24, Dim, TextAlignmentOptions.Center);
+                    Round(Box(b, 25, 234, 170, 18, Hex("#e5dcc6")));
+                    float f = Mathf.Clamp01(have / (float)need); if (f > 0) Round(Box(b, 25, 234, 170 * f, 18, Hex("#f0a83a")));
+                }
+            }
+            // 진화 (왼쪽) · 별 올리기 (오른쪽)
             if (!c.Evolved)
             {
                 bool can = save.CanEvolve(c);
-                string need = $"진화\n<size=20>Lv {Data.EvolveLevel}, 별 {Data.EvolveStar}, {Data.EvolveGold:N0}G</size>";
-                Btn(s, need, 430, 420, 295, 84, () =>
+                Btn(st, $"진화\n<size=20>Lv {Data.EvolveLevel} · 별 {Data.EvolveStar} · {Data.EvolveGold:N0}G</size>", 34, 556, 220, 100, () =>
                 {
                     if (!save.Evolve(c))
                     {
@@ -1077,56 +1162,102 @@ namespace DemonKing.View
                     Banner($"진화! {c.FullName}", 1.6f, true);
                 }, can ? Hex("#f0c070") : Hex("#ece0c4"), 30);
             }
-            else Text(s, $"{c.Def.Title}에서 진화\n능력 ×{Data.EvolveScale}, 궁극기 ×{Data.EvolveUltMul}", 430, 420, 295, 84, 22, Hex("#d98a00"));
-            // 별 올리기 (기억 조각: 소환진에서 같은 동료가 또 나오면 10개)
+            else
+            {
+                Round(Box(st, 34, 556, 220, 100, new Color(1, 1, 1, .85f)));
+                Text(st, $"{c.Def.Title}에서 진화\n능력 ×{Data.EvolveScale} · 궁극기 ×{Data.EvolveUltMul}", 34, 556, 220, 100, 20, Hex("#d98a00"), TextAlignmentOptions.Center);
+            }
             bool maxStar = c.Star >= Companion.MaxStar;
-            Btn(s, maxStar ? "최고 별" : $"별 올리기\n<size=20>기억 조각 {c.Memory}/{Companion.MemoryToNext(c.Star)}</size>", 735, 420, 295, 84, () =>
+            Btn(st, maxStar ? "최고 별" : $"별 올리기\n<size=20>기억 조각 {c.Memory}/{Companion.MemoryToNext(c.Star)}</size>", 746, 556, 220, 100, () =>
             {
                 if (c.StarUp()) { Persist.Save(save, seen); Sfx("win", .6f); Detail(c); Banner($"{c.Name} ★{c.Star}! 능력치 +15%", 1.4f, true); }
                 else Banner(maxStar ? "이미 최고 별이에요" : "기억 조각이 모자라요. 소환진에서 같은 동료가 나오면 10개씩 모여요", 1.6f, false);
             }, c.CanStarUp ? Hex("#f2a83f") : Hex("#ece0c4"), 30);
-            var u = Box(s, 60, 520, 960, 250, Hex("#f6e2b8"));
-            var ul = c.UltChoice; bool sig = ul == c.Def.Ultimate; var cm = Data.ChainMul(c.Def.Ultimate.Chain);
-            Text(u, $"궁극기  {ul.Name}  <size=28>{Data.ChainName(c.Def.Ultimate.Chain)}</size>", 30, 12, 900, 56, 40, Gold, title: true);
-            Text(u, ul.Desc, 30, 70, 900, 40, 26, Dim);
-            if (sig && ul.Stacks.Length == 3)
-                for (int i = 0; i < 3; i++) Text(u, $"{i + 1}연결  {ul.Stacks[i]}", 30, 112 + i * 42, 900, 40, 28, i == (int)c.Def.Ultimate.Chain ? Hex("#d98a00") : Ink);
-            else
+
+            // 전투력 하나 크게 + 체력·공격·방어는 아이콘과 숫자
+            var (hp, atk, def, ag) = GearedStats(c);
+            var pw = Box(s, 40, 1086, 1000, 250, Panel);
+            Round(Box(pw, 0, 0, 1000, 250, Hex("#d9a93a"))); Round(Box(pw, 5, 5, 990, 240, Hex("#fffaf0")));
+            Icon(pw, "power", 46, 26, 52);
+            Text(pw, "전투력", 108, 30, 300, 48, 34, Hex("#9a7a3a"), TextAlignmentOptions.Left, true);
+            var pn = Text(pw, $"{Power(c):N0}", 46, 70, 420, 120, 108, Hex("#e08a00"), TextAlignmentOptions.Left, true);
+            pn.outlineWidth = .12f; pn.outlineColor = new Color32(163, 93, 0, 255);
+            Text(pw, $"{Names.Of(c.Def.Race)} {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $" · {Names.Of(c.Def.Shard)} 조각" : "") + (c.Def.Ranged ? " · 원거리" : " · 근접"), 48, 196, 420, 36, 22, Dim);
+            var rows = new[] { ("stat_hp", $"{hp:0}", "체력"), ("stat_atk", $"{atk:0}", ag >= .5f ? $"공격 (+{ag:0} 무기)" : "공격"), ("stat_def", $"{def:0}", "방어") };
+            for (int i = 0; i < 3; i++)
             {
-                Text(u, $"블록으로 쓰면 1연결 ×{Data.ActiveAsUlt * cm[1]:0.#}, 2연결 ×{Data.ActiveAsUlt * cm[2]:0.#}, 3연결 ×{Data.ActiveAsUlt * cm[3]:0.#}", 30, 112, 900, 44, 28, Ink);
-                Text(u, c.SignatureOpen ? $"고유 궁극기 '{c.Def.Ultimate.Name}'도 고를 수 있어요" : $"고유 궁극기 '{c.Def.Ultimate.Name}'은(는) 전용 무기를 만들면 열려요", 30, 166, 640, 70, 26, Dim);
-                if (c.SignatureOpen) Btn(u, "고유 궁극기로", 680, 160, 250, 70, () => { c.Choose(c.Def.Ultimate.Id); Persist.Save(save, seen); Sfx("tap", .5f); Detail(c); }, Hex("#f0c070"), 28);
+                var ch = Box(pw, 460, 32 + i * 64, 510, 54, Hex("#b9d8ec")); Round(ch);
+                Round(Box(ch, 3, 3, 504, 48, Hex("#eef6fb")));
+                Icon(ch, rows[i].Item1, 16, 5, 44);
+                Text(ch, rows[i].Item2, 74, 0, 200, 54, 38, Hex("#3d4a58"), TextAlignmentOptions.Left, true);
+                Text(ch, rows[i].Item3, 230, 0, 260, 54, 24, Hex("#8094a6"), TextAlignmentOptions.Right);
             }
-            Text(s, "기술 표. 액티브 하나를 궁극기로 골라요. 버린 기술은 골드로 다시 배워요", 60, 790, 960, 50, 26, Dim);
-            if (c.EvolveReady) Coach("evolve", "진화", $"Lv {Data.EvolveLevel}, 별 {Data.EvolveStar}개가 되면 골드 {Data.EvolveGold:N0}으로 진화할 수 있어요. 이름이 바뀌고 능력 ×{Data.EvolveScale}, 궁극기 ×{Data.EvolveUltMul}.", 420, 410, 620, 104);
-            float y = 840;
+            // 레벨·경험치 막대
+            Text(s, $"Lv {c.Level}<size=24><color=#8aa>/{Companion.MaxLevel}</color></size>", 40, 1356, 240, 56, 36, Hex("#3f6f99"), TextAlignmentOptions.Left, true);
+            Round(Box(s, 280, 1368, 590, 32, Hex("#9fc9e6"))); Round(Box(s, 283, 1371, 584, 26, Hex("#dfe9f0")));
+            bool maxLv = c.Level >= Companion.MaxLevel; float xf = maxLv ? 1 : Mathf.Clamp01(c.Xp / (float)Companion.XpToNext(c.Level));
+            if (xf > 0) Round(Box(s, 283, 1371, 584 * xf, 26, Hex("#5bb0ec")));
+            Text(s, maxLv ? "최고 레벨" : $"{c.Xp} / {Companion.XpToNext(c.Level)}", 870, 1356, 170, 56, 26, Dim, TextAlignmentOptions.Right);
+            // 궁극기 요약 (바꾸기는 기술 탭)
+            UltCard(s, c, 1432, false);
+            Text(s, "기술 표와 궁극기 바꾸기는 '기술 · 궁극기' 탭에서", 40, 1720, 1000, 40, 24, Dim, TextAlignmentOptions.Center);
+            if (c.EvolveReady) Coach("evolve", "진화", $"Lv {Data.EvolveLevel}, 별 {Data.EvolveStar}개가 되면 골드 {Data.EvolveGold:N0}으로 진화할 수 있어요. 이름이 바뀌고 능력 ×{Data.EvolveScale}, 궁극기 ×{Data.EvolveUltMul}.", 40, 820, 620, 104);
+            else if (save.GearOpen) Coach("gear", "전용 장비", "무대 양옆이 동료마다 자기만의 무기와 장신구 칸이에요. 무기를 만들면 고유 궁극기가 열려요. 장신구는 체력, 방어와 특수 효과를 올려요.\n조각으로 별을 올리고(★5까지), 골드로 +10까지 강화해요.", 50, 1100, 980, 260);
+        }
+
+        /// <summary>궁극기 칸: 이름·연결 종류, 1·2·3연결마다 ×배율(한 명 피해) 범위. choose면 고유 궁극기로 바꾸는 단추도.</summary>
+        void UltCard(RectTransform s, Companion c, float y, bool choose)
+        {
+            var u = Box(s, 40, y, 1000, 270, Hex("#e8c06a")); Round(u); Round(Box(u, 4, 4, 992, 262, Hex("#fff3d6")));
+            var ul = c.UltChoice; bool sig = ul == c.Def.Ultimate;
+            Text(u, $"궁극기 · {ul.Name}  <size=26><color=#c98a2a>{Data.ChainName(c.Def.Ultimate.Chain)}</color></size>", 34, 18, 700, 60, 44, Gold, TextAlignmentOptions.Left, true);
+            if (sig && ul.Stacks.Length == 3)
+            {
+                Text(u, ul.Desc, 34, 76, 930, 34, 24, Dim);
+                for (int i = 0; i < 3; i++) Text(u, $"{i + 1}연결  {ul.Stacks[i]}", 34, 116 + i * 46, 930, 44, 28, i == (int)c.Def.Ultimate.Chain ? Hex("#d77a00") : Ink);
+                return;
+            }
+            Text(u, "괄호: 한 명에게 들어가는 피해\n(적 방어 전)", 620, 26, 350, 64, 22, Dim, TextAlignmentOptions.Right);
+            for (int n = 1; n <= 3; n++)
+            {
+                bool hi = n == (int)c.Def.Ultimate.Chain + 1;
+                Text(u, $"{n}연결  {UltText(c, ul, n)}", 34, 96 + (n - 1) * 50, choose ? 620 : 930, 48, 30, hi ? Hex("#c76f00") : Ink);
+            }
+            if (choose)
+            {
+                if (c.SignatureOpen) Btn(u, $"고유 궁극기로\n<size=20>{c.Def.Ultimate.Name}</size>", 690, 150, 280, 96, () => { c.Choose(c.Def.Ultimate.Id); Persist.Save(save, seen); Sfx("tap", .5f); Detail(c); }, Hex("#f0c070"), 28);
+                else Text(u, $"고유 궁극기 '{c.Def.Ultimate.Name}'은(는)\n전용 무기를 만들면 열려요", 600, 160, 370, 80, 22, Dim, TextAlignmentOptions.Right);
+            }
+        }
+
+        void DetailSkills(RectTransform s, Companion c)
+        {
+            // 작은 무대 머리: 성벽 줄만 보이게
+            var st = Stage(s, 40, 262, 1000, 220, 190);
+            var fr = Frames(c.Def.Id);
+            if (fr != null) Pic(st, fr[0], 40, 8, 180, 213);
+            OutlinedName(st, c.Name, 250, 30, 600, 80, 64, TextAlignmentOptions.Left);
+            Round(Box(st, 250, 122, 400, 56, Hex("#d9a93a"))); Round(Box(st, 254, 126, 392, 48, Hex("#fff3c8")));
+            var tt = Text(st, $"{c.Title} · Lv {c.Level}", 250, 122, 400, 56, 30, Hex("#7a4300"), TextAlignmentOptions.Center); tt.font = labelFont;
+
+            UltCard(s, c, 512, true);
+            Text(s, "액티브 하나를 궁극기로 골라요 · 버린 기술은 골드로 다시 배워요", 44, 800, 1000, 40, 26, Dim);
+            float y = 850;
             foreach (var (lv, id) in c.Def.Learnset)
             {
                 var k = Data.Skills[id];
-                bool have = c.Skills.Contains(id), dropped = c.Forgotten.Contains(id), locked = lv > c.Level;
-                var row = Box(s, 60, y, 960, 118, have ? Hex("#d3e0f5") : Panel);
-                Text(row, $"Lv {lv}", 20, 16, 120, 50, 32, locked ? Dim : Gold, title: true);
-                Text(row, $"{k.Name}  <size=26><color={(Data.IsTrait(id) ? "#c27a10" : "#7d6e57")}>{Kind(k)}</color></size>", 150, 12, 620, 60, 40, locked ? Dim : Ink, title: true);
-                var km = Data.ChainMul(c.Def.Ultimate.Chain);
-                Text(row, k.Desc, 150, 66, 790, 44, 24, Dim);
-                bool asUlt = have && !k.Passive && c.UltChoice == k;
-                if (have && !k.Passive && !asUlt) { var kid = id; Btn(row, "궁극기로", 740, 14, 200, 60, () => { c.Choose(kid); Persist.Save(save, seen); Sfx("tap", .5f); Detail(c); }, Hex("#ece0c4"), 26); }
-                else if (!have && !locked) { var kid = id; long cost = Data.RelearnCost(lv); Btn(row, $"다시 배우기\n<size=20>{cost:N0}골드</size>", 740, 10, 200, 76, () => LibraryLearn(c, kid, cost), save.Gold >= cost ? Hex("#f0c070") : Hex("#ece0c4"), 24); }
-                else Text(row, asUlt ? "궁극기로 씀" : have ? (k.Passive ? "항상 켜짐" : "") : locked ? "잠김" : "", 640, 16, 300, 50, 28, asUlt ? Gold : have ? Green : Dim, TextAlignmentOptions.Right, asUlt);
-                y += 128;
+                bool have = c.Skills.Contains(id), locked = lv > c.Level, asUlt = have && !k.Passive && c.UltChoice == k;
+                var row = Box(s, 40, y, 1000, 150, asUlt ? Hex("#e0a63a") : have ? Hex("#9fc9e6") : Hex("#e3cf9f")); Round(row);
+                Round(Box(row, 4, 4, 992, 142, asUlt ? Hex("#fff1cf") : have ? Hex("#e9f4fc") : Hex("#fffaf0")));
+                Round(Box(row, 22, 24, 110, 100, Hex("#e3cf9f"))); Round(Box(row, 25, 27, 104, 94, Color.white));
+                Text(row, $"<size=24>Lv</size>\n{lv}", 22, 24, 110, 100, 44, locked ? Dim : Gold, TextAlignmentOptions.Center, true);
+                Text(row, $"{k.Name}  <size=24><color={(Data.IsTrait(id) ? "#c27a10" : "#8a7a5e")}>{Kind(k)}</color></size>", 156, 18, 600, 60, 42, locked ? Dim : Ink, TextAlignmentOptions.Left, true);
+                Text(row, k.Passive ? k.Desc : $"{k.Desc} · {(int)c.Def.Ultimate.Chain + 1}연결 <color=#c27a10>{UltText(c, k, (int)c.Def.Ultimate.Chain + 1)}</color>", 156, 84, 820, 44, 25, Dim);
+                if (have && !k.Passive && !asUlt) { var kid = id; Btn(row, "궁극기로", 790, 40, 186, 66, () => { c.Choose(kid); Persist.Save(save, seen); Sfx("tap", .5f); Detail(c); }, Hex("#ece0c4"), 28); }
+                else if (!have && !locked) { var kid = id; long cost = Data.RelearnCost(lv); Btn(row, $"다시 배우기\n<size=20>{cost:N0}골드</size>", 770, 34, 206, 80, () => LibraryLearn(c, kid, cost), save.Gold >= cost ? Hex("#f0c070") : Hex("#ece0c4"), 24); }
+                else Text(row, asUlt ? "궁극기로 씀" : have ? (k.Passive ? "항상 켜짐" : "") : $"Lv {lv}", 640, 46, 336, 56, 30, asUlt ? Hex("#d77a00") : have ? Green : Dim, TextAlignmentOptions.Right, true);
+                y += 166;
             }
-
-            // 고유 장비 2칸 (누르면 자세히·강화)
-            Text(s, "전용 장비", 60, 1630, 400, 44, 32, Dim, title: true);
-            foreach (GearSlot g in new[] { GearSlot.Weapon, GearSlot.Charm })
-            {
-                var gd = c.GearOf(g); int rk = c.GearRank[(int)g], pl = c.GearPlus[(int)g]; var gg = g;
-                var b = Btn(s, "", 60 + (int)g * 490, 1680, 470, 190, () => GearView(c, gg), rk > 0 ? GearColor : Panel, 30);
-                Text(b.transform, (g == GearSlot.Weapon ? "무기" : "장신구") + (rk > 0 ? $"  <color=#c27a10>{Stars(rk, Data.GearMaxRank)}</color>" : ""), 20, 12, 430, 40, 26, Dim);   // ★는 본문 글꼴에만 있음
-                Text(b.transform, gd.Name + (pl > 0 ? $" +{pl}" : ""), 20, 58, 430, 56, 34, rk > 0 ? Ink : Dim, title: true);
-                Text(b.transform, rk > 0 ? GearLine(c, g) : !save.GearOpen ? "3장부터 조각을 모아 만들어요" : $"장비 조각 {save.ShardsOf(c)}/{Save.ShardsNeeded(g, 0)}" + (g == GearSlot.Charm && c.GearRank[0] == 0 ? ", 무기 먼저" : ""), 20, 118, 430, 60, 24, rk > 0 ? Gold : Dim);
-            }
-            if (save.GearOpen) Coach("gear", "전용 장비", "동료마다 자기만의 무기와 장신구가 있어요. 무기를 만들면 고유 궁극기가 열려요. 장신구는 체력, 방어와 특수 효과를 올려요.\n조각으로 별을 올리고(★5까지), 골드로 +10까지 강화해요.", 50, 1620, 980, 260);
         }
 
         static readonly Color GearColor = Hex("#f3d9a4");
@@ -2097,6 +2228,49 @@ namespace DemonKing.View
         }
 
         static string Kind(SkillDef s) => Data.IsTrait(s.Id) ? "고유 특성" : s.Passive ? "패시브" : "액티브";
+
+        /// <summary>전투에서 이 동료의 공격: 레벨·별·진화, 전용 무기, 동료 기본 배율, 공격 패시브까지 (적 방어 전).</summary>
+        static float BattleAtk(Companion c)
+        {
+            float a = c.Def.Atk * c.Scale * Data.AllyAtk;
+            if (c.GearRank[0] > 0) a *= 1 + Data.GearStat(c.GearRank[0], c.GearPlus[0]);
+            float up = c.Skills.Select(id => Data.Skills[id]).Where(k => k.Passive && k.Effect == Effect.AtkUp).Sum(k => k.Power);
+            return a * (1 + up);
+        }
+
+        /// <summary>배운 액티브를 궁극기로 n연결 썼을 때 한 명에게 들어가는 양 (적 방어 전, Battle.UseBlock·Cast와 같은 식).</summary>
+        static float UltAmount(Companion c, SkillDef k, int n)
+        {
+            var kind = c.Def.Ultimate.Chain;
+            float p = k.Power * Data.ChainMul(kind)[n] * Data.ActiveAsUlt * (c.Evolved ? Data.EvolveUltMul : 1f);
+            if (n == (int)kind + 1 && c.GearRank[0] > 0) p *= 1 + Data.GearUltBonus(c.GearRank[0]);
+            float a = BattleAtk(c) * p;
+            return k.Effect == Effect.Burn ? a * 0.6f : k.Effect == Effect.Shield ? a * 1.5f : a;
+        }
+
+        /// <summary>n연결이 누구에게 닿는지 (Battle.Cast의 퍼짐 규칙).</summary>
+        static string UltReach(Companion c, SkillDef k, int n)
+        {
+            var kind = c.Def.Ultimate.Chain;
+            string one = kind == ChainKind.Pair && n >= 2 ? "두 명" : kind == ChainKind.Big && n >= 3 ? "적 모두" : "한 명";
+            switch (k.Effect)
+            {
+                case Effect.Cleave: return "적 모두";
+                case Effect.Row: return "한 줄";
+                case Effect.Column: return "한 열";
+                case Effect.Splash: return "3×3";
+                case Effect.Chain: return $"{2 + n}명 튕김";
+                case Effect.Heal: return "회복";
+                case Effect.HealAll: return "모두 회복";
+                case Effect.Shield: return n >= 3 ? "모두 방어막" : "방어막";
+                case Effect.Taunt: return "방어막";
+                default: return one;
+            }
+        }
+
+        static string Num(float v) => v.ToString("N0");
+        /// <summary>"×1.9(295) 한 명": 위력 배율(×1.9 × 연결형 배율)과 그 피해.</summary>
+        static string UltText(Companion c, SkillDef k, int n) => $"×{Data.ActiveAsUlt * Data.ChainMul(c.Def.Ultimate.Chain)[n]:0.#}({Num(UltAmount(c, k, n))}) {UltReach(c, k, n)}";
 
         // ================================================================== 서고: 버렸거나 배우지 않은 기술을 골드로
         void LibraryLearn(Companion c, string id, long cost)
