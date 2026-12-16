@@ -1056,9 +1056,9 @@ namespace DemonKing.View
             var fr = Frames(c.Def.Id);
             if (c.Evolved) Box(s, 70, 150, 310, 340, new Color(1f, .8f, .3f, .14f), "aura");   // 진화한 동료: 금빛
             if (fr != null) Pic(s, fr[0], 60, 120, 330, 390);
-            Text(s, c.Title, 430, 118, 620, 40, 30, Hex("#d9772b"));
-            Text(s, c.Name, 430, 150, 620, 80, 60, Gold, title: true);
-            Text(s, $"Lv {c.Level} / {Companion.MaxLevel}   경험치 {c.Xp} / {Companion.XpToNext(c.Level)}", 430, 240, 620, 50, 32, Ink);
+            Text(s, c.Title, 430, 142, 620, 40, 30, Hex("#d9772b"));   // 위 지붕선(깃발 줄)에 가리지 않게
+            Text(s, c.Name, 430, 172, 620, 72, 60, Gold, title: true);
+            Text(s, $"Lv {c.Level} / {Companion.MaxLevel}   경험치 {c.Xp} / {Companion.XpToNext(c.Level)}", 430, 246, 620, 50, 32, Ink);
             Text(s, $"{Names.Of(c.Def.Race)} {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $", {Names.Of(c.Def.Shard)} 조각" : "") + (c.Def.Ranged ? ", 원거리" : ", 근접"), 430, 300, 620, 50, 32, Dim);
             Text(s, $"체력 {c.Def.Hp * c.Scale:0}   공격 {c.Def.Atk * c.Scale:0}   방어 {c.Def.Def * c.Scale:0}", 430, 360, 620, 50, 32, Ink);
             Text(s, new string('★', c.Star) + "<color=#c9dba6>" + new string('★', Companion.MaxStar - c.Star) + "</color>" + (c.Evolved ? "  <color=#d98a00>진화</color>" : ""), 60, 470, 330, 44, 30, Gold, TextAlignmentOptions.Center);
@@ -1093,8 +1093,10 @@ namespace DemonKing.View
                 for (int i = 0; i < 3; i++) Text(u, $"{i + 1}연결  {ul.Stacks[i]}", 30, 112 + i * 42, 900, 40, 28, i == (int)c.Def.Ultimate.Chain ? Hex("#d98a00") : Ink);
             else
             {
-                Text(u, $"블록으로 쓰면 1연결 ×{Data.ActiveAsUlt * cm[1]:0.#}, 2연결 ×{Data.ActiveAsUlt * cm[2]:0.#}, 3연결 ×{Data.ActiveAsUlt * cm[3]:0.#}", 30, 112, 900, 44, 28, Ink);
-                Text(u, c.SignatureOpen ? $"고유 궁극기 '{c.Def.Ultimate.Name}'도 고를 수 있어요" : $"고유 궁극기 '{c.Def.Ultimate.Name}'은(는) 전용 무기를 만들면 열려요", 30, 166, 640, 70, 26, Dim);
+                string Part(int n) { string t = $"{n}연결 {UltText(c, ul, n)}"; return n == (int)c.Def.Ultimate.Chain + 1 ? $"<color=#d98a00>{t}</color>" : t; }
+                for (int n = 1; n <= 3; n++) Text(u, Part(n), 30, 100 + (n - 1) * 34, 600, 34, 27, Ink);
+                Text(u, "괄호: 한 명에게 들어가는 피해\n(적 방어 전)", 560, 100, 370, 64, 22, Dim, TextAlignmentOptions.Right);
+                Text(u, c.SignatureOpen ? $"고유 궁극기 '{c.Def.Ultimate.Name}'도 고를 수 있어요" : $"고유 궁극기 '{c.Def.Ultimate.Name}'은(는) 전용 무기를 만들면 열려요", 30, 202, 640, 40, 24, Dim);
                 if (c.SignatureOpen) Btn(u, "고유 궁극기로", 680, 160, 250, 70, () => { c.Choose(c.Def.Ultimate.Id); Persist.Save(save, seen); Sfx("tap", .5f); Detail(c); }, Hex("#f0c070"), 28);
             }
             Text(s, "기술 표. 액티브 하나를 궁극기로 골라요. 버린 기술은 골드로 다시 배워요", 60, 790, 960, 50, 26, Dim);
@@ -1108,7 +1110,7 @@ namespace DemonKing.View
                 Text(row, $"Lv {lv}", 20, 16, 120, 50, 32, locked ? Dim : Gold, title: true);
                 Text(row, $"{k.Name}  <size=26><color={(Data.IsTrait(id) ? "#c27a10" : "#7d6e57")}>{Kind(k)}</color></size>", 150, 12, 620, 60, 40, locked ? Dim : Ink, title: true);
                 var km = Data.ChainMul(c.Def.Ultimate.Chain);
-                Text(row, k.Desc, 150, 66, 790, 44, 24, Dim);
+                Text(row, k.Passive ? k.Desc : $"{k.Desc} · {(int)c.Def.Ultimate.Chain + 1}연결 <color=#c27a10>{UltText(c, k, (int)c.Def.Ultimate.Chain + 1)}</color>", 150, 66, 790, 44, 24, Dim);
                 bool asUlt = have && !k.Passive && c.UltChoice == k;
                 if (have && !k.Passive && !asUlt) { var kid = id; Btn(row, "궁극기로", 740, 14, 200, 60, () => { c.Choose(kid); Persist.Save(save, seen); Sfx("tap", .5f); Detail(c); }, Hex("#ece0c4"), 26); }
                 else if (!have && !locked) { var kid = id; long cost = Data.RelearnCost(lv); Btn(row, $"다시 배우기\n<size=20>{cost:N0}골드</size>", 740, 10, 200, 76, () => LibraryLearn(c, kid, cost), save.Gold >= cost ? Hex("#f0c070") : Hex("#ece0c4"), 24); }
@@ -2097,6 +2099,49 @@ namespace DemonKing.View
         }
 
         static string Kind(SkillDef s) => Data.IsTrait(s.Id) ? "고유 특성" : s.Passive ? "패시브" : "액티브";
+
+        /// <summary>전투에서 이 동료의 공격: 레벨·별·진화, 전용 무기, 동료 기본 배율, 공격 패시브까지 (적 방어 전).</summary>
+        static float BattleAtk(Companion c)
+        {
+            float a = c.Def.Atk * c.Scale * Data.AllyAtk;
+            if (c.GearRank[0] > 0) a *= 1 + Data.GearStat(c.GearRank[0], c.GearPlus[0]);
+            float up = c.Skills.Select(id => Data.Skills[id]).Where(k => k.Passive && k.Effect == Effect.AtkUp).Sum(k => k.Power);
+            return a * (1 + up);
+        }
+
+        /// <summary>배운 액티브를 궁극기로 n연결 썼을 때 한 명에게 들어가는 양 (적 방어 전, Battle.UseBlock·Cast와 같은 식).</summary>
+        static float UltAmount(Companion c, SkillDef k, int n)
+        {
+            var kind = c.Def.Ultimate.Chain;
+            float p = k.Power * Data.ChainMul(kind)[n] * Data.ActiveAsUlt * (c.Evolved ? Data.EvolveUltMul : 1f);
+            if (n == (int)kind + 1 && c.GearRank[0] > 0) p *= 1 + Data.GearUltBonus(c.GearRank[0]);
+            float a = BattleAtk(c) * p;
+            return k.Effect == Effect.Burn ? a * 0.6f : k.Effect == Effect.Shield ? a * 1.5f : a;
+        }
+
+        /// <summary>n연결이 누구에게 닿는지 (Battle.Cast의 퍼짐 규칙).</summary>
+        static string UltReach(Companion c, SkillDef k, int n)
+        {
+            var kind = c.Def.Ultimate.Chain;
+            string one = kind == ChainKind.Pair && n >= 2 ? "두 명" : kind == ChainKind.Big && n >= 3 ? "적 모두" : "한 명";
+            switch (k.Effect)
+            {
+                case Effect.Cleave: return "적 모두";
+                case Effect.Row: return "한 줄";
+                case Effect.Column: return "한 열";
+                case Effect.Splash: return "3×3";
+                case Effect.Chain: return $"{2 + n}명 튕김";
+                case Effect.Heal: return "회복";
+                case Effect.HealAll: return "모두 회복";
+                case Effect.Shield: return n >= 3 ? "모두 방어막" : "방어막";
+                case Effect.Taunt: return "방어막";
+                default: return one;
+            }
+        }
+
+        static string Num(float v) => v.ToString("N0");
+        /// <summary>"×1.9(295) 한 명": 위력 배율(×1.9 × 연결형 배율)과 그 피해.</summary>
+        static string UltText(Companion c, SkillDef k, int n) => $"×{Data.ActiveAsUlt * Data.ChainMul(c.Def.Ultimate.Chain)[n]:0.#}({Num(UltAmount(c, k, n))}) {UltReach(c, k, n)}";
 
         // ================================================================== 서고: 버렸거나 배우지 않은 기술을 골드로
         void LibraryLearn(Companion c, string id, long cost)
