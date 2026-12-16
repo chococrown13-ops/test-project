@@ -34,9 +34,9 @@ namespace NaeDosi.Render
             treeMat.SetFloat("_Mode", 1); treeMat.SetFloat("_Smooth", 0.1f);
             poles = new Instances(new MeshKit.Shape().Cylinder(0.09f, 0.12f, 0, 6.5f, 5, MeshKit.Lin("#8c9196")).ToMesh("pole"), poleMat);
             lamps = new Instances(new MeshKit.Shape().Box(Vector3.zero, new Vector3(0.45f, 0.22f, 1.4f), MeshKit.Lin("#d8d8d0")).ToMesh("lamp"), lampMat) { shadows = false };
-            trunks = new Instances(new MeshKit.Shape().Cylinder(0.11f, 0.16f, 0, 2.8f, 5, Color.white).ToMesh("trunk"), treeMat);
-            ginkgo = new Instances(new MeshKit.Shape().Cylinder(0, 1.25f, 2.0f, 6.4f, 7, Color.white).ToMesh("ginkgo"), treeMat);
-            cherry = new Instances(new MeshKit.Shape().Ico(1.8f, new Vector3(0, 3.6f, 0), Color.white, new Vector3(1, 0.75f, 1)).ToMesh("cherry"), treeMat);
+            trunks = new Instances(new MeshKit.Shape().Cylinder(0.11f, 0.16f, 0, 2.8f, 5, Color.white).ToMesh("trunk"), treeMat) { blocks = 6 };
+            ginkgo = new Instances(new MeshKit.Shape().Cylinder(0, 1.25f, 2.0f, 6.4f, 7, Color.white).ToMesh("ginkgo"), treeMat) { blocks = 6 };
+            cherry = new Instances(new MeshKit.Shape().Ico(1.8f, new Vector3(0, 3.6f, 0), Color.white, new Vector3(1, 0.75f, 1)).ToMesh("cherry"), treeMat) { blocks = 5 };
             var gk = new MeshKit.Shape(); var ch = new MeshKit.Shape();
             var rng = new System.Random(3);
             for (int i = 0; i < 7; i++)

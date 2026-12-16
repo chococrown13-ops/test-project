@@ -36,7 +36,7 @@ namespace NaeDosi.Render
             // Only the body takes the instance colour: the others are pre-divided so the tint leaves them (near enough) as they are.
             var mat = new Material(shader) { enableInstancing = true, name = "people" };
             mat.SetFloat("_Mode", 5); mat.SetFloat("_Smooth", 0.2f);
-            mesh = new Instances(m, mat) { shadows = false };
+            mesh = new Instances(m, mat) { shadows = false, blocks = 8 };
             plain = m; real = RealWalker();
         }
 

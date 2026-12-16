@@ -106,6 +106,8 @@ public static class CityProfile
     /// <summary>Triangles one frame draws, 로우폴리 against 실사 (each geometry pass — shadows, depth/normals, colour — draws them again).</summary>
     public static void TrisCount()
     {
+        // CITY_BLOCKS=1: the 블록 look (?blocks) instead.
+        NaeDosi.Render.Voxel.On = System.Environment.GetEnvironmentVariable("CITY_BLOCKS") == "1";
         var w = Save.unpack(Resources.Load<TextAsset>("Cities/demo").text);
         var sim = SimLoop.createSim(w);
         var shader = Shader.Find("NaeDosi/City"); var ghost = Shader.Find("NaeDosi/Ghost");
@@ -125,7 +127,7 @@ public static class CityProfile
         var planes = new Plane[6];
         foreach (var (real, dist) in new[] { (false, 0.0), (true, 0.0), (false, 380.0), (true, 380.0), (true, 150.0) })
         {
-            string tag = (real ? "real" : "lowpoly") + (dist > 0 ? $" cam{dist}" : " all");
+            string tag = (NaeDosi.Render.Voxel.On ? "blocks " : "") + (real ? "real" : "lowpoly") + (dist > 0 ? $" cam{dist}" : " all");
             if (dist > 0)
             {
                 view.Jump(cx, cz, dist, -0.6, 0.82); view.Update(1);
