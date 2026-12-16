@@ -233,26 +233,31 @@ namespace NaeDosi.Render
         {
             var a = UniversalRenderPipeline.asset;
             float rs0 = a != null ? a.renderScale : 1; int style0 = artStyle; var sh0 = sun.shadows;
-            void Reset() { artStyle = 2; inkOff = false; sun.shadows = sh0; Shader.SetGlobalFloat("_OldNoise", 0); if (a != null) a.renderScale = rs0; if (finish != null) finish.SetActive(true); }
+            int smap0 = a != null ? a.mainLightShadowmapResolution : 1024;
+            void Reset() { artStyle = 2; inkOff = false; sun.shadows = sh0; Shader.SetGlobalFloat("_OldNoise", 0); if (a != null) { a.renderScale = rs0; a.mainLightShadowmapResolution = smap0; } if (finish != null) finish.SetActive(true); }
+            // ASCII names: the on-screen overlay's default font has no Korean glyphs.
             var cases = new (string name, Action set)[]
             {
-                ("로우폴리", () => artStyle = 0),
-                ("실사", () => { }),
-                ("실사·옛 노이즈", () => Shader.SetGlobalFloat("_OldNoise", 1)),
-                ("실사·잉크 법선 끔", () => inkOff = true),
-                ("실사·그림자 끔", () => sun.shadows = LightShadows.None),
-                ("실사·마무리 패스 끔", () => { if (finish != null) finish.SetActive(false); }),
-                ("실사·해상도 0.7배", () => { if (a != null) a.renderScale = rs0 * 0.7f; }),
+                ("1 lowpoly", () => artStyle = 0),
+                ("2 real", () => { }),
+                ("3 real old-noise", () => Shader.SetGlobalFloat("_OldNoise", 1)),
+                ("4 real no-ink-normals", () => inkOff = true),
+                ("5 real no-shadow", () => sun.shadows = LightShadows.None),
+                ("6 real shadowmap-512", () => { if (a != null) a.mainLightShadowmapResolution = 512; }),
+                ("7 real no-finish-pass", () => { if (finish != null) finish.SetActive(false); }),
+                ("8 real res x0.7", () => { if (a != null) a.renderScale = rs0 * 0.7f; }),
+                ("9 real no-shadow res x0.7", () => { sun.shadows = LightShadows.None; if (a != null) a.renderScale = rs0 * 0.7f; }),
+                ("10 real (again)", () => { }),
             };
-            var sb = new System.Text.StringBuilder($"BENCH {Screen.width}x{Screen.height} rs {rs0:0.00} {(finish != null ? "" : "(마무리 패스 못 찾음) ")}(한 프레임 평균·최대 ms)\n");
+            var sb = new System.Text.StringBuilder($"BENCH {Screen.width}x{Screen.height} rs {rs0:0.00} {(finish != null ? "" : "(no finish pass) ")}- avg / max ms (frames). Do not touch the screen.\n");
             foreach (var (name, set) in cases)
             {
                 Reset(); set();
-                benchText = sb + $"재는 중: {name}";
+                benchText = sb + $"measuring: {name}";
                 yield return new WaitForSecondsRealtime(2.5f);
                 float sum = 0, max = 0; int n = 0; float t0 = Time.realtimeSinceStartup;
                 while (Time.realtimeSinceStartup - t0 < 6f) { yield return null; float d = Time.unscaledDeltaTime * 1000; sum += d; max = Mathf.Max(max, d); n++; }
-                sb.Append($"{name}: {sum / Mathf.Max(1, n):0.0} · {max:0}  ({n}프레임)\n");
+                sb.Append($"{name}: {sum / Mathf.Max(1, n):0.0} / {max:0}  ({n})\n");
                 Debug.Log($"BENCH {name} avg {sum / Mathf.Max(1, n):0.0} max {max:0} n {n}");
             }
             Reset(); artStyle = style0;
