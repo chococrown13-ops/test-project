@@ -166,6 +166,41 @@ public static class CityProfile
         if (Application.isBatchMode) EditorApplication.Exit(0);
     }
 
+    /// <summary>Rhino-style blocks: how many distinct building shapes ("definitions") the demo city has, if each building's
+    /// parts are taken relative to its lot centre (and, second count, turned so its main part faces one way).</summary>
+    public static void Defs()
+    {
+        var w = Save.unpack(Resources.Load<TextAsset>("Cities/demo").text);
+        SimLoop.createSim(w);
+        var raw = new Dictionary<string, int>(); var turned = new Dictionary<string, int>(); var byKind = new Dictionary<string, HashSet<string>>();
+        int nb = 0; long parts = 0;
+        foreach (var b in w.buildings.Values)
+        {
+            var ps = BuildingParts.parts(b, w); nb++; parts += ps.Count;
+            double cx = (b.x + b.sx / 2.0) * NaeDosi.Defs.CELL, cz = (b.y + b.sy / 2.0) * NaeDosi.Defs.CELL;
+            double rot0 = 0; double big = -1; foreach (var p in ps) if (p.sx * p.sz > big) { big = p.sx * p.sz; rot0 = p.rot; }
+            var sb1 = new System.Text.StringBuilder(); var sb2 = new System.Text.StringBuilder();
+            var l1 = new List<string>(); var l2 = new List<string>();
+            foreach (var p in ps)
+            {
+                double dx = p.x - cx, dz = p.z - cz;
+                l1.Add($"{p.shape}|{dx:0.0}|{p.y:0.0}|{dz:0.0}|{p.sx:0.0}|{p.sy:0.0}|{p.sz:0.0}|{p.rot:0.00}|{p.color}|{p.style}|{p.sign}");
+                double c = System.Math.Cos(-rot0), sn = System.Math.Sin(-rot0);
+                double rx = dx * c + dz * sn, rz = -dx * sn + dz * c;
+                l2.Add($"{p.shape}|{rx:0.0}|{p.y:0.0}|{rz:0.0}|{p.sx:0.0}|{p.sy:0.0}|{p.sz:0.0}|{(p.rot - rot0):0.00}|{p.color}|{p.style}|{p.sign}");
+            }
+            l1.Sort(System.StringComparer.Ordinal); l2.Sort(System.StringComparer.Ordinal);
+            string k1 = string.Join(";", l1), k2 = string.Join(";", l2);
+            raw.TryGetValue(k1, out var n1); raw[k1] = n1 + 1;
+            turned.TryGetValue(k2, out var n2); turned[k2] = n2 + 1;
+            if (!byKind.TryGetValue(b.kind, out var hs)) byKind[b.kind] = hs = new HashSet<string>(); hs.Add(k2);
+        }
+        int once = 0; foreach (var v in turned.Values) if (v == 1) once++;
+        UnityEngine.Debug.Log($"DEFS buildings {nb} parts {parts} distinct(raw) {raw.Count} distinct(turned) {turned.Count} used-once {once}");
+        foreach (var kv in byKind) { int n = 0; foreach (var b in w.buildings.Values) if (b.kind == kv.Key) n++; UnityEngine.Debug.Log($"DEFS kind {kv.Key} buildings {n} distinct {kv.Value.Count}"); }
+        if (Application.isBatchMode) EditorApplication.Exit(0);
+    }
+
     /// <summary>How long BuildingParts.parts takes per building kind (the shape of a building when it appears or grows).</summary>
     public static void Parts()
     {

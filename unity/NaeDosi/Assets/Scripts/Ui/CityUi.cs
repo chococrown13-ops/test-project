@@ -97,6 +97,15 @@ namespace NaeDosi.Ui
                 if (si >= 0 && si + 6 < url.Length && char.IsDigit(url[si + 6])) G.artStyle = Mathf.Clamp(url[si + 6] - '0', 0, 2);
                 if (url.Contains("noink")) G.inkOff = true;
                 if (url.Contains("oldnoise")) Shader.SetGlobalFloat("_OldNoise", 1); // the per-pixel hash noise, for comparing
+                // &zoom=N: the camera this many metres from the city's middle (to look at the models up close).
+                int zi = url.IndexOf("zoom=", StringComparison.Ordinal);
+                if (zi >= 0) { int e = zi + 5; while (e < url.Length && char.IsDigit(url[e])) e++; if (int.TryParse(url.Substring(zi + 5, e - zi - 5), out int zd)) {
+                        // Look at the building nearest the middle of the town (the middle itself can be a field).
+                        double cx = 0, cz = 0; int nb = 0; foreach (var b in sim.w.buildings.Values) { cx += b.x; cz += b.y; nb++; }
+                        if (nb > 0) { cx /= nb; cz /= nb; double bd = double.MaxValue; foreach (var b in sim.w.buildings.Values) { double d = (b.x - cx) * (b.x - cx) + (b.y - cz) * (b.y - cz); if (d < bd) { bd = d; G.view.tx = b.x * CELL + CELL / 2.0; G.view.tz = b.y * CELL + CELL / 2.0; } } }
+                        G.view.Jump(G.view.tx, G.view.tz, zd, G.view.yaw, G.view.pitch);
+                    } }
+                if (url.Contains("noidle")) G.idleOff = true; // keep 60 frames a second while paused and untouched
                 if (url.Contains("bench")) G.StartBench();
             }
         }

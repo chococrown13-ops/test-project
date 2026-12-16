@@ -74,7 +74,7 @@ namespace NaeDosi.Render
             foreach (var v in FindObjectsByType<Volume>(FindObjectsSortMode.None)) Destroy(v.gameObject);
 
             var camGo = new GameObject("Camera");
-            var cam = camGo.AddComponent<Camera>();
+            var cam = camGo.AddComponent<Camera>(); mainCam = cam;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.8f, 0.89f, 0.94f);
             var cd = cam.GetUniversalAdditionalCameraData();
@@ -225,17 +225,55 @@ namespace NaeDosi.Render
             }
         }
 
+        Camera mainCam;
+
+        /// <summary>A paused city that nobody touches changes only by the clouds' shade, so it's drawn 15 times a second instead
+        /// of 60: the phone stays cooler (heat, not any one picture setting, was what slowed it most). Any touch, key, wheel or
+        /// camera move brings 60 back on that frame. ?prof&noidle turns this off.</summary>
+        public bool idleOff;
+        public bool Idle { get; private set; }
+        float stillFor; Vector3 paceCamPos; Quaternion paceCamRot;
+        const int IDLE_FPS = 15;
+        void PaceFrames()
+        {
+            var t = mainCam != null ? mainCam.transform : null;
+            bool camMoved = t != null && (t.position != paceCamPos || t.rotation != paceCamRot);
+            if (t != null) { paceCamPos = t.position; paceCamRot = t.rotation; }
+            bool busy = speed > 0 || idleOff || benchOn || camMoved || InputActive();
+            stillFor = busy ? 0 : stillFor + Time.unscaledDeltaTime;
+            bool idle = stillFor > 1f;
+            if (idle != Idle) { Idle = idle; Application.targetFrameRate = idle ? IDLE_FPS : 60; }
+        }
+        static bool InputActive()
+        {
+            var p = Pointer.current;
+            if (p != null && (p.press.isPressed || p.press.wasPressedThisFrame || p.press.wasReleasedThisFrame || p.delta.ReadValue().sqrMagnitude > 0)) return true;
+            var m = Mouse.current; if (m != null && m.scroll.ReadValue().sqrMagnitude > 0) return true;
+            var k = Keyboard.current; if (k != null && (k.anyKey.isPressed || k.anyKey.wasPressedThisFrame)) return true;
+            var ts = Touchscreen.current; if (ts != null && (ts.primaryTouch.press.isPressed || ts.primaryTouch.press.wasPressedThisFrame)) return true;
+            return false;
+        }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern float CanvasDpr(float v);
+#else
+        static float CanvasDpr(float v) => 1;
+#endif
+
         /// <summary>?prof=0&bench: on the player's own phone, try each picture setting for a few seconds with the city paused
         /// and the camera still, then show what a frame took under each (the cloud has no GPU to weigh these).</summary>
         public string benchText;
+        bool benchOn;
         public void StartBench() => StartCoroutine(Bench());
         System.Collections.IEnumerator Bench()
         {
             if (!finishSought) { finishSought = true; finish = FindFinish(); }
+            benchOn = true;
+            float dpr0 = CanvasDpr(0); int mask0 = mainCam.cullingMask;
             var a = UniversalRenderPipeline.asset;
             float rs0 = a != null ? a.renderScale : 1; int style0 = artStyle; var sh0 = sun.shadows;
             int smap0 = a != null ? a.mainLightShadowmapResolution : 1024;
-            void Reset() { artStyle = 2; inkOff = false; sun.shadows = sh0; Shader.SetGlobalFloat("_OldNoise", 0); if (a != null) { a.renderScale = rs0; a.mainLightShadowmapResolution = smap0; } if (finish != null) finish.SetActive(true); }
+            void Reset() { artStyle = 2; inkOff = false; sun.shadows = sh0; Shader.SetGlobalFloat("_OldNoise", 0); if (a != null) { a.renderScale = rs0; a.mainLightShadowmapResolution = smap0; } if (finish != null) finish.SetActive(true); mainCam.cullingMask = mask0; if (CanvasDpr(0) != dpr0) CanvasDpr(dpr0); }
             // Each setting is weighed against plain 실사 in short turns (base, setting, base, setting ...), so a phone
             // heating up over the run slows both alike and the ratio still holds. ASCII names: the overlay font has no Korean.
             var cases = new (string name, Action set)[]
@@ -248,6 +286,12 @@ namespace NaeDosi.Render
                 ("shadowmap-512", () => { if (a != null) a.mainLightShadowmapResolution = 512; }),
                 ("res x0.85", () => { if (a != null) a.renderScale = rs0 * 0.85f; }),
                 ("res x0.7", () => { if (a != null) a.renderScale = rs0 * 0.7f; }),
+                // What a frame costs with no city in it at all: the HUD, the finish pass and handing the full-density canvas to the browser.
+                ("city hidden", () => mainCam.cullingMask = 0),
+                ("city hidden no-finish", () => { mainCam.cullingMask = 0; if (finish != null) finish.SetActive(false); }),
+                // Half the canvas density with the city drawn at the same pixels (render scale doubled): only the canvas, its
+                // final copy and the HUD get cheaper. (The HUD looks softer while this runs.)
+                ("canvas x0.5 same city", () => { CanvasDpr(dpr0 * 0.5f); if (a != null) a.renderScale = Mathf.Min(2f, rs0 * 2f); }),
             };
             const int ROUNDS = 4; const float SETTLE = 0.6f, WINDOW = 1.6f;
             float measured = 0, settled = 0;
@@ -279,7 +323,7 @@ namespace NaeDosi.Render
                 Debug.Log($"BENCH2 {name} variant {vAvg:0.0} base {bAvg:0.0} ratio {vAvg / Mathf.Max(0.01f, bAvg):0.00}");
             }
             sb.Append($"real at start {firstBase:0.0} ms, at end {lastBase:0.0} ms (heat drift)\n");
-            Reset(); artStyle = style0;
+            Reset(); artStyle = style0; benchOn = false;
             benchText = sb.ToString();
         }
 
@@ -409,6 +453,7 @@ namespace NaeDosi.Render
 
         void Update()
         {
+            PaceFrames();
             float dt = Mathf.Min(0.1f, Time.deltaTime);
             Prof.Begin("sim"); SimLoop.tick(sim, dt, speed); Prof.End();
             var w = sim.w;
@@ -492,7 +537,7 @@ namespace NaeDosi.Render
             badges.Draw();
             if (quality) { UpdateClouds(); clouds.Draw(); }
             Prof.End();
-            Prof.Frame(Time.unscaledDeltaTime * 1000, 3, () => $"day {w.day} pop {w.stats.pop} cars {sim.tr.cars.Count} speed {speed} | style {artStyle} ink {(InkNormals ? 1 : 0)} rs {(UniversalRenderPipeline.asset != null ? UniversalRenderPipeline.asset.renderScale : 0):0.00} {Screen.width}x{Screen.height}");
+            Prof.Frame(Time.unscaledDeltaTime * 1000, 3, () => $"day {w.day} pop {w.stats.pop} cars {sim.tr.cars.Count} speed {speed} | style {artStyle} ink {(InkNormals ? 1 : 0)} rs {(UniversalRenderPipeline.asset != null ? UniversalRenderPipeline.asset.renderScale : 0):0.00} {Screen.width}x{Screen.height}{(Idle ? " idle" : "")}");
         }
 
         /// <summary>
