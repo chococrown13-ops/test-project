@@ -17,3 +17,6 @@
 | `cards/profile.png` | 프로필 이미지 |
 | `cards/post01_1~7.png` | 첫 글 카드뉴스 (1080×1350) |
 | `fonts/` | Jua, Gowun Dodum (SIL OFL) |
+
+## 계정 설정 안내
+인스타그램·스레드 설정 값(이름, 소개, 숨기기 설정, 첫 게시물)은 자료 페이지에 정리: https://claude.ai/artifact/5hfj9EBQHnb5RmbzmDfYty
