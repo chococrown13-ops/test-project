@@ -79,6 +79,20 @@ namespace NaeDosi.Ui
             ShowStart(true);
             FocusStart();
             Cloud.Boot().Changed += OnCloudChanged;
+            // ?prof (or ?prof=3 for the speed): load the demo city, run it and log a PROF line every few seconds.
+            string url = Application.absoluteURL ?? "";
+            int pi = url.IndexOf("prof", StringComparison.Ordinal);
+            if (pi >= 0 && Resources.Load<TextAsset>("Cities/demo") is TextAsset demo)
+            {
+                Prof.On = true;
+                UseWorld(Save.unpack(demo.text));
+                Begin();
+                double sp = 3; if (pi + 5 < url.Length && url[pi + 4] == '=') double.TryParse(url.Substring(pi + 5, 1), out sp);
+                SetSpeed(sp);
+                // &low: the lighter quality setting; &noshadow: no sun shadows (to weigh what the GPU spends on them).
+                if (url.Contains("low")) G.SetQuality(false);
+                if (url.Contains("noshadow")) G.NoShadows();
+            }
         }
 
         // ---------------------------------------------------------------- layout
