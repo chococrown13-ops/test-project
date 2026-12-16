@@ -326,22 +326,45 @@ namespace DemonKing.View
             chip($"{save.Gems:N0}", c => { if (!Icon(c, "gem", 8, 4, 44)) { var g = Box(c, 16, 14, 24, 24, Hex("#8a5ad0")); g.pivot = new Vector2(.5f, .5f); g.anchoredPosition = new Vector2(28, -26); g.localRotation = Quaternion.Euler(0, 0, 45); Dot(c, new Vector2(25, 22), 4, new Color(1, 1, 1, .7f)); } }, 230);
         }
 
-        /// <summary>Bottom bar on the menus: map, inn, cave (after the tutorial).</summary>
+        /// <summary>아래 탭: 지도·동료·여관·동굴·가방 다섯 칸이 늘 같은 자리 (엄지로 누르기 좋게 칸 전체가 버튼).
+        /// 아직 안 열린 동굴은 자물쇠, 할 일이 있으면 빨간 점이나 숫자.</summary>
         const int BagTab = 9;
         void NavBar(Transform s, int on)
         {
-            Box(s, 0, 1796, 1080, 124, Hex("#b4d4f2"));   // 하늘색 (진한 파랑은 무거워서 바꿈, 사용자 요청)
-            Box(s, 0, 1796, 1080, 6, Hex("#e0b84a"));
-            var tabs = new List<(string, Action)> { ("지도", ShowMap), ("동료", ShowMates), (save.CastleOpen ? "마왕성" : "여관", ShowBase) };
-            if (save.AutoUnlocked) tabs.Add(($"동굴 {save.DungeonLeft(Today)}", ShowDungeon));
-            tabs.Add(("가방", ShowBag));
-            float w = 1000f / tabs.Count;
-            for (int k = 0; k < tabs.Count; k++)
+            Box(s, 0, 1790, 1080, 130, Hex("#b4d4f2"));   // 하늘색 (진한 파랑은 무거워서 바꿈, 사용자 요청)
+            Box(s, 0, 1790, 1080, 6, Hex("#e0b84a"));
+            bool castle = save.CastleOpen, cave = save.AutoUnlocked;
+            int caveLeft = cave ? save.DungeonLeft(Today) : 0;
+            var tabs = new (string label, string icon, Action go, bool open, string badge)[]
             {
-                var (label, go) = tabs[k]; bool here = k == on || (on == BagTab && k == tabs.Count - 1);
-                Btn(s, label, 40 + k * w + 8, 1812, w - 16, 92, () => { if (!here) go(); }, here ? Hex("#f2c14e") : Hex("#4f6fa8"), 34);
+                ("지도", "tab_map", ShowMap, true, null),
+                ("동료", "mates", ShowMates, true, MatesTodo() ? "" : null),
+                (castle ? "마왕성" : "여관", castle ? "tab_castle" : "tab_inn", ShowBase, true, save.IdlePending(Now()).secs >= 3600 ? "" : null),
+                ("동굴", "tab_cave", ShowDungeon, cave, caveLeft > 0 ? caveLeft.ToString() : null),
+                ("가방", "tab_bag", ShowBag, true, null),
+            };
+            const float W = 1080f / 5;
+            for (int k = 0; k < tabs.Length; k++)
+            {
+                var t = tabs[k]; bool here = k == on || (on == BagTab && k == 4);
+                Action go = t.open ? () => { if (!here) t.go(); } : () => Banner("튜토리얼을 끝내면 열려요", 1f, false);
+                var b = Btn(s, "", k * W + 6, 1800, W - 12, 114, go, here ? Hex("#f2c14e") : t.open ? Hex("#dceaf8") : Hex("#c9cfd8"), 30);
+                var bt = b.transform;
+                if (here) { b.GetComponent<Image>().color = Hex("#ffc94a"); Box(bt, 20, 106, W - 52, 6, Hex("#b8741a")); }   // 지금 화면: 진한 금색 + 아래 밑줄
+                if (!Icon(bt, t.icon, (W - 12 - 70) / 2, 2, 70)) Dot(bt, new Vector2((W - 12) / 2, 40), 24, Hex("#6fa6e0"));
+                if (!t.open) { var ic = bt.Find("icon")?.GetComponent<Image>(); if (ic) ic.color = new Color(1, 1, 1, .35f); Text(bt, "잠김", 0, 74, W - 12, 34, 26, Dim, TextAlignmentOptions.Center, true); }
+                else Text(bt, t.label, 0, 74, W - 12, 34, 30, here ? Hex("#6b3f06") : Hex("#2f4a78"), TextAlignmentOptions.Center, true);
+                if (t.open && t.badge != null)   // 빨간 점 (숫자가 있으면 숫자)
+                {
+                    float bx = (W - 12) / 2 + 30, r = t.badge.Length > 0 ? 22 : 14;
+                    Dot(bt, new Vector2(bx, 14), r + 4, Color.white); Dot(bt, new Vector2(bx, 14), r, Hex("#e2483a"));
+                    if (t.badge.Length > 0) Text(bt, t.badge, bx - 22, -8, 44, 44, 28, Color.white, TextAlignmentOptions.Center, true);
+                }
             }
         }
+
+        /// <summary>동료 중 지금 할 수 있는 일이 있나: 기술 고르기, 별 올리기, 진화, 장비 만들기·별.</summary>
+        bool MatesTodo() => save.Owned.Any(c => c.Pending.Count > 0 || c.CanStarUp || save.CanEvolve(c) || save.CanForge(c, GearSlot.Weapon) || save.CanForge(c, GearSlot.Charm));
 
         RectTransform NewScreen(bool kingdom = true)
         {
@@ -379,9 +402,19 @@ namespace DemonKing.View
             float y = 210;
             int pages = Data.Chapters.Length;   // 한 장에 한 쪽
             if (mapPage < 0) mapPage = Data.ChapterOf(Math.Min(save.Stage, Data.Stages.Length - 1));
-            Btn(s, "이전 장", 120, 1672, 260, 96, () => { mapPage = Math.Max(0, mapPage - 1); ShowMap(); }, mapPage > 0 ? (Color?)null : Hex("#e6e0d2"), 36);
-            Btn(s, "다음 장", 700, 1672, 260, 96, () => { mapPage = Math.Min(pages - 1, mapPage + 1); ShowMap(); }, mapPage < pages - 1 ? (Color?)null : Hex("#e6e0d2"), 36);
-            Text(s, $"{mapPage + 1} / {pages}", 380, 1672, 320, 96, 34, Dim, TextAlignmentOptions.Center, true);
+            // 아래 줄: 양옆 작은 장 넘기기, 가운데 큰 '다음 판 출격' (지도에서 동그라미를 찾지 않아도 엄지로 바로)
+            Btn(s, $"이전 장\n<size=24>{mapPage + 1} / {pages}</size>", 40, 1664, 190, 112, () => { mapPage = Math.Max(0, mapPage - 1); ShowMap(); }, mapPage > 0 ? (Color?)null : Hex("#e6e0d2"), 32);
+            Btn(s, "다음 장", 850, 1664, 190, 112, () => { mapPage = Math.Min(pages - 1, mapPage + 1); ShowMap(); }, mapPage < pages - 1 ? (Color?)null : Hex("#e6e0d2"), 32);
+            if (save.Stage < Data.Stages.Length)
+            {
+                int next = save.Stage; var ns = Data.Stages[next].name; int sp = ns.IndexOf(' ');
+                string code = sp > 0 ? ns.Substring(0, sp) : ns, rest = sp > 0 ? ns.Substring(sp + 1) : "";
+                bool boss = ns.Contains("(보스)");
+                int power = save.PartyMembers.Sum(Power);
+                Btn(s, $"{code} 출격\n<size=26>{rest} · 편성 전투력 {power:N0}</size>", 250, 1664, 580, 112,
+                    () => { current = next; ShowFormation(); }, boss ? Hex("#f2b8a8") : Hex("#f2c14e"), 46);
+            }
+            else Text(s, $"{mapPage + 1} / {pages}", 250, 1664, 580, 112, 34, Dim, TextAlignmentOptions.Center, true);
             {
                 int ch = mapPage;
                 var idxs = Enumerable.Range(0, Data.Stages.Length).Where(i => Data.ChapterOf(i) == ch).ToList();
