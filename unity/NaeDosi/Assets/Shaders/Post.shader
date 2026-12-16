@@ -20,7 +20,7 @@ Shader "NaeDosi/Post"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
 
-            float2 _Fade; float4 _SkyHorizonC; float _InkStrength; float _Night; float _ArtStyle; float _TiltShift; float _TiltFocus;
+            float2 _Fade; float4 _SkyHorizonC; float _InkStrength; float _Night; float _ArtStyle; float _TiltShift; float _TiltFocus; float _InkNormals;
 
             float lin(float2 uv) { return LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams); }
             float3 nrm(float2 uv) { return SampleSceneNormals(uv); }
@@ -71,9 +71,13 @@ Shader "NaeDosi/Post"
                     float d0 = lin(uv);
                     float dd = abs(lin(uv + ox) - d0) + abs(lin(uv - ox) - d0) + abs(lin(uv + oy) - d0) + abs(lin(uv - oy) - d0);
                     float depthEdge = smoothstep(0.012 * d0, 0.05 * d0, dd);
-                    float3 n0 = nrm(uv);
-                    float nd = (1.0 - dot(n0, nrm(uv + ox))) + (1.0 - dot(n0, nrm(uv - ox))) + (1.0 - dot(n0, nrm(uv + oy))) + (1.0 - dot(n0, nrm(uv - oy)));
-                    float normalEdge = smoothstep(0.35, 0.9, nd);
+                    float normalEdge = 0;
+                    if (_InkNormals > 0.5)
+                    {
+                        float3 n0 = nrm(uv);
+                        float nd = (1.0 - dot(n0, nrm(uv + ox))) + (1.0 - dot(n0, nrm(uv - ox))) + (1.0 - dot(n0, nrm(uv + oy))) + (1.0 - dot(n0, nrm(uv - oy)));
+                        normalEdge = smoothstep(0.35, 0.9, nd);
+                    }
                     float edge = max(depthEdge, normalEdge * 0.75);
                     float fade = 1.0 - smoothstep(_Fade.x, _Fade.y, d0);
                     if (abs(_ArtStyle - 1.0) < 0.5)

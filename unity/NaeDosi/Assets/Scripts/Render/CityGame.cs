@@ -117,6 +117,7 @@ namespace NaeDosi.Render
             RenderSettings.customReflectionTexture = reflCube;
             RenderSettings.reflectionIntensity = 1;
 
+            MakeNoise();
             roadSnow = new Texture2D(N, N, TextureFormat.R8, false, true) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             Shader.SetGlobalTexture(ROADSNOW, roadSnow);
             Shader.SetGlobalFloat(MAPSIZE, N * CELL);
@@ -182,16 +183,106 @@ namespace NaeDosi.Render
 
         public void NoShadows() { sun.shadows = LightShadows.None; }
 
+        /// <summary>The shaders' value noise, baked once: 128×128 random lattice values, 8 texels per cell, smoothstep between them,
+        /// repeating. Sampled bilinearly it matches the per-pixel hash noise at a fraction of the cost on a phone.</summary>
+        static void MakeNoise()
+        {
+            const int P = 128, R = 8, S = P * R;
+            var lat = new float[P * P];
+            var rnd = new System.Random(20291);
+            for (int k = 0; k < lat.Length; k++) lat[k] = (float)rnd.NextDouble();
+            var px = new byte[S * S];
+            var wt = new float[R];
+            for (int k = 0; k < R; k++) { float f = (k + 0.5f) / R; wt[k] = f * f * (3 - 2 * f); }
+            for (int y = 0; y < S; y++)
+            {
+                int iy = y / R, y1 = (iy + 1) % P; float fy = wt[y % R];
+                for (int x = 0; x < S; x++)
+                {
+                    int ix = x / R, x1 = (ix + 1) % P; float fx = wt[x % R];
+                    float a = lat[iy * P + ix], b = lat[iy * P + x1], c = lat[y1 * P + ix], d = lat[y1 * P + x1];
+                    float v = (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fy;
+                    px[y * S + x] = (byte)Mathf.Clamp(Mathf.RoundToInt(v * 255f), 0, 255);
+                }
+            }
+            var tex = new Texture2D(S, S, TextureFormat.R8, false, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear, name = "Noise" };
+            tex.LoadRawTextureData(px);
+            tex.Apply(false, true);
+            Shader.SetGlobalTexture("_NoiseTex", tex);
+        }
+
+        // The view instanced meshes are culled against; picked again only when the camera has moved.
+        readonly Plane[] cullPlanes = new Plane[6];
+        Vector3 cullPos; Quaternion cullRot; float cullAspect, cullFov;
+        void SetCullCamera()
+        {
+            var c = view.cam; var t = c.transform;
+            if (Instances.planes == null || t.position != cullPos || t.rotation != cullRot || c.aspect != cullAspect || c.fieldOfView != cullFov)
+            {
+                cullPos = t.position; cullRot = t.rotation; cullAspect = c.aspect; cullFov = c.fieldOfView;
+                GeometryUtility.CalculateFrustumPlanes(c, cullPlanes);
+                Instances.planes = cullPlanes; Instances.camPos = cullPos; Instances.camVer++;
+            }
+        }
+
+        /// <summary>?prof=0&bench: on the player's own phone, try each picture setting for a few seconds with the city paused
+        /// and the camera still, then show what a frame took under each (the cloud has no GPU to weigh these).</summary>
+        public string benchText;
+        public void StartBench() => StartCoroutine(Bench());
+        System.Collections.IEnumerator Bench()
+        {
+            var a = UniversalRenderPipeline.asset;
+            float rs0 = a != null ? a.renderScale : 1; int style0 = artStyle; var sh0 = sun.shadows;
+            void Reset() { artStyle = 2; inkOff = false; sun.shadows = sh0; Shader.SetGlobalFloat("_OldNoise", 0); if (a != null) a.renderScale = rs0; if (finish != null) finish.SetActive(true); }
+            var cases = new (string name, Action set)[]
+            {
+                ("로우폴리", () => artStyle = 0),
+                ("실사", () => { }),
+                ("실사·옛 노이즈", () => Shader.SetGlobalFloat("_OldNoise", 1)),
+                ("실사·잉크 법선 끔", () => inkOff = true),
+                ("실사·그림자 끔", () => sun.shadows = LightShadows.None),
+                ("실사·마무리 패스 끔", () => { if (finish != null) finish.SetActive(false); }),
+                ("실사·해상도 0.7배", () => { if (a != null) a.renderScale = rs0 * 0.7f; }),
+            };
+            var sb = new System.Text.StringBuilder($"BENCH {Screen.width}x{Screen.height} rs {rs0:0.00} {(finish != null ? "" : "(마무리 패스 못 찾음) ")}(한 프레임 평균·최대 ms)\n");
+            foreach (var (name, set) in cases)
+            {
+                Reset(); set();
+                benchText = sb + $"재는 중: {name}";
+                yield return new WaitForSecondsRealtime(2.5f);
+                float sum = 0, max = 0; int n = 0; float t0 = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - t0 < 6f) { yield return null; float d = Time.unscaledDeltaTime * 1000; sum += d; max = Mathf.Max(max, d); n++; }
+                sb.Append($"{name}: {sum / Mathf.Max(1, n):0.0} · {max:0}  ({n}프레임)\n");
+                Debug.Log($"BENCH {name} avg {sum / Mathf.Max(1, n):0.0} max {max:0} n {n}");
+            }
+            Reset(); artStyle = style0;
+            benchText = sb.ToString();
+        }
+
+        /// <summary>?prof&noink: skip the normals pass the ink lines read (the whole city drawn once more).</summary>
+        public bool inkOff;
+        static FullScreenPassRendererFeature finish;
+        static bool finishSought;
+        bool inkNormals = true;
+        public bool InkNormals => inkNormals;
+        void SetInkNormals(bool on)
+        {
+            if (!finishSought) { finishSought = true; foreach (var f in Resources.FindObjectsOfTypeAll<FullScreenPassRendererFeature>()) if (f.name == "Finish") finish = f; }
+            if (finish != null) finish.requirements = on ? ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal : ScriptableRenderPassInput.Depth;
+            Shader.SetGlobalFloat("_InkNormals", on ? 1 : 0);
+            inkNormals = on;
+        }
+
         /// <summary>?prof: the latest PROF line in the corner, so it can be read on a phone.</summary>
         void OnGUI()
         {
-            if (!Prof.On || Prof.last == "") return;
+            if (!Prof.On || (Prof.last == "" && benchText == null)) return;
             var st = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 70), wordWrap = true };
             st.normal.textColor = Color.black;
             GUI.color = new Color(1, 1, 1, 0.85f);
             GUI.DrawTexture(new Rect(4, Screen.height * 0.55f, Screen.width - 8, Screen.height * 0.44f), Texture2D.whiteTexture);
             GUI.color = Color.white;
-            GUI.Label(new Rect(10, Screen.height * 0.55f + 4, Screen.width - 20, Screen.height * 0.44f - 8), Prof.last.Replace("; ", " · "), st);
+            GUI.Label(new Rect(10, Screen.height * 0.55f + 4, Screen.width - 20, Screen.height * 0.44f - 8), benchText ?? Prof.last.Replace("; ", " · "), st);
         }
 
         static float Smooth(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
@@ -260,6 +351,7 @@ namespace NaeDosi.Render
             bool real = artStyle == 2;
             if (real != realMeshes || ground != realFor) { realMeshes = real; realFor = ground; ground?.SetReal(real); roads?.SetReal(real); vehicles?.SetReal(real); people?.SetReal(real); } BuildingView.Real = real;
             Shader.SetGlobalFloat("_ArtStyle", artStyle);
+            bool wantInk = !inkOff; if (wantInk != inkNormals || !finishSought) SetInkNormals(wantInk);
             Shader.SetGlobalFloat("_TiltShift", tiltShift ? 1 : 0);
             Shader.SetGlobalFloat("_TiltFocus", 0.47f);
             Shader.SetGlobalVector("_SkyTopC", (Vector4)top); Shader.SetGlobalVector("_SkyHorizonC", (Vector4)hor);
@@ -349,6 +441,7 @@ namespace NaeDosi.Render
             Prof.End();
             badges.hidden = transitDraft || overlay == "transit";
             Prof.Begin("draw");
+            SetCullCamera();
             ground.Draw();
             roads.Draw();
             buildings.Draw();
@@ -360,7 +453,7 @@ namespace NaeDosi.Render
             badges.Draw();
             if (quality) { UpdateClouds(); clouds.Draw(); }
             Prof.End();
-            Prof.Frame(Time.unscaledDeltaTime * 1000, 3, () => $"day {w.day} pop {w.stats.pop} cars {sim.tr.cars.Count} speed {speed}");
+            Prof.Frame(Time.unscaledDeltaTime * 1000, 3, () => $"day {w.day} pop {w.stats.pop} cars {sim.tr.cars.Count} speed {speed} | style {artStyle} ink {(InkNormals ? 1 : 0)} rs {(UniversalRenderPipeline.asset != null ? UniversalRenderPipeline.asset.renderScale : 0):0.00} {Screen.width}x{Screen.height}");
         }
 
         /// <summary>
@@ -373,7 +466,7 @@ namespace NaeDosi.Render
             foreach (var (x, y, z, r) in new[] { (0f, 0f, 0f, 22f), (20f, -3f, 4f, 16f), (-18f, -4f, -3f, 15f), (6f, 6f, -8f, 13f), (-6f, 3f, 10f, 12f) })
                 sh.Ico(r, new Vector3(x, y, -z), Color.white, new Vector3(1, 0.55f, 1));
             var m = new Material(shader) { enableInstancing = true }; m.SetFloat("_Mode", 1);
-            clouds = new Instances(sh.ToMesh("cloud"), m) { shadowsOnly = true };
+            clouds = new Instances(sh.ToMesh("cloud"), m) { shadowsOnly = true, cull = false };
             long seed = 7;
             double rnd() { seed = seed * 16807 % 2147483647; return seed / 2147483647.0; }
             float S = N * CELL;

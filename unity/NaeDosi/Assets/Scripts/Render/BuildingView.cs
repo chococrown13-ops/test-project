@@ -99,7 +99,7 @@ namespace NaeDosi.Render
                 var list = new List<Matrix4x4>(); var cols = new List<Color>();
                 foreach (var L in chunks.Values) { foreach (var t in L.treeM) list.Add(m * t); cols.AddRange(L.treeC); }
                 if (list.Count == 0 && lotTrees == null) return;
-                lotTrees ??= new Instances(Geo.ToMesh("treeR"), plainMat);
+                lotTrees ??= new Instances(Geo.ToMesh("treeR"), plainMat) { lod = Geo.ToMesh("tree"), lodDist = 380 };
                 lotTrees.Set(list, cols);
             }
             lotTrees?.Draw();

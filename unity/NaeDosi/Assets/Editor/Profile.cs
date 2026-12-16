@@ -103,6 +103,69 @@ public static class CityProfile
         if (Application.isBatchMode) EditorApplication.Exit(0);
     }
 
+    /// <summary>Triangles one frame draws, 로우폴리 against 실사 (each geometry pass — shadows, depth/normals, colour — draws them again).</summary>
+    public static void TrisCount()
+    {
+        var w = Save.unpack(Resources.Load<TextAsset>("Cities/demo").text);
+        var sim = SimLoop.createSim(w);
+        var shader = Shader.Find("NaeDosi/City"); var ghost = Shader.Find("NaeDosi/Ghost");
+        var root = new GameObject("BenchWorld").transform;
+        var ground = new GroundView(w, root, shader);
+        var roads = new RoadView(root, shader, ground.tex);
+        var buildings = new BuildingView(root, shader) { heightAt = (x, z) => ground.HeightAt(x, z) };
+        var vehicles = new VehicleView(shader);
+        var people = new PeopleView(shader);
+        var streets = new StreetView(root, shader, ghost);
+        var busCells = new HashSet<int>();
+        // A phone held upright, looking at the middle of the city as the game starts it (zoom 380), then closer in.
+        double cx = 0, cz = 0; foreach (var b in w.buildings.Values) { cx += b.x; cz += b.y; }
+        cx = cx / w.buildings.Count * NaeDosi.Defs.CELL; cz = cz / w.buildings.Count * NaeDosi.Defs.CELL;
+        var camGo = new GameObject("Camera") { tag = "MainCamera" }; var cam = camGo.AddComponent<Camera>(); cam.aspect = 9f / 19.5f;
+        var view = new CityCam(cam);
+        var planes = new Plane[6];
+        foreach (var (real, dist) in new[] { (false, 0.0), (true, 0.0), (false, 380.0), (true, 380.0), (true, 150.0) })
+        {
+            string tag = (real ? "real" : "lowpoly") + (dist > 0 ? $" cam{dist}" : " all");
+            if (dist > 0)
+            {
+                view.Jump(cx, cz, dist, -0.6, 0.82); view.Update(1);
+                GeometryUtility.CalculateFrustumPlanes(cam, planes);
+                Instances.planes = planes; Instances.camPos = cam.transform.position; Instances.camVer++;
+            }
+            else Instances.planes = null;
+            ground.SetReal(real); roads.SetReal(real); vehicles.SetReal(real); people.SetReal(real); BuildingView.Real = real;
+            for (int f = 0; f < 400; f++)
+            {
+                const float dt = 1f / 60;
+                SimLoop.tick(sim, dt, 0.0001);
+                int month = SimLoop.calendarMonth(w.day);
+                roads.Update(w, $"{w.ver.transit}:{w.ver.roads}:{w.lines.Count}", busCells, month, 0);
+                ground.Shape(w); buildings.Update(w, 0);
+                if (f == 0) { ground.Paint(w); ground.PlantTrees(w); }
+                vehicles.Update(w, sim.tr); streets.Update(w, sim.tr.clock, 260);
+                people.Update(w, sim.tr, dt, 0.0001, 0, 260, vehicles.spots);
+                Prof.CountTris = f == 399; Prof.tris.Clear(); Prof.insts.Clear();
+                ground.Draw(); roads.Draw(); buildings.Draw(); vehicles.Draw(); people.Draw(); streets.Draw();
+                Prof.CountTris = false;
+            }
+            var all = new Dictionary<string, long>(Prof.tris);
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
+            {
+                var mr = mf.GetComponent<MeshRenderer>();
+                if (mf.sharedMesh == null || mr == null || !mr.enabled || !mf.gameObject.activeInHierarchy) continue;
+                if (dist > 0 && !GeometryUtility.TestPlanesAABB(planes, mr.bounds)) continue; // Unity leaves these out itself
+                long n = 0; for (int k = 0; k < mf.sharedMesh.subMeshCount; k++) n += mf.sharedMesh.GetIndexCount(k) / 3;
+                string key = "[mesh] " + mf.gameObject.name.Split(' ')[0];
+                all.TryGetValue(key, out var v); all[key] = v + n;
+            }
+            long total = 0; foreach (var v in all.Values) total += v;
+            UnityEngine.Debug.Log($"TRIS {tag} total {total:N0}");
+            var list = new List<KeyValuePair<string, long>>(all); list.Sort((x, y) => y.Value.CompareTo(x.Value));
+            for (int k = 0; k < System.Math.Min(7, list.Count); k++) UnityEngine.Debug.Log($"TRIS {tag}   {list[k].Key} {list[k].Value:N0}" + (Prof.insts.TryGetValue(list[k].Key, out var ic) && ic > 0 ? $" = {list[k].Value / ic:N0} x {ic:N0}" : ""));
+        }
+        if (Application.isBatchMode) EditorApplication.Exit(0);
+    }
+
     /// <summary>How long BuildingParts.parts takes per building kind (the shape of a building when it appears or grows).</summary>
     public static void Parts()
     {

@@ -92,6 +92,12 @@ namespace NaeDosi.Ui
                 // &low: the lighter quality setting; &noshadow: no sun shadows (to weigh what the GPU spends on them).
                 if (url.Contains("low")) G.SetQuality(false);
                 if (url.Contains("noshadow")) G.NoShadows();
+                // &style=0|1|2 (로우폴리·툰·실사) and &noink (no normals pass for the ink lines), to compare what each costs.
+                int si = url.IndexOf("style=", StringComparison.Ordinal);
+                if (si >= 0 && si + 6 < url.Length && char.IsDigit(url[si + 6])) G.artStyle = Mathf.Clamp(url[si + 6] - '0', 0, 2);
+                if (url.Contains("noink")) G.inkOff = true;
+                if (url.Contains("oldnoise")) Shader.SetGlobalFloat("_OldNoise", 1); // the per-pixel hash noise, for comparing
+                if (url.Contains("bench")) G.StartBench();
             }
         }
 

@@ -32,6 +32,9 @@ Shader "NaeDosi/City"
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         TEXTURE2D(_RoadSnow); SAMPLER(sampler_RoadSnow);
         TEXTURE2D(_WaterMap); SAMPLER(sampler_WaterMap);
+        // Value noise baked once (CityGame.MakeNoise): 128 lattice cells across, 8 texels per cell, smoothed like vn below.
+        TEXTURE2D(_NoiseTex); SAMPLER(sampler_NoiseTex);
+        float _OldNoise;
         float4 _SkyTopC, _SkyHorizonC; float _WaterAmb;
         float _Night, _Snow, _Time0, _Real;
         // World-space scale of the map: positions are in metres, the web map's z runs the other way.
@@ -82,8 +85,10 @@ Shader "NaeDosi/City"
             }
 
             float h21(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
-            float vn(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3.0 - 2.0 * f);
+            float vnMath(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3.0 - 2.0 * f);
                 return lerp(lerp(h21(i), h21(i + float2(1, 0)), f.x), lerp(h21(i + float2(0, 1)), h21(i + float2(1, 1)), f.x), f.y); }
+            // One texture read instead of four sine hashes: the 실사 look runs this dozens of times a pixel.
+            float vn(float2 p) { if (_OldNoise > 0.5) return vnMath(p); return SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex, p * (1.0 / 128.0), 0).r; }
             float fbm(float2 p) { return (vn(p) * 0.5 + vn(p * 2.03 + 5.1) * 0.25 + vn(p * 4.07 + 9.7) * 0.125 + vn(p * 8.13 + 2.3) * 0.0625) / 0.9375; }
             // Fades fine detail out before it shimmers: 1 when a cell of noise at this scale covers many pixels, 0 when under one.
             float detail(float2 p) { float w = max(fwidth(p.x), fwidth(p.y)); return 1.0 - smoothstep(0.35, 1.0, w); }
