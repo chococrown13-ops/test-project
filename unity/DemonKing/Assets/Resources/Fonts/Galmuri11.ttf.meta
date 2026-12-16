@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: cbc1f4eea082e92329ce878d9bfc08a4
+guid: f6eb4706d54e0c7b0b1d0df039348220
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Black Han Sans
+  - Galmuri11
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0
