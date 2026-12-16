@@ -14,12 +14,14 @@
   |---|---|
   | `claude/city` | 내 도시 (`unity/NaeDosi`, `public/games/city`, `docs/city`) |
   | `claude/demonking` | 마왕 (`unity/DemonKing`, `public/games/demonking`, `docs/demon-king`, `art/demon-king`) |
-  | `claude/maze` | 미로 |
+  | `claude/maze` | 미로 (`unity/Maze`) |
+  | `claude/sns` | 홍보 영상·SNS (`video/`, `sns/`) |
+  | `claude/etc` | 기타: 셋모아 쑥쑥 (`unity/SetmoaSsuksuk`) 등 어느 게임에도 안 속하는 일 |
   - 여러 게임이 같이 쓰는 파일(CLAUDE.md, `.github/`, 사이트 `src/`)은 지금 일하는 게임 브랜치에 넣고, 그 게임 머지 때 함께 들어감
-  - 셋모아 쑥쑥·영상·SNS처럼 브랜치가 없는 일은 먼저 어느 브랜치에 둘지 물어봄
+  - 마왕 홍보 영상·카드뉴스처럼 게임에 딸린 홍보물도 `claude/sns`에 둠. 어디에도 안 맞으면 `claude/etc`
   - 옛 브랜치 `claude/football-manager-pc-game-vwe76u`에는 더 커밋하지 않음
 - 강제 푸시와 히스토리 다시 쓰기는 하지 않음
-- **main 머지는 사용자가 "머지해줘"라고 할 때만, 그 게임 브랜치만.** ("도시 머지해줘" → `claude/city`. 게임 이름이 없으면 지금 일하던 브랜치, 헷갈리면 물어봄) 방법(`gh` 포슬린은 안 됨, `gh api` REST만):
+- **main 머지는 사용자가 "머지해줘"라고 할 때만, 그 게임 브랜치만.** ("도시 머지해줘" → `claude/city`, "SNS 머지해줘" → `claude/sns`. 게임 이름이 없으면 지금 일하던 브랜치, 헷갈리면 물어봄) 방법(`gh` 포슬린은 안 됨, `gh api` REST만):
   1. PR 본문을 파일로 쓰고 (끝에 Claude Code 생성 표시와 세션 링크)
   2. `gh api repos/chococrown13-ops/test-project/pulls -f title=... -f head=<게임 브랜치> -f base=main -F body=@<파일> --jq .number`
   3. `gh api -X PUT repos/chococrown13-ops/test-project/pulls/<번호>/merge -f merge_method=merge`
