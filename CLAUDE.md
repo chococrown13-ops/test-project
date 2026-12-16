@@ -9,12 +9,22 @@
 - 참고 자료(다른 게임 화면 등)는 "그대로 베끼기"가 아니라 "참고"
 
 ## Git·머지
-- 작업 브랜치에 커밋하고 푸시. 강제 푸시와 히스토리 다시 쓰기는 하지 않음
-- **main 머지는 사용자가 "머지해줘"라고 할 때만.** 방법(`gh` 포슬린은 안 됨, `gh api` REST만):
+- **게임마다 브랜치 하나** (모두 `main`에서 갈라짐). 그 게임 일은 그 브랜치에만 커밋하고 푸시
+  | 브랜치 | 게임·폴더 |
+  |---|---|
+  | `claude/city` | 내 도시 (`unity/NaeDosi`, `public/games/city`, `docs/city`) |
+  | `claude/demonking` | 마왕 (`unity/DemonKing`, `public/games/demonking`, `docs/demon-king`, `art/demon-king`) |
+  | `claude/maze` | 미로 |
+  - 여러 게임이 같이 쓰는 파일(CLAUDE.md, `.github/`, 사이트 `src/`)은 지금 일하는 게임 브랜치에 넣고, 그 게임 머지 때 함께 들어감
+  - 셋모아 쑥쑥·영상·SNS처럼 브랜치가 없는 일은 먼저 어느 브랜치에 둘지 물어봄
+  - 옛 브랜치 `claude/football-manager-pc-game-vwe76u`에는 더 커밋하지 않음
+- 강제 푸시와 히스토리 다시 쓰기는 하지 않음
+- **main 머지는 사용자가 "머지해줘"라고 할 때만, 그 게임 브랜치만.** ("도시 머지해줘" → `claude/city`. 게임 이름이 없으면 지금 일하던 브랜치, 헷갈리면 물어봄) 방법(`gh` 포슬린은 안 됨, `gh api` REST만):
   1. PR 본문을 파일로 쓰고 (끝에 Claude Code 생성 표시와 세션 링크)
-  2. `gh api repos/chococrown13-ops/test-project/pulls -f title=... -f head=<작업 브랜치> -f base=main -F body=@<파일> --jq .number`
+  2. `gh api repos/chococrown13-ops/test-project/pulls -f title=... -f head=<게임 브랜치> -f base=main -F body=@<파일> --jq .number`
   3. `gh api -X PUT repos/chococrown13-ops/test-project/pulls/<번호>/merge -f merge_method=merge`
-  4. `git fetch origin main && git merge --ff-only origin/main && git push` (작업 브랜치를 main과 맞춤)
+  4. `git fetch origin main && git merge --ff-only origin/main && git push` (그 게임 브랜치를 main과 맞춤)
+- 다른 게임 브랜치는 머지 후 바로 맞추지 않아도 됨. 다음에 그 브랜치에서 일을 시작할 때 `git merge origin/main`으로 받음 (충돌은 merge 커밋으로 풂)
 - 커밋 메시지와 PR에 모델 이름을 넣지 않음
 - `main`에 푸시되면 `.github/workflows/deploy.yml`이 GitHub Pages로 배포 (`public/`이 그대로 사이트에 들어감)
 
@@ -73,7 +83,7 @@ $U -batchmode -nographics -projectPath . -executeMethod DemonKing.EditorTools.Bu
 2. 봇 승률이 기준 안 (스펙을 올린 봇 `auto+`·`hand+`: 다시 깨기 경험치 + 장비): 장 보스 자동 60~90%, 직접 80~95%, 일반 스테이지 90% 이상. 스펙을 안 올린 봇(`auto`·`hand`: 이야기대로만, 장비 없음)은 3장부터 낮게 (크게 벗어나면 조정하고 다시 돌림). 빠른 시험: `SelfTest.Wall` (`WALL_HP`, `WALL_ATK`, `STAGES`, `SEEDS`)
 3. 바꾼 화면을 웹 빌드에서 스크린샷으로 직접 확인
 4. `docs/demon-king/dev-plan.md`에 무엇을 왜 바꿨는지 기록
-5. 커밋하고 작업 브랜치에 푸시
+5. 커밋하고 `claude/demonking`에 푸시
 
 ## 대타 용사는 마왕: 지켜 온 결정
 - 분위기: **전투는 밝은 숲 던전**(장마다 테마가 다름), **메뉴는 평화로운 왕국**, 지도는 왕국 지도
