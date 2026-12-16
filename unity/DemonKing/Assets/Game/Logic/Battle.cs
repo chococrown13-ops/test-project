@@ -99,6 +99,7 @@ namespace DemonKing.Logic
                 f.RosterIndex = ri; f.Name = c.Name; if (c.Evolved) f.UltMul = Data.EvolveUltMul; Allies.Add(f);
             }
             foreach (var b in Allies.Where(a => a.Has("bard")).ToList()) foreach (var a in Allies.Where(a => a.HomeY == b.HomeY)) a.Haste *= 1.1f;   // 리라 연주: 같은 줄
+            foreach (var b in Allies.Where(a => a.Has("baker")).ToList()) foreach (var a in Allies.Where(a => Math.Abs(a.HomeX - b.HomeX) <= 1 && Math.Abs(a.HomeY - b.HomeY) <= 1)) { a.MaxHp *= 1.08f; a.Hp = a.MaxHp; }   // 모모 든든한 아침: 둘레 3×3
             kingBonus += Data.ThroneCharge * save.Facility[3]; kingMul = 1 + Data.ThronePower * save.Facility[3];   // 마왕성 옥좌
             KingGauge = Math.Min(Data.KingCharge, Data.KingStart + kingBonus);
             SpawnWave();
@@ -286,6 +287,8 @@ namespace DemonKing.Logic
                 if (f.Side == 0 && Syn.Fire2 && t.Alive) Ignite(t, f.Atk * Syn.Val(2), 2f);
                 if (f.Has("captain") && burning && t.Alive) t.BurnLeft = Math.Min(6f, t.BurnLeft + 1f);                         // 이그나: 불씨
                 if (f.Has("dwarf") && t.Alive) { int n = (int)Math.Round(-t.Buff("def:수리비") / .08f); AddBuff(t, "def:수리비", -.08f * Math.Min(3, n + 1), 99f); }   // 둠바르: 수리비
+                if (f.Has("skel") && t.Alive) AddBuff(t, "def:뼈화살", -.1f, 3f);                                                  // 본디: 뼈 화살
+                if (f.Has("breeze")) AddBuff(f, "spd:순풍", .02f * Math.Min(10, f.Swings), 99f);                                     // 휘리: 순풍
                 if (f.Has("elder") && t.Alive) AddBuff(t, "slow:서리숨결", .1f, 4f);                                               // 엘레시아: 서리 숨결
                 if (f.Has("angel") && f.Swings % 3 == 0) { var n2 = Foes(f).Where(e => e.Alive && e != t).OrderBy(e => Dist(e, t)).FirstOrDefault(); if (n2 != null) Hurt(f, n2, Damage(f, n2, .5f), "hit"); }   // 루첼: 튕기는 번개
             }
@@ -354,6 +357,7 @@ namespace DemonKing.Logic
             float atk = src.Atk * Math.Max(0.1f, 1 + src.AtkUp + src.Buff("atk"));
             float def = dst.Def_ * Math.Max(0f, 1 + dst.DefUp + dst.Buff("def"));
             if (src.Side == 0) def *= 1 - Syn.Val(15);                                  // 공허 특성: 방어 무시
+            if (src.Has("fox") && (dst.StunLeft > 0 || dst.Buff("slow") > 0)) atk *= 1.15f;   // 설이: 눈꽃 꼬리
             if (src.Has("sword")) def *= .7f;                                           // 블레이아: 성검
             def *= 1 - ignoreDef;                                                       // 방어 무시 궁극기
             if (dst.Has("guard")) def *= 1 + Math.Min(.3f, .06f * (int)(Time / 10));     // 브로크: 야근
@@ -659,6 +663,26 @@ namespace DemonKing.Logic
                         if (chain >= 3) AddBuff(f, "atk:냥", .3f, 4f, "공격↑");
                         break;
                     }
+                case "skel":
+                    if (chain == 1) Hit(low, p * 2.2f);
+                    else if (chain == 2) foreach (var t in foes.Where(e => e.Alive).OrderBy(e => e.Hp).Take(3).ToList()) Hit(t, p);
+                    else All(t => { Hit(t, p * .9f); if (t.Alive) AddBuff(t, "atk:그림자화살", -.2f, 4f, "공격↓"); });
+                    break;
+                case "baker":
+                    if (chain == 1) { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p * 2f); }
+                    else foreach (var a in friends) { Mend(a, f.Atk * p * .6f); AddBuff(a, "atk:빵", .15f, 4f, a == f ? "공격↑" : null); }
+                    if (chain >= 3) All(t => Ignite(t, f.Atk * p * .12f, 3f));
+                    break;
+                case "fox":
+                    if (chain == 1) { Hit(tgt, p * 1.4f); if (tgt != null) Chill(tgt); }
+                    else if (chain == 2) foreach (var t in Around(tgt)) { Hit(t, p * .8f); AddBuff(t, "slow:눈보라", .3f, 4f, "느려짐"); }
+                    else All(t => { Hit(t, p * .6f); if (Stun(t, 1f)) Events.Add(new BattleEvent { Kind = "stun", Dst = t }); });
+                    break;
+                case "breeze":
+                    if (chain == 1) { Hit(tgt, p * 1.2f); if (tgt != null) Shove(f, tgt); }
+                    else if (chain == 2) foreach (var t in Row(tgt)) { Hit(t, p * .7f); Shove(f, t); }
+                    else { All(t => Hit(t, p * .6f)); foreach (var a in friends) AddBuff(a, "spd:돌개바람", .2f, 4f, a == f ? "빨라짐" : null); }
+                    break;
                 default: Hit(tgt, p); break;
             }
         }
