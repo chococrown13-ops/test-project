@@ -231,35 +231,54 @@ namespace NaeDosi.Render
         public void StartBench() => StartCoroutine(Bench());
         System.Collections.IEnumerator Bench()
         {
+            if (!finishSought) { finishSought = true; finish = FindFinish(); }
             var a = UniversalRenderPipeline.asset;
             float rs0 = a != null ? a.renderScale : 1; int style0 = artStyle; var sh0 = sun.shadows;
             int smap0 = a != null ? a.mainLightShadowmapResolution : 1024;
             void Reset() { artStyle = 2; inkOff = false; sun.shadows = sh0; Shader.SetGlobalFloat("_OldNoise", 0); if (a != null) { a.renderScale = rs0; a.mainLightShadowmapResolution = smap0; } if (finish != null) finish.SetActive(true); }
-            // ASCII names: the on-screen overlay's default font has no Korean glyphs.
+            // Each setting is weighed against plain 실사 in short turns (base, setting, base, setting ...), so a phone
+            // heating up over the run slows both alike and the ratio still holds. ASCII names: the overlay font has no Korean.
             var cases = new (string name, Action set)[]
             {
-                ("1 lowpoly", () => artStyle = 0),
-                ("2 real", () => { }),
-                ("3 real old-noise", () => Shader.SetGlobalFloat("_OldNoise", 1)),
-                ("4 real no-ink-normals", () => inkOff = true),
-                ("5 real no-shadow", () => sun.shadows = LightShadows.None),
-                ("6 real shadowmap-512", () => { if (a != null) a.mainLightShadowmapResolution = 512; }),
-                ("7 real no-finish-pass", () => { if (finish != null) finish.SetActive(false); }),
-                ("8 real res x0.7", () => { if (a != null) a.renderScale = rs0 * 0.7f; }),
-                ("9 real no-shadow res x0.7", () => { sun.shadows = LightShadows.None; if (a != null) a.renderScale = rs0 * 0.7f; }),
-                ("10 real (again)", () => { }),
+                ("lowpoly", () => artStyle = 0),
+                ("old-noise", () => Shader.SetGlobalFloat("_OldNoise", 1)),
+                ("no-ink-normals", () => inkOff = true),
+                ("no-finish-pass", () => { if (finish != null) finish.SetActive(false); }),
+                ("no-shadow", () => sun.shadows = LightShadows.None),
+                ("shadowmap-512", () => { if (a != null) a.mainLightShadowmapResolution = 512; }),
+                ("res x0.85", () => { if (a != null) a.renderScale = rs0 * 0.85f; }),
+                ("res x0.7", () => { if (a != null) a.renderScale = rs0 * 0.7f; }),
             };
-            var sb = new System.Text.StringBuilder($"BENCH {Screen.width}x{Screen.height} rs {rs0:0.00} {(finish != null ? "" : "(no finish pass) ")}- avg / max ms (frames). Do not touch the screen.\n");
-            foreach (var (name, set) in cases)
+            const int ROUNDS = 4; const float SETTLE = 0.6f, WINDOW = 1.6f;
+            float measured = 0, settled = 0;
+            var sb = new System.Text.StringBuilder($"BENCH2 {Screen.width}x{Screen.height} rs {rs0:0.00} {(finish != null ? "" : "(no finish pass) ")}- each vs real, taken in turns. setting / real ms = ratio. Do not touch.\n");
+            System.Collections.IEnumerator Window(Action set)
             {
                 Reset(); set();
-                benchText = sb + $"measuring: {name}";
-                yield return new WaitForSecondsRealtime(2.5f);
-                float sum = 0, max = 0; int n = 0; float t0 = Time.realtimeSinceStartup;
-                while (Time.realtimeSinceStartup - t0 < 6f) { yield return null; float d = Time.unscaledDeltaTime * 1000; sum += d; max = Mathf.Max(max, d); n++; }
-                sb.Append($"{name}: {sum / Mathf.Max(1, n):0.0} / {max:0}  ({n})\n");
-                Debug.Log($"BENCH {name} avg {sum / Mathf.Max(1, n):0.0} max {max:0} n {n}");
+                float t0 = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - t0 < SETTLE) yield return null;
+                float sum = 0; int n = 0; t0 = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - t0 < WINDOW) { yield return null; sum += Time.unscaledDeltaTime * 1000; n++; }
+                measured = sum; settled = n;
             }
+            float firstBase = 0, lastBase = 0;
+            foreach (var (name, set) in cases)
+            {
+                float bs = 0, bn = 0, vs = 0, vn = 0;
+                for (int r = 0; r < ROUNDS; r++)
+                {
+                    benchText = sb + $"measuring: {name} ({r + 1}/{ROUNDS})";
+                    // alternate which goes first so a steady rise in heat doesn't favour one side
+                    bool baseFirst = r % 2 == 0;
+                    yield return Window(baseFirst ? (Action)(() => { }) : set); if (baseFirst) { bs += measured; bn += settled; } else { vs += measured; vn += settled; }
+                    yield return Window(baseFirst ? set : () => { }); if (baseFirst) { vs += measured; vn += settled; } else { bs += measured; bn += settled; }
+                }
+                float bAvg = bs / Mathf.Max(1, bn), vAvg = vs / Mathf.Max(1, vn);
+                if (firstBase == 0) firstBase = bAvg; lastBase = bAvg;
+                sb.Append($"{name}: {vAvg:0.0} / {bAvg:0.0} = x{vAvg / Mathf.Max(0.01f, bAvg):0.00}\n");
+                Debug.Log($"BENCH2 {name} variant {vAvg:0.0} base {bAvg:0.0} ratio {vAvg / Mathf.Max(0.01f, bAvg):0.00}");
+            }
+            sb.Append($"real at start {firstBase:0.0} ms, at end {lastBase:0.0} ms (heat drift)\n");
             Reset(); artStyle = style0;
             benchText = sb.ToString();
         }
@@ -270,9 +289,24 @@ namespace NaeDosi.Render
         static bool finishSought;
         bool inkNormals = true;
         public bool InkNormals => inkNormals;
+        /// <summary>The "Finish" full-screen pass (ink, colour, tilt-shift). FindObjectsOfTypeAll does not see it in a web
+        /// player, so read it from the live renderer's own feature list first.</summary>
+        static FullScreenPassRendererFeature FindFinish()
+        {
+            try
+            {
+                var r = UniversalRenderPipeline.asset != null ? UniversalRenderPipeline.asset.scriptableRenderer : null;
+                var prop = typeof(ScriptableRenderer).GetProperty("rendererFeatures", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                if (r != null && prop?.GetValue(r) is List<ScriptableRendererFeature> list)
+                    foreach (var f in list) if (f is FullScreenPassRendererFeature fs) return fs;
+            }
+            catch (Exception e) { Debug.LogWarning("Finish pass lookup: " + e.Message); }
+            foreach (var f in Resources.FindObjectsOfTypeAll<FullScreenPassRendererFeature>()) return f;
+            return null;
+        }
         void SetInkNormals(bool on)
         {
-            if (!finishSought) { finishSought = true; foreach (var f in Resources.FindObjectsOfTypeAll<FullScreenPassRendererFeature>()) if (f.name == "Finish") finish = f; }
+            if (!finishSought) { finishSought = true; finish = FindFinish(); }
             if (finish != null) finish.requirements = on ? ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal : ScriptableRenderPassInput.Depth;
             Shader.SetGlobalFloat("_InkNormals", on ? 1 : 0);
             inkNormals = on;
