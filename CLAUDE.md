@@ -74,6 +74,7 @@ $U -batchmode -nographics -projectPath . -executeMethod DemonKing.EditorTools.Se
 $U -batchmode -nographics -projectPath . -executeMethod DemonKing.EditorTools.SelfTest.Sweep -logFile sw.log   # 동료 비교 봇
 $U -batchmode -nographics -projectPath . -executeMethod DemonKing.EditorTools.SelfTest.Probe -logFile pr.log   # 한 판 칸·체력 기록
 $U -batchmode -nographics -projectPath . -executeMethod DemonKing.EditorTools.BuildWeb.Build -logFile bw.log   # 웹 빌드 → public/games/demonking
+$U -batchmode -nographics -projectPath . -executeMethod DemonKing.EditorTools.BuildWeb.BuildCrazy -logFile bc.log   # CrazyGames 올리기용 → Builds/CrazyGames (압축 풀기 대비 끔, 커밋 안 함)
 ```
 - 로그에서 `SELFTEST PASS`, `BOT ...`, `BUILD Succeeded`를 확인
 - 화면 확인: `public/`에서 `python3 -m http.server 4190`을 띄우고 Playwright로 `?debug=...` 주소 스크린샷 (뷰포트 432×768, 화면 좌표 = 페이지 좌표 ÷ 2.5)
