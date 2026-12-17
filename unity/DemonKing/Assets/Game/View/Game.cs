@@ -67,9 +67,10 @@ namespace DemonKing.View
             if (kingSprite == null) { var t = Resources.Load<Texture2D>("Art/demonking"); if (t) { t.filterMode = FilterMode.Point; kingSprite = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f)); } }
             // 시험용: 주소 끝에 ?debug=learn 이면 경험치를 미리 줘서 '기술 배우기' 창부터 보여 줌
             var url = Application.absoluteURL;
-            promo = url.Contains("promo");
-            Battle.FreeMove = !url.Contains("grid");   // 자유 이동이 기본 (주소에 grid면 예전 칸 규칙)   // 홍보 영상 녹화용: 동료 레벨을 올리고 자동 전투를 켬
             Portal.Decide(url);   // CrazyGames에서 열렸으면 SDK를 켠 뒤(저장·언어를 SDK에서 받음) 시작
+            if (Portal.OnSite) url = url.Split('?')[0];   // CrazyGames는 주소 뒤에 debug= 등을 붙여 엶 → 시험용 주소 기능(저장 지우기, 화면 건너뛰기)이 켜지지 않게 뒤를 버림 (2026-12-17 미리보기 초기화 원인)
+            promo = url.Contains("promo");   // 홍보 영상 녹화용: 동료 레벨을 올리고 자동 전투를 켬
+            Battle.FreeMove = !url.Contains("grid");   // 자유 이동이 기본 (주소에 grid면 예전 칸 규칙)
             Portal.Init(() => Boot(url));
         }
 
@@ -84,7 +85,7 @@ namespace DemonKing.View
                 L.LogMissing = url.Contains("debug=");
             }
             Debug.Log("[Portal] url " + url);
-            if (url.Contains("debug=") && !Portal.On) Persist.Clear();   // CrazyGames 주소에는 debug=가 붙어도 저장을 지우지 않음   // 시험용 주소는 저장을 건드리지 않고 새로 시작
+            if (url.Contains("debug=") && !Portal.On) Persist.Clear();   // 시험용 주소는 새로 시작 (CrazyGames 시험 모드 crazy=1에서는 저장을 지우지 않음)   // 시험용 주소는 저장을 건드리지 않고 새로 시작
             else if (Persist.Load(save, seen)) { }
             try { FirstScreen(url); }
             catch (Exception e) { Debug.LogError("first screen failed: " + e); Recover(e); }   // 저장이 이상해도 빈 화면에 멈추지 않게
@@ -596,9 +597,9 @@ namespace DemonKing.View
         {
             if (current >= Data.TutorialStages || battle.Result != 0 || cutinTest || Side) return;
             if (!seen.Contains("tut:battle")) { Coach("battle", "전투", "동료들은 알아서 싸워요. 제한 시간 90초 안에 모든 웨이브를 물리치면 승리예요.\n여러분은 아래의 궁극기 블록과 마왕 칸을 눌러 주세요.", 640, 30, 410, 70); return; }
-            if (battle.Bar.Count > 0 && !seen.Contains("tut:block")) { Coach("block", "궁극기 블록", "블록이 떨어졌어요! 블록은 그 동료의 얼굴이에요. 누르면 그 동료가 궁극기를 써요.", 20, 1260, 920, 170); return; }
-            if (seen.Contains("tut:block") && battle.Groups().Any(g => g.len >= 2) && !seen.Contains("tut:chain")) { Coach("chain", "스킬 체인 (연결)", "같은 동료 블록이 붙으면 2연결·3연결로 묶여요(테두리). 묶음을 누르면 한 번에 써서 훨씬 세요.\n동료마다 잘 맞는 연결이 달라요: 1연결형은 바로, 2·3연결형은 모아서.", 20, 1260, 920, 170); return; }
-            if (battle.KingReady && !seen.Contains("tut:king")) { Coach("king", "마왕 필살기", "마왕 칸이 다 찼어요! 눌러서 '마왕의 일격'. 적 모두에게 큰 피해, 그리고 5초간 동료 방어 +30%.\n마왕은 파티 밖에서 돕는 우리 편이에요. 동료가 3연결을 쓰면 3초간 동료 모두 공격 +35%.", 944, 1246, 124, 198); return; }
+            if (battle.Bar.Count > 0 && !seen.Contains("tut:block")) { Coach("block", "궁극기 블록", "블록이 떨어졌어요! 블록은 그 동료의 얼굴이에요. 누르면 그 동료가 궁극기를 써요.", 20, 1260 + StageGrow, 920, 170); return; }
+            if (seen.Contains("tut:block") && battle.Groups().Any(g => g.len >= 2) && !seen.Contains("tut:chain")) { Coach("chain", "스킬 체인 (연결)", "같은 동료 블록이 붙으면 2연결·3연결로 묶여요(테두리). 묶음을 누르면 한 번에 써서 훨씬 세요.\n동료마다 잘 맞는 연결이 달라요: 1연결형은 바로, 2·3연결형은 모아서.", 20, 1260 + StageGrow, 920, 170); return; }
+            if (battle.KingReady && !seen.Contains("tut:king")) { Coach("king", "마왕 필살기", "마왕 칸이 다 찼어요! 눌러서 '마왕의 일격'. 적 모두에게 큰 피해, 그리고 5초간 동료 방어 +30%.\n마왕은 파티 밖에서 돕는 우리 편이에요. 동료가 3연결을 쓰면 3초간 동료 모두 공격 +35%.", 944, 1246 + StageGrow, 124, 198); return; }
         }
 
         // ================================================================== 보물 동굴 (던전)
@@ -2538,7 +2539,6 @@ namespace DemonKing.View
             Text(box, "진행", 30, 230, 400, 60, 40, Ink, title: true);
             Text(box, $"{Data.Chapters[Data.ChapterOf(Math.Min(save.Stage, Data.Stages.Length - 1))]}, {save.Stage}스테이지 깸\n동료 {save.Joined.Count}명, 되찾은 조각 {save.KingShards}/5", 30, 290, 940, 90, 28, Dim);
             Text(s, Portal.SaveWhere == "CrazyGames" ? "저장 위치: CrazyGames" : "저장 위치: 이 브라우저", 60, 605, 960, 44, 26, Dim);
-            if (Portal.On) Text(s, Portal.Diag, 60, 632, 960, 30, 20, Dim);   // 진단: CrazyGames 미리보기 저장 문제 (2026-12-17)
             var danger = Box(s, 40, 660, 1000, 260, Hex("#f6e6e0"));
             Text(danger, "처음부터 시작", 30, 30, 600, 60, 40, Red, title: true);
             Text(danger, "저장한 진행을 모두 지우고 이야기 처음부터 다시 해요. 되돌릴 수 없어요.", 30, 100, 940, 60, 28, Ink);

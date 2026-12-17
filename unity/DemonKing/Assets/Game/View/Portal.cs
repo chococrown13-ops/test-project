@@ -11,6 +11,7 @@ namespace DemonKing.View
     {
         public static bool On { get; private set; }      // CrazyGames(또는 localhost + crazy=1)에서 열림
         public static bool Ready { get; private set; }   // SDK 초기화가 끝나 쓸 수 있음
+        public static bool OnSite { get; private set; }  // 진짜 CrazyGames 주소 (시험 모드 crazy=1 말고)
         static bool playing;
         static bool dataBroken;   // SDK 저장이 꺼져 있음 (제출 화면에서 Data Module을 고르기 전 미리보기 등: SDK가 dataModuleDisabled 오류를 삼켜서, 써 보고 다시 읽어야 앎)
         static bool DataOn => Ready && !dataBroken;
@@ -24,15 +25,16 @@ namespace DemonKing.View
 
         public static void Decide(string url)
         {
-            On = false;
+            On = OnSite = false;
             if (Application.isEditor || Application.platform != RuntimePlatform.WebGLPlayer || string.IsNullOrEmpty(url)) return;
             try
             {
                 var u = new Uri(url); host = u.Host.ToLowerInvariant() + (u.Query.Contains("debug=") ? " debug" : "");
                 var h = u.Host.ToLowerInvariant(); bool local = h == "localhost" || h == "127.0.0.1";
-                On = h.EndsWith("crazygames.com") || h.EndsWith("dev-crazygames.be") || (local && url.Contains("crazy=1"));
+                OnSite = h.EndsWith("crazygames.com") || h.EndsWith("dev-crazygames.be");
+                On = OnSite || (local && url.Contains("crazy=1"));
             }
-            catch (Exception) { On = false; }
+            catch (Exception) { On = OnSite = false; }
         }
 
         /// <summary>SDK를 켜고 done을 한 번 부름. CrazyGames가 아니면 바로 부름.</summary>

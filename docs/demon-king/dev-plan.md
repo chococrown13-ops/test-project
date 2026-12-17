@@ -815,3 +815,6 @@
 - 참고: SDK 저장은 1초(최대 30초) 모아서 씀. 저장 직후 바로 새로 고치면 마지막 것이 빠질 수 있음
 - 진단 빌드: 설정 화면(CrazyGames에서만)에 `주소 · 환경 · start(켤 때 읽은 저장: sdk/prefs/none) · saves(저장 횟수) · last(마지막 저장 시각)`. 미리보기에서 'Saved to: CrazyGames'인데 F5 뒤 초기화, CrazyGames의 'Conflicting game progress' 창 → Reload progress 해도 초기화. 진단 결과를 받아 원인을 가릴 것
 - 빌드가 서로 지우던 문제: Unity가 새 빌드 때 바로 전 빌드 폴더의 게임 파일을 지움 (사이트 ↔ CrazyGames). `BuildWeb.Make`가 다른 쪽 폴더를 Temp에 옮겨 두었다가 되돌림. BuildCrazy 뒤에도 사이트 빌드 파일이 남는 것 확인
+- **진짜 원인 (진단 줄로 찾음)**: CrazyGames는 게임을 `demon-king-substitute-hero.game-files.crazygames.com/...?...debug=...`로 엶. 우리 게임은 주소에 `debug=`가 있으면 시험용으로 보고 켤 때마다 저장을 지웠음 → F5마다 초기화. 고침: 진짜 CrazyGames 주소(`Portal.OnSite`)에서는 주소의 `?` 뒤를 버림 (저장 지우기·시험 화면·promo·grid 모두 안 켜짐). 사용자가 미리보기에서 F5 뒤 이어서 되는 것을 확인 (start sdk 10336). 진단 줄은 뺌
+- 시험: `Tests/crazy_url.cjs` (그 주소 + debug=map으로 열고 새로 고침 → 지도에서 이어서 함)
+- 튜토리얼 안내(궁극기 블록, 스킬 체인, 마왕 필살기)의 강조 상자가 전투 판을 가리키던 문제: 전투 판을 키울 때(StageGrow) 아래 블록 줄이 내려갔는데 안내 좌표는 그대로였음 → `+ StageGrow`. 웹 빌드에서 블록 줄을 가리키는 것 확인
