@@ -56,3 +56,4 @@
 - `BuildWeb.BuildCrazy` → `unity/DemonKing/Builds/CrazyGames` (.br 파일). `index.html`과 `Build` 폴더를 zip으로 묶어 올림
 - 로컬 확인: Content-Encoding을 보내는 작은 서버로 열어 봄 (crazy=1, 휴대폰 화면 흉내) → 대사·지도·편성까지 오류 없음
 - 제출 화면: 엔진 Unity 6, 저장 Data Module, 모바일 지원, 방향 PORTRAIT, SDK 소리 끄기는 아직 안 함 (광고 넣을 때 같이)
+- 미리보기 새로 고침 초기화: Data Module이 꺼져 있을 때 저장이 사라지던 문제를 고침 (dev-plan 참고). 설정 화면에서 저장 위치가 보임

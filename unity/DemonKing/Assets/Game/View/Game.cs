@@ -2536,6 +2536,7 @@ namespace DemonKing.View
             Btn(box, L.En ? "English" : "한국어", 700, 120, 270, 80, () => { L.Set(!L.En); PlayerPrefs.SetString("demonking.lang", L.En ? "en" : "ko"); PlayerPrefs.Save(); ShowSettings(); }, Hex("#a9c3ea"), 34);
             Text(box, "진행", 30, 230, 400, 60, 40, Ink, title: true);
             Text(box, $"{Data.Chapters[Data.ChapterOf(Math.Min(save.Stage, Data.Stages.Length - 1))]}, {save.Stage}스테이지 깸\n동료 {save.Joined.Count}명, 되찾은 조각 {save.KingShards}/5", 30, 290, 940, 90, 28, Dim);
+            Text(s, Portal.SaveWhere == "CrazyGames" ? "저장 위치: CrazyGames" : "저장 위치: 이 브라우저", 60, 605, 960, 44, 26, Dim);
             var danger = Box(s, 40, 660, 1000, 260, Hex("#f6e6e0"));
             Text(danger, "처음부터 시작", 30, 30, 600, 60, 40, Red, title: true);
             Text(danger, "저장한 진행을 모두 지우고 이야기 처음부터 다시 해요. 되돌릴 수 없어요.", 30, 100, 940, 60, 28, Ink);

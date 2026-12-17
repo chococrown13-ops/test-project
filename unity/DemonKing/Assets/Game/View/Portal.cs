@@ -12,6 +12,11 @@ namespace DemonKing.View
         public static bool On { get; private set; }      // CrazyGames(또는 localhost + crazy=1)에서 열림
         public static bool Ready { get; private set; }   // SDK 초기화가 끝나 쓸 수 있음
         static bool playing;
+        static bool dataBroken;   // SDK 저장이 꺼져 있음 (제출 화면에서 Data Module을 고르기 전 미리보기 등: SDK가 dataModuleDisabled 오류를 삼켜서, 써 보고 다시 읽어야 앎)
+        static bool DataOn => Ready && !dataBroken;
+
+        /// <summary>설정 화면에 보여 줄 저장 위치.</summary>
+        public static string SaveWhere => DataOn ? "CrazyGames" : "browser";
 
         public static void Decide(string url)
         {
@@ -56,7 +61,7 @@ namespace DemonKing.View
 
         public static string GetString(string key)
         {
-            if (Ready)
+            if (DataOn)
             {
                 try { var v = CrazySDK.Data.GetString(key, ""); if (!string.IsNullOrEmpty(v)) return v; }
                 catch (Exception e) { Debug.LogWarning("[Portal] data read failed: " + e.Message); }
@@ -66,22 +71,27 @@ namespace DemonKing.View
 
         public static void SetString(string key, string value)
         {
-            if (Ready)
+            if (DataOn)
             {
                 try
                 {
                     CrazySDK.Data.SetString(key, value);
-                    if (PlayerPrefs.HasKey(key)) { PlayerPrefs.DeleteKey(key); PlayerPrefs.Save(); }   // 옮겼으니 브라우저 쪽은 지움 (다른 계정에 섞이지 않게)
-                    return;
+                    if (CrazySDK.Data.GetString(key, null) == value)   // 다시 읽어 확인 (꺼져 있으면 오류 없이 아무것도 안 남음)
+                    {
+                        if (PlayerPrefs.HasKey(key)) { PlayerPrefs.DeleteKey(key); PlayerPrefs.Save(); }   // 옮겼으니 브라우저 쪽은 지움 (다른 계정에 섞이지 않게)
+                        return;
+                    }
+                    dataBroken = true;
+                    Debug.LogWarning("[Portal] SDK data did not keep the value, saving in the browser instead");
                 }
-                catch (Exception e) { Debug.LogWarning("[Portal] data write failed: " + e.Message); }
+                catch (Exception e) { dataBroken = true; Debug.LogWarning("[Portal] data write failed: " + e.Message); }
             }
             PlayerPrefs.SetString(key, value); PlayerPrefs.Save();
         }
 
         public static void DeleteKey(string key)
         {
-            if (Ready) { try { CrazySDK.Data.DeleteKey(key); } catch (Exception e) { Debug.LogWarning("[Portal] data delete failed: " + e.Message); } }
+            if (DataOn) { try { CrazySDK.Data.DeleteKey(key); } catch (Exception e) { Debug.LogWarning("[Portal] data delete failed: " + e.Message); } }
             PlayerPrefs.DeleteKey(key); PlayerPrefs.Save();
         }
 

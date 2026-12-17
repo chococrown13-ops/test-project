@@ -1665,3 +1665,5 @@ spd:종소리	spd:Chime
 한여름에도 녹지 않는다	Never melts, even in midsummer
 회복량의 30%만큼 방어막도 씌워요	Also shields for 30% of the healing
 흔들면 바람이 분다	Shake it and the wind blows
+저장 위치: CrazyGames	Saved to: CrazyGames
+저장 위치: 이 브라우저	Saved to: this browser

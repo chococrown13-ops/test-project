@@ -806,3 +806,10 @@
 - 영어 글꼴: Titan One (OFL, @fontsource npm에서 받음. GitHub raw는 막힘)
 - 마왕 그림(41×59)은 동료보다 픽셀이 굵게 보임. 필요하면 표지용 고해상도 마왕을 PixelLab으로 새로 그릴 것
 - 설명문·조작법 초안: `docs/demon-king/crazygames-listing.md`
+
+## 2026-12-17 CrazyGames 미리보기에서 새로 고치면 초기화되던 문제
+- 증상: 미리보기에서 1-1을 깨고 F5를 누르면 처음 대사부터 다시 나옴
+- 원인(재현함): 제출 화면의 'Data Module' 선택이 적용되기 전에는 SDK 저장이 꺼져 있고(dataModuleDisabled), SDK의 jslib이 오류를 삼킴 → 게임은 저장된 줄 알고 브라우저 저장까지 지움 → 아무 데도 안 남음
+- 고침(`Portal.cs`): SDK에 쓴 뒤 다시 읽어 확인, 안 남아 있으면 그때부터 브라우저(PlayerPrefs)에 저장. 설정 화면에 '저장 위치: CrazyGames / 이 브라우저'
+- 시험: `unity/DemonKing/Tests/crazy_save.cjs` (SDK 저장을 꺼 둔 경우와 켠 경우 모두 새로 고친 뒤 지도에서 이어서 함). 고치기 전 빌드는 off에서 처음 대사로 돌아가는 것을 확인
+- 참고: SDK 저장은 1초(최대 30초) 모아서 씀. 저장 직후 바로 새로 고치면 마지막 것이 빠질 수 있음
