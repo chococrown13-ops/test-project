@@ -59,6 +59,12 @@ namespace DemonKing.View
             root.SetParent(canvas.transform, false); root.sizeDelta = new Vector2(1080, 1920);
 
             muted = PlayerPrefs.GetInt("demonking.mute", 0) == 1;
+            {   // 언어: 주소 lang=en/ko > 설정에서 고른 것 > 브라우저 언어 (한국어가 아니면 영어)
+                var u = Application.absoluteURL; string pick = PlayerPrefs.GetString("demonking.lang", "");
+                if (u.Contains("lang=en")) pick = "en"; else if (u.Contains("lang=ko")) pick = "ko";
+                L.Set(pick == "" ? Application.systemLanguage != SystemLanguage.Korean : pick == "en");
+                L.LogMissing = u.Contains("debug=");
+            }
             bodyFont = MakeFont("Fonts/GowunDodum-Regular"); titleFont = MakeFont("Fonts/DoHyeon-Regular"); labelFont = MakeFont("Fonts/Jua-Regular");
             titleFont.fallbackFontAssetTable = new List<TMP_FontAsset> { bodyFont }; labelFont.fallbackFontAssetTable = new List<TMP_FontAsset> { bodyFont };   // 가운데점(·)·★ 같은 글자는 본문 글꼴로
             var tex = new Texture2D(1, 1); tex.SetPixel(0, 0, Color.white); tex.Apply();
@@ -234,8 +240,9 @@ namespace DemonKing.View
             rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0, 1);
             rt.anchoredPosition = new Vector2(x, -y); rt.sizeDelta = new Vector2(w, h);
             var t = go.AddComponent<TextMeshProUGUI>();
-            t.font = title ? titleFont : bodyFont; t.text = s; t.fontSize = size; t.color = c; t.alignment = align;
+            t.font = title ? titleFont : bodyFont; t.text = L.T(s); t.fontSize = size; t.color = c; t.alignment = align;
             t.raycastTarget = false; t.textWrappingMode = TextWrappingModes.Normal; t.overflowMode = TextOverflowModes.Overflow;
+            if (L.En && h > 0) { t.enableAutoSizing = true; t.fontSizeMax = size; t.fontSizeMin = Mathf.Max(16, size * .75f); }   // 영어는 한국어보다 길어서 칸에 맞게 줄여 줌
             return t;
         }
 
@@ -1537,7 +1544,7 @@ namespace DemonKing.View
                 auto = !auto; Label(autoBtn, auto ? "자동 켬" : "자동 끔");
             }, save.AutoUnlocked ? (Color?)null : Hex("#e6e0d2"));
             speedBtn = Btn(s, "×1", 370, 1480 + StageGrow, 200, 110, () => { speed = speed == 1 ? 2 : 1; Label(speedBtn, speed == 1 ? "×1" : "×2"); });
-            Btn(s, "그만두기", 760, 1480 + StageGrow, 280, 110, ShowMap, Hex("#ece0c4"));
+            Btn(s, L.En ? "Retreat" : "그만두기", 760, 1480 + StageGrow, 280, 110, ShowMap, Hex("#ece0c4"));   // 영어: 같은 한국어라도 전투에서는 Retreat
             Label(autoBtn, !save.AutoUnlocked && !promo ? "자동 (잠김)" : auto ? "자동 켬" : "자동 끔"); Label(speedBtn, speed == 1 ? "×1" : "×2");
         }
 
@@ -1771,7 +1778,7 @@ namespace DemonKing.View
             var b = Box(parent, centre.x - r, centre.y - r, r * 2, r * 2, c, "dot"); b.GetComponent<Image>().sprite = circle; return b;
         }
 
-        static void Label(Button b, string s) => b.GetComponentInChildren<TextMeshProUGUI>().text = s;
+        static void Label(Button b, string s) => b.GetComponentInChildren<TextMeshProUGUI>().text = L.T(s);
 
         /// <summary>판 칸 → 무대 위 자리 (유닛 상자 왼쪽 위). 5열 × 6줄, 위 3줄이 적, 아래 3줄이 우리.</summary>
         const float StageH = 1200, StageGrow = StageH - 980;
@@ -1867,14 +1874,14 @@ namespace DemonKing.View
 
         void Refresh()
         {
-            waveText.text = $"웨이브 {battle.Wave + 1} / {battle.Stage.waves.Length}";
-            timeText.text = $"남은 시간 {battle.TimeLeft:0}초"; timeText.color = battle.TimeLeft < 15 ? Red : Ink;
+            waveText.text = L.T($"웨이브 {battle.Wave + 1} / {battle.Stage.waves.Length}");
+            timeText.text = L.T($"남은 시간 {battle.TimeLeft:0}초"); timeText.color = battle.TimeLeft < 15 ? Red : Ink;
             foreach (var (f, v) in views)
             {
                 float k = Mathf.Clamp01(f.Hp / f.MaxHp);
                 v.Hp.sizeDelta = new Vector2(140 * k, 12);
                 v.Shield.sizeDelta = new Vector2(Mathf.Min(140, 140 * f.Shield / f.MaxHp), 6);
-                v.Status.text = (f.BurnLeft > 0 ? "화상 " : "") + (f.StunLeft > 0 ? "기절" : "");
+                v.Status.text = L.T(f.BurnLeft > 0 ? "화상" : "") + (f.BurnLeft > 0 && f.StunLeft > 0 ? " " : "") + L.T(f.StunLeft > 0 ? "기절" : "");
                 v.Flash = Mathf.Max(0, v.Flash - Time.deltaTime * 4);
                 float now = Time.time;
                 if (v.F != null)
@@ -1952,7 +1959,7 @@ namespace DemonKing.View
             for (int i = later.Count - 1; i >= 0; i--) if (Time.time >= later[i].at) { var a = later[i].act; later.RemoveAt(i); a(); }
             DrawBar();
             kingFill.fillAmount = battle.KingGauge / Data.KingCharge;
-            kingLabel.text = battle.KingReady ? "<color=#c27a10>마왕!</color>" : $"{Data.KingCharge - battle.KingGauge:0}초";
+            kingLabel.text = L.T(battle.KingReady ? "<color=#c27a10>마왕!</color>" : $"{Data.KingCharge - battle.KingGauge:0}초");
             TickPops();
         }
 
@@ -2513,12 +2520,14 @@ namespace DemonKing.View
             var s = NewScreen();
             Text(s, "설정", 48, 50, 700, 80, 64, Gold, title: true);
             Btn(s, "지도로", 780, 50, 250, 90, ShowMap, Hex("#ece0c4"), 34);
-            var box = Box(s, 40, 200, 1000, 300, Panel);
+            var box = Box(s, 40, 200, 1000, 400, Panel);
             Text(box, "효과음", 30, 30, 400, 60, 40, Ink, title: true);
             Btn(box, muted ? "꺼짐" : "켜짐", 700, 20, 270, 80, () => { muted = !muted; PlayerPrefs.SetInt("demonking.mute", muted ? 1 : 0); PlayerPrefs.Save(); ShowSettings(); }, muted ? Hex("#ece0c4") : Hex("#a9c3ea"), 34);
-            Text(box, "진행", 30, 130, 400, 60, 40, Ink, title: true);
-            Text(box, $"{Data.Chapters[Data.ChapterOf(Math.Min(save.Stage, Data.Stages.Length - 1))]}, {save.Stage}스테이지 깸\n동료 {save.Joined.Count}명, 되찾은 조각 {save.KingShards}/5", 30, 190, 940, 90, 28, Dim);
-            var danger = Box(s, 40, 560, 1000, 260, Hex("#f6e6e0"));
+            Text(box, "언어", 30, 130, 400, 60, 40, Ink, title: true);   // Language: 고른 언어는 저장과 따로 (demonking.lang)
+            Btn(box, L.En ? "English" : "한국어", 700, 120, 270, 80, () => { L.Set(!L.En); PlayerPrefs.SetString("demonking.lang", L.En ? "en" : "ko"); PlayerPrefs.Save(); ShowSettings(); }, Hex("#a9c3ea"), 34);
+            Text(box, "진행", 30, 230, 400, 60, 40, Ink, title: true);
+            Text(box, $"{Data.Chapters[Data.ChapterOf(Math.Min(save.Stage, Data.Stages.Length - 1))]}, {save.Stage}스테이지 깸\n동료 {save.Joined.Count}명, 되찾은 조각 {save.KingShards}/5", 30, 290, 940, 90, 28, Dim);
+            var danger = Box(s, 40, 660, 1000, 260, Hex("#f6e6e0"));
             Text(danger, "처음부터 시작", 30, 30, 600, 60, 40, Red, title: true);
             Text(danger, "저장한 진행을 모두 지우고 이야기 처음부터 다시 해요. 되돌릴 수 없어요.", 30, 100, 940, 60, 28, Ink);
             Btn(danger, "처음부터", 30, 170, 300, 70, () => ConfirmReset(s), Hex("#f2b8a8"), 32);

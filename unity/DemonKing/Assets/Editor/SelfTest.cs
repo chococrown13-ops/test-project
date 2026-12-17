@@ -15,10 +15,41 @@ namespace DemonKing.EditorTools
         static void Check(bool ok, string what) { if (!ok) { fails++; Debug.LogError("FAIL " + what); } else Debug.Log("ok   " + what); }
 
         [MenuItem("DemonKing/Self Test")]
+        public static void LangOnly()   // 영어 문구표만 빠르게
+        {
+            fails = 0; Lang();
+            Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
+            if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
+        }
+
+        static void Lang()
+        {
+            var table = System.IO.File.ReadAllText("Assets/Resources/Lang/en.txt");
+            L.Load(table); L.Set(true, table);
+            Check(L.T("힘껏 치기") == "Power Strike", "lang: exact line");
+            Check(L.T("골드 +350") == "Gold +350", "lang: template with a number");
+            Check(L.T("브로크의 장비 조각 +3") == "Brok's Gear Shards +3", "lang: a name inside a template is translated too: " + L.T("브로크의 장비 조각 +3"));
+            Check(L.T("웨이브 2 / 3") == "Wave 2 / 3", "lang: wave label");
+            Check(L.T("2장 엘프의 숲 변두리") == "Ch.2 Edge of the Elf Forest", "lang: chapter name");
+            // 데이터 속 이름·스테이지·기술·대사가 모두 바뀌는지
+            var miss = new List<string>();
+            foreach (var st in Data.Stages) if (L.T(st.name) == st.name) miss.Add(st.name);
+            foreach (var c in Data.Companions) { if (L.T(c.Name) == c.Name) miss.Add(c.Name); if (c.Title != "" && L.T(c.Title) == c.Title) miss.Add(c.Title); }
+            Check(miss.Count == 0, "lang: every stage and companion name has English (" + string.Join(", ", miss.Take(8)) + ")");
+            Check(L.T("브로크 <size=20><color=#7d6e57>Lv 47</color></size>") == "Brok <size=20><color=#7d6e57>Lv 47</color></size>", "lang: text between rich-text tags");
+            Check(L.T("불꽃 감독관 이그나 합류!") == "Flame Overseer Igna joined!", "lang: title + name inside a template: " + L.T("불꽃 감독관 이그나 합류!"));
+            Check(L.T("인간 2/3") == "Human 2/3", "lang: a number after a word");
+            Check(L.T("3-10 서리 늑대 무리 (강적)") == "3-10 Frost Wolf Pack (Elite)", "lang: a stage name is not read as a wave number: " + L.T("3-10 서리 늑대 무리 (강적)"));
+            Check(L.T("인간 전사, 불꽃 조각\n궁극기 불꽃 돌진, 2연결형") == "Human Warrior, Flame Shard\nUltimate Flame Charge, 2-chain type", "lang: join card lines: " + L.T("인간 전사, 불꽃 조각\n궁극기 불꽃 돌진, 2연결형"));
+            Check(L.T("이 문장은 표에 없음") == "이 문장은 표에 없음", "lang: a missing line stays Korean");
+            L.Set(false);
+            Check(L.T("힘껏 치기") == "힘껏 치기", "lang: Korean mode leaves text alone");
+        }
+
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave(); Tower();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave(); Tower(); Lang();
             Bots();
             TowerBots("36,96,156", 6);
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
