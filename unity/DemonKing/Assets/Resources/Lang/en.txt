@@ -1,0 +1,1290 @@
+탑 	Tower 
+(보스)	(Boss)
+(강적)	(Elite)
+빗나감	Miss
+def:수리비	def:Repair Bill
+def:뼈화살	def:Bone Arrow
+spd:순풍	spd:Tailwind
+slow:서리숨결	slow:Frost Breath
+숨어들기	Sneak In
+뛰어들기	Leap In
+피함	Dodge
+받아치기	Counter
+쿨쿨	Zzz
+붕대 매듭	Bandage Knot
+atk:약화	atk:Weaken
+약화	Weakened
+slow:동상	slow:Frostbite
+동상!	Frostbite!
+훔침	Stolen
+도발	Taunt
+def:철벽	def:Iron Wall
+atk:지휘	atk:Command
+마왕의 지휘	King's Command
+공포	Fear
+대신 맞기	Take the Hit
+def:모루	def:Anvil
+방어↓	DEF↓
+atk:함성	atk:War Cry
+공격↑	ATK↑
+생명의 씨앗	Seed of Life
+def:화살	def:Arrow
+spd:울음	spd:Howl
+울음	Howl
+atk:일섬	atk:Flash Cut
+atk:군기	atk:Banner
+공격↓	ATK↓
+slow:감전	slow:Shock
+감전	Shocked
+atk:노래	atk:Song
+atk:냥	atk:Meow
+atk:그림자화살	atk:Shadow Arrow
+atk:빵	atk:Bread
+slow:눈보라	slow:Blizzard
+느려짐	Slowed
+spd:돌개바람	spd:Whirlwind
+빨라짐	Hasted
+개운함	Refreshed
+def:짐꾼	def:Porter
+방어↑	DEF↑
+한 번 더!	One more!
+마왕의 일격	King's Strike
+def:군림	def:Reign
+인간	Human
+엘프	Elf
+마족	Demon
+짐승	Beast
+정령	Spirit
+언데드	Undead
+기사	Knight
+전사	Warrior
+궁수	Archer
+마법사	Mage
+사제	Priest
+도적	Rogue
+불꽃	Flame
+서리	Frost
+그림자	Shadow
+폭풍	Storm
+공허	Void
+힘껏 치기	Power Strike
+앞의 적을 힘껏 쳐요	A hard hit on the enemy in front
+방패 치기	Shield Bash
+앞의 적을 쳐서 1.5초 기절시켜요	Hits the enemy in front and stuns for 1.5s
+굳건한 자세	Steady Stance
+방어 +35%	DEF +35%
+대신 막기	Cover
+앞줄 동료에게 방어막	Shields a front-row ally
+가시 갑옷	Thorn Armor
+근접 피해의 30%를 되돌려요	Reflects 30% of melee damage
+가르기	Cleave
+한 적에게 큰 피해	Big damage to one enemy
+휩쓸기	Sweep
+적 모두에게 피해	Damages all enemies
+분노	Rage
+공격 +25%	ATK +25%
+불꽃 베기	Flame Slash
+불태워 3초 동안 피해	Burns for 3s
+마력탄	Mana Bolt
+한 적에게 마력 피해	Magic damage to one enemy
+마력 폭풍	Mana Storm
+적 모두에게 마력 피해	Magic damage to all enemies
+집중	Focus
+공격 +20%	ATK +20%
+얼음 화살	Ice Arrow
+한 적을 얼려 기절	Freezes and stuns one enemy
+급소 찌르기	Vital Stab
+체력이 가장 적은 적을 찔러요	Stabs the weakest enemy
+피 빨기	Drain
+준 피해의 25%만큼 회복	Heals 25% of damage dealt
+연막	Smoke Screen
+체력이 적은 앞줄 동료에게 방어막	Shields the weakest front-row ally
+독 바르기	Poison Blade
+독으로 3초 동안 피해	Poison damage for 3s
+치유	Heal
+체력이 가장 적은 동료 회복	Heals the most hurt ally
+축복의 비	Blessed Rain
+동료 모두 회복	Heals all allies
+보호막	Barrier
+고요함	Calm
+방어 +20%	DEF +20%
+조준 사격	Aimed Shot
+체력이 가장 적은 적을 쏴요	Shoots the weakest enemy
+화살비	Arrow Rain
+적 모두에게 화살	Arrows on all enemies
+매의 눈	Hawk Eye
+할퀴기	Scratch
+빠르게 할퀴어요	A quick scratch
+덮치기	Pounce
+덮쳐서 기절시켜요	Pounces and stuns
+울부짖음	Roar
+공격 +30%	ATK +30%
+꿰뚫는 화살	Piercing Arrow
+노린 적의 열을 꿰뚫어요	Pierces the target's column
+관통 찌르기	Piercing Thrust
+노린 적의 열을 함께 찔러요	Stabs through the target's column
+앞줄 베기	Row Slash
+노린 적의 줄을 모두 베요	Slashes the target's whole row
+화염구	Fireball
+노린 적 둘레 3×3 폭발	3×3 blast around the target
+땅 구르기	Ground Stomp
+노린 적 둘레 3×3을 울려요	Shakes 3×3 around the target
+연쇄 번개	Chain Lightning
+번개가 적 셋에게 튕겨요	Lightning bounces to 3 enemies
+마무리 일격	Finishing Blow
+한 적, 체력 30% 아래면 2배	One enemy, x2 below 30% HP
+3초간 적이 나를 노리고, 방어막	Enemies target me for 3s, plus a shield
+방패 밀치기	Shield Push
+한 적을 치고 한 칸 밀어내요	Hits one enemy and pushes it back 1 tile
+몸놀림	Footwork
+12% 확률로 피해요	12% chance to dodge
+반격 자세	Counter Stance
+근접 공격을 받으면 20% 확률로 반격	20% chance to counter melee hits
+날렵함	Agility
+공격·이동 속도 +15%	Attack and move speed +15%
+재생	Regen
+초당 최대 체력 1.2% 회복	Heals 1.2% max HP per second
+야근	Overtime
+전투 10초마다 방어 +6% (최대 +30%)	DEF +6% every 10s of battle (max +30%)
+수리비	Repair Bill
+같은 적을 때릴 때마다 그 적 방어 −8% (최대 3번)	Each hit on the same enemy lowers its DEF −8% (max 3)
+불씨	Ember
+화상 걸린 적을 치면 화상이 1초 늘어나요	Hitting a burning enemy adds 1s of burn
+메아리 주문	Echo Spell
+궁극기가 15% 확률로 한 번 더 터져요	15% chance for the ultimate to fire again
+무리마다 첫걸음에 체력이 가장 적은 적 뒤로 뛰어들어요	Each wave, first leaps behind the weakest enemy
+새싹 바닥	Sprout Bed
+둘레 3×3 동료가 초당 최대 체력 1% 회복	Allies in 3×3 heal 1% max HP per second
+백발백중(자칭)	Never Miss (Self-Proclaimed)
+기본 공격 10% 빗나감, 맞으면 20% 확률로 2배	Basic attacks miss 10%, hits have 20% chance to deal x2
+사냥감	Prey
+체력이 가장 적은 적을 쫓고, 쓰러뜨리면 최대 체력 15% 회복	Chases the weakest enemy; heals 15% max HP on a kill
+낮잠	Nap
+처음 체력 30% 아래가 되면 2초 잠들며 체력 30% 회복	First time below 30% HP, sleeps 2s and heals 30% HP
+서리 숨결	Frost Breath
+맞힌 적 4초간 공격 속도 −10%	Hit enemies −10% attack speed for 4s
+근접 공격의 20%를 막고 바로 반격	Blocks 20% of melee damage and counters at once
+군기	Banner
+같은 열 뒤쪽 동료 공격 +10%	Allies behind in the same column ATK +10%
+튕기는 번개	Bouncing Bolt
+세 번째 공격마다 옆 적에게 절반 피해로 튕겨요	Every 3rd attack bounces to a nearby enemy for half damage
+성검	Holy Sword
+공격이 방어 30% 무시	Attacks ignore 30% DEF
+연주	Performance
+같은 줄 동료 공격·이동 속도 +10%	Same-row allies attack and move speed +10%
+겁먹음	Scared
+체력 절반 아래면 30% 확률로 피해요	Below half HP, 30% chance to dodge
+날쌘 발	Quick Feet
+15% 확률로 피하고, 피하면 바로 반격	15% chance to dodge, then counters at once
+뼈 화살	Bone Arrow
+기본 공격이 맞힌 적 3초간 방어 −10%	Basic attacks lower DEF −10% for 3s
+든든한 아침	Hearty Breakfast
+둘레 3×3 동료 최대 체력 +8%	Allies in 3×3 max HP +8%
+눈꽃 꼬리	Snowflake Tail
+느려지거나 기절한 적에게 피해 +15%	+15% damage to slowed or stunned enemies
+순풍	Tailwind
+쏠 때마다 공격 속도 +2% (최대 +20%)	Attack speed +2% per shot (max +20%)
+별 줍기	Star Picking
+기본 공격이 15% 확률로 적의 강화 하나를 훔쳐요	Basic attacks have 15% chance to steal an enemy buff
+꽃가루	Pollen
+기본 공격이 옆 칸 적 하나에게도 30% 피해	Basic attacks also deal 30% to an adjacent enemy
+전투마다 한 번, 쓰러질 동료를 체력 1로 붙잡아요	Once per battle, keeps a falling ally at 1 HP
+짐 메기	Heavy Pack
+체력이 절반 아래면 공격 +20%	ATK +20% below half HP
+브로크	Brok
+철벽	Iron Wall
+3초간 도발 + 자기 방어막	Taunt for 3s + self shield
+3초간 도발(적이 나를 노림) + 자기 방어막	Taunt for 3s (enemies target me) + self shield
++ 같은 줄 동료에게도 방어막	+ shields same-row allies too
+4초간 동료가 받는 피해의 30%를 대신 받음 + 큰 방어막	Takes 30% of ally damage for 4s + big shield
+둠바르	Dumbar
+모루 내려치기	Anvil Smash
+한 적을 모루로 내려쳐 약화	Smashes one enemy with an anvil and weakens it
+한 적 큰 피해 + 약화	Big damage to one enemy + Weaken
+같은 적을 두 번 내려침 + 4초간 방어 −30%	Smashes the same enemy twice + DEF −30% for 4s
+땅을 내려쳐 둘레 3×3 적 1초 기절 + 약화	Smashes the ground: 3×3 stun 1s + Weaken
+이그나	Igna
+불꽃 돌진	Flame Charge
+불꽃을 두르고 돌진	Charges wrapped in flames
+앞 적 한 명 불꽃 베기	Flame Slash on the enemy in front
+노린 적의 열을 뚫고 돌진, 지나간 적 모두 화상	Charges through the target's column, burning all it passes
+돌진 + 4초간 동료 모두 공격 +20% (함성)	Charge + all allies ATK +20% for 4s (War Cry)
+루미	Lumi
+유성	Meteor
+하늘에서 유성을 떨어뜨려요	Drops a meteor from the sky
+한 적에게 큰 유성	A big meteor on one enemy
+유성우: 적 모두 + 불타는 바닥(화상)	Meteor Shower: all enemies + burning ground
+핌	Pim
+그림자 난도질	Shadow Slash
+그림자에서 튀어나와 찔러요	Leaps out of the shadows to stab
+가장 약한 적 찌르기, 체력 30% 아래면 2배	Stabs the weakest enemy, x2 below 30% HP
+그림자 분신과 함께 두 번 찌르기	Stabs twice with a shadow clone
+적 모두 한 번씩 찌르고, 쓰러뜨린 적마다 마왕 충전 +4초	Stabs every enemy once; each kill charges the King +4s
+모아	Moa
+생명의 숲	Forest of Life
+숲의 생명으로 동료를 살려요	Saves allies with the forest's life
+가장 다친 동료 크게 회복	Big heal on the most hurt ally
+모두 회복 + 5초간 쓰러질 동료 한 명을 체력 20%로 버티게 하는 씨앗	Heals all + a seed that keeps one falling ally at 20% HP for 5s
+실비엔	Silvien
+천 개의 화살	Thousand Arrows
+백발백중(자칭)의 화살	Arrows that never miss (self-proclaimed)
+가장 먼 적 저격	Snipes the farthest enemy
+노린 적의 열을 꿰뚫는 화살	An arrow piercing the target's column
+화살비: 적 모두 + 4초간 방어 −40%	Arrow Rain: all enemies + DEF −40% for 4s
+가르	Garr
+달밤의 사냥	Moonlit Hunt
+달밤에 사냥감을 물어요	Bites prey under the moon
+약한 적 물기, 쓰러뜨리면 자기 블록 1개	Bites a weak enemy; a kill gives 1 block of its own
+두 번 연속 물기	Bites twice in a row
+늑대 울음: 4초간 동료 모두 공격·이동 속도 +30% + 물기	Wolf Howl: all allies attack and move speed +30% for 4s + bite
+우르	Ur
+통나무 내려치기	Log Smash
+통나무로 내려쳐 기절	Smashes with a log to stun
+한 적 기절	Stuns one enemy
+노린 적의 줄을 휘둘러 치고 한 칸 밀치기	Swings across the target's row, pushing back 1 tile
+둘레 3×3 큰 기절	Big 3×3 stun
+엘레시아	Elesia
+얼음꽃 폭풍	Ice Bloom Storm
+얼음꽃으로 적을 묶어요	Binds enemies with ice blooms
+한 적 약화 2번	Weakens one enemy twice
+노린 적의 줄 모두 약화 2번	Weakens the target's row twice
+적 모두 바로 동상	Instant Frostbite on all enemies
+리라	Lira
+용기의 노래	Song of Courage
+동료에게 용기를 주는 노래	A song that gives allies courage
+4초간 동료 모두 공격 +25%	All allies ATK +25% for 4s
++ 동료 모두 회복	+ heals all allies
++ 동료마다 블록 하나씩	+ one block per ally
+부우	Boo
+깜짝이야!	Boo!
+놀래켜서 겁을 줘요	Scares them with a surprise
+둘레 3×3 적 공포: 2초간 못 움직이고 한 칸 밀려남	3×3 Fear: can't move for 2s, pushed back 1 tile
+적 모두 공포 + 자기 방어막	Fear on all enemies + self shield
+미야	Miya
+냥냥 연속 할퀴기	Meow Meow Scratches
+한 적을 쉴 새 없이 할퀴어요	Scratches one enemy nonstop
+한 적 3연타	3 hits on one enemy
+5연타 + 적의 강화 하나를 훔쳐 자기에게	5 hits + steals an enemy buff
+7연타 + 4초간 자기 공격 +30%	7 hits + self ATK +30% for 4s
+루첼	Luchel
+번개 창	Lightning Spear
+번개 창을 던져요	Throws a lightning spear
+한 적 꿰뚫기	Pierces one enemy
+번개가 3명에게 튕김	Lightning bounces to 3
+5명에게 튕김 + 4초간 감전(공격 속도 −30%)	Bounces to 5 + Shock for 4s (attack speed −30%)
+블레이아	Bleia
+틈 가르기	Rift Cleave
+공허의 칼날로 틈을 갈라요	Cuts open a rift with a void blade
+한 적 방어 무시 베기	Slashes one enemy, ignoring DEF
+노린 적의 열 베기 + 적 방어막 지움	Slashes the target's column + removes enemy shields
+적 모두 베기 + 방어막과 강화 지움	Slashes all enemies + removes shields and buffs
+베른	Bern
+대검 일섬	Greatsword Flash
+은퇴한 대검사의 일섬	A flash cut from a retired swordmaster
+앞 적 한 명 큰 베기	Big slash on the enemy in front
+맨 앞줄 적 모두 베기	Slashes the whole front enemy row
+적 모두 베기 + 4초간 자기 공격 +40%	Slashes all enemies + self ATK +40% for 4s
+모르가	Morga
+그림자 군기	Shadow Banner
+그림자 군기 아래 방어막	Shields under the shadow banner
+앞줄 방어막	Front-row shield
+동료 모두 방어막	Shields all allies
+모두 방어막 + 회복, 4초간 적 모두 공격 −30%	Shields + heals all, all enemies ATK −30% for 4s
+본디	Bondi
+그림자 화살비	Shadow Arrow Rain
+허리를 펴고 화살비를 쏴요	Straightens his back and fires an arrow rain
+가장 약한 적 저격	Snipes the weakest enemy
+가장 약한 적 셋에게 화살	Arrows at the 3 weakest enemies
+적 모두에게 화살비 + 4초간 공격 −20%	Arrow rain on all enemies + ATK −20% for 4s
+모모	Momo
+화덕 빵 나눔	Oven Bread for All
+갓 구운 빵을 나눠요	Shares fresh-baked bread
+동료 모두 회복 + 4초간 공격 +15%	Heals all allies + ATK +15% for 4s
++ 화덕 불씨로 적 모두 화상	+ oven embers burn all enemies
+설이	Seol
+눈보라 꼬리	Blizzard Tail
+꼬리를 흔들어 눈보라를 불러요	Wags its tail to call a blizzard
+한 적 얼음 피해 + 약화	Ice damage to one enemy + Weaken
+노린 적 둘레 3×3 피해 + 4초간 느려짐	3×3 damage around the target + Slow for 4s
+적 모두 피해 + 1초 얼려 기절	Damages all enemies + freezes 1s
+휘리	Hwiri
+돌개바람	Whirlwind
+바람 화살로 적을 밀어내요	Pushes enemies back with wind arrows
+한 적 맞히고 한 칸 밀어냄	Hits one enemy and pushes it back 1 tile
+노린 적의 줄을 모두 맞히고 밀어냄	Hits the target's row and pushes back
+적 모두 맞힘 + 4초간 동료 모두 공격 속도 +20%	Hits all enemies + all allies attack speed +20% for 4s
+네리	Neri
+별똥 소매치기	Shooting Star Pickpocket
+별똥처럼 스쳐 가며 훔쳐요	Steals as it brushes past like a shooting star
+가장 약한 적 찌르고 강화 하나 훔침	Stabs the weakest enemy and steals a buff
+약한 적 둘을 찌르고 하나씩 훔침	Stabs 2 weak enemies, stealing one buff each
+적 모두 스치며 강화·방어막을 모두 지움	Brushes past all enemies, removing all buffs and shields
+페나	Pena
+꽃잎 폭풍	Petal Storm
+꽃잎을 휘몰아쳐요	Whips up a storm of petals
+한 적에게 큰 꽃잎 회오리	A big petal whirl on one enemy
+노린 적 둘레 3×3 꽃잎 폭발	3×3 petal burst around the target
+적 모두 꽃잎 폭풍 + 동료 모두 조금 회복	Petal storm on all enemies + small heal for all allies
+소소	Soso
+밤샘 간호	All-Night Nursing
+붕대를 감아 줘요	Wraps bandages
+다친 동료 둘 회복 + 방어막	Heals 2 hurt allies + shield
+동료 모두 회복 + 약화·느려짐을 모두 풀어요	Heals all allies + cures all Weaken and Slow
+토르벤	Torben
+땅 울리기	Earth Rumble
+짐을 내려놓고 망치로 땅을 쳐요	Puts down his pack and pounds the ground with a hammer
+한 적 크게 치고 1초 기절	Big hit on one enemy + 1s stun
+노린 적 둘레 3×3 1초 기절	1s stun in 3×3 around the target
+둘레 3×3 밀어내기 + 4초간 동료 모두 방어 +20%	3×3 push back + all allies DEF +20% for 4s
+가시 덩굴	Thorn Vine
+서리 늑대	Frost Wolf
+얼음 도깨비불	Ice Wisp
+물컹 슬라임	Squishy Slime
+고블린 궁수	Goblin Archer
+해골 기사	Skeleton Knight
+불꽃 골렘	Flame Golem
+불꽃에 휘둘린 경비대장	Flame-Swayed Guard Captain
+불길 휘두르기	Fire Swing
+서리에 휘둘린 장로	Frost-Swayed Elder
+눈보라	Blizzard
+얼려 버리기	Deep Freeze
+냉기	Chill
+국경 산적	Border Bandit
+산적 석궁수	Bandit Crossbowman
+바위 오우거	Rock Ogre
+국경 산적 두목	Border Bandit Chief
+몽둥이 휘두르기	Club Swing
+쌍칼 난도질	Twin Blade Frenzy
+칼바람	Blade Wind
+마왕군 잔당	Demon Army Straggler
+그림자 박쥐	Shadow Bat
+그림자 기사	Shadow Knight
+그림자에 휘둘린 장군	Shadow-Swayed General
+그림자 내리꽂기	Shadow Dive
+어둠 베기	Dark Slash
+구름 정령	Cloud Spirit
+폭풍 하피	Storm Harpy
+번개 골렘	Thunder Golem
+신전 수호 천사	Temple Guardian Angel
+천사 궁수	Angel Archer
+폭풍 하피 여왕	Storm Harpy Queen
+폭풍에 휘둘린 대천사	Storm-Swayed Archangel
+찌릿	Zap
+공허 찌꺼기	Void Dregs
+틈의 마법사	Rift Mage
+가장자리 기사	Edge Knight
+틈의 짐승	Rift Beast
+틈의 파수꾼	Rift Warden
+공허에 휘둘린 용사의 검	Void-Swayed Hero's Sword
+틈 화살	Rift Arrow
+가장자리 방패	Edge Shield
+틈 물어뜯기	Rift Bite
+봉인의 창	Sealing Spear
+공허 묶기	Void Bind
+공허 베기	Void Slash
+틈 찌르기	Rift Stab
+천둥 내려치기	Thunder Strike
+빛의 방패	Shield of Light
+빛 화살	Light Arrow
+돌풍	Gust
+발톱 낚아채기	Talon Snatch
+폭풍 심판	Storm Judgment
+번개 내리치기	Lightning Strike
+군단 돌격	Legion Charge
+방패 찍기	Shield Slam
+땅 울림	Ground Quake
+집중 사격	Focused Fire
+1-1 축제 끝난 거리	1-1 Street After the Festival
+1-2 뒷골목	1-2 Back Alley
+1-3 왕도 성문	1-3 Royal City Gate
+1-4 그을린 골목	1-4 Scorched Alley
+1-5 대장간 마당	1-5 Smithy Yard
+1-6 불꽃 속의 경비대장 (보스)	1-6 Guard Captain in the Flames (Boss)
+숲 어귀	Forest Entrance
+이끼 낀 다리	Mossy Bridge
+버섯 들판	Mushroom Field
+엘프의 경계선	Elf Border
+가시덤불 문지기	Bramble Gatekeeper
+옛 사냥길	Old Hunting Trail
+쓰러진 거목	Fallen Giant Tree
+반딧불 늪	Firefly Swamp
+잠든 곰의 굴	Sleeping Bear's Den
+뿌리 동굴 앞	Before the Root Cave
+엘프 감시탑	Elf Watchtower
+안개 낀 오솔길	Misty Path
+덩굴 폐허	Vine Ruins
+서리 내린 오솔길	Frosted Path
+숲의 수문장	Forest Gatekeeper
+얼어붙은 호숫가	Frozen Lakeside
+눈 덮인 갈대밭	Snowy Reed Field
+얼음 동굴 입구	Ice Cave Entrance
+서리 늑대 굴	Frost Wolf Den
+얼음 거인의 발자국	Ice Giant's Footprint
+성수의 얼음 다리	Sacred Tree Ice Bridge
+고드름 회랑	Icicle Corridor
+눈보라 언덕	Blizzard Hill
+얼어붙은 사당	Frozen Shrine
+서리 늑대 무리	Frost Wolf Pack
+얼음꽃 정원	Ice Bloom Garden
+푸른 수정 호수	Blue Crystal Lake
+멈춘 폭포	Frozen Waterfall
+성수의 문	Sacred Tree Gate
+얼음꽃 장로	Ice Bloom Elder
+북쪽 관문 길	North Pass Road
+버려진 초소	Abandoned Outpost
+산적 매복지	Bandit Ambush
+돌다리 건너	Across the Stone Bridge
+오우거 바위	Ogre Rock
+요새 아랫마을	Fortress Village
+무너진 성벽	Crumbled Wall
+보급 창고	Supply Depot
+석궁 망루	Crossbow Tower
+성문 앞 광장	Gate Square
+외벽 계단	Outer Wall Stairs
+병영 뜰	Barracks Yard
+대장간 터	Old Smithy
+깃발 탑	Flag Tower
+오우거 우리	Ogre Pen
+북쪽 성벽 위	Atop the North Wall
+봉화대	Beacon Tower
+요새 안뜰	Fortress Courtyard
+사령관실 앞	Before the Commander's Room
+그림자 숲 어귀	Shadow Forest Entrance
+검은 이끼 길	Black Moss Road
+박쥐 동굴	Bat Cave
+잔당 야영지	Straggler Camp
+그림자 기사의 길목	Shadow Knight's Pass
+시든 꽃밭	Withered Flower Bed
+마왕령 이정표	Demon Realm Signpost
+부서진 다리	Broken Bridge
+안개 늪	Fog Swamp
+검은 숲의 문	Black Forest Gate
+폐허 성 아랫마을	Ruined Castle Village
+무너진 성문	Fallen Castle Gate
+옛 연병장	Old Drill Ground
+그림자 회랑	Shadow Corridor
+마왕군 병영	Demon Army Barracks
+지하 감옥	Dungeon
+옥좌로 가는 계단	Stairs to the Throne
+부서진 망루	Broken Watchtower
+옥좌의 방 앞	Before the Throne Room
+구름 계단 첫 칸	First Cloud Step
+바람 부는 층계참	Windy Landing
+하피 둥지	Harpy Nest
+무지개 다리	Rainbow Bridge
+번개 골렘의 문	Thunder Golem's Gate
+구름 바다	Sea of Clouds
+떠다니는 정원	Floating Garden
+깃털 비	Feather Rain
+천둥 우는 곳	Where Thunder Cries
+먹구름 관문	Dark Cloud Gate
+별빛 층계	Starlight Stairs
+바람개비 탑	Pinwheel Tower
+하늘 우물	Sky Well
+구름 정령의 놀이터	Cloud Spirit Playground
+폭풍의 눈	Eye of the Storm
+끊어진 계단	Broken Stairs
+하늘 등대	Sky Lighthouse
+날개 쉼터	Wing Rest
+여왕의 둥지 앞	Before the Queen's Nest
+신전 섬 부두	Temple Island Pier
+하얀 돌길	White Stone Road
+천사 초소	Angel Outpost
+빛의 분수	Fountain of Light
+수호 천사의 문	Guardian Angel's Gate
+기도의 회랑	Corridor of Prayer
+금빛 종탑	Golden Bell Tower
+날개 도서관	Wing Library
+구름 정원	Cloud Garden
+심판의 다리	Bridge of Judgment
+여신상 앞뜰	Goddess Statue Yard
+별 지도 방	Star Map Room
+깃털 문서고	Feather Archive
+천사 훈련장	Angel Training Ground
+번개 제단	Lightning Altar
+닫힌 성소	Sealed Sanctum
+바람의 계단	Stairs of Wind
+하늘 옥좌 아래	Below the Sky Throne
+대천사의 방 앞	Before the Archangel's Room
+가장자리로 가는 길	Road to the Edge
+색이 바랜 들판	Faded Field
+떠 있는 돌길	Floating Stone Road
+공허 찌꺼기 무리	Void Dregs Swarm
+틈의 짐승 굴	Rift Beast Den
+거꾸로 내리는 비	Rain Falling Upward
+끊어진 지도	Torn Map
+잊힌 마을	Forgotten Village
+메아리 골짜기	Echo Valley
+가장자리 감시탑	Edge Watchtower
+별이 없는 밤길	Starless Night Road
+갈라진 땅	Cracked Land
+용사의 발자국	Hero's Footprints
+흩어진 기억	Scattered Memories
+틈 마법사의 탑	Rift Mage's Tower
+빛이 새는 벽	Wall Leaking Light
+마지막 이정표	Last Signpost
+세계의 끝 절벽	World's End Cliff
+파수꾼의 다리 앞	Before the Warden's Bridge
+틈 너머 첫걸음	First Step Past the Rift
+뒤집힌 계단	Upside-Down Stairs
+공허의 강	River of Void
+부서진 하늘 조각	Broken Sky Shard
+틈의 짐승 무리	Rift Beast Pack
+용사의 야영 흔적	Hero's Old Camp
+검이 꽂혔던 자리	Where the Sword Stood
+속삭이는 안개	Whispering Fog
+기억의 거울	Mirror of Memories
+문지기의 뜰	Gatekeeper's Yard
+빛과 어둠의 다리	Bridge of Light and Dark
+멈춘 시계탑	Stopped Clock Tower
+검의 울음	Cry of the Sword
+틈의 회랑	Rift Corridor
+공허 결정 동굴	Void Crystal Cave
+문으로 가는 길	Road to the Gate
+봉인된 문 앞	Before the Sealed Gate
+마지막 야영지	Last Camp
+문이 열리는 곳	Where the Gate Opens
+{0}장은 {1}스테이지여야 함	Chapter {0} must have {1} stages
+ (보스)	 (Boss)
+ (강적)	 (Elite)
+왼쪽에 몰림	Leaning left
+오른쪽에 몰림	Leaning right
+양 끝	Both ends
+가운데	Center
+탑 {0}층{1}	Tower Floor {0}{1}
+골드 굴	Gold Cave
+수련 굴	Training Cave
+장비 굴	Gear Cave
+보물고	Treasury
+대장간	Smithy
+훈련장	Training Hall
+옥좌	Throne
+방치 보상 +{0}%, 최대 {1}시간	Idle reward +{0}%, up to {1}h
+장비 강화 비용 −{0}%	Gear upgrade cost −{0}%
+파티 밖 동료도 싸움 경험치 {0}%	Benched allies get {0}% battle XP
+마왕의 일격 +{0}%, 시작 충전 +{1}초	King's Strike +{0}%, start charge +{1}s
+졸음 쫓는 방패검	Wake-Up Shield Sword
+야근 내내 손에서 놓지 않은 검	A sword never let go through every night shift
+야근 보온병	Night Shift Thermos
+식지 않는 커피 한 병	A bottle of coffee that never cools
+외상 사절 망치	No-Credit Hammer
+손잡이에 '현금만'이라고 새겨져 있다	The handle reads "Cash Only"
+두꺼운 장부	Thick Ledger
+갚지 않은 이름이 빼곡하다	Packed with names that never paid
+감독관의 불꽃 지휘검	Overseer's Flame Baton
+조각의 불이 아직 남아 있다	The shard's fire still lingers
+그을린 호루라기	Scorched Whistle
+불면 모두가 서두른다	Blow it and everyone hurries
+견습생의 별똥 지팡이	Apprentice's Shooting Star Staff
+직접 주운 별똥을 박았다	Set with a shooting star she found herself
+주운 별조각 목걸이	Found Star Shard Necklace
+주인을 자꾸 부른다	Keeps calling its owner
+마왕군 막내 단검	Demon Army Rookie Dagger
+카르녹스 님께 받은 첫 선물	The first gift from Lord Karnox
+수로 쥐 방울	Sewer Rat Bell
+울리면 마왕님이 돌아본다	Ring it and the King looks back
+새싹 물뿌리개	Sprout Watering Can
+닿는 곳마다 꽃이 핀다	Flowers bloom wherever it touches
+꽃잎 머리핀	Petal Hairpin
+향기가 상처를 달랜다	Its scent soothes wounds
+백발백중(자칭) 활	Never-Miss Bow (Self-Proclaimed)
+가끔은 진짜로 맞는다	Sometimes it really hits
+명중 기념 배지	Bullseye Badge
+맞힐 때마다 힘이 난다	Every hit gives strength
+꿀 묻은 통나무	Honey-Smeared Log
+핥으면 아직 달다	Still sweet if you lick it
+낮잠 베개	Nap Pillow
+어디서든 잘 수 있다	Sleep anywhere
+얼음꽃 지팡이	Ice Bloom Staff
+녹지 않는 꽃이 핀다	Blooms flowers that never melt
+성수 이슬 목걸이	Sacred Dew Necklace
+시간이 천천히 흐른다	Time flows slowly
+견습 번개창	Apprentice Lightning Spear
+번개가 아직 반쯤만 나온다	Only half the lightning comes out
+떨어진 깃털 한 장	A Fallen Feather
+가벼워서 발걸음이 빨라진다	So light your steps quicken
+이 빠진 칼집	Chipped Scabbard
+주인을 기다리며 녹슬었다	Rusted waiting for its owner
+용사의 손수건	Hero's Handkerchief
+아직 주인의 냄새가 난다	Still smells of its owner
+낡은 류트	Old Lute
+줄 하나가 늘 반음 낮다	One string is always a half step flat
+첫 공연 표	First Concert Ticket
+관객은 한 명이었다	There was one audience member
+주인 잃은 기사검	Ownerless Knight Sword
+누구 것이었는지 부우도 모른다	Even Boo doesn't know whose it was
+따뜻한 이불	Warm Blanket
+유령도 추위를 탄다	Ghosts get cold too
+생선뼈 단검	Fishbone Dagger
+아직 비린내가 난다	Still smells fishy
+방울 목걸이	Bell Collar
+도적인데 소리가 난다	A thief that jingles
+용사단의 낡은 대검	Hero Party's Old Greatsword
+날에 다섯 이름이 새겨져 있다	Five names are carved on the blade
+용사가 남긴 쪽지	Note Left by the Hero
+'끝난 게 아니야'	"It's not over"
+마왕군 군기창	Demon Army Banner Spear
+찢어진 군기가 아직 펄럭인다	The torn banner still flutters
+부서진 군단 휘장	Broken Legion Badge
+옛 부하들의 이름이 적혀 있다	Names of old subordinates are written on it
+덜그럭 뼈활	Rattling Bone Bow
+쏠 때마다 어깨가 덜그럭거린다	The shoulder rattles with every shot
+따뜻한 찜질팩	Warm Heat Pack
+뼈마디에 그만이다	Great for the joints
+긴 빵 주걱	Long Bread Peel
+빵도 꺼내고 적도 친다	Takes out bread and hits enemies
+화덕 모양 브로치	Oven-Shaped Brooch
+늘 따뜻하다	Always warm
+고드름 지팡이	Icicle Staff
+핥으면 혀가 붙는다	Lick it and your tongue sticks
+털실 목도리	Yarn Scarf
+꼬리에 감으면 딱 맞다	Fits perfectly around a tail
+깃털 활	Feather Bow
+바람이 대신 시위를 당긴다	The wind draws the string for you
+풍향계 귀걸이	Weathervane Earring
+늘 엉뚱한 쪽을 가리킨다	Always points the wrong way
+별 조각 단검	Star Shard Dagger
+주운 별을 갈아 만들었다	Ground from a star she picked up
+빈 별 주머니	Empty Star Pouch
+아직 반도 못 채웠다	Not even half full yet
+꽃대 지팡이	Flower Stalk Staff
+물을 주면 조금 자란다	Grows a little when watered
+꽃잎 책갈피	Petal Bookmark
+읽다 만 마법서에 꽂혀 있다	Tucked in a half-read spellbook
+큰 붕대 두루마리	Big Bandage Roll
+끝이 보이지 않는다	There's no end in sight
+식은 찻잔	Cold Teacup
+밤샘의 친구	A friend through all-nighters
+짐꾼의 나무망치	Porter's Mallet
+말뚝도 박고 적도 박는다	Drives stakes and enemies alike
+닳은 멜빵	Worn Straps
+짐이 무거울수록 든든하다	The heavier the load, the steadier he feels
+달빛 송곳니 너클	Moonlight Fang Knuckles
+보름달 밤에 빛난다	Glows on full-moon nights
+뼈다귀 목걸이	Bone Necklace
+먹을수록 배고프다	The more you eat, the hungrier you get
+전투 시작 때 최대 체력 {0}% 방어막	Shield of {0}% max HP at battle start
+근접 공격을 받으면 피해의 {0}% 되돌림	Reflects {0}% of melee damage taken
+공격 속도 +{0}%	Attack speed +{0}%
+이 동료 블록이 {0}% 더 자주 떨어짐	This ally's blocks drop {0}% more often
+마왕 필살기 충전 +{0}초로 시작	Starts with the King's Special charged +{0}s
+궁극기를 쓰면 동료 모두 최대 체력 {0}% 회복	Using the ultimate heals all allies {0}% max HP
+적을 쓰러뜨리면 최대 체력 {0}% 회복	Heals {0}% max HP on a kill
+준 피해의 {0}% 흡혈	Drains {0}% of damage dealt
+1연결형	1-chain type
+2연결형	2-chain type
+3연결형	3-chain type
+1장 축제 끝난 왕도 (튜토리얼)	Ch.1 Royal City After the Festival (Tutorial)
+2장 엘프의 숲 변두리	Ch.2 Edge of the Elf Forest
+3장 얼어붙은 성수	Ch.3 Frozen Sacred Tree
+4장 국경 요새	Ch.4 Border Fortress
+5장 그림자 숲길	Ch.5 Shadow Forest Road
+6장 구름 계단	Ch.6 Cloud Stairs
+7장 하늘 섬 신전	Ch.7 Sky Island Temple
+8장 세계의 가장자리	Ch.8 Edge of the World
+9장 틈의 문	Ch.9 Gate of the Rift
+야근 경비병	Night Shift Guard
+외상 사절	No Credit
+불꽃 감독관	Flame Overseer
+방랑 견습생	Wandering Apprentice
+옛 마왕군 막내	Former Demon Army Rookie
+새싹 정령	Sprout Spirit
+배고픈 사냥꾼	Hungry Hunter
+졸린 숲지기	Sleepy Forest Keeper
+은퇴한 대검사	Retired Swordmaster
+옛 마왕군 장군	Former Demon Army General
+길 잃은 천사 견습생	Lost Angel Apprentice
+깨어난 용사의 검	Awakened Hero's Sword
+떠돌이 음유시인	Wandering Bard
+겁 많은 유령 기사	Timid Ghost Knight
+길고양이 도적	Stray Cat Thief
+뼈마디 쑤시는 명사수	Achy-Boned Sharpshooter
+빵 굽는 마족 수녀	Bread-Baking Demon Nun
+꼬리 시린 눈여우	Cold-Tailed Snow Fox
+장난꾸러기 바람	Mischievous Wind
+별 줍는 소매치기	Star-Picking Pickpocket
+꽃잎 마법사	Petal Mage
+밤샘 유령 간호사	All-Night Ghost Nurse
+힘센 마족 짐꾼	Mighty Demon Porter
+철벽의	Ironwall
+명장	Master Smith
+홍염 기사단장	Crimson Flame Commander
+대마법사	Archmage
+그림자 도깨비 왕	Shadow Goblin King
+고목의	Ancient Tree
+바람의 명사수	Sharpshooter of the Wind
+은빛 늑대왕	Silver Wolf King
+숲의 수호곰	Guardian Bear of the Forest
+만년설의 대장로	Grand Elder of Eternal Snow
+다시 든 대검	Greatsword Raised Again
+그림자 군단장	Shadow Legion Commander
+폭풍의 대천사	Archangel of Storms
+틈을 가르는 성검	Holy Sword That Cleaves the Rift
+전설의 음유시인	Legendary Bard
+용감한 유령 기사	Brave Ghost Knight
+밤거리의 왕	King of the Night Streets
+달빛 해골 명사수	Moonlit Skeleton Sharpshooter
+화덕의 성녀	Saint of the Oven
+눈보라 여우 대마법사	Blizzard Fox Archmage
+돌개바람 명궁	Whirlwind Master Archer
+은하의 대도	Grand Thief of the Galaxy
+꽃비의 현자	Sage of Petal Rain
+새벽빛 간호장	Head Nurse of Dawn
+산을 나르는 장사	Strongman Who Carries Mountains
+카르녹스	Karnox
+피오	Fio
+왕의 위엄: 블록 간격 −5%	Royal Dignity: block interval −5%
+지휘: 동료가 3연결을 쓰면 3초간 동료 모두 공격 +35%	Command: when an ally uses a 3-chain, all allies ATK +35% for 3s
+군림: 필살기를 쓰면 5초간 동료 모두 방어 +30%	Reign: using the Special gives all allies DEF +30% for 5s
+궁극기 블록이 {0}% 더 자주 떨어져요	Ultimate blocks drop {0}% more often
+앞줄 동료가 받는 피해 −{0}%	Front-row allies take −{0}% damage
+일반 공격이 적을 2초 동안 불태워요 (공격의 {0}%씩)	Basic attacks burn enemies for 2s ({0}% of ATK each)
+동료 모두 방어 +{0}%	All allies DEF +{0}%
+원거리 동료 공격 +{0}%	Ranged allies ATK +{0}%
+동료 모두 공격 속도 +{0}%	All allies attack speed +{0}%
+동료가 받는 회복 +{0}%	Healing received by allies +{0}%
+근접 동료 공격 +{0}%	Melee allies ATK +{0}%
+원거리 동료 공격 속도 +{0}%	Ranged allies attack speed +{0}%
+동료 기술 대기 시간 −{0}%	Ally skill cooldown −{0}%
+동료 모두 공격 +{0}%	All allies ATK +{0}%
+적 모두 공격 속도 −{0}%	All enemies attack speed −{0}%
+동료 모두 준 피해의 {0}%만큼 회복	All allies heal {0}% of damage dealt
+궁극기 위력 +{0}%	Ultimate power +{0}%
+동료 공격이 적 방어를 {0}% 무시	Ally attacks ignore {0}% of enemy DEF
+골드 +{0}	Gold +{0}
+소환석 +{0}	Summon Stones +{0}
+{0}의 장비 조각 +{1}	{0}'s Gear Shards +{1}
+{0}의 기억 조각 +{1}	{0}'s Memory Shards +{1}
+경험치 물약 +{0}	XP Potion +{0}
+골드 +200	Gold +200
+마왕 카르녹스	Demon King Karnox
+감시자 피오	Fio the Watcher
+용사의 검	Hero's Sword
+하피 여왕	Harpy Queen
+대천사 세라핀	Archangel Seraphine
+수호 천사	Guardian Angel
+산적 두목	Bandit Chief
+저는 여신님의 감시자 피오예요. 용사 축제가 끝난 다음 날 밤… 용사님이 사라졌어요.	I'm Fio, the Goddess's Watcher. The night after the Hero Festival ended… the Hero vanished.
+그래서 여신님이 대신할 사람을 고르셨는데요.	So the Goddess chose someone to fill in.
+…그게 왜 나냐. 나는 그 용사한테 진 마왕 카르녹스다.	…And why me? I'm Karnox, the Demon King that Hero defeated.
+힘을 거의 잃고 이렇게 작아지셨잖아요. 계약서에 서명도 하셨고요.	You lost almost all your power and got this small. And you signed the contract.
+흥. 내 힘 조각을 되찾을 때까지만이다. 다섯 조각, 전부.	Hmph. Only until I get my power shards back. All five of them.
+그럼 '대타 용사'님, 첫 동료부터 만나러 가요!	Then, 'Substitute Hero', let's go meet your first companion!
+야근 중인 경비병 브로크예요. 어… 꼬마? 마왕? 아무튼 거리에 괴물이 나왔어요. 도와줄 거죠?	I'm Brok, a guard on the night shift. Uh… a kid? A demon king? Anyway, monsters are in the streets. You'll help, right?
+견습 마법사 루미야. 마왕이 용사 노릇이라니, 구경할 만하잖아. 나도 따라갈게.	I'm Lumi, an apprentice mage. A demon king playing hero? That's worth watching. I'm coming too.
+축제 꽃장식에서 깨어났는데… 거리가 엉망이네요.	I woke up in the festival flowers… and the streets are a mess.
+넌 뭐냐. 꽃이 말을 하네.	What are you? A talking flower.
+새싹 정령 모아예요. 다친 사람이 많아요. 저도 같이 갈게요!	I'm Moa, a sprout spirit. So many people are hurt. I'll come with you!
+흠, 둠바르 님이 뒷골목 해골 놈들을 혼자 치우려던 참이었는데. 아, 외상은 안 받는다.	Hmph, Dumbar was just about to clear the skeletons out of the back alley alone. Oh, and no credit.
+대장간에 불이 났어. 불꽃 속에 뭔가 붉게 빛나는 게 있더군.	The smithy caught fire. Something was glowing red in the flames.
+…내 조각이다. 따라와, 둠바르.	…That's my shard. Follow me, Dumbar.
+히익! 카, 카르녹스 님?! 살아 계셨어요?! 저예요, 마왕군 막내 핌!	Eek! L-Lord Karnox?! You're alive?! It's me, Pim, the Demon Army's youngest!
+목소리 낮춰. 지금은 '대타 용사'다.	Keep it down. Right now I'm the 'Substitute Hero'.
+수로에 숨어 지내던 마족 아이들이 다 겁먹었어요. 저도 데려가 주세요!	The demon kids hiding in the sewers are all scared. Take me with you!
+인간과 마족이 한 파티라니… 여신님이 보시면 기절하시겠어요.	Humans and demons in one party… the Goddess would faint if she saw this.
+이 힘… 이 불꽃만 있으면 왕도를 지킬 수 있어…!	This power… with these flames I can protect the royal city…!
+그건 내 힘이다. 돌려받겠다.	That's my power. I'm taking it back.
+…내가 무슨 짓을. 머리가 불타는 것 같았어.	…What have I done? My head felt like it was on fire.
+조각이 사람을 홀린 거다. 네 탓만은 아니야.	The shard bewitched you. It's not all your fault.
+빚을 졌군. 경비대장 이그나의 검, 이제 너를 위해 쓰겠다.	I owe you. The sword of Guard Captain Igna is yours now.
+불꽃 조각을 되찾았어요! 마왕 인장으로 불꽃을 찍을 수 있어요.	You got the Flame Shard back! You can stamp Flame with the King's Seal.
+이제 하나. 남은 건 넷이다.	That's one. Four to go.
+숲 안쪽은 엘프들 땅이에요. 인간도 마족도 반기지 않는대요.	Deep in the forest is elf land. They don't welcome humans or demons.
+반기든 말든. 이 숲에서 서리 조각 냄새가 난다.	Welcome or not. This forest smells of the Frost Shard.
+카르녹스 님… 엘프랑 마족은 옛날에 크게 싸웠대요. 저 들키면 혼나요.	Lord Karnox… elves and demons fought a big war long ago. I'll get in trouble if they find me.
+팻말이 있어요. '여기부터 엘프의 땅. 인간과 마족은 들어오지 말 것.'	There's a sign. 'Elf land begins here. Humans and demons keep out.'
+카, 카르녹스 님… 우리 둘 다 해당되는데요?	L-Lord Karnox… that's both of us, isn't it?
+경비대장이었던 몸으로서 국경은 지켜야 한다고 생각하지만…	As a former guard captain, I feel borders should be respected, but…
+나는 마왕이다. 내 발이 닿는 곳이 곧 국경이다.	I am the Demon King. Wherever I step is the border.
+계약서 3조요. '남의 땅에서는 예의 바르게.' 조용히 지나가세요.	Contract, Article 3: 'Be polite on other people's land.' Pass quietly, please.
+길을 막은 커다란 골렘이에요! 서리 조각 냄새에 끌려 온 것 같아요.	A huge golem is blocking the road! The smell of the Frost Shard must have drawn it.
+저 몸통이면 좋은 쇠가 꽤 나오겠군. 부수고 나서 내가 가져가도 되겠지?	A body like that has good iron in it. Mind if I take it after we smash it?
+있잖아, 마왕. 용사는 어떤 사람이었어?	Hey, Demon King. What was the Hero like?
+…시끄럽고, 포기를 몰랐지. 마지막 싸움에서 나한테 이렇게 말하더군.	…Loud, and never gave up. In our last fight, the Hero told me this.
+'너를 이겨도 끝나지 않을 거야.'	'Even if I beat you, it won't be over.'
+어… 그 말, 계약서 맨 아래에도 비슷한 문구가 있었던 것 같은데요.	Uh… I think there was something like that at the very bottom of the contract.
+보여 줘 봐라.	Show me.
+아, 아니에요! 잘못 봤어요. 어서 가요!	N-no! I read it wrong. Let's hurry!
+흐아암… 누가 내 낮잠 자리를 이렇게 시끄럽게 하나 했더니.	Yaaawn… I wondered who was making such a racket at my nap spot.
+숲지기 우르다. 늑대들이 얼어붙어서 사납게 굴어. 장로님이 이상해지신 뒤로.	I'm Ur, the forest keeper. The wolves are frozen and vicious. Ever since the Elder changed.
+그럼 같이 가지, 곰.	Then come with us, bear.
+…자다 깨서 따라가는 거다. 꿀은 챙겨 줘.	…I'm only coming because you woke me. Bring honey.
+길이 점점 얼어붙어요. 한여름인데…	The road keeps freezing over. In midsummer…
+성수 쪽이다. 장로님이 계신 곳.	It's coming from the Sacred Tree. Where the Elder lives.
+흐으… 추워서 잠도 안 온다. 곰한테 겨울잠도 못 자게 하다니.	Brrr… too cold to sleep. Not even letting a bear hibernate.
+제 꽃잎이 얼어 버렸어요…	My petals froze…
+가까이 와라. 불꽃 조각이 아직 따뜻하다.	Come closer. The Flame Shard is still warm.
+카르녹스 님이 친절하셔! 다들 봤죠?	Lord Karnox is being nice! Did everyone see that?
+…추워서 손이 굳으면 싸움에 방해되니까다.	…Frozen hands get in the way of fighting, that's all.
+벽에 그림이 있어요. 엘프랑… 뿔 달린 마족이 싸우고 있어요.	There's a painting on the wall. Elves… fighting horned demons.
+옛 전쟁의 흔적이다. 장로님은 그때 마족에게 가족을 잃으셨지.	A trace of the old war. The Elder lost her family to demons back then.
+…그 전쟁, 내가 시작한 건 아니다. 하지만 끝내지도 못했지.	…I didn't start that war. But I didn't end it either.
+그럼 이번엔 끝내면 되잖아요. 같이 있으면 싸울 일도 없고요.	Then end it this time. If we stay together, there's nothing to fight about.
+피오, 넌 하나도 안 떨어? 우리 다 얼어 죽겠는데.	Fio, aren't you cold at all? We're all freezing to death.
+저는 원래 추위를 안 타요. 감시자는 원래 하늘에서…	I don't feel the cold. Watchers are from the sky, so…
+…아무것도 아니에요.	…Never mind.
+하늘에서, 뭐.	From the sky, what?
+가요! 장로님이 기다려요!	Let's go! The Elder is waiting!
+인간도… 마족도… 이 숲에 들이지 않겠다. 모두 얼어붙어라.	Humans… demons… none shall enter this forest. Freeze, all of you.
+그 냉기, 내 조각이다. 돌려받으마.	That chill is my shard. I'll take it back.
+…내가 숲을 얼리고 있었구나. 미안하다, 아이들아.	…I was freezing the forest. I'm sorry, children.
+조각이 홀린 거다. 장로 탓만은 아니야.	The shard bewitched you. It's not all your fault, Elder.
+얼음꽃 장로 엘레시아. 마족과 함께 걷는 건 처음이지만… 이 빚은 갚겠다.	I am Elesia, the Ice Bloom Elder. I've never walked with a demon… but I will repay this debt.
+서리 조각을 되찾았어요! 인장은 하나만 찍을 수 있어요 · 편성에서 불꽃과 서리 중에 골라요.	You got the Frost Shard back! The Seal can stamp only one · Choose Flame or Frost in Formation.
+인간이랑 마족이랑 엘프가 한 편이라니… 이게 '휴전'인가요?	Humans, demons, and elves on one side… is this a 'truce'?
+이제 둘. 남은 건 셋이다.	That's two. Three to go.
+왕국 북쪽 끝, 국경 요새예요. 저 너머가 옛 마왕령이고요.	The Border Fortress at the kingdom's northern end. Beyond it is the old Demon Realm.
+…내 땅이었지.	…It was my land.
+카르녹스 님, 요새 깃발이 내려가 있어요! 산적들이 차지했나 봐요.	Lord Karnox, the fortress flag is down! Bandits must have taken it.
+용사가 사라지니 국경을 지키던 이들도 흩어졌겠지.	With the Hero gone, the border guards must have scattered too.
+두목님한테 혼난다! 이 꼬마, 대체 뭐야?!	The boss will kill us! Who is this kid?!
+꼬마가 아니라 대타 용사다. 두목에게 그렇게 전해.	Not a kid. The Substitute Hero. Tell your boss that.
+작은 마족. 아까 다리에서 미끄러질 때 붙잡아 줘서 고맙다.	Little demon. Thank you for catching me when I slipped on the bridge.
+히익, 장로님이 저한테 고맙다고 하셨어요! 카르녹스 님, 들으셨어요?!	Eek, the Elder thanked me! Lord Karnox, did you hear?!
+들었다. 시끄럽다.	I heard. You're loud.
+…마족도 손은 따뜻하구나.	…So demon hands are warm too.
+성벽 위에서 보니 북쪽이 잘 보이는군. 저 연기 나는 곳이 내 성이다.	From atop the wall you can see the north well. That smoking place is my castle.
+그리고 그 너머 하늘에… 금빛 계단 같은 게 보이죠?	And in the sky beyond… do you see something like golden stairs?
+계단?	Stairs?
+아, 아니에요. 구름이 그렇게 보인 거예요. 진짜로요.	Oh, no. Just clouds that look like that. Really.
+용사도 없는 왕국 따위! 이 국경은 이제 우리 거다!	A kingdom with no hero! This border is ours now!
+용사는 없어도 대타는 있다.	No hero, but there's a substitute.
+…산적을 몰아내 줘서 고맙다. 나는 베른. 한때 용사 파티의 대검사였지.	…Thanks for driving out the bandits. I'm Bern. Once the greatsword of the Hero's party.
+용사의 동료라. 그럼 나를 알아보겠군.	The Hero's companion. Then you know who I am.
+알다마다. 그런데 이상하게 미움이 안 생기는군. 그날 밤 이야기를 해 주마.	Of course. Yet strangely, I don't hate you. Let me tell you about that night.
+축제가 끝난 밤, 용사는 북쪽 하늘을 오래 보더니 혼자 국경을 넘었다. '끝난 게 아니야'라는 말만 남기고.	The night the festival ended, the Hero stared at the northern sky a long time, then crossed the border alone. All the Hero left was 'It's not over.'
+북쪽이면… 옛 마왕성 쪽이잖아요?	North… that's toward the old Demon Castle, isn't it?
+은퇴는 미뤄야겠군. 이 대검, 아직 녹슬지 않았다.	Retirement will have to wait. This greatsword isn't rusty yet.
+카르녹스 님의 성으로 가는 길이에요! 그런데 숲이 온통 그림자투성이예요.	It's the road to Lord Karnox's castle! But the forest is full of shadows.
+그림자 조각이다. 내 성에서 냄새가 난다.	The Shadow Shard. I smell it from my castle.
+용사도 이 길을 지나갔을 거다. 발자국이라도 찾으면 좋겠군.	The Hero must have come this way too. I hope we find some footprints.
+배신자 카르녹스! 용사 편에 붙은 마왕 따위!	Traitor Karnox! A demon king siding with the Hero!
+편이 아니다. 계약이다.	Not siding. A contract.
+다들 그림자 조각에 홀린 거예요. 예전엔 착한 형들이었는데…	They're all bewitched by the Shadow Shard. They used to be nice guys…
+멈춰. 이 문양… 용사단 망토에 새긴 것과 같다.	Wait. This crest… it's the same one on the Hero party's cloaks.
+녀석도 이 길을 지났군.	So the Hero came this way.
+발자국이 마왕성 쪽으로 이어져 있다. 혼자서, 서두른 걸음으로.	The footprints lead toward the Demon Castle. Alone, in a hurry.
+여기가 마왕군 병영이에요! 저기 저 구석이 제 침상이었어요!	This is the Demon Army barracks! That corner over there was my bunk!
+마왕군 병영에 용사 동료가 서 있다니. 세상 참 오래 살고 볼 일이군.	A hero's companion standing in the Demon Army barracks. Live long enough and you see everything.
+편하게 있어라. 지금은 내 손님이다.	Make yourself at home. You're my guest now.
+카르녹스 님이 '손님'이래요! 잔당 형들 들으면 기절하겠다.	Lord Karnox said 'guest'! The stragglers would faint if they heard.
+폐하가… 용사의 개가 되셨다니. 이 성은 제가 지키겠습니다.	Your Majesty… has become the Hero's dog. I will guard this castle myself.
+모르가. 그 그림자는 네 것이 아니다.	Morga. That shadow isn't yours.
+…폐하. 그림자 속에서 폐하의 목소리를 들었습니다.	…Your Majesty. I heard your voice in the shadows.
+장군. 다시 내 곁에 서라.	General. Stand by my side again.
+옛 마왕군 장군 모르가. 이 창을 다시 폐하께 바칩니다.	I am Morga, former general of the Demon Army. I offer this spear to Your Majesty once more.
+그림자 조각을 되찾았어요! 이제 셋이에요.	You got the Shadow Shard back! That makes three.
+마왕에 마왕군에 용사의 동료라… 용사가 보면 웃겠군.	A demon king, his army, and a hero's companion… the Hero would laugh.
+이제 셋. 남은 건 둘이다. 그리고 용사 녀석도 찾아야지.	That's three. Two to go. And I need to find that Hero.
+그리고 마왕성을 되찾았으니… 이제 여기가 우리 거점이에요! 보물고랑 대장간부터 고쳐 볼까요?	And now that we've retaken the Demon Castle… it's our base! Shall we fix up the Treasury and the Smithy first?
+훈련장과 옥좌도 있습니다, 폐하. 무너졌지만 골드만 있으면 다시 세울 수 있지요.	There are the Training Hall and the Throne too, Your Majesty. They've collapsed, but gold can rebuild them.
+피오. 국경 요새에서 본 그 금빛 계단, 구름이 아니었지.	Fio. Those golden stairs we saw from the fortress weren't clouds.
+…네. 여신님의 세계로 오르는 구름 계단이에요. 폭풍 조각이 그 위에 있어요.	…No. They're the Cloud Stairs that lead up to the Goddess's world. The Storm Shard is up there.
+용사도 이 계단을 오르려 했던 걸까.	Was the Hero trying to climb these stairs too?
+모르겠어요. 하지만 저 위에서는 제가 앞장설게요. 길을 아니까요.	I don't know. But up there, I'll take the lead. I know the way.
+구름을 밟았는데 안 빠져요! 폭신폭신해요!	I stepped on a cloud and didn't fall through! It's so fluffy!
+…여기서 낮잠 자면 딱 좋겠군.	…This would be the perfect spot for a nap.
+자면 떨어진다.	Sleep and you'll fall.
+바람 속에 울음소리가 섞여 있다. 작은 날개를 가진 아이의 목소리다.	There's crying mixed in the wind. The voice of a child with small wings.
+천사 견습생이에요. 하피들에게 붙잡혀 있나 봐요.	It's an angel apprentice. The harpies must have caught her.
+여신의 아이를 구하는 마왕이라… 계약서에 그런 조항도 있었나.	A demon king saving the Goddess's child… was that in the contract too?
+없어요. 그래도 구할 거잖아요?	No. But you're going to save her anyway, right?
+…흥.	…Hmph.
+폐하, 하피들이 폭풍을 부리고 있습니다. 조각의 힘이 새어 나오는 것 같습니다.	Your Majesty, the harpies are wielding storms. The shard's power seems to be leaking.
+번개 한 번에 머리카락이 다 섰어. 빨리 끝내자.	One bolt of lightning and my hair stood on end. Let's finish this fast.
+바람은 이제 내 것이야! 그 꼬마 천사도, 폭풍도!	The wind is mine now! That little angel, and the storm too!
+바람이든 폭풍이든, 원래 주인은 따로 있다.	Wind or storm, it has a rightful owner.
+흐엑… 살았다. 저, 천사 견습생 루첼이에요. 구해 주셔서 감사합니다!	Phew… I'm saved. I'm Luchel, an angel apprentice. Thank you for saving me!
+그런데… 혹시 마왕님이세요? 뿔이… 아니 그보다 피오 선배?!	But… are you a demon king? Those horns… wait, more importantly, Senior Fio?!
+쉿! 루첼, 그 얘기는 나중에.	Shh! Luchel, later.
+선배?	Senior?
+앗. 아무튼 신전까지 안내할게요! 폭풍 조각은 대천사님이 지키고 계세요.	Oops. Anyway, I'll guide you to the temple! The Archangel guards the Storm Shard.
+여기가 하늘 섬 신전이에요. 그런데… 수호 천사님들이 이상해요. 다들 눈빛이 번개 같아요.	This is the Sky Island Temple. But… the guardian angels are acting strange. Their eyes look like lightning.
+조각에 홀린 거다. 늘 그렇듯.	Bewitched by the shard. As always.
+멈춰라, 마왕! 여기는 여신님의 땅이다!	Halt, Demon King! This is the Goddess's land!
+용사의 동료로서 보증하지. 이 꼬마 마왕은 지금 용사 노릇 중이다.	As the Hero's companion, I vouch for him. This little demon king is playing hero right now.
+…용사의 동료가 마왕을 보증한다고?	…A hero's companion vouching for a demon king?
+날개 도서관의 옛 기록이에요. '날개를 스스로 내려놓고 땅으로 내려간 대천사가 있었다.'	An old record from the Wing Library. 'There was an archangel who laid down her wings and went down to the earth.'
+이름은.	Her name.
+…피오. 피오 선배예요.	…Fio. It's Senior Fio.
+지금은 그냥 감시자예요. 날개는 오래전에 두고 왔어요.	Now I'm just a Watcher. I left my wings behind long ago.
+그래서 추위를 안 탔군. 왜 내려왔는지는 나중에 듣겠다.	So that's why you don't feel the cold. Tell me why you came down later.
+여기가 세계의 가장자리예요. 색이… 점점 빠져나가요.	This is the Edge of the World. The color… is draining away.
+하늘에서 보면 세상 끝에 금이 가 있어요. 저게 틈이에요.	From the sky, there's a crack at the end of the world. That's the Rift.
+마지막 조각 냄새가 난다. 그런데… 이상하군. 익숙한 냄새도 섞였다.	I smell the last shard. But… strange. There's a familiar smell mixed in.
+이 발자국… 용사 녀석 거다. 왼발을 조금 끄는 버릇, 틀림없어.	These footprints… they're the Hero's. That habit of dragging the left foot a little. No doubt.
+용사가 여기까지 왔다고?	The Hero came this far?
+그날 밤 녀석은 '지켜야 할 게 있다'고만 했지. 그게 이 틈이었나.	That night, all the Hero said was 'There's something I have to protect.' Was it this Rift?
+마왕이 용사 흉내를 낸다고? 웃기는군. 틈 너머의 주인님께 알리겠다.	A demon king imitating a hero? How funny. I'll tell my master beyond the Rift.
+카르녹스 님, 저 녀석들 마족도 인간도 아니에요. 냄새가 없어요!	Lord Karnox, those things aren't demons or humans. They have no smell!
+틈에서 기어 나온 것들이다. 길을 막으면 지울 뿐.	Things that crawled out of the Rift. If they block the road, I'll erase them.
+마왕님… 여신님께서 저한테 '틈에 가까이 가면 바로 돌아오라'고 하셨어요.	Demon King… the Goddess told me 'If you get close to the Rift, come straight back.'
+그럼 돌아가라. 붙잡지 않는다.	Then go back. I won't stop you.
+…안 갈 거예요. 계약서 마지막 조항, '감시자는 끝까지 곁에 있을 것.' 제가 넣었거든요.	…I'm not going. The contract's last article: 'The Watcher shall stay by your side to the end.' I wrote it in myself.
+여기서부터는 틈의 땅. 다섯 번째 조각은 이미 주인을 골랐다.	From here on is the land of the Rift. The fifth shard has already chosen its master.
+그 주인이 누구든 상관없다. 비켜라.	I don't care who that master is. Step aside.
+…강하군. 그렇다면 직접 보아라. 문 너머에서 검이 울고 있다.	…You're strong. Then see for yourself. Beyond the gate, a sword is crying.
+검이… 운다고요?	A sword… crying?
+가자. 틈의 문으로.	Let's go. To the Gate of the Rift.
+틈 너머예요. 위아래가 자꾸 바뀌어요. 다들 손 놓지 마세요!	We're past the Rift. Up and down keep switching. Everyone, don't let go of each other!
+구경할 만하다고 했지, 이렇게까지 하라고는 안 했어…	I said it'd be worth watching, not that I wanted to go this far…
+야영 흔적이에요. 모닥불이 아직… 아니, 시간이 멈춰 있는 것 같아요.	A campsite. The campfire is still… no, it's like time has stopped.
+용사 녀석이 여기서 하룻밤을 잤군. 그리고 검을 꽂아 두고 더 안으로 들어갔다.	The Hero spent a night here. Then planted the sword and went deeper in.
+검을 두고 갔다고? 그 녀석이?	Left the sword behind? That guy?
+공기가 무겁구나. 이 공허는 조각 하나가 아니라 무언가 더 큰 것에서 새어 나오고 있다.	The air is heavy. This void isn't leaking from one shard but from something much bigger.
+폐하, 옛 마왕성 서고에 '틈 너머의 옛 신'이라는 말이 있었습니다.	Your Majesty, the old Demon Castle library mentioned 'the old god beyond the Rift'.
+옛 신이든 뭐든. 내 조각부터다.	Old god or whatever. My shard comes first.
+앞쪽에서 칼 우는 소리가 들려. 마치 누굴 부르는 것 같아.	I hear a blade crying up ahead. Like it's calling someone.
+마왕님을 부르는 걸까요, 용사님을 부르는 걸까요?	Is it calling the Demon King, or the Hero?
+…주인님은 돌아오지 않는다. 이 틈을 막는 건 나뿐이다. 다가오지 마라!	…My master isn't coming back. Only I can seal this Rift. Don't come closer!
+그 공허는 내 조각이다. 네가 짊어질 게 아니야.	That void is my shard. It's not yours to carry.
+…가벼워졌다. 공허가 빠져나갔어.	…I feel lighter. The void has left me.
+나는 용사의 검, 블레이아. 주인님은 틈을 막으려고 문 너머로 홀로 들어가셨다.	I am Bleia, the Hero's Sword. My master went beyond the gate alone to seal the Rift.
+나에게 '마왕이 오면 조각을 돌려주라'고 하셨지. 처음부터 다 알고 계셨던 거야.	My master told me, 'When the Demon King comes, return the shard.' The Hero knew everything from the start.
+공허 조각이에요! 다섯 조각이 모두 모였어요…!	The Void Shard! All five shards are together…!
+힘이 돌아온다. 그런데 문은… 아직 닫히지 않았군.	My power is returning. But the gate… still isn't closed.
+주인님은 저 너머에 계신다. 데려가 다오, 마왕. 아니, 대타 용사.	My master is beyond it. Take me there, Demon King. No, Substitute Hero.
+흥. 빚은 갚아야지. 그 녀석 얼굴 보고 한 대 때려 주러 간다.	Hmph. Debts must be paid. I'm going to see that Hero's face and give him one good punch.
+1부 끝이에요. 그리고… 이제부터가 진짜 이야기예요.	End of Part 1. And… the real story starts now.
+신전 안쪽에서 폭풍이 소용돌이친다. 대천사가 많이 괴로운 모양이다.	A storm swirls deep inside the temple. The Archangel must be suffering.
+폐하, 마지막 방입니다. 제가 앞을 막겠습니다.	Your Majesty, this is the last room. I will hold the front.
+마왕… 그리고 피오. 너희는 아무것도 모른다. 여신님이 무엇을 하셨는지.	Demon King… and Fio. You know nothing. Of what the Goddess has done.
+세라핀, 조각에 휘둘리고 있어요! 정신 차려요!	Seraphine, the shard is controlling you! Snap out of it!
+…폭풍이 걷혔다. 고맙다, 마왕. 그리고 오랜만이다, 피오.	…The storm has cleared. Thank you, Demon King. And it's been a while, Fio.
+하나만 말해 주지. 용사가 사라진 밤, 여신님은 웃고 계셨다. 모든 게 계획대로라는 듯이.	Let me tell you one thing. The night the Hero vanished, the Goddess was smiling. As if everything was going to plan.
+그럴 리 없어요. 여신님은…	That can't be. The Goddess would…
+계획이든 아니든 상관없다. 조각은 내가 되찾는다. 용사 녀석도.	Plan or not, I don't care. I'll take back my shards. And that Hero too.
+폭풍 조각이에요! 이제 넷이에요, 마왕님!	The Storm Shard! That's four, Demon King!
+남은 건 하나. 세계의 가장자리로 간다.	One left. To the Edge of the World.
+처음부터 시작할까요?	Start over from the beginning?
+지금까지의 진행이 모두 지워져요.\n{0}스테이지 진행, 동료 {1}명, 골드 {2}, 소환석 {3}\n되돌릴 수 없어요.	All progress will be erased.\n{0} stages cleared, {1} companions, {2} gold, {3} Summon Stones\nThis can't be undone.
+그만두기	Cancel
+모두 지우고 시작	Erase All and Start
+불러오다 문제가 생겼어요	Something went wrong loading
+저장한 게임을 여는 중에 오류가 났어요.\n'다시 해 보기'로 지도를 열어 보고, 계속 안 되면 '처음부터'를 눌러 주세요.	An error occurred while opening your saved game.\nTry 'Try Again' to open the map. If it still fails, tap 'Start Over'.
+다시 해 보기	Try Again
+처음부터	Start Over
+{0}명	{0}
+지도	Map
+동료	Allies
+마왕성	Castle
+여관	Inn
+동굴	Cave
+가방	Bag
+튜토리얼을 끝내면 열려요	Opens after the tutorial
+잠김	Locked
+원정 지도	Expedition Map
+{0} (보물고 {1} 골드)	{0} (Treasury {1} gold)
+설정	Settings
+<line-height=30>이전 장\n<size=24>{0} / {1}</size>	<line-height=30>Prev Ch.\n<size=24>{0} / {1}</size>
+다음 장	Next Ch.
+<line-height=36>{0} 출격\n<size=26>{1} · 편성 전투력 {2}</size>	<line-height=36>Sortie {0}\n<size=26>{1} · Party Power {2}</size>
+앞 스테이지를 먼저 깨 주세요	Clear the previous stage first
+새 동료?	New ally?
+시험판 이야기는 여기까지예요. 다음 장은 곧!	That's all the story in the demo. The next chapter is coming soon!
+튜토리얼 끝!	Tutorial Complete!
+이제 전투에서 '자동'을 켤 수 있어요. 자동은 블록을 오는 대로 1연결로 쓰니, 센 적은 직접 연결을 모아 쓰는 게 더 빨라요.\n여관에서 모집·별 올리기를 하고, 동료 상세에서 진화도 해 보세요 (Lv 20·★2).	You can now turn on 'Auto' in battle. Auto uses blocks as they come as 1-chains, so for strong enemies it's faster to build chains yourself.\nAt the Inn, recruit and raise stars, and try evolving in ally details (Lv 20 · ★2).
+알겠어요	Got it
+전투	Battle
+동료들은 알아서 싸워요. 제한 시간 90초 안에 모든 웨이브를 물리치면 승리예요.\n여러분은 아래의 궁극기 블록과 마왕 칸을 눌러 주세요.	Allies fight on their own. Defeat every wave within 90 seconds to win.\nYou tap the ultimate blocks and the King gauge below.
+궁극기 블록	Ultimate Blocks
+블록이 떨어졌어요! 블록은 그 동료의 얼굴이에요. 누르면 그 동료가 궁극기를 써요.	A block dropped! Each block is an ally's face. Tap it and that ally uses their ultimate.
+스킬 체인 (연결)	Skill Chain
+같은 동료 블록이 붙으면 2연결·3연결로 묶여요(테두리). 묶음을 누르면 한 번에 써서 훨씬 세요.\n동료마다 잘 맞는 연결이 달라요: 1연결형은 바로, 2·3연결형은 모아서.	Blocks of the same ally join into 2-chains and 3-chains (outlined). Tap the group to use them at once for much more power.\nEach ally has a best chain: 1-chain types right away, 2- and 3-chain types after saving up.
+마왕 필살기	King's Special
+마왕 칸이 다 찼어요! 눌러서 '마왕의 일격'. 적 모두에게 큰 피해, 그리고 5초간 동료 방어 +30%.\n마왕은 파티 밖에서 돕는 우리 편이에요. 동료가 3연결을 쓰면 3초간 동료 모두 공격 +35%.	The King gauge is full! Tap for 'King's Strike': big damage to all enemies, and allies DEF +30% for 5s.\nThe King helps from outside the party. When an ally uses a 3-chain, all allies ATK +35% for 3s.
+보물 동굴	Treasure Caves
+굴마다 하루 두 번. 이겨야 줄어들고, 매일 다시 채워져요.	Twice a day per cave. Only wins use a try, refilled daily.
+골드 {0}	Gold {0}
+경험치 물약 3~4개 (가방에서 동료에게 먹여요)	3–4 XP Potions (feed them to allies from the Bag)
+파티 동료 두 명의 장비 조각 3~5개씩, 골드 200	3–5 Gear Shards each for two party allies, 200 gold
+2장을 깨면 열려요	Opens after clearing Ch.2
+오늘 도전은 다 했어요. 내일 다시!	No tries left today. Come back tomorrow!
+남은 도전 {0}번	{0} tries left
+권장 레벨 {0}	Recommended Lv {0}
+3장을 깨면 열려요	Opens after clearing Ch.3
+무한 탑	Endless Tower
+{0}층 도전	Challenge Floor {0}
+횟수 제한 없이 위로 · 층마다 적 배치가 달라요	Climb with no limit · Enemy layout changes each floor
+처음 깬 층만 보상 · 5층 장비 조각 · 10층 기억 조각	Rewards on first clear only · Gear Shards on floor 5 · Memory Shards on floor 10
+이미 오른 층이에요	Floor already cleared
+아래 층부터 올라가요	Climb from the lower floors
+아직 오른 층이 없어요	No floors cleared yet
+가장 높이 오른 층  {0}층	Highest floor  {0}
+{0}층 돌파!	Floor {0} cleared!
+패배	Defeat
+경험치 +{0}	XP +{0}
+배치를 바꾸거나 더 키워서	Change the layout or grow stronger
+적이 몰린 쪽과 줄·열 공격을 보고 다시 놓기\n동굴 · 다시 깨기 · 장비 · 별로 키우기	Check where enemies gather and their row and column attacks, then place again\nCave · Replay stages · Gear · Raise stars
+다음	Next
+탑 {0}층 보상	Tower Floor {0} Reward
+폐허 마왕성	Ruined Demon Castle
+왕도 여관	Royal City Inn
+보물고 (방치 보상)	Treasury (Idle Rewards)
+{0}시간 {1}분 쌓였어요 (최대 {2}시간)	{0}h {1}m stored (max {2}h)
+골드 {0}   경험치 {1}   소환석 {2}	Gold {0}   XP {1}   Summon Stones {2}
+한 시간에 골드 {0} · 경험치 {1} · 소환석 {2}	Per hour: Gold {0} · XP {1} · Summon Stones {2}
+받기	Collect
+골드 +{0}  경험치 +{1}  소환석 +{2}	Gold +{0}  XP +{1}  Summon Stones +{2}
+동료 모집	Recruit
+장비 소환	Gear Summon
+상점	Shop
+시설	Facilities
+소환진	Summoning Circle
+아직 못 만난 동료가 나올 확률 {0}%\n	Chance of an ally you haven't met: {0}%\n
+{0}번째 안에 새 동료가 꼭 나와요 (지금 {1}번)	A new ally is guaranteed within {0} pulls (now {1})
+모든 동료를 만났어요. 겹치면 기억 조각 10개	You've met every ally. Duplicates give 10 Memory Shards
+1번 모집\n<size=26>소환석 {0}</size>	Recruit x1\n<size=26>Summon Stones {0}</size>
+10번 모집\n<size=28>소환석 {0}</size>	Recruit x10\n<size=28>Summon Stones {0}</size>
+내 동료 한 명의 장비 조각 {0}개가 나와요.\n조각을 모아 동료 상세에서 무기({1}개), 장신구({2}개)를 만들어요.	Gives {0} Gear Shards for one of your allies.\nCollect shards to make a weapon ({1}) and accessory ({2}) in ally details.
+전용 장비는 3장부터 열려요.\n2장을 깨면 장비 소환도 할 수 있어요.	Signature gear opens from Ch.3.\nClear Ch.2 to unlock Gear Summon too.
+1번 소환\n<size=28>소환석 {0}</size>	Summon x1\n<size=28>Summon Stones {0}</size>
+5번 소환\n<size=28>소환석 {0}</size>	Summon x5\n<size=28>Summon Stones {0}</size>
+5장 그림자 숲길을 깨고 마왕성을 되찾으면 거점이 돼요.\n보물고, 대장간, 훈련장, 옥좌를 골드로 다시 세워요.	Clear Ch.5 Shadow Forest Road and retake the Demon Castle to make it your base.\nRebuild the Treasury, Smithy, Training Hall, and Throne with gold.
+다음: {0}	Next: {0}
+최고	Max
+올리기 {0}	Upgrade {0}
+이미 최고 단계예요	Already at max level
+골드가 모자라요	Not enough gold
+경험치 물약 {0}개	XP Potion x{0}
+{0}의 장비 조각 {1}개	{0}'s Gear Shards x{1}
+오늘은 다 팔렸어요	Sold out today
+소환석이 모자라요	Not enough Summon Stones
+샀어요! {0}	Bought! {0}
+{0}골드	{0} gold
+소환석 {0}개	Summon Stones x{0}
+동료의 기술, 별 올리기, 진화, 전용 장비는 아래 '동료' 탭에서 해요.	Ally skills, stars, evolution, and signature gear are in the 'Allies' tab below.
+전용 장비는 3장부터 열려요	Signature gear opens from Ch.3
+{0}의 장비 조각 +{1}  (모은 조각 {2})	{0}'s Gear Shards +{1}  (owned {2})
+소환진이 빛나요…	The circle glows…
+소환진이 크게 빛나요…	The circle glows brightly…
+<color=#c27a10>새 동료!</color>\n{0}	<color=#c27a10>New Ally!</color>\n{0}
+{0}\n<size={1}><color=#8a5ad0>기억 조각 +10</color></size>	{0}\n<size={1}><color=#8a5ad0>Memory Shards +10</color></size>
+여관으로	Back to Inn
+출격 편성	Formation
+탑	Tower
+마왕 인장 · {0}	King's Seal · {0}
+마왕 인장 고르기	Choose King's Seal
+뛰어듦	Leaps in
+뒷줄 노림	Targets back
+줄 공격	Row attack
+열 공격	Column attack
+주변 공격	Area attack
+보스	Boss
+강적	Elite
+{0}무리	Wave {0}
+보호	Guarded
+ 최대	 max
+ <size=18>+인장</size>	 <size=18>+Seal</size>
+<color=#3f6fb5>휴전</color> 인간과 마족이 함께: 동료 모두 공격·방어 +8%	<color=#3f6fb5>Truce</color> Humans and demons together: all allies ATK and DEF +8%
+<color=#7d6e57>켜진 특성이 없어요 · 같은 종족·직업·조각 2명</color>	<color=#7d6e57>No traits active · 2 allies of the same race, class, or shard</color>
+영웅 배치	Place Your Heroes
+아래 동료를 끌어서 판 아래쪽에 올려요. 끄는 동안 놓을 칸이 보여요. 판 밖으로 끌어내면 빠져요. 위쪽 줄이 적과 가까워요.\n근접 동료는 가장 가까운 적에게 걸어가 싸우고, 원거리 동료는 사거리(칸 수) 안에서 쏴요. 튼튼한 동료를 앞에, 원거리·회복 동료는 뒤에 두면 좋아요.\n동료를 누르면 기술과 장비를 볼 수 있어요.	Drag allies from below onto the lower part of the board. You'll see where they land while dragging. Drag them off the board to remove. The top rows are closer to enemies.\nMelee allies walk to the nearest enemy and fight; ranged allies shoot within their range (in tiles). Put sturdy allies in front, ranged and healers in back.\nTap an ally to see skills and gear.
+시너지 (특성)	Synergy (Traits)
+같은 종족·직업·조각을 가진 동료가 2명이면 특성이 켜져요(노란 칩). 아래에 켜진 효과가 보여요.\n조각을 되찾으면 칩을 눌러 마왕 인장으로 +1을 줄 수도 있어요.	Two allies with the same race, class, or shard turn on a trait (yellow chip). Active effects show below.\nOnce you retake a shard, tap a chip to add +1 with the King's Seal.
+동료마다 맞는 연결	Each Ally's Best Chain
+동료를 누르면 궁극기가 1·2·3연결 때 무엇을 하는지 보여요. 노란 줄이 그 동료에게 가장 잘 맞는 연결이에요.\n1연결형은 바로, 2연결형은 둘, 3연결형은 셋 모아서 쓰세요.	Tap an ally to see what their ultimate does at 1, 2, and 3 chains. The yellow line is the best chain for that ally.\n1-chain types use it right away; 2-chain types save two, 3-chain types save three.
+적 배치 보고 놓기	Read the Enemy Layout
+위에 적이 설 자리가 보여요. 오른쪽 무리 탭을 눌러 다음 무리도 봐요.\n· 뛰어듦: 첫걸음에 가장 뒷줄 동료 옆으로 뛰어들어요\n· 뒷줄 노림: 가장 뒷줄 동료를 쏴요\n· 줄·열·주변 공격: 그 모양 안의 동료가 함께 맞아요\n기사 바로 뒤(같은 열)에 둔 동료는 '보호'로 받는 피해 −25%.	Enemy positions show at the top. Tap the wave tabs on the right to see the next wave.\n· Leaps in: on the first step, leaps next to your back-row ally\n· Targets back: shoots your back-row ally\n· Row, column, area attacks: allies inside that shape get hit together\nAllies right behind a knight (same column) are 'Guarded': −25% damage taken.
+조합	Team Building
+보스전이에요. 조합을 생각해 보세요.\n앞줄의 브로크와 둠바르가 길을 막고, 모아가 뒤에서 회복해요.\n둠바르 2·3연결로 약화를 쌓아 보스 공격을 줄이고\n· 루미·핌은 3연결로 크게. 3연결을 쓰면 마왕이 동료 모두 공격 +35%\n· 마왕 필살기 뒤 5초는 동료 방어 +30%라 위험할 때 쓰기 좋아요	It's a boss fight. Think about your team.\nBrok and Dumbar in front block the way, and Moa heals from the back.\nStack Weaken with Dumbar's 2- and 3-chains to cut the boss's attack\n· Lumi and Pim hit hard with 3-chains. A 3-chain makes the King give all allies ATK +35%\n· For 5s after the King's Special, allies have DEF +30%, good for tight spots
+출격!	Sortie!
+동료를 판에 놓아 주세요	Place allies on the board
+마왕 인장	King's Seal
+돌아가기	Back
+되찾은 조각의 인장 하나만 찍어요 · 찍은 속성은 동료가 한 명 더 있는 것처럼 세요	Stamp one seal from a retaken shard · The stamped type counts as one more ally
+{0} 인장	{0} Seal
+  <size=26>찍은 인장</size>	  <size=26>Stamped</size>
+{0} 인장  <size=26>조각을 되찾으면</size>	{0} Seal  <size=26>Retake the shard</size>
+{0}: 이 표시는 특성이 없어요	{0}: this mark has no trait
+{0}명 {1}%</color>	{0} allies {1}%</color>
+지금 {0}명	Now {0}
+정보	Info
+기술 · 궁극기	Skills · Ultimate
+ <size=26><color=#d98a00>진화</color></size>	 <size=26><color=#d98a00>Evolved</color></size>
+무기	Weapon
+장신구	Accessory
+공격 +{0}%	ATK +{0}%
+체력 +{0}%	HP +{0}%
+3장부터\n조각으로 만들어요	From Ch.3\nMade from shards
+무기 먼저	Weapon first
+조각 {0} / {1}	Shards {0} / {1}
+진화\n<size=20>Lv {0} · 별 {1} · {2}G</size>	Evolve\n<size=20>Lv {0} · Stars {1} · {2}G</size>
+Lv {0}이 되어야 해요	Needs Lv {0}
+별이 {0}개여야 해요 (옆의 별 올리기)	Needs {0} stars (Raise Stars beside it)
+진화! {0}	Evolved! {0}
+{0}에서 진화\n능력 ×{1} · 궁극기 ×{2}	Evolved from {0}\nStats ×{1} · Ultimate ×{2}
+최고 별	Max Stars
+별 올리기\n<size=20>기억 조각 {0}/{1}</size>	Raise Stars\n<size=20>Memory Shards {0}/{1}</size>
+{0} ★{1}! 능력치 +15%	{0} ★{1}! Stats +15%
+이미 최고 별이에요	Already at max stars
+기억 조각이 모자라요. 소환진에서 같은 동료가 나오면 10개씩 모여요	Not enough Memory Shards. Each duplicate from the Summoning Circle gives 10
+전투력	Power
+ · {0} 조각	 · {0} Shard
+ · 원거리	 · Ranged
+ · 근접	 · Melee
+체력	HP
+공격 (+{0} 무기)	ATK (+{0} weapon)
+공격	ATK
+방어	DEF
+최고 레벨	Max level
+기술 표와 궁극기 바꾸기는 '기술 · 궁극기' 탭에서	Skill list and ultimate swap are in the 'Skills · Ultimate' tab
+진화	Evolve
+Lv {0}, 별 {1}개가 되면 골드 {2}으로 진화할 수 있어요. 이름이 바뀌고 능력 ×{3}, 궁극기 ×{4}.	At Lv {0} with {1} stars, evolve for {2} gold. The name changes, stats ×{3}, ultimate ×{4}.
+전용 장비	Signature Gear
+무대 양옆이 동료마다 자기만의 무기와 장신구 칸이에요. 무기를 만들면 고유 궁극기가 열려요. 장신구는 체력, 방어와 특수 효과를 올려요.\n조각으로 별을 올리고(★5까지), 골드로 +10까지 강화해요.	The slots on both sides of the stage are each ally's own weapon and accessory. Making the weapon unlocks a unique ultimate. The accessory raises HP, DEF, and a special effect.\nRaise stars with shards (up to ★5) and upgrade with gold up to +10.
+궁극기 · {0}  <size=26><color=#c98a2a>{1}</color></size>	Ultimate · {0}  <size=26><color=#c98a2a>{1}</color></size>
+{0}연결  {1}	{0}-chain  {1}
+괄호: 한 명에게 들어가는 피해\n(적 방어 전)	In brackets: damage to one target\n(before enemy DEF)
+고유 궁극기로\n<size=20>{0}</size>	To unique ultimate\n<size=20>{0}</size>
+고유 궁극기 '{0}'은(는)\n전용 무기를 만들면 열려요	Unique ultimate '{0}'\nunlocks with the signature weapon
+액티브 하나를 궁극기로 골라요 · 버린 기술은 골드로 다시 배워요	Pick one active as the ultimate · Dropped skills can be relearned with gold
+{0} · {1}연결 <color=#c27a10>{2}</color>	{0} · {1}-chain <color=#c27a10>{2}</color>
+궁극기로	Set as Ult
+다시 배우기\n<size=20>{0}골드</size>	Relearn\n<size=20>{0} gold</size>
+궁극기로 씀	Ultimate
+항상 켜짐	Always on
+공격 +{0}%\n{1}으로 쓰면 궁극기 +{2}%	ATK +{0}%\nAs {1}, ultimate +{2}%
+체력 +{0}%, 방어 +{1}%\n{2}	HP +{0}%, DEF +{1}%\n{2}
+전용 무기	Signature Weapon
+전용 장신구	Signature Accessory
+{0}의 장비  <color=#c27a10>{1}골드</color>	{0}'s Gear  <color=#c27a10>{1} gold</color>
+아직 없어요   	None yet   
+장비 조각 {0}/{1}	Gear Shards {0}/{1}
+장비 조각 {0}	Gear Shards {0}
+다음 별(★{0}): 	Next star (★{0}): 
+궁극기 +{0}%	Ultimate +{0}%
+, 고유 궁극기 '{0}' 열림	, unlocks unique ultimate '{0}'
+만들기	Make
+별 올리기	Raise Stars
+  (조각 {0})	  (shards {0})
+무기를 먼저 만들어야 해요	Make the weapon first
+장비 조각이 모자라요 ({0}/{1})	Not enough Gear Shards ({0}/{1})
+{0} 완성! 고유 궁극기 '{1}' 열림	{0} made! Unique ultimate '{1}' unlocked
+{0} 완성!	{0} made!
+최대 강화	Max upgrade
+강화 +{0}  ({1}골드)	Upgrade +{0}  ({1} gold)
+강화 성공! {0} +{1}	Upgraded! {0} +{1}
+더 강화할 수 없어요	Can't upgrade further
+장비 조각 얻는 곳	Where to Get Gear Shards
+보물 동굴 장비 굴 (하루 두 번)\n여관 장비 소환 (소환석 {0}개로 조각 {1}개)\n여관 상점 (매일 바뀌어요)\n\n전용 장비는 3장부터 열려요. 무기를 먼저 만들고, 그다음 장신구를 만들 수 있어요.	Treasure Caves: Gear Cave (twice a day)\nInn: Gear Summon ({0} Summon Stones for {1} shards)\nInn: Shop (changes daily)\n\nSignature gear opens from Ch.3. Make the weapon first, then the accessory.
+물약	Potion
+확인	OK
+{0} / {1}   화면을 누르면 다음	{0} / {1}   Tap for next
+건너뛰기	Skip
+{0} 합류!	{0} joined!
+, {0} 조각	, {0} Shard
+\n궁극기 {0}, {1}	\nUltimate {0}, {1}
+파티 {0}에 바로 들어갔어요	Joined party slot {0}
+앞줄	Front row
+뒷줄	Back row
+파티가 꽉 찼어요. 편성에서 바꿔 넣을 수 있어요	The party is full. You can swap them in at Formation
+지금 편성하기	Go to Formation
+화면을 누르면 계속	Tap to continue
+웨이브 1 / {0}	Wave 1 / {0}
+남은 시간 {0}초	Time left {0}s
+휴전	Truce
+자동 끔	Auto Off
+2-3을 깨면 자동 전투가 열려요	Auto battle opens after clearing 2-3
+자동 켬	Auto On
+자동 (잠김)	Auto (Locked)
+웨이브 {0} / {1}	Wave {0} / {1}
+기절	Stun
+<color=#c27a10>마왕!</color>	<color=#c27a10>King!</color>
+{0}초	{0}s
+막음	Blocked
+방어막	Shield
+기절!	Stunned!
+쓰러짐	Down
+웨이브 {0}	Wave {0}
+  새 기술: {0}	  New skill: {0}
+  <color=#c27a10>(배울 기술이 기다려요)</color>	  <color=#c27a10>(a skill is waiting to be learned)</color>
+<color=#7a4ab0>훈련장: 파티 밖 동료 경험치 +{0}</color>	<color=#7a4ab0>Training Hall: benched allies XP +{0}</color>
+  (레벨 업!)	  (Level up!)
+승리!	Victory!
+   골드 +{0}   소환석 +{1}	   Gold +{0}   Summon Stones +{1}
+레벨이 오른 동료는 없어요	No allies leveled up
+더 강해져서 다시 와요	Come back stronger
+지난 스테이지 다시 깨기 · 보물고 경험치 · 경험치 물약으로 레벨 올리기\n장비 굴에서 조각을 모아 전용 장비 · 소환진에서 별 올리기	Replay past stages · Treasury XP · XP Potions to level up\nCollect shards in the Gear Cave for signature gear · Raise stars at the Summoning Circle
+피해량	Damage Dealt
+없음	None
+치유량	Healing Done
+치유한 동료 없음	No allies healed
+받은 피해	Damage Taken
+경험치 +{0}   남은 도전 {1}번	XP +{0}   {1} tries left
+경험치 +{0}   (지면 도전 횟수가 줄지 않아요)	XP +{0}   (losing doesn't use a try)
+ 보상	 Reward
+새 기술을 배우려 해요!	Wants to learn a new skill!
+기술 칸 {0}개가 가득 찼어요. 하나를 버리고 배울까요?	All {0} skill slots are full. Drop one to learn it?
+버리고 배우기	Drop and Learn
+'{0}' 배우지 않기	Don't learn '{0}'
+버리거나 배우지 않은 기술은 나중에 동료 상세에서 골드로 다시 배울 수 있어요.	Dropped or skipped skills can be relearned later with gold in ally details.
+고유 특성	Unique Trait
+패시브	Passive
+액티브	Active
+두 명	Two
+적 모두	All enemies
+한 명	One
+한 줄	One row
+한 열	One column
+{0}명 튕김	Bounces {0}
+회복	Heal
+모두 회복	Heal all
+모두 방어막	Shield all
+{0}: '{1}' 배웠어요	{0}: learned '{1}'
+{0}  다시 배우기	{0}  Relearn
+\n<color=#c27a10>{0}골드</color>	\n<color=#c27a10>{0} gold</color>
+기술 칸이 가득 찼어요. 무엇과 바꿀까요?	Skill slots are full. Swap it for which one?
+이것과 바꾸기	Swap with this
+도감	Codex
+누르면 기술, 별 올리기, 진화, 전용 장비를 봐요.	Tap to see skills, stars, evolution, and signature gear.
+모은 영웅 {0} / {1}	Heroes collected {0} / {1}
+아직 만나지 못한 영웅이에요	A hero you haven't met yet
+지도로	To Map
+효과음	Sound
+꺼짐	Off
+켜짐	On
+진행	Progress
+{0}, {1}스테이지 깸\n동료 {2}명, 되찾은 조각 {3}/5	{0}, cleared {1} stages\n{2} allies, shards retaken {3}/5
+처음부터 시작	Start Over
+저장한 진행을 모두 지우고 이야기 처음부터 다시 해요. 되돌릴 수 없어요.	Erases all saved progress and restarts the story. This can't be undone.
+대타 용사는 마왕 (시험판)	The Demon King Is a Substitute Hero (Demo)
+골드	Gold
+강화, 진화, 서고, 상점	Upgrades, evolution, library, shop
+소환석	Summon Stones
+동료 모집, 장비 소환	Recruit allies, gear summon
+경험치 물약	XP Potion
+하나에 경험치 {0}	{0} XP each
+물약 먹이기	Feed Potion
+물약이 없어요. 수련 굴이나 상점에서	No potions. Get them in the Training Cave or Shop
+장비 조각	Gear Shards
+  (동료 상세 > 전용 장비에서 만들기)	  (Make in ally details > Signature Gear)
+  (3장부터 써요)	  (Used from Ch.3)
+기억 조각  (동료 상세에서 별 올리기)	Memory Shards  (Raise stars in ally details)
+아직 만든 장비가 없어요	No gear made yet
+경험치 물약 {0}개. 하나에 경험치 {1}. 누를 때마다 하나씩 먹어요.	{0} XP Potions. {1} XP each. Each tap feeds one.
+물약이 없어요	No potions
+{0} 경험치 +{1}	{0} XP +{1}
+가방으로	Back to Bag
+화상	Burn
+언어	Language
+한국어	한국어
+{0}-{1} {2}	{0}-{1} {2}
+{0} (보스)	{0} (Boss)
+{0} (강적)	{0} (Elite)
+×{0}({1}) {2}	×{0}({1}) {2}
+{0}, {1} 조각	{0}, {1} Shard
+아직 못 만난 동료가 나올 확률 {0}%	Chance of an ally you haven't met: {0}%
+(동료 상세 > 전용 장비에서 만들기)	(Make in ally details > Signature Gear)
+(3장부터 써요)	(Used from Ch.3)
+축제 끝난 거리	Street After the Festival
+뒷골목	Back Alley
+왕도 성문	Royal City Gate
+그을린 골목	Scorched Alley
+대장간 마당	Smithy Yard
+불꽃 속의 경비대장	Guard Captain in the Flames
+궁극기 {0}, {1}	Ultimate {0}, {1}
++인장	+Seal
+원거리	Ranged
+근접	Melee
+찍은 인장	Stamped
