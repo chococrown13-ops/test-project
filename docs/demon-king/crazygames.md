@@ -59,3 +59,7 @@
 - 미리보기 새로 고침 초기화: Data Module이 꺼져 있을 때 저장이 사라지던 문제를 고침 (dev-plan 참고). 설정 화면에서 저장 위치가 보임
 - 미리보기 초기화 진짜 원인: CrazyGames 주소의 `debug=` → 우리 게임이 시험 모드로 보고 저장을 지움. CrazyGames 주소에서는 `?` 뒤를 무시하게 고침 (dev-plan 참고)
 - 제출 화면 Basic Launch requirements: 'First gameplay start'는 미리보기에서 전투에 들어가야(GameplayStart) 자동으로 Yes. 최종 빌드로 다시 해서 Yes 확인. 나머지는 Yes, 약관·개인정보 안내는 N/A (SDK 말고 개인 정보 안 모음)
+
+## 제출 기록
+- 2026-12-17 Basic Launch 제출 완료 (Game ID 245846, 분류 Adventure, 상태 Awaiting review). 영상은 집 PC 녹화본(`covers/final/home/`)
+- 심사 중에는 새 버전을 올리지 않음 (심사가 다시 시작될 수 있음). 고칠 것은 모아 두었다가 심사 결과를 받은 뒤 한 번에 올림
