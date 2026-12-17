@@ -12,7 +12,7 @@ The hero vanished the night after the victory festival. The goddess needs a repl
 Pick five companions, place them on the board and let them fight on their own. Faces of your companions drop into the block bar: tap them to fire ultimates, and wait for two or three of the same face to link for a stronger version. Level up, learn new skills, craft signature gear and train in the caves until you can beat each chapter's boss.
 
 - 9 chapters, 156 stages
-- 40 companions to meet, each with their own skills, stars and evolutions
+- 50 companions to meet, each with their own skills, stars and evolutions
 - Auto battles with tap-to-cast ultimate blocks
 - Progress saves automatically
 
