@@ -52,6 +52,7 @@
 
 ## 올리기용 빌드 (2026-12-17)
 - CrazyGames는 압축 풀기 대비(Decompression fallback)를 켠 빌드(.unityweb)를 거부함. 우리 사이트(GitHub Pages)는 압축 정보를 안 보내서 켜 둬야 함 → 빌드를 둘로 나눔
-- `BuildWeb.BuildCrazy` → `unity/DemonKing/Builds/CrazyGames` (.gz 파일). `index.html`과 `Build` 폴더를 zip으로 묶어 올림
-- 로컬 확인: Content-Encoding: gzip을 보내는 작은 서버로 열어 봄 (crazy=1, 휴대폰 화면 흉내) → 대사·지도·편성까지 오류 없음
+- 업로드 화면은 Gzip도 거부함("Gzip compressed games aren't supported", 문서에는 Gzip도 된다고 적혀 있음) → **Brotli**로 바꿈 (20MB → 15MB)
+- `BuildWeb.BuildCrazy` → `unity/DemonKing/Builds/CrazyGames` (.br 파일). `index.html`과 `Build` 폴더를 zip으로 묶어 올림
+- 로컬 확인: Content-Encoding을 보내는 작은 서버로 열어 봄 (crazy=1, 휴대폰 화면 흉내) → 대사·지도·편성까지 오류 없음
 - 제출 화면: 엔진 Unity 6, 저장 Data Module, 모바일 지원, 방향 PORTRAIT, SDK 소리 끄기는 아직 안 함 (광고 넣을 때 같이)

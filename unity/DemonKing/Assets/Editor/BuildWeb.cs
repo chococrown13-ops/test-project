@@ -22,21 +22,21 @@ namespace DemonKing.EditorTools
         }
 
         [MenuItem("DemonKing/Build Web")]
-        public static void Build() => Make(OUT, true);
+        public static void Build() => Make(OUT, true, WebGLCompressionFormat.Gzip);
 
         /// <summary>CrazyGames 올리기용: 압축 풀기 대비(decompression fallback)를 끈 빌드. CrazyGames 서버가 압축을 알려 주므로 필요 없고, 켜면 업로드가 거부됨.
         /// GitHub Pages는 압축 정보를 안 보내서 우리 사이트 빌드(Build)는 켠 채로 둠. 결과는 저장소에 넣지 않음(Builds/는 무시 목록).</summary>
         [MenuItem("DemonKing/Build CrazyGames")]
-        public static void BuildCrazy() => Make("Builds/CrazyGames", false);
+        public static void BuildCrazy() => Make("Builds/CrazyGames", false, WebGLCompressionFormat.Brotli);   // 업로드 화면이 Gzip을 거부함 (문서와 다름, 2026-12-17)
 
-        static void Make(string outRel, bool fallback)
+        static void Make(string outRel, bool fallback, WebGLCompressionFormat comp)
         {
             MakeScene();
             PlayerSettings.companyName = "chococrown";
             PlayerSettings.productName = "대타 용사는 마왕";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.runInBackground = true;
-            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.compressionFormat = comp;
             PlayerSettings.WebGL.decompressionFallback = fallback;
             PlayerSettings.WebGL.template = "PROJECT:DemonKing";
             PlayerSettings.WebGL.dataCaching = true;
