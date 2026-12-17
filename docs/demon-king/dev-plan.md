@@ -724,3 +724,29 @@
 | 그론 | 76% |
 | 티엘라 | 60% |
 | 밀로 | 41% |
+## 2026-12-17 CrazyGames 등록 규정 확인
+- 용량, 압축, 세로 화면, 링크 규정은 지금 빌드로 통과. 영어 번역이 필수라 가장 큰 일로 남음
+- 정리: `docs/demon-king/crazygames.md`
+
+## 2026-12-17 영어 지원 (CrazyGames 필수 조건)
+- 사용자 결정: "문구표 방식 진행" (한국어·영어 문구표, 영어판 따로 빌드하지 않음)
+- 방식: 데이터와 규칙은 한국어 그대로 (스테이지 이름의 "(보스)" 같은 말을 규칙이 쓰기 때문). 화면에 그릴 때만 `L.T`로 바꿈 (`Game/Logic/Lang.cs`)
+  - 문구표 `Resources/Lang/en.txt`: 한국어<TAB>영어 1,290줄. `$"..."` 보간은 `{0}` 틀로 들어가고, 자리에 들어간 이름도 다시 찾아 바꿈
+  - 표에 그대로 없으면: 틀 → 줄·가운데점 나누기 → 꾸밈 태그 사이 → 뒤 숫자 → 띄어 쓴 두 말(칭호+이름) 순서로 찾음
+  - 한글에 바로 붙은 자리("{0}무리", "{0}의")에는 숫자나 표에 있는 이름만 들어가게 함 (안 그러면 "서리 늑대 무리"가 "Wave"로 바뀜)
+- 고르는 법: 주소 `lang=en`/`lang=ko` > 설정 화면 '언어' 버튼(`demonking.lang`, 저장 파일과 따로라 저장 형식은 그대로) > 브라우저 언어 (한국어가 아니면 영어)
+- 영어일 때만 글자가 칸보다 길면 0.75배까지 줄임
+- 문구 갱신: `python3 Lang/extract.py` (unity/DemonKing에서). 새 문구는 영어 칸이 빈 채로 붙음
+- 확인: 시험용 주소(`debug=`)에서는 못 바꾼 문구가 콘솔에 `LANGMISS|`로 찍힘. 화면 32개(`debug=map`~`newjoin`, `&lang=en`)를 돌려 0개 확인
+- 시험: `SelfTest.Lang` (전체 Run에 포함, 빠르게는 `SelfTest.LangOnly`). 모든 스테이지·동료 이름이 영어로 바뀌는지 확인
+- 영어 제목: Demon King, Substitute Hero (사용자 선택 A)
+- 번역 초안은 직접 씀. 이야기 대사는 사용자가 읽어 보고 고칠 곳을 알려 주면 표만 고치면 됨
+- 규칙은 안 바꿔서 봇 승률은 이전 기록과 같음 (SelfTest.Run PASS)
+
+## 2026-12-17 영어 이름 순서와 칭호 다듬기
+- 사용자: "cold tailed snow fox seol 도 뭔가 부자연스러운데" → 후보 A(이름 먼저)/B(칭호 먼저) 중 A 선택
+- 영어일 때 `Companion.FullName` = "이름, the 칭호" (예: Seol, the Shivering Snow Fox). 한국어는 "칭호 이름" 그대로
+- 칭호 6개 다듬음: Shivering Snow Fox, No-Credit Smith, Creaky-Boned Sharpshooter, Star-Gathering Pickpocket, Night-Owl Ghost Nurse, Mischievous Breeze
+- 새 동료 10명(3·4차) 문구 158줄 번역 추가. 합류 제목 칸에 양옆 여백 (영어 제목이 화면 끝에 닿아서)
+- 작업 브랜치 정리: 영어 작업을 `claude/demonking`으로 옮김 (CLAUDE.md 게임별 브랜치 규칙)
+- SelfTest.Run PASS, 영어 화면 32개 못 바꾼 문구 0개
