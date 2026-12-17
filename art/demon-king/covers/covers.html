@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Demon King covers</title>
+<!-- CrazyGames 표지 시안. 저장소 루트에서 python3 -m http.server 4191 → node art/demon-king/covers/render.cjs -->
+<style>
+@font-face { font-family: Lilita; src: url(fonts/lilita-one-latin-400-normal.woff2); }
+@font-face { font-family: Luckiest; src: url(fonts/luckiest-guy-latin-400-normal.woff2); }
+@font-face { font-family: Titan; src: url(fonts/titan-one-latin-400-normal.woff2); }
+:root { --paper:#f6eedd; --ink:#3a2a1c; --gold:#d98a00; --crimson:#a8243a; --sky:#dbe7f6; --town:#b9cbe4; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #777; }
+.cv { position: relative; overflow: hidden; margin: 0 0 20px; }
+.L { width: 1920px; height: 1080px; } .P { width: 800px; height: 1200px; } .S { width: 800px; height: 800px; }
+img.px { position: absolute; image-rendering: pixelated; }
+.t { position: absolute; text-align: center; line-height: .92; white-space: nowrap; }
+.t small { display: block; }
+/* A: 축제 다음 날 (카드뉴스와 같은 종이·깃발) */
+.A { background: var(--paper); }
+.A .sky { position: absolute; left: 0; right: 0; top: 0; background: var(--sky); }
+.A .sky i { position: absolute; bottom: 0; background: var(--town); }
+.A .sky::after { content: ""; position: absolute; left: 0; right: 0; bottom: -12px; height: 12px; background: var(--gold); }
+.A .t { font-family: Lilita; color: var(--crimson); text-shadow: 0 6px 0 #f0d9a8; }
+.A .t small { color: var(--ink); text-shadow: 0 5px 0 #e9dcc0; }
+/* B: 숲 출정 */
+.B .bg { position: absolute; inset: 0; background-size: cover; image-rendering: pixelated; }
+.B .shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 40%, rgba(10,30,10,.45) 100%); }
+.B .t { font-family: Luckiest; color: #ffd34a; -webkit-text-stroke: 10px #3a1a10; paint-order: stroke fill; text-shadow: 0 10px 0 #3a1a10; letter-spacing: 2px; }
+.B .t small { color: #fff; }
+/* C: 왕의 방 */
+.C { background: linear-gradient(#efe6ff, #d9c9f2); }
+.C .bg { position: absolute; inset: 0; background-size: cover; background-position: center 30%; image-rendering: pixelated; }
+.C .ray { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 30%, rgba(255,250,220,.75), rgba(255,250,220,0) 60%); }
+.C .t { font-family: Titan; color: #fff; -webkit-text-stroke: 9px #5a2a6a; paint-order: stroke fill; text-shadow: 0 9px 0 #5a2a6a; }
+.C .t small { color: #ffd34a; }
+.shadow { position: absolute; border-radius: 50%; background: rgba(40,20,10,.22); }
+</style></head><body>
+<div id="out"></div>
+<script>
+// 그림 원본 크기 (src/*.png, 첫 프레임을 잘라 둠)
+const SZ = { king:[41,59], guard:[62,117], mage:[62,109], sprite:[69,108], watcher:[112,92], imp:[87,99], archer:[72,111], fox:[86,99], elf:[77,100], dwarf:[79,101], bear:[81,104], ghost:[77,94], cat:[76,92] };
+const px = (n, x, y, s, flip, z) => { const [w,h] = SZ[n]; return `<div class="shadow" style="left:${x - w*s*.38}px;top:${y - 14}px;width:${w*s*.76}px;height:${28}px;z-index:${z||1}"></div><img class="px" src="src/${n}.png" style="left:${x - w*s/2}px;top:${y - h*s}px;width:${w*s}px;height:${h*s}px;${flip?'transform:scaleX(-1);':''}z-index:${(z||1)+1}">`; };
+const title = (x, y, big, small, w) => `<div class="t" style="left:${x - w/2}px;top:${y}px;width:${w}px;font-size:${big}px;z-index:20">Demon King,<small style="font-size:${small}px">Substitute Hero</small></div>`;
+function flags(w, top) { let s = `<svg style="position:absolute;left:0;top:${top}px;width:${w}px;height:60px" viewBox="0 0 ${w} 60"><path d="M0 4 Q ${w/2} 22 ${w} 4" stroke="#d98a00" stroke-width="4" fill="none"/>`; const c = ['#a8243a','#3f7fc1','#d98a00']; for (let i = 0, x = 20; x < w; i++, x += 62) { const y = 4 + 18 * (1 - Math.pow((x - w/2)/(w/2), 2)); s += `<path d="M${x} ${y} l36 0 l-18 34z" fill="${c[i%3]}"/>`; } return s + '</svg>'; }
+function sky(w, h) { let s = `<div class="sky" style="height:${h}px">`; const hs = [.5,.7,.85,1,.65,.5,.75,.9,.55,.7,.95,.6]; for (let i = 0, x = 30; x < w; i++, x += w/11) s += `<i style="left:${x}px;width:${w/14}px;height:${h*.85*hs[i%12]}px"></i>`; return s + '</div>'; }
+
+const C = {
+  A: {
+    L: () => sky(1920, 170) + flags(1920, 182) + px('mage', 420, 900, 4) + px('guard', 650, 960, 4) + px('king', 960, 1010, 9, 0, 5) + px('sprite', 1270, 960, 4, 1) + px('watcher', 1520, 900, 4, 1) + `<div class="t" style="left:0;width:1920px;top:250px;font-size:150px;z-index:20">Demon King, <span style="color:#3a2a1c">Substitute Hero</span></div>`,
+    P: () => sky(800, 120) + flags(800, 130) + title(400, 210, 130, 84, 800) + px('guard', 170, 1120, 3) + px('sprite', 630, 1120, 3, 1) + px('king', 400, 1150, 8, 0, 5),
+    S: () => sky(800, 90) + flags(800, 100) + title(400, 165, 104, 68, 800) + px('guard', 150, 760, 2.6) + px('sprite', 650, 760, 2.6, 1) + px('king', 400, 780, 6, 0, 5),
+  },
+  B: {
+    L: () => `<div class="bg" style="background-image:url(src/bg1.png);background-position:center 70%"></div><div class="shade"></div>` + px('watcher', 1180, 520, 3) + px('mage', 1430, 600, 3.5, 1) + px('sprite', 1660, 660, 3.5, 1) + px('guard', 1250, 860, 4.5, 1) + px('king', 560, 1040, 11, 0, 5) + title(1300, 60, 150, 104, 1200),
+    P: () => `<div class="bg" style="background-image:url(src/bg1.png);background-position:center 60%"></div><div class="shade"></div>` + title(400, 50, 120, 82, 800) + px('mage', 180, 700, 3) + px('guard', 620, 760, 3.4, 1) + px('king', 400, 1150, 9, 0, 5),
+    S: () => `<div class="bg" style="background-image:url(src/bg1.png);background-position:center 60%"></div><div class="shade"></div>` + title(400, 36, 100, 68, 800) + px('guard', 150, 760, 2.8) + px('mage', 660, 760, 2.8, 1) + px('king', 400, 790, 6.5, 0, 5),
+  },
+  C: {
+    L: () => `<div class="bg" style="background-image:url(src/castle_bg.png)"></div><div class="ray"></div>` + px('imp', 330, 1000, 3.5) + px('mage', 560, 960, 3.5) + px('guard', 760, 1010, 3.8) + px('king', 960, 1050, 9, 0, 5) + px('sprite', 1170, 1010, 3.8, 1) + px('watcher', 1380, 960, 3.5, 1) + px('fox', 1600, 1000, 3.5, 1) + title(960, 70, 150, 104, 1700),
+    P: () => `<div class="bg" style="background-image:url(src/castle_bg.png)"></div><div class="ray"></div>` + title(400, 60, 120, 82, 800) + px('guard', 170, 1110, 3) + px('sprite', 630, 1110, 3, 1) + px('king', 400, 1150, 8, 0, 5),
+    S: () => `<div class="bg" style="background-image:url(src/castle_bg.png)"></div><div class="ray"></div>` + title(400, 40, 100, 68, 800) + px('guard', 150, 770, 2.6) + px('sprite', 650, 770, 2.6, 1) + px('king', 400, 790, 6, 0, 5),
+  },
+};
+const want = (new URLSearchParams(location.search).get('only') || 'AL,BL,CL').split(',');
+document.getElementById('out').innerHTML = want.map(k => `<section class="cv ${k[0]} ${k[1]}" id="${k}">${C[k[0]][k[1]]()}</section>`).join('');
+</script>
+</body></html>
