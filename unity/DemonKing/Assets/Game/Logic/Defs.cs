@@ -175,6 +175,11 @@ namespace DemonKing.Logic
             T("petal", "꽃가루", "기본 공격이 옆 칸 적 하나에게도 30% 피해");
             T("nurse", "붕대 매듭", "전투마다 한 번, 쓰러질 동료를 체력 1로 붙잡아요");
             T("porter", "짐 메기", "체력이 절반 아래면 공격 +20%");
+            T("orchard", "첫 화살", "체력이 70% 넘게 남은 적에게 피해 +20%");
+            T("squirrel", "도토리 비축", "적을 쓰러뜨리면 50% 확률로 자기 블록 하나");
+            T("astro", "오늘의 별점", "전투 시작 때 무작위 동료 하나 공격 +15%");
+            T("spring", "맑은 샘", "내가 회복한 동료는 2초간 방어 +15%");
+            T("butler", "열쇠 꾸러미", "네 번째 공격마다 방어를 무시해요");
 
             Companions = new[]
             {
@@ -261,6 +266,22 @@ namespace DemonKing.Logic
                 U("porter", "토르벤", Race.Demon, Job.Warrior, Shard.None, 240, 30, 10, 1.3f, false,
                   new[] { (1, "slash"), (1, "t_porter"), (10, "quake"), (20, "sweep"), (30, "rage") },
                   new SkillDef("u_porter", "땅 울리기", Effect.Splash, 3.0f, 0, "짐을 내려놓고 망치로 땅을 쳐요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적 크게 치고 1초 기절", "노린 적 둘레 3×3 1초 기절", "둘레 3×3 밀어내기 + 4초간 동료 모두 방어 +20%" } }),
+                // ---- 3차 묶음: 소환진에서만 만나는 동료 (30명)
+                U("orchard", "하넬", Race.Human, Job.Archer, Shard.None, 155, 33, 5, 1.25f, true,
+                  new[] { (1, "aim"), (1, "t_orchard"), (10, "pierce"), (20, "eagle"), (30, "volley") },
+                  new SkillDef("u_orchard", "새 쫓기 화살", Effect.Column, 2.4f, 0, "과수원을 지키던 화살") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 큰 화살", "노린 적의 열을 꿰뚫고 밀어냄", "적 모두 화살 + 4초간 공격 −15%" } }),
+                U("squirrel", "세릴", Race.Beast, Job.Archer, Shard.None, 145, 30, 4, 1.1f, true,
+                  new[] { (1, "aim"), (1, "t_squirrel"), (10, "volley"), (20, "haste"), (30, "blast") },
+                  new SkillDef("u_squirrel", "도토리 폭격", Effect.Splash, 1.8f, 0, "모아 둔 도토리를 쏟아부어요") { Chain = ChainKind.Big, Stacks = new[] { "한 적에게 큰 도토리", "노린 적 둘레 3×3 도토리 비", "적 모두 도토리 폭격" } }),
+                U("astro", "오브린", Race.Demon, Job.Mage, Shard.None, 150, 36, 5, 1.6f, true,
+                  new[] { (1, "bolt"), (1, "t_astro"), (10, "chainbolt"), (20, "storm"), (30, "focus") },
+                  new SkillDef("u_astro", "유성우 점괘", Effect.Cleave, 1.9f, 0, "점괘대로 별을 떨어뜨려요") { Chain = ChainKind.Big, Stacks = new[] { "한 적에게 큰 별", "무작위 적 셋에게 별", "적 모두 유성우 + 4초간 동료 모두 공격 +15%" } }),
+                U("spring", "이엔", Race.Spirit, Job.Priest, Shard.None, 150, 20, 6, 1.5f, true,
+                  new[] { (1, "mend"), (1, "t_spring"), (10, "ward"), (20, "bless"), (30, "calm") },
+                  new SkillDef("u_spring", "샘물 비", Effect.HealAll, 2.0f, 0, "맑은 샘물을 뿌려요") { Chain = ChainKind.Big, Stacks = new[] { "가장 다친 동료 크게 회복", "동료 모두 회복", "동료 모두 회복 + 방어막" } }),
+                U("butler", "노크트", Race.Undead, Job.Rogue, Shard.None, 175, 31, 7, 0.95f, false,
+                  new[] { (1, "stab"), (1, "t_butler"), (10, "poison"), (20, "execute"), (30, "counter") },
+                  new SkillDef("u_butler", "자물쇠 따기", Effect.Snipe, 3.0f, 0, "어떤 자물쇠든 열어요") { Chain = ChainKind.Quick, Stacks = new[] { "가장 약한 적을 방어 무시로 찌름", "+ 그 적의 방어막·강화를 모두 지움", "적 모두 방어 무시로 찌름" } }),
             };
 
             foreach (var c in Companions)
@@ -521,6 +542,11 @@ namespace DemonKing.Logic
             ["petal"] = new[] { new GearDef("petal", GearSlot.Weapon, "꽃대 지팡이", "물을 주면 조금 자란다"), new GearDef("petal", GearSlot.Charm, "꽃잎 책갈피", "읽다 만 마법서에 꽂혀 있다", GearEffect.BlockBias) },
             ["nurse"] = new[] { new GearDef("nurse", GearSlot.Weapon, "큰 붕대 두루마리", "끝이 보이지 않는다"), new GearDef("nurse", GearSlot.Charm, "식은 찻잔", "밤샘의 친구", GearEffect.TeamHeal) },
             ["porter"] = new[] { new GearDef("porter", GearSlot.Weapon, "짐꾼의 나무망치", "말뚝도 박고 적도 박는다"), new GearDef("porter", GearSlot.Charm, "닳은 멜빵", "짐이 무거울수록 든든하다", GearEffect.StartShield) },
+            ["orchard"] = new[] { new GearDef("orchard", GearSlot.Weapon, "사과나무 활", "가지 하나를 깎아 만들었다"), new GearDef("orchard", GearSlot.Charm, "밀짚모자", "햇볕도 화살도 조금 막는다", GearEffect.StartShield) },
+            ["squirrel"] = new[] { new GearDef("squirrel", GearSlot.Weapon, "도토리 새총활", "도토리가 화살보다 많다"), new GearDef("squirrel", GearSlot.Charm, "볼주머니 도토리", "배고플 때 하나씩", GearEffect.KillHeal) },
+            ["astro"] = new[] { new GearDef("astro", GearSlot.Weapon, "별자리 지구본", "돌리면 내일이 보인다(가끔)"), new GearDef("astro", GearSlot.Charm, "금테 안경", "별은 잘 보이는데 발밑은 안 보인다", GearEffect.KingCharge) },
+            ["spring"] = new[] { new GearDef("spring", GearSlot.Weapon, "작은 물 항아리", "아무리 따라도 줄지 않는다"), new GearDef("spring", GearSlot.Charm, "조약돌 목걸이", "샘 바닥에서 주웠다", GearEffect.TeamHeal) },
+            ["butler"] = new[] { new GearDef("butler", GearSlot.Weapon, "열쇠 꾸러미", "맞는 열쇠는 늘 마지막에 나온다"), new GearDef("butler", GearSlot.Charm, "외눈 안경", "먼지 한 톨도 놓치지 않는다", GearEffect.Haste) },
             ["wolf"] = new[] { new GearDef("wolf", GearSlot.Weapon, "달빛 송곳니 너클", "보름달 밤에 빛난다"), new GearDef("wolf", GearSlot.Charm, "뼈다귀 목걸이", "먹을수록 배고프다", GearEffect.Lifesteal) },
         };
         public const int GearMaxRank = 5, GearMaxPlus = 10;
@@ -548,9 +574,9 @@ namespace DemonKing.Logic
             };
         }
 
-        public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter" };
+        public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler" };
         /// <summary>이야기에서는 만나지 않고 소환진에서만 나오는 동료.</summary>
-        public static readonly string[] SummonOnly = { "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter" };
+        public static readonly string[] SummonOnly = { "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler" };
 
         public static string ChainName(ChainKind k) => k == ChainKind.Quick ? "1연결형" : k == ChainKind.Pair ? "2연결형" : "3연결형";
         public const float ActiveAsUlt = 1.9f;
@@ -586,6 +612,7 @@ namespace DemonKing.Logic
             ["veteran"] = "은퇴한 대검사", ["general"] = "옛 마왕군 장군", ["angel"] = "길 잃은 천사 견습생", ["sword"] = "깨어난 용사의 검", ["bard"] = "떠돌이 음유시인", ["ghost"] = "겁 많은 유령 기사", ["cat"] = "길고양이 도적",
             ["skel"] = "뼈마디 쑤시는 명사수", ["baker"] = "빵 굽는 마족 수녀", ["fox"] = "꼬리 시린 눈여우", ["breeze"] = "장난꾸러기 바람",
             ["pickpocket"] = "별 줍는 소매치기", ["petal"] = "꽃잎 마법사", ["nurse"] = "밤샘 유령 간호사", ["porter"] = "힘센 마족 짐꾼",
+            ["orchard"] = "과수원 새 쫓는 궁수", ["squirrel"] = "도토리 모으는 다람쥐 사수", ["astro"] = "별자리 보는 마족 점성가", ["spring"] = "맑은 샘물 정령", ["butler"] = "열쇠 꾸러미 유령 집사",
         };
         public static readonly Dictionary<string, string> EvolveTitles = new()   // 진화하면 칭호가 바뀜
         {
@@ -594,6 +621,7 @@ namespace DemonKing.Logic
             ["veteran"] = "다시 든 대검", ["general"] = "그림자 군단장", ["angel"] = "폭풍의 대천사", ["sword"] = "틈을 가르는 성검", ["bard"] = "전설의 음유시인", ["ghost"] = "용감한 유령 기사", ["cat"] = "밤거리의 왕",
             ["skel"] = "달빛 해골 명사수", ["baker"] = "화덕의 성녀", ["fox"] = "눈보라 여우 대마법사", ["breeze"] = "돌개바람 명궁",
             ["pickpocket"] = "은하의 대도", ["petal"] = "꽃비의 현자", ["nurse"] = "새벽빛 간호장", ["porter"] = "산을 나르는 장사",
+            ["orchard"] = "황금 과수원의 명궁", ["squirrel"] = "숲의 도토리 명사수", ["astro"] = "운명을 읽는 대점성가", ["spring"] = "생명의 샘", ["butler"] = "고성의 집사장",
         };
         public const string KingName = "카르녹스", WatcherName = "피오";
         public const int TutorialStages = 6;   // 1-1 ~ 2-3: 튜토리얼, 깨면 자동 전투가 열림

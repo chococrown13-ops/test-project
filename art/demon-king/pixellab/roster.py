@@ -56,6 +56,11 @@ ROSTER = {
     'petal': ('gentle elf boy mage with pointed ears, soft pink hair, white and pink robe with flower petals, holding a wooden staff topped with a big blooming flower', 80, MG),
     'nurse': ('cute friendly little ghost girl nurse, pale translucent blue body with a wavy tail instead of legs, white nurse cap with a red cross, holding a big bandage roll', 72, P),
     'porter': ('demon boy with two clearly visible curved black horns growing from his head, short black hair, light purple skin, pointed ears, cheerful smile, brown work vest, big leather backpack, holding a wooden mallet', 80, M),
+    'orchard': ('cheerful human farm girl archer with straw hat and long brown braid, green apron over a red checkered dress, holding a small wooden bow', 80, R),
+    'squirrel': ('cute squirrel beastman archer with big fluffy orange tail, small acorn cap hat, green vest, holding a tiny wooden bow', 72, R),
+    'astro': ('young demon boy astrologer with small curved horns, dark blue robe with golden star patterns, round glasses, holding a glowing star globe', 80, MG),
+    'spring': ('gentle water spirit girl with flowing light blue water hair, translucent pale blue skin, white dress with water droplets, holding a small water jug', 76, P),
+    'butler': ('friendly ghost butler with pale blue translucent body, neat black tailcoat and bow tie, monocle, holding a big ring of old keys', 76, M),
     'watcher': ('small cute guardian angel child with blonde hair, golden halo, big white wings, white robe', 74, P),
     # 적
     'slime': ('round blue-teal jelly slime monster with cute eyes', 50, 'bouncing forward to body slam'),
