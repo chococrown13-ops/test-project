@@ -401,8 +401,10 @@ namespace DemonKing.EditorTools
         {
             float F(string k, float d) => float.TryParse(System.Environment.GetEnvironmentVariable(k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : d;
             Data.WallHp = F("WALL_HP", Data.WallHp); Data.AllyAtk = F("ALLY_ATK", Data.AllyAtk); Data.AllyHp = F("ALLY_HP", Data.AllyHp); Data.EarlyBossHp = F("EARLY_BOSS", Data.EarlyBossHp); Data.LateBossHp = F("LATE_BOSS", Data.LateBossHp); Data.DiveAtk = F("DIVE_ATK", Data.DiveAtk); Data.BacklineAtk = F("BACK_ATK", Data.BacklineAtk); Data.EliteHp = F("ELITE_HP", Data.EliteHp); Data.GuardCut = F("GUARD", Data.GuardCut); Data.WallAtk = F("WALL_ATK", Data.WallAtk);
-            Battle.FreeMove = System.Environment.GetEnvironmentVariable("FREE") != null;   // 자유 이동 시험
+            Battle.FreeMove = System.Environment.GetEnvironmentVariable("GRID") == null;   // 자유 이동이 기본, GRID=1이면 예전 칸 규칙
             Battle.FreeEnemyHp = F("FREE_HP", Battle.FreeEnemyHp); Battle.FreeEnemyAtk = F("FREE_ATK", Battle.FreeEnemyAtk);
+            float[] L(string k, float[] d) { var v = System.Environment.GetEnvironmentVariable(k); return v == null ? d : v.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); }
+            Battle.FreeChHp = L("FREE_CH_HP", Battle.FreeChHp); Battle.FreeChAtk = L("FREE_CH_ATK", Battle.FreeChAtk); Battle.FreeBossHp = L("FREE_BOSS", Battle.FreeBossHp);
             var stages = (System.Environment.GetEnvironmentVariable("STAGES") ?? "0,1,2,3,4,5,6,10,15,20").Split(',').Select(int.Parse).ToArray();
             int seeds = (int)F("SEEDS", 30);
             foreach (var grind in System.Environment.GetEnvironmentVariable("SPEC_ONLY") != null ? new[] { F("GRIND", 2) } : new[] { 0f, F("GRIND", 2) })

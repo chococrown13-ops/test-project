@@ -46,8 +46,10 @@ namespace DemonKing.Logic
         public static float BlockInterval = 1.4f;
         public const float TimeLimit = 90f;
         public static float LateScale = 0.06f;   // 6레벨 뒤 적이 레벨당 강해지는 정도
-        public static bool FreeMove;   // 시험: 칸 대신 실제 위치로 걸어감 (사거리는 거리로). 꺼져 있으면 예전 규칙 그대로
+        public static bool FreeMove = true;   // 칸 대신 실제 위치로 걸어감 (사거리는 거리로). 2026-12-17 정식 채택. 끄면 예전 칸 규칙 (주소 grid, 봇 GRID=1)
         public const float FreeSpace = 1f;
+        /// <summary>자유 이동일 때 장마다 적 배율 (1장부터 9장, 위의 1.2·1.1에 더 곱함). 보스는 체력만 한 번 더.</summary>
+        public static float[] FreeChHp = { 1, 1.5f, 1, 1, 1, 1, 1, 1, 1 }, FreeChAtk = { 1, 1.2f, 1, 1, 1, 1, 1, 1, 1 }, FreeBossHp = { 1, 1.4f, 1, 1.07f, 1.1f, 1.05f, .9f, .8f, .75f };   // 2장(동굴이 열린 뒤)부터 키워야 깸, 보스는 스펙 올린 자동 60~90%로 (봇으로 맞춤 2026-12-17)
         public static float FreeEnemyHp = 1.2f, FreeEnemyAtk = 1.1f;   // 봇으로 맞춤 (2026-12-17): 1.2·1.1에서 스펙 올린 봇 95~100%, 안 올린 봇은 3장부터 대부분 낮음   // 자유 이동: 서로 이만큼(칸)보다 가까우면 비켜 섬
         public static float SameOwnerBias = 0.5f;   // 방금 떨어진 블록과 같은 동료가 또 떨어질 확률 (연결이 생기게)
 
@@ -167,6 +169,7 @@ namespace DemonKing.Logic
                 if (StageIndex >= Data.WallFrom || tower) { e.MaxHp *= Data.WallHp; e.Hp = e.MaxHp; e.Atk *= Data.WallAtk; }   // 3장부터: 처음 깬 그대로면 버겁고, 스펙을 올리면 깨짐
                 if (Wave == Stage.waves.Length - 1 && Stage.name.Contains("(보스)")) { bool tut = Stage.level <= Data.TutorialStages; e.Atk *= tut ? Data.BossAtk * .9f : Data.BossAtk; e.MaxHp *= tut ? Data.BossHp * .9f : StageIndex >= 0 && StageIndex < Data.WallFrom ? Data.BossHp * Data.EarlyBossHp : StageIndex >= Data.LateFrom ? Data.BossHp * Data.LateBossHp : Data.BossHp; e.Hp = e.MaxHp; }   // 장 보스 무리: 고유 궁극기 없이도 깰 수 있게
                 if (Wave == Stage.waves.Length - 1 && Stage.name.Contains("(강적)") && (StageIndex >= Data.EliteFrom || tower)) { e.MaxHp *= Data.EliteHp; e.Hp = e.MaxHp; }
+                if (FreeMove && StageIndex >= 0) { int ch = Math.Min(Data.ChapterOf(StageIndex), FreeChHp.Length - 1); e.MaxHp *= FreeChHp[ch]; e.Atk *= FreeChAtk[ch]; if (Wave == Stage.waves.Length - 1 && Stage.name.Contains("(보스)")) e.MaxHp *= FreeBossHp[ch]; e.Hp = e.MaxHp; }   // 자유 이동: 장마다 더 맞춤 (2장부터 동굴로 키워야 깸)
                 if (Syn.Val(12) > 0) e.Haste *= 1 - Syn.Val(12);   // 서리: 적 공격 속도
                 Enemies.Add(e);
             }

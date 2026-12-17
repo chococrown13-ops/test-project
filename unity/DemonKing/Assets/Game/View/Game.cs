@@ -68,7 +68,7 @@ namespace DemonKing.View
             // 시험용: 주소 끝에 ?debug=learn 이면 경험치를 미리 줘서 '기술 배우기' 창부터 보여 줌
             var url = Application.absoluteURL;
             promo = url.Contains("promo");
-            Battle.FreeMove = url.Contains("free");   // 시험: 칸 대신 자유 이동 (주소에 free)   // 홍보 영상 녹화용: 동료 레벨을 올리고 자동 전투를 켬
+            Battle.FreeMove = !url.Contains("grid");   // 자유 이동이 기본 (주소에 grid면 예전 칸 규칙)   // 홍보 영상 녹화용: 동료 레벨을 올리고 자동 전투를 켬
             if (url.Contains("debug=")) Persist.Clear();   // 시험용 주소는 저장을 건드리지 않고 새로 시작
             else if (Persist.Load(save, seen)) { }
             try { FirstScreen(url); }
