@@ -2008,7 +2008,7 @@ namespace DemonKing.View
                         }
                     case "burn": break;
                     case "miss": if (v != null) { PopAt(v, e.Text, Hex("#7d8a99"), 28, -30); Sfx("shield", .3f); } break;
-                    case "heal": if (v != null && e.Amount >= 1) { PopAt(v, $"+{Mathf.RoundToInt(e.Amount)}", Green, 34, 0, 1.3f); Sfx("heal", .5f); } break;
+                    case "heal": if (v != null && e.Amount >= 1) Sfx("heal", .5f); break;   // 치유 숫자도 띄우지 않음 (사용자 요청)
                     case "shield": if (v != null) { PopAt(v, "방어막", Blue, 28); Sfx("shield", .5f); } break;
                     case "stun": if (v != null) PopAt(v, "기절!", Hex("#d98a00"), 30); break;
                     case "debuff": if (v != null) { PopAt(v, e.Text, Hex("#2f8fd1"), 28, -40); Sfx("debuff", .5f); } break;
