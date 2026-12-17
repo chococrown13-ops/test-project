@@ -709,10 +709,11 @@ namespace DemonKing.View
             var s = NewScreen();
             Text(s, win ? $"{f + 1}층 돌파!" : "패배", 0, 260, 1080, 160, 110, win ? Gold : Red, TextAlignmentOptions.Center, true);
             Text(s, $"경험치 +{xp}", 0, 440, 1080, 60, 36, Ink, TextAlignmentOptions.Center);
-            Text(s, report.Count > 0 ? string.Join("\n", report) : "", 80, 540, 920, 600, 32, Ink);
+            Ranks(s, fought, 520);
+            Text(s, report.Count > 0 ? string.Join("\n", report) : "", 80, 1050, 920, 200, 28, Ink);
             if (!win)
             {
-                var tip = Box(s, 60, 1180, 960, 260, Hex("#d3e0f5"));
+                var tip = Box(s, 60, 1250, 960, 230, Hex("#d3e0f5"));
                 Text(tip, "배치를 바꾸거나 더 키워서", 30, 20, 900, 56, 40, Gold, TextAlignmentOptions.Left, true);
                 Text(tip, "적이 몰린 쪽과 줄·열 공격을 보고 다시 놓기\n동굴 · 다시 깨기 · 장비 · 별로 키우기", 30, 90, 900, 150, 30, Ink);
             }
@@ -2229,6 +2230,7 @@ namespace DemonKing.View
 
         void ShowResult()
         {
+            fought = battle;   // 순위표용 (아래에서 battle을 비움)
             bool win = battle.Result == 1;
             Sfx(win ? "win" : "lose", .8f);
             int xp = win ? battle.Stage.xp : battle.Stage.xp / 3;
@@ -2268,14 +2270,48 @@ namespace DemonKing.View
             var s = NewScreen();
             Text(s, win ? "승리!" : "패배", 0, 260, 1080, 160, 120, win ? Gold : Red, TextAlignmentOptions.Center, true);
             Text(s, $"경험치 +{xp}" + (win ? $"   골드 +{reward.Item1}   소환석 +{reward.Item2}" : ""), 0, 440, 1080, 60, 40, Ink, TextAlignmentOptions.Center);
-            Text(s, report.Count > 0 ? string.Join("\n", report) : "레벨이 오른 동료는 없어요", 80, 620, 920, 700, 32, Ink);
+            Ranks(s, fought, 520);
+            Text(s, report.Count > 0 ? string.Join("\n", report) : "레벨이 오른 동료는 없어요", 80, 1050, 920, 200, 28, Ink);
             if (!win && cleared >= Data.WallFrom)   // 3장부터는 스펙을 올려야 깸: 무엇을 하면 되는지
             {
-                var tip = Box(s, 60, 1180, 960, 260, Hex("#d3e0f5"));
+                var tip = Box(s, 60, 1250, 960, 230, Hex("#d3e0f5"));
                 Text(tip, "더 강해져서 다시 와요", 30, 20, 900, 56, 40, Gold, TextAlignmentOptions.Left, true);
                 Text(tip, "지난 스테이지 다시 깨기 · 보물고 경험치 · 경험치 물약으로 레벨 올리기\n장비 굴에서 조각을 모아 전용 장비 · 소환진에서 별 올리기", 30, 90, 900, 150, 30, Ink);
             }
             Btn(s, "다음", 290, 1500, 500, 140, () => afterResult(), Hex("#f2a83f"), 52);
+        }
+
+        Battle fought;   // 방금 끝난 전투 (결과 화면 순위표)
+        /// <summary>전투 끝 순위표: 피해량 · 치유량 · 받은 피해, 세 칸 나란히 (우리 동료만)</summary>
+        void Ranks(Transform s, Battle b, float y)
+        {
+            if (b == null) return;
+            var cols = new (string title, Dictionary<string, float> d, Color c, string none)[]
+            {
+                ("피해량", b.Dealt, Hex("#e0763a"), "없음"),
+                ("치유량", b.Healed, Green, "치유한 동료 없음"),
+                ("받은 피해", b.Taken, Hex("#5a86c8"), "없음"),
+            };
+            for (int k = 0; k < 3; k++)
+            {
+                var (title, d, c, none) = cols[k];
+                var card = Round(Box(s, 24 + k * 348, y, 336, 500, Panel));
+                Text(card, title, 0, 14, 336, 50, 34, Gold, TextAlignmentOptions.Center, true);
+                var rows = b.Allies.Select(a => (a, v: d.TryGetValue(a.Def.Id, out var x) ? x : 0f)).Where(r => r.v >= 1).OrderByDescending(r => r.v).Take(5).ToList();
+                if (rows.Count == 0) { Text(card, none, 0, 220, 336, 50, 26, Dim, TextAlignmentOptions.Center); continue; }
+                float top = rows[0].v;
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    var (f, v) = rows[i]; float ry = 72 + i * 84;
+                    if (i == 0) Round(Box(card, 8, ry - 4, 320, 80, new Color(1f, .86f, .45f, .35f)));   // 1등
+                    Text(card, $"{i + 1}", 6, ry + 14, 34, 44, 30, i == 0 ? Gold : Dim, TextAlignmentOptions.Center, true);
+                    var fc = Face(f.Def.Id); if (fc != null) Pic(card, fc, 40, ry, 68, 68);
+                    Text(card, f.Name, 114, ry + 2, 214, 34, 25, Ink, TextAlignmentOptions.Left, true);
+                    Box(card, 114, ry + 44, 120, 14, Hex("#e6dcc6"));
+                    Box(card, 114, ry + 44, Mathf.Max(4, 120 * v / top), 14, c);
+                    Text(card, Mathf.RoundToInt(v).ToString("N0"), 230, ry + 32, 96, 36, 23, Ink, TextAlignmentOptions.Right);
+                }
+            }
         }
 
         void DungeonResult(bool win, int xp)
@@ -2288,7 +2324,8 @@ namespace DemonKing.View
             var s = NewScreen();
             Text(s, win ? "승리!" : "패배", 0, 260, 1080, 160, 120, win ? Gold : Red, TextAlignmentOptions.Center, true);
             Text(s, win ? $"경험치 +{xp}   남은 도전 {save.DungeonLeft(Today, lv)}번" : $"경험치 +{xp}   (지면 도전 횟수가 줄지 않아요)", 0, 440, 1080, 60, 36, Ink, TextAlignmentOptions.Center);
-            Text(s, report.Count > 0 ? string.Join("\n", report) : "", 80, 540, 920, 600, 32, Ink);
+            Ranks(s, fought, 520);
+            Text(s, report.Count > 0 ? string.Join("\n", report) : "", 80, 1050, 920, 200, 28, Ink);
             Btn(s, "다음", 290, 1500, 500, 140, () => { if (win) Loot(got, Data.Dungeons[lv].name + " 보상", () => NextLearn()); else NextLearn(); }, Hex("#f2a83f"), 52);
         }
 
