@@ -14,7 +14,7 @@ namespace DemonKing.Logic
         {
             ["king"] = "마왕 카르녹스", ["watcher"] = "감시자 피오", ["guard"] = "브로크", ["mage"] = "루미", ["sprite"] = "모아",
             ["dwarf"] = "둠바르", ["imp"] = "핌", ["captain"] = "이그나", ["bosscaptain"] = "이그나", ["bear"] = "우르", ["elder"] = "엘레시아", ["bosselder"] = "엘레시아",
-            ["veteran"] = "베른", ["bard"] = "리라", ["ghost"] = "부우", ["cat"] = "미야", ["elf"] = "실비엔", ["wolf"] = "가르", ["skel"] = "본디", ["baker"] = "모모", ["fox"] = "설이", ["breeze"] = "휘리",
+            ["veteran"] = "베른", ["bard"] = "리라", ["ghost"] = "부우", ["cat"] = "미야", ["elf"] = "실비엔", ["wolf"] = "가르", ["skel"] = "본디", ["baker"] = "모모", ["fox"] = "설이", ["breeze"] = "휘리", ["pickpocket"] = "네리", ["petal"] = "페나", ["nurse"] = "소소", ["porter"] = "토르벤",
             ["sword"] = "블레이아", ["bosssword"] = "용사의 검", ["bosswarden"] = "틈의 파수꾼", ["riftmage"] = "틈의 마법사",
             ["angel"] = "루첼", ["bossharpy"] = "하피 여왕", ["bossangel"] = "대천사 세라핀", ["angelguard"] = "수호 천사", ["bossbandit"] = "산적 두목", ["bandit"] = "국경 산적", ["general"] = "모르가", ["bossgeneral"] = "모르가", ["remnant"] = "마왕군 잔당",
         };
