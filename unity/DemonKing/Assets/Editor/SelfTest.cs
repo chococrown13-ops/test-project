@@ -42,7 +42,11 @@ namespace DemonKing.EditorTools
             Check(L.T("3-10 서리 늑대 무리 (강적)") == "3-10 Frost Wolf Pack (Elite)", "lang: a stage name is not read as a wave number: " + L.T("3-10 서리 늑대 무리 (강적)"));
             Check(L.T("인간 전사, 불꽃 조각\n궁극기 불꽃 돌진, 2연결형") == "Human Warrior, Flame Shard\nUltimate Flame Charge, 2-chain type", "lang: join card lines: " + L.T("인간 전사, 불꽃 조각\n궁극기 불꽃 돌진, 2연결형"));
             Check(L.T("이 문장은 표에 없음") == "이 문장은 표에 없음", "lang: a missing line stays Korean");
+            var fox = new Companion(Data.Companions.First(d => d.Name == "설이"));
+            Check(fox.FullName == "Seol, the Shivering Snow Fox", "lang: English full name is 'Name, the Title': " + fox.FullName);
+            Check(L.T(fox.FullName + " 합류!") == "Seol, the Shivering Snow Fox joined!", "lang: join title");
             L.Set(false);
+            Check(fox.FullName == "꼬리 시린 눈여우 설이", "lang: Korean full name stays 'title name'");
             Check(L.T("힘껏 치기") == "힘껏 치기", "lang: Korean mode leaves text alone");
         }
 

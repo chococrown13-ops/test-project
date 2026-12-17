@@ -726,3 +726,11 @@
 - 영어 제목: Demon King, Substitute Hero (사용자 선택 A)
 - 번역 초안은 직접 씀. 이야기 대사는 사용자가 읽어 보고 고칠 곳을 알려 주면 표만 고치면 됨
 - 규칙은 안 바꿔서 봇 승률은 이전 기록과 같음 (SelfTest.Run PASS)
+
+## 2026-12-17 영어 이름 순서와 칭호 다듬기
+- 사용자: "cold tailed snow fox seol 도 뭔가 부자연스러운데" → 후보 A(이름 먼저)/B(칭호 먼저) 중 A 선택
+- 영어일 때 `Companion.FullName` = "이름, the 칭호" (예: Seol, the Shivering Snow Fox). 한국어는 "칭호 이름" 그대로
+- 칭호 6개 다듬음: Shivering Snow Fox, No-Credit Smith, Creaky-Boned Sharpshooter, Star-Gathering Pickpocket, Night-Owl Ghost Nurse, Mischievous Breeze
+- 새 동료 10명(3·4차) 문구 158줄 번역 추가. 합류 제목 칸에 양옆 여백 (영어 제목이 화면 끝에 닿아서)
+- 작업 브랜치 정리: 영어 작업을 `claude/demonking`으로 옮김 (CLAUDE.md 게임별 브랜치 규칙)
+- SelfTest.Run PASS, 영어 화면 32개 못 바꾼 문구 0개

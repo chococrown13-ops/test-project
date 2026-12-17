@@ -1440,7 +1440,7 @@ namespace DemonKing.View
                 gray = Pic(s, Gray(c.Def.Id), 240, 420, 600, 708);
                 color.color = new Color(1, 1, 1, 0);
             }
-            var title = Text(s, $"{c.FullName} 합류!", 0, 1200, 1080, 110, 80, Gold, TextAlignmentOptions.Center, true);
+            var title = Text(s, $"{c.FullName} 합류!", 40, 1200, 1000, 110, 80, Gold, TextAlignmentOptions.Center, true);
             var sub = Text(s, $"{Names.Of(c.Def.Race)} {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $", {Names.Of(c.Def.Shard)} 조각" : "") + $"\n궁극기 {c.Def.Ultimate.Name}, {Data.ChainName(c.Def.Ultimate.Chain)}", 0, 1320, 1080, 60, 34, Ink, TextAlignmentOptions.Center);
             title.alpha = 0; sub.alpha = 0;
             joinAnim = (Time.time, gray, color, title, sub);

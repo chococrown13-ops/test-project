@@ -85,7 +85,7 @@ namespace DemonKing.Logic
         public bool Evolved;
         public string Name => Def.Name;
         public string Title => Evolved ? Data.EvolveTitles[Def.Id] : Def.Title;
-        public string FullName => $"{Title} {Name}";
+        public string FullName => L.En ? $"{L.T(Name)}, the {L.T(Title)}" : $"{Title} {Name}";   // 영어는 "이름, the 칭호" (사용자 선택 A)
         public bool EvolveReady => !Evolved && Level >= Data.EvolveLevel && Star >= Data.EvolveStar;
         public bool StarUp() { if (!CanStarUp) return false; Memory -= MemoryToNext(Star); Star++; return true; }
     }

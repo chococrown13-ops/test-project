@@ -684,7 +684,7 @@ def:군림	def:Reign
 8장 세계의 가장자리	Ch.8 Edge of the World
 9장 틈의 문	Ch.9 Gate of the Rift
 야근 경비병	Night Shift Guard
-외상 사절	No Credit
+외상 사절	No-Credit Smith
 불꽃 감독관	Flame Overseer
 방랑 견습생	Wandering Apprentice
 옛 마왕군 막내	Former Demon Army Rookie
@@ -698,13 +698,13 @@ def:군림	def:Reign
 떠돌이 음유시인	Wandering Bard
 겁 많은 유령 기사	Timid Ghost Knight
 길고양이 도적	Stray Cat Thief
-뼈마디 쑤시는 명사수	Achy-Boned Sharpshooter
+뼈마디 쑤시는 명사수	Creaky-Boned Sharpshooter
 빵 굽는 마족 수녀	Bread-Baking Demon Nun
-꼬리 시린 눈여우	Cold-Tailed Snow Fox
-장난꾸러기 바람	Mischievous Wind
-별 줍는 소매치기	Star-Picking Pickpocket
+꼬리 시린 눈여우	Shivering Snow Fox
+장난꾸러기 바람	Mischievous Breeze
+별 줍는 소매치기	Star-Gathering Pickpocket
 꽃잎 마법사	Petal Mage
-밤샘 유령 간호사	All-Night Ghost Nurse
+밤샘 유령 간호사	Night-Owl Ghost Nurse
 힘센 마족 짐꾼	Mighty Demon Porter
 철벽의	Ironwall
 명장	Master Smith
@@ -1288,3 +1288,161 @@ Lv {0}, 별 {1}개가 되면 골드 {2}으로 진화할 수 있어요. 이름이
 원거리	Ranged
 근접	Melee
 찍은 인장	Stamped
+별점 좋음	Good Fortune
+spd:배달	spd:Delivery
+빠른 배달	Express Delivery
+def:샘물	def:Spring Water
+atk:허수아비	atk:Scarecrow
+atk:별점	atk:Fortune
+slow:눈꽃	slow:Snowflake
+atk:등불	atk:Lantern
+spd:속달	spd:Express
+첫 화살	First Arrow
+체력이 70% 넘게 남은 적에게 피해 +20%	+20% damage to enemies above 70% HP
+도토리 비축	Acorn Stash
+적을 쓰러뜨리면 50% 확률로 자기 블록 하나	50% chance to gain one of its own blocks on a kill
+오늘의 별점	Today's Fortune
+전투 시작 때 무작위 동료 하나 공격 +15%	At battle start, one random ally ATK +15%
+맑은 샘	Clear Spring
+내가 회복한 동료는 2초간 방어 +15%	Allies I heal get DEF +15% for 2s
+열쇠 꾸러미	Key Ring
+네 번째 공격마다 방어를 무시해요	Every 4th attack ignores DEF
+불씨 방패	Ember Shield
+근접 공격을 받으면 그 적에게 2초 화상	Melee attackers get burned for 2s
+서리 장막	Frost Veil
+전투 시작 때 앞줄 동료에게 최대 체력 10% 방어막	At battle start, front-row allies get a shield of 10% max HP
+등불 그림자	Lantern Shadow
+체력 30% 아래인 적에게 피해 +25%	+25% damage to enemies below 30% HP
+무리마다 처음 3초간 이동·공격 속도 +40%	Each wave, move and attack speed +40% for the first 3s
+별 지도	Star Map
+공격이 방어 15% 무시	Attacks ignore 15% DEF
+하넬	Hanel
+새 쫓기 화살	Crow-Chaser Arrow
+과수원을 지키던 화살	The arrow that guarded the orchard
+한 적에게 큰 화살	A big arrow at one enemy
+노린 적의 열을 꿰뚫고 밀어냄	Pierces the target's column and pushes back
+적 모두 화살 + 4초간 공격 −15%	Arrows on all enemies + ATK −15% for 4s
+세릴	Seril
+도토리 폭격	Acorn Barrage
+모아 둔 도토리를 쏟아부어요	Pours out a hoard of acorns
+한 적에게 큰 도토리	A big acorn at one enemy
+노린 적 둘레 3×3 도토리 비	3×3 acorn rain around the target
+적 모두 도토리 폭격	Acorn barrage on all enemies
+오브린	Obrin
+유성우 점괘	Meteor Prophecy
+점괘대로 별을 떨어뜨려요	Drops stars as foretold
+한 적에게 큰 별	A big star on one enemy
+무작위 적 셋에게 별	Stars on 3 random enemies
+적 모두 유성우 + 4초간 동료 모두 공격 +15%	Meteor shower on all enemies + all allies ATK +15% for 4s
+이엔	Ien
+샘물 비	Spring Rain
+맑은 샘물을 뿌려요	Sprinkles clear spring water
+동료 모두 회복 + 방어막	Heals all allies + shield
+노크트	Nokt
+자물쇠 따기	Lockpick
+어떤 자물쇠든 열어요	Opens any lock
+가장 약한 적을 방어 무시로 찌름	Stabs the weakest enemy, ignoring DEF
++ 그 적의 방어막·강화를 모두 지움	+ removes that enemy's shields and buffs
+적 모두 방어 무시로 찌름	Stabs all enemies, ignoring DEF
+살반	Salvan
+화로 방패	Hearth Shield
+불씨를 품은 방패로 막아요	Blocks with a shield holding embers
++ 앞줄 동료에게도 방어막	+ shields front-row allies too
++ 둘레 적 모두 화상	+ burns all nearby enemies
+에이라	Eira
+눈꽃 기도	Snowflake Prayer
+눈꽃이 내려 상처를 덮어요	Snowflakes fall and cover wounds
+동료 모두 회복 + 3초간 적 모두 느려짐	Heals all allies + all enemies Slowed for 3s
+동료 모두 회복 + 적 모두 약화	Heals all allies + Weakens all enemies
+벨리스	Belis
+그림자 등불	Shadow Lantern
+등불이 그림자를 키워요	The lantern makes shadows grow
+가장 약한 적에게 큰 그림자	A big shadow on the weakest enemy
+노린 적 둘레 3×3 그림자	3×3 shadow around the target
+적 모두 그림자 + 4초간 공격 −20%	Shadow on all enemies + ATK −20% for 4s
+카이렌	Kairen
+번개 속달	Lightning Express
+번개처럼 배달해요	Delivers like lightning
+한 적 번개 찌르기	Lightning stab on one enemy
+번개가 적 셋에게 튕김	Lightning bounces to 3 enemies
+적 다섯에게 튕김 + 4초간 동료 모두 공격 속도 +20%	Bounces to 5 enemies + all allies attack speed +20% for 4s
+아스텔	Astel
+별길 화살	Starpath Arrow
+별 지도를 따라 쏴요	Shoots along the star map
+가장 먼 적에게 큰 화살	A big arrow at the farthest enemy
+가장 먼 적의 열을 꿰뚫음	Pierces the farthest enemy's column
+적 모두 방어 절반 무시 화살	Arrows on all enemies, ignoring half their DEF
+사과나무 활	Apple Wood Bow
+가지 하나를 깎아 만들었다	Carved from a single branch
+밀짚모자	Straw Hat
+햇볕도 화살도 조금 막는다	Blocks a little sun and a few arrows
+도토리 새총활	Acorn Slingbow
+도토리가 화살보다 많다	More acorns than arrows
+볼주머니 도토리	Cheek Pouch Acorns
+배고플 때 하나씩	One at a time when hungry
+별자리 지구본	Constellation Globe
+돌리면 내일이 보인다(가끔)	Spin it to see tomorrow (sometimes)
+금테 안경	Gold-Rimmed Glasses
+별은 잘 보이는데 발밑은 안 보인다	Sees the stars well, not the ground
+작은 물 항아리	Little Water Jar
+아무리 따라도 줄지 않는다	Never empties however much you pour
+조약돌 목걸이	Pebble Necklace
+샘 바닥에서 주웠다	Picked from the bottom of the spring
+맞는 열쇠는 늘 마지막에 나온다	The right key always comes out last
+외눈 안경	Monocle
+먼지 한 톨도 놓치지 않는다	Misses not a speck of dust
+화로 방패검	Hearth Shield Sword
+손잡이가 늘 따뜻하다	The handle is always warm
+불씨 주머니	Ember Pouch
+꺼지지 않는 불씨 한 톨	One ember that never goes out
+눈꽃 지팡이	Snowflake Staff
+녹지 않는 눈꽃이 달렸다	Hung with snowflakes that never melt
+얼음 방울	Ice Bell
+흔들면 맑은 소리가 난다	Rings clear when shaken
+보랏빛 등불	Violet Lantern
+그림자를 비추는 등	A lamp that lights up shadows
+낡은 등불 심지	Old Lantern Wick
+아직 반쯤 남았다	Still half left
+번개 우편창	Lightning Mail Spear
+편지를 꽂아 던진다	Throw it with a letter attached
+배달 가방	Delivery Bag
+늘 한 통이 더 들어간다	There's always room for one more
+수정 활	Crystal Bow
+별빛을 모아 쏜다	Gathers starlight to shoot
+별 지도 두루마리	Star Map Scroll
+어디든 길이 보인다	Shows a path anywhere
+과수원 새 쫓는 궁수	Orchard Crow-Chaser
+도토리 모으는 다람쥐 사수	Acorn-Hoarding Squirrel Archer
+별자리 보는 마족 점성가	Stargazing Demon Astrologer
+맑은 샘물 정령	Clear Spring Spirit
+열쇠 꾸러미 유령 집사	Ghost Butler of Many Keys
+불씨 지키는 레서판다 기사	Red Panda Ember Knight
+눈꽃 무녀	Snowflake Shrine Maiden
+그림자 등불지기	Shadow Lantern Keeper
+번개 우편배달부	Lightning Mail Carrier
+별 지도 그리는 사수	Star-Mapping Archer
+황금 과수원의 명궁	Master Archer of the Golden Orchard
+숲의 도토리 명사수	Acorn Sharpshooter of the Forest
+운명을 읽는 대점성가	Grand Astrologer Who Reads Fate
+생명의 샘	Spring of Life
+고성의 집사장	Head Butler of the Old Castle
+용광로의 수호 기사	Guardian Knight of the Furnace
+만년설의 무녀장	High Shrine Maiden of Eternal Snow
+밤길을 밝히는 등불	Lantern That Lights the Night Road
+폭풍의 전령	Herald of the Storm
+별바다 항해사	Navigator of the Star Sea
+숲 변두리 불씨지기 살반이에요. 불꽃 조각이 날뛸 때 오두막 불이 꺼질 뻔했지 뭐예요.	I'm Salvan, the ember keeper at the forest's edge. When the Flame Shard went wild, my cabin fire almost went out.
+그 조각은 이제 내 거다.	That shard is mine now.
+그럼 불씨 지키는 기사가 옆에 있어야겠네요. 같이 갈게요!	Then you'll need an ember-keeping knight by your side. I'm coming with you!
+성수가 얼어붙은 뒤로 기도가 닿지 않아요… 저는 눈꽃 무녀 에이라이에요.	Since the Sacred Tree froze, my prayers don't reach… I'm Eira, the Snowflake Shrine Maiden.
+장로가 이상해진 탓이다. 곧 녹여 주마.	It's the Elder's doing. I'll thaw it soon.
+그럼 녹을 때까지 곁에서 기도할게요. 다치면 말씀하세요.	Then I'll pray by your side until it thaws. Tell me if you get hurt.
+…길을 잃었나요? 이 숲은 등불 없이는 못 지나가요.	…Are you lost? You can't get through this forest without a lantern.
+넌 뭐냐. 그림자 속에서 불쑥.	What are you? Popping out of the shadows.
+등불지기 벨리스예요. 그림자가 짙어져서 길을 밝히던 중이었어요. 같이 가요.	I'm Belis, the lantern keeper. The shadows grew thick, so I was lighting the way. Let's go together.
+배달 왔습니다! 받는 분이… 대타 용사님?	Delivery! For… the Substitute Hero?
+편지? 누가 나한테.	A letter? From who?
+감시자 피오 님이요. '계단 조심'이래요. 번개 우편배달부 카이렌, 꼭대기까지 같이 올라가 드릴게요!	From Lady Fio the Watcher. It says 'Mind the stairs.' I'm Kairen, the lightning mail carrier, and I'll climb with you all the way up!
+여기서부터는 지도에 없는 땅이에요. 별 지도로 길을 찾고 있었어요.	From here on, the land isn't on any map. I was finding the way with my star map.
+마족이 왜 이런 끝자락에 있지.	Why is a demon out at the edge like this?
+아스텔이에요. 끝을 봐야 지도를 마저 그리거든요. 길은 제가 찾을게요!	I'm Astel. I have to see the end to finish my map. I'll find the way!
