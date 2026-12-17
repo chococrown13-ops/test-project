@@ -129,6 +129,31 @@ namespace DemonKing.EditorTools
             Check(rb.Allies.Where(a => a.Y == 5).All(a => a.Hp < hpBefore[a]) && rb.Allies.Where(a => a.Y != 5).All(a => a.Hp == hpBefore[a]), "a row attack hits only the targeted row");
             // 영웅 차별화: 고유 특성은 Lv 1 패시브, 고유 궁극기는 영웅마다
             Check(Data.Companions.All(u => u.Learnset.Any(l => l.level == 1 && l.skill == "t_" + u.Id)), "every hero learns its own trait at level 1");
+            // 동료마다 빠짐없이: 칭호·진화 칭호·전용 장비 둘·궁극기 1·2·3연결 설명·그림·대사 이름
+            var missing = Data.Companions.Where(u => !Data.Titles.ContainsKey(u.Id) || !Data.EvolveTitles.ContainsKey(u.Id) || !Data.Gear.TryGetValue(u.Id, out var gr) || gr.Length != 2
+                || u.Ultimate.Stacks.Length != 3 || Resources.Load<Texture2D>("Art/units/" + u.Id) == null || !Story.Speaker.ContainsKey(u.Id)).Select(u => u.Id).ToList();
+            Check(missing.Count == 0, $"every companion has titles, two gear pieces, three chain lines, art and a name (missing: {string.Join(",", missing)})");
+            Check(Data.Companions.Select(u => u.Id).Distinct().Count() == Data.Companions.Length && Data.Companions.Length >= 21, "companion ids are unique; the first new batch is in (21+)");
+            Check(Data.Companions.Take(17).Select(u => u.Id).SequenceEqual(new[] { "guard", "dwarf", "captain", "mage", "imp", "sprite", "elf", "wolf", "bear", "elder", "bard", "ghost", "cat", "angel", "sword", "veteran", "general" }), "old companions keep their order (saves keep the party by roster index)");
+            // 새 동료 고유 특성
+            {
+                var ms = new Save(); int bi = ms.Roster.FindIndex(c => c.Def.Id == "baker"); ms.Joined.Add("baker");
+                Check(ms.PlaceAt(bi, ms.Cell[0]) && ms.PlaceAt(bi, 11), "baker takes a party place, then moves between two companions");
+                ms.Roster[bi].Skills.Remove("t_baker"); var plain = new Battle(ms, 1, 0).Allies.ToDictionary(a => a.RosterIndex, a => a.MaxHp); ms.Roster[bi].Skills.Add("t_baker");   // 특성만 뺀 같은 편성
+                var mb = new Battle(ms, 1, 0); var bk = mb.Allies.First(a => a.Def.Id == "baker");
+                var near = mb.Allies.Where(a => a != bk && Math.Abs(a.HomeX - bk.HomeX) <= 1 && Math.Abs(a.HomeY - bk.HomeY) <= 1).ToList();
+                var far = mb.Allies.Where(a => a != bk && !near.Contains(a)).ToList();
+                Check(near.Count > 0 && near.All(a => Math.Abs(a.MaxHp - plain[a.RosterIndex] * 1.08f) < .5f) && far.All(a => !plain.ContainsKey(a.RosterIndex) || Math.Abs(a.MaxHp - plain[a.RosterIndex]) < .5f), $"모모: neighbours in 3x3 get +8% max hp, others not ({string.Join(" ", mb.Allies.Select(a => $"{a.Def.Id}@{a.HomeX},{a.HomeY}:{a.MaxHp:0}/{(plain.TryGetValue(a.RosterIndex, out var ph) ? ph : 0):0}"))})");
+                var tb2 = new Battle(new Save(), 1, -1, ("시험", 10, new[] { new[] { "slime", "slime", "slime", "slime" } }, 0));
+                var cast = typeof(Battle).GetMethod("Cast", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                foreach (var id in new[] { "skel", "baker", "fox", "breeze" })
+                {
+                    var d2 = Data.Companions.First(u => u.Id == id); var f2 = tb2.Allies[0]; var keep = f2.Def; f2.Def = d2;
+                    bool ok = true;
+                    for (int ch = 1; ch <= 3; ch++) try { cast.Invoke(tb2, new object[] { f2, d2.Ultimate, 1f, "ult", ch }); } catch { ok = false; }
+                    f2.Def = keep; Check(ok, $"{id}: signature ultimate runs at 1, 2 and 3 chains");
+                }
+            }
             var ts = new Save(); var tb = new Battle(ts, 1, -1, ("시험", 10, new[] { new[] { "slime", "slime", "slime" } }, 0));
             var guardF = tb.Allies.First(a => a.Def.Id == "guard");
             Check(guardF.Has("guard"), "the guard fights with his overtime trait");

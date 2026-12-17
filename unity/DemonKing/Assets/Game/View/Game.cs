@@ -105,6 +105,24 @@ namespace DemonKing.View
             else if (url.Contains("debug=codex")) { Skip(40); seen.Add("tut:done"); ShowCodex(); }
             else if (url.Contains("debug=settings")) { Skip(40); seen.Add("tut:done"); ShowSettings(); }
             else if (url.Contains("debug=castle")) { Skip(Data.CastleStage); save.Gold = 40000; save.Facility[0] = 2; baseTab = 3; seen.Add("tut:done"); ShowBase(); }
+            else if (url.Contains("debug=newmate"))   // 첫 추가 묶음: newmates(목록), newmate=<id>(상세), newfight(전투), newjoin(합류 화면)
+            {
+                Skip(40); seen.Add("tut:done"); var ids = new[] { "skel", "baker", "fox", "breeze" };
+                foreach (var id in ids) { var c = save.Roster.First(x => x.Def.Id == id); save.Joined.Add(id); c.GainXp(Enumerable.Range(1, 24).Sum(Companion.XpToNext)); while (c.Pending.Count > 0) c.Resolve(-1); }
+                int at = url.IndexOf("debug=newmate=");
+                if (at >= 0) Detail(save.Roster.First(x => x.Def.Id == new string(url.Substring(at + 14).TakeWhile(char.IsLetter).ToArray())));
+                else ShowMates();
+            }
+            else if (url.Contains("debug=newfight") || url.Contains("debug=newjoin"))
+            {
+                Skip(40); seen.Add("tut:done"); var ids = new[] { "skel", "baker", "fox", "breeze" };
+                if (url.Contains("debug=newjoin")) { Join(save.Roster.First(x => x.Def.Id == "fox"), ShowMap); }
+                else
+                {
+                    for (int k = 0; k < ids.Length; k++) { var c = save.Roster.First(x => x.Def.Id == ids[k]); save.Joined.Add(ids[k]); c.GainXp(Enumerable.Range(1, 24).Sum(Companion.XpToNext)); while (c.Pending.Count > 0) c.Resolve(-1); save.Party[k + 1] = save.Roster.IndexOf(c); }
+                    current = 30; StartBattle(); auto = true;
+                }
+            }
             else if (url.Contains("debug=joinfull")) { Skip(56); seen.Add("tut:done"); Join(save.Roster.First(c => c.Def.Id == "veteran"), () => NextLearn()); }
             else if (url.Contains("debug=join")) { Join(save.Roster.First(c => c.Def.Id == "captain"), ShowMap); }
             else if (url.Contains("debug=talk")) { Talk("intro", ShowMap); }

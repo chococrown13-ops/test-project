@@ -48,6 +48,10 @@ ROSTER = {
     'angel': ('angel warrior girl with white wings, golden hair and small golden halo, white tunic, holding a golden lightning spear', 82, M),
     'veteran': ('old veteran soldier with grey beard and scar, steel armor with brown belt, holding a long sword', 82, M),
     'general': ('demon general with dark purple armor, curved horns, green skin, holding a purple shield and dark sword', 84, M),
+    'skel': ('cute friendly skeleton archer with big round glowing blue eyes in the skull, small purple hood and scarf, bandage on the back, holding a bone longbow', 78, R),
+    'baker': ('cheerful demon girl baker nun with two small red curved horns poking out of a short white veil, short purple hair, plum dress with white apron, small demon tail, holding a big round bread loaf', 80, P),
+    'fox': ('small arctic fox beastman mage with fluffy white fur, big fluffy tail, light blue scarf and blue robe, holding a short icicle wand', 76, MG),
+    'breeze': ('playful wind spirit child archer with soft short mint green hair tied with a leaf, pale skin, white and mint tunic with leaf cape, holding a wooden bow with a green feather arrow', 78, R),
     'watcher': ('small cute guardian angel child with blonde hair, golden halo, big white wings, white robe', 74, P),
     # 적
     'slime': ('round blue-teal jelly slime monster with cute eyes', 50, 'bouncing forward to body slam'),
