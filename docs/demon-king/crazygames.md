@@ -44,8 +44,8 @@
 
 ## 해야 할 일 (순서)
 1. ~~영어 번역~~ 완료 (문구표 방식). 이야기 대사 다듬기만 남음
-2. CrazyGames Unity SDK 넣기: 시작 로딩 화면에서 `CrazySDK.Init`, `gameplayStart`/`gameplayStop` 이벤트
-3. 저장을 Data 모듈로 (옛 저장 옮기기 + `SelfTest.OldSave` 고침)
+2. ~~CrazyGames Unity SDK 넣기~~ 완료 (2026-12-17, `View/Portal.cs`)
+3. ~~저장을 Data 모듈로~~ 완료 (키·형식 그대로, CrazyGames에서만 SDK Data). 제출 때 Progress Save에서 'Data Module' 고르기
 4. 썸네일, 표지 그림, 설명문 준비
 5. Basic Launch 제출 (광고 없이)
 6. 통과하면 보상형 광고 연결 → Full Launch

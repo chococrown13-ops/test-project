@@ -59,12 +59,6 @@ namespace DemonKing.View
             root.SetParent(canvas.transform, false); root.sizeDelta = new Vector2(1080, 1920);
 
             muted = PlayerPrefs.GetInt("demonking.mute", 0) == 1;
-            {   // 언어: 주소 lang=en/ko > 설정에서 고른 것 > 브라우저 언어 (한국어가 아니면 영어)
-                var u = Application.absoluteURL; string pick = PlayerPrefs.GetString("demonking.lang", "");
-                if (u.Contains("lang=en")) pick = "en"; else if (u.Contains("lang=ko")) pick = "ko";
-                L.Set(pick == "" ? Application.systemLanguage != SystemLanguage.Korean : pick == "en");
-                L.LogMissing = u.Contains("debug=");
-            }
             bodyFont = MakeFont("Fonts/GowunDodum-Regular"); titleFont = MakeFont("Fonts/DoHyeon-Regular"); labelFont = MakeFont("Fonts/Jua-Regular");
             titleFont.fallbackFontAssetTable = new List<TMP_FontAsset> { bodyFont }; labelFont.fallbackFontAssetTable = new List<TMP_FontAsset> { bodyFont };   // 가운데점(·)·★ 같은 글자는 본문 글꼴로
             var tex = new Texture2D(1, 1); tex.SetPixel(0, 0, Color.white); tex.Apply();
@@ -75,6 +69,20 @@ namespace DemonKing.View
             var url = Application.absoluteURL;
             promo = url.Contains("promo");
             Battle.FreeMove = !url.Contains("grid");   // 자유 이동이 기본 (주소에 grid면 예전 칸 규칙)   // 홍보 영상 녹화용: 동료 레벨을 올리고 자동 전투를 켬
+            Portal.Decide(url);   // CrazyGames에서 열렸으면 SDK를 켠 뒤(저장·언어를 SDK에서 받음) 시작
+            Portal.Init(() => Boot(url));
+        }
+
+        void Boot(string url)
+        {
+            {   // 언어: 주소 lang=en/ko > 설정에서 고른 것 > CrazyGames가 알려 준 언어 > 브라우저 언어 (한국어가 아니면 영어)
+                string pick = PlayerPrefs.GetString("demonking.lang", "");
+                if (url.Contains("lang=en")) pick = "en"; else if (url.Contains("lang=ko")) pick = "ko";
+                var loc = Portal.Locale;
+                if (pick == "" && loc != "") pick = loc.StartsWith("ko") ? "ko" : "en";
+                L.Set(pick == "" ? Application.systemLanguage != SystemLanguage.Korean : pick == "en");
+                L.LogMissing = url.Contains("debug=");
+            }
             if (url.Contains("debug=")) Persist.Clear();   // 시험용 주소는 저장을 건드리지 않고 새로 시작
             else if (Persist.Load(save, seen)) { }
             try { FirstScreen(url); }
@@ -1833,6 +1841,7 @@ namespace DemonKing.View
 
         void Update()
         {
+            Portal.Gameplay(battle != null && battle.Result == 0);   // CrazyGames: 전투 중일 때만 '플레이 중'
             if (climb != null)   // 무한 탑: 계단을 따라 위로 훑어 올라감
             {
                 climbT += Time.deltaTime; float t = Mathf.Clamp01((climbT - .15f) / 1.1f); t = 1 - Mathf.Pow(1 - t, 3);
