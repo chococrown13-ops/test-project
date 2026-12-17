@@ -27,6 +27,7 @@ namespace DemonKing.Logic
         public float Buff(string stat) { float t = 0; foreach (var b in Buffs) if (b.k.StartsWith(stat + ":")) t += b.v; return t; }
         public bool Alive => Hp > 0;
         public bool Front => FrontRow;   // 배치한 줄이 앞줄 (기사 특성, 방어막 궁극기)
+        public float PX, PY; public int LX = -99, LY = -99;   // 자유 이동(시험): 판 위 실제 위치(칸 단위 소수). X·Y는 가장 가까운 칸 (줄·열 기술은 그대로 칸으로 셈)
     }
 
     /// <summary>What happened in a step, for the screen to show (numbers, flashes, cut-ins).</summary>
@@ -45,6 +46,8 @@ namespace DemonKing.Logic
         public static float BlockInterval = 1.4f;
         public const float TimeLimit = 90f;
         public static float LateScale = 0.06f;   // 6레벨 뒤 적이 레벨당 강해지는 정도
+        public static bool FreeMove;   // 시험: 칸 대신 실제 위치로 걸어감 (사거리는 거리로). 꺼져 있으면 예전 규칙 그대로
+        public const float FreeSpace = .8f;   // 자유 이동: 서로 이만큼(칸)보다 가까우면 비켜 섬
         public static float SameOwnerBias = 0.5f;   // 방금 떨어진 블록과 같은 동료가 또 떨어질 확률 (연결이 생기게)
 
         public readonly List<Fighter> Allies = new(), Enemies = new();
@@ -251,8 +254,9 @@ namespace DemonKing.Logic
             if (f.CoverLeft > 0) f.CoverLeft -= Step;
             if (f.SeedLeft > 0) f.SeedLeft -= Step;
             if (f.StunLeft > 0) { f.StunLeft -= Step; return; }
+            if (FreeMove && (f.X != f.LX || f.Y != f.LY)) { f.PX = f.X; f.PY = f.Y; f.LX = f.X; f.LY = f.Y; }   // 다른 규칙(제자리, 밀기, 뛰어들기)이 칸을 옮겼으면 거기서 다시
             var aim = AimAt(f);
-            bool inRange = aim != null && Dist(f, aim) <= f.Range;
+            bool inRange = aim != null && (FreeMove ? FreeDist(f, aim) <= f.Range + .45f : Dist(f, aim) <= f.Range);
             for (int i = 0; i < f.Actives.Count; i++)
             {
                 var (s, cd) = f.Actives[i];
@@ -269,6 +273,16 @@ namespace DemonKing.Logic
             }
             if (aim == null) return;
             if (!inRange && f.Leap) { f.Leap = false; if (LeapTo(f, aim)) return; }   // 뛰어드는 적: 첫걸음에 노린 동료 옆으로
+            if (!inRange && FreeMove)   // 자유 이동: 노린 적 쪽으로 곧장 걸어감 (한 칸 0.35초와 같은 빠르기)
+            {
+                float sp = Step / Data.MoveEvery * f.Haste * (1 + f.Buff("spd")) / (1 + f.Buff("slow"));
+                float dx = aim.PX - f.PX, dy = aim.PY - f.PY, d = (float)Math.Sqrt(dx * dx + dy * dy);
+                if (d > 1e-3f) { f.PX += dx / d * Math.Min(sp, d); f.PY += dy / d * Math.Min(sp, d); }
+                Settle(f);
+                f.AtkTimer = Math.Min(f.AtkTimer + Step, f.Def.AtkInterval * .6f);
+                return;
+            }
+            if (FreeMove) Settle(f);   // 싸우는 중에도 겹치면 살짝 비켜 섬
             if (!inRange)   // 사거리 밖: 한 칸씩 다가감
             {
                 f.MoveT += Step;
@@ -304,6 +318,22 @@ namespace DemonKing.Logic
         // ------------------------------------------------------------------ the board
         public const int BoardW = 5, BoardH = 6;
         public static int Dist(Fighter a, Fighter b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
+        public static float FreeDist(Fighter a, Fighter b) { float dx = a.PX - b.PX, dy = a.PY - b.PY; return (float)Math.Sqrt(dx * dx + dy * dy); }
+        /// <summary>자유 이동: 가까운 다른 캐릭터에게서 비켜 서고 판 밖으로 안 나가게, 그리고 가장 가까운 칸을 X·Y로</summary>
+        void Settle(Fighter f)
+        {
+            foreach (var o in Allies.Concat(Enemies))
+            {
+                if (o == f || !o.Alive) continue;
+                float dx = f.PX - o.PX, dy = f.PY - o.PY, d = (float)Math.Sqrt(dx * dx + dy * dy);
+                if (d >= FreeSpace) continue;
+                if (d < 1e-3f) { dx = f.Slot % 2 == 0 ? .3f : -.3f; dy = 0; d = .3f; }   // 딱 겹침: 정해진 쪽으로 (같은 씨앗이면 같은 판)
+                float push = (FreeSpace - d) * .5f;
+                f.PX += dx / d * push; f.PY += dy / d * push;
+            }
+            f.PX = Math.Clamp(f.PX, -.2f, BoardW - .8f); f.PY = Math.Clamp(f.PY, -.2f, BoardH - .8f);
+            f.X = Math.Clamp((int)Math.Round(f.PX), 0, BoardW - 1); f.Y = Math.Clamp((int)Math.Round(f.PY), 0, BoardH - 1); f.LX = f.X; f.LY = f.Y;
+        }
         bool Occupied(int x, int y) => Allies.Concat(Enemies).Any(u => u.Alive && u.X == x && u.Y == y);
 
         /// <summary>노리는 적: 살아 있으면 그대로, 아니면 가장 가까운 적 (같으면 같은 열에 가까운 쪽, 체력 적은 쪽).</summary>

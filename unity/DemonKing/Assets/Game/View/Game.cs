@@ -67,7 +67,8 @@ namespace DemonKing.View
             if (kingSprite == null) { var t = Resources.Load<Texture2D>("Art/demonking"); if (t) { t.filterMode = FilterMode.Point; kingSprite = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f)); } }
             // 시험용: 주소 끝에 ?debug=learn 이면 경험치를 미리 줘서 '기술 배우기' 창부터 보여 줌
             var url = Application.absoluteURL;
-            promo = url.Contains("promo");   // 홍보 영상 녹화용: 동료 레벨을 올리고 자동 전투를 켬
+            promo = url.Contains("promo");
+            Battle.FreeMove = url.Contains("free");   // 시험: 칸 대신 자유 이동 (주소에 free)   // 홍보 영상 녹화용: 동료 레벨을 올리고 자동 전투를 켬
             if (url.Contains("debug=")) Persist.Clear();   // 시험용 주소는 저장을 건드리지 않고 새로 시작
             else if (Persist.Load(save, seen)) { }
             try { FirstScreen(url); }
@@ -1775,11 +1776,12 @@ namespace DemonKing.View
         /// <summary>판 칸 → 무대 위 자리 (유닛 상자 왼쪽 위). 5열 × 6줄, 위 3줄이 적, 아래 3줄이 우리.</summary>
         const float StageH = 1200, StageGrow = StageH - 980;
         static Vector2 CellPos(int x, int y) => new Vector2(132 + x * 164, 24 + y * 196);   // 줄 간격 158 → 196 (무대가 커진 만큼)   // 가운데로 좁힘: 양옆 130은 바탕 꾸밈 띠 (캐릭터가 벽·지붕 위에 서지 않게)
-        Vector2 SlotPos(Fighter f) => CellPos(f.X, f.Y);
+        Vector2 SlotPos(Fighter f) => Battle.FreeMove && f.LX != -99 ? new Vector2(132 + f.PX * 164, 24 + f.PY * 196) : CellPos(f.X, f.Y);   // 자유 이동이면 실제 위치
         Vector2 Engage(Fighter f) => SlotPos(f);
         /// <summary>보이는 위치만 칸에서 풀어 줌: 칸 안에서 사람마다 다른 자리(칸을 옮기면 새로), 근접은 싸울 때 적 쪽으로 붙음. 규칙(칸·사거리)은 그대로</summary>
         Vector2 Loose(Fighter f, UnitView v)
         {
+            if (Battle.FreeMove) return Vector2.zero;   // 이미 자유롭게 섬
             float h1 = Mathf.Repeat(Mathf.Sin(f.X * 12.9898f + f.Y * 78.233f + v.Seed * 437.58f) * 43758.55f, 1), h2 = Mathf.Repeat(Mathf.Sin(f.X * 39.346f + f.Y * 11.135f + v.Seed * 91.71f) * 24634.63f, 1);
             var off = new Vector2((h1 - .5f) * 70, (h2 - .5f) * 56);
             if (f.Alive && !f.Def.Ranged && f.Aim != null && f.Aim.Alive && Math.Max(Math.Abs(f.Aim.X - f.X), Math.Abs(f.Aim.Y - f.Y)) <= f.Range)
