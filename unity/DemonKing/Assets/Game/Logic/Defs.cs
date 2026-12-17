@@ -195,6 +195,11 @@ namespace DemonKing.Logic
             T("candy", "솜사탕 구름", "공격이 12% 확률로 적을 1초 기절시켜요");
             T("firework", "축포", "적을 쓰러뜨리면 둘레 적에게 공격력 50% 폭발");
             T("badger", "버티는 근성", "맞을 때마다 공격 +3%, 최대 +30%");
+            T("glacier", "얼음 방패", "근접 공격을 받으면 그 적을 2초간 느리게 해요");
+            T("chime", "바람 종", "내가 회복한 동료는 3초간 공격 속도 +15%");
+            T("nebula", "별먼지", "적이 셋 이상 남아 있으면 공격 +15%");
+            T("flamedancer", "불꽃 검무", "불타는 적을 때리면 한 번 더 베어요 (30%)");
+            T("moonshade", "그림자 달", "회복량의 30%만큼 방어막도 씌워요");
 
             Companions = new[]
             {
@@ -345,6 +350,22 @@ namespace DemonKing.Logic
                 U("badger", "도란", Race.Beast, Job.Warrior, Shard.None, 230, 30, 10, 1.15f, false,
                   new[] { (1, "slash"), (1, "t_badger"), (10, "rage"), (20, "claw"), (30, "counter") },
                   new SkillDef("u_badger", "오소리 박치기", Effect.Strike, 3.0f, 0, "고개를 숙이고 돌진해요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 박치기 + 1초 기절", "노린 적의 줄에 박치기", "줄에 박치기 + 근성 가득" } }),
+                // ---- 7차 묶음: 속성마다 넷째 (소환진 전용, 빈 조합 엘프 기사·인간 사제·정령 마법사도 채움)
+                U("glacier", "솔베", Race.Elf, Job.Knight, Shard.Frost, 270, 18, 15, 1.5f, false,
+                  new[] { (1, "bash"), (1, "t_glacier"), (10, "guard"), (20, "frost"), (30, "cover") },
+                  new SkillDef("u_glacier", "빙벽", Effect.Shield, 2.8f, 0, "얼음벽을 세워 막아요") { Chain = ChainKind.Quick, Stacks = new[] { "3초간 도발 + 자기 방어막", "+ 앞줄 동료에게도 방어막", "+ 둘레 적 모두 얼림" } }),
+                U("chime", "펠린", Race.Human, Job.Priest, Shard.Storm, 150, 21, 6, 1.5f, true,
+                  new[] { (1, "mend"), (1, "t_chime"), (10, "haste"), (20, "ward"), (30, "bless") },
+                  new SkillDef("u_chime", "바람 종소리", Effect.HealAll, 2.0f, 0, "맑은 종소리가 퍼져요") { Chain = ChainKind.Pair, Stacks = new[] { "가장 다친 동료 크게 회복", "동료 모두 회복", "동료 모두 회복 + 4초간 공격 속도 +20%" } }),
+                U("nebula", "샤이라", Race.Spirit, Job.Mage, Shard.Void, 150, 36, 5, 1.6f, true,
+                  new[] { (1, "bolt"), (1, "t_nebula"), (10, "chainbolt"), (20, "blast"), (30, "focus") },
+                  new SkillDef("u_nebula", "별무리", Effect.Cleave, 1.8f, 0, "별가루가 쏟아져요") { Chain = ChainKind.Big, Stacks = new[] { "가장 튼튼한 적에게 큰 별", "노린 적 둘레 3×3", "적 모두 방어 절반 무시" } }),
+                U("flamedancer", "레아나", Race.Elf, Job.Warrior, Shard.Fire, 220, 31, 9, 1.15f, false,
+                  new[] { (1, "slash"), (1, "t_flamedancer"), (10, "blaze"), (20, "sweep"), (30, "rage") },
+                  new SkillDef("u_flamedancer", "불꽃 검무", Effect.Strike, 3.0f, 0, "불꽃을 두르고 춤춰요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적을 베고 화상", "노린 적의 줄을 베고 화상", "줄을 베고 화상 + 4초간 공격 속도 +30%" } }),
+                U("moonshade", "뮤리", Race.Undead, Job.Priest, Shard.Shadow, 150, 21, 6, 1.5f, true,
+                  new[] { (1, "mend"), (1, "t_moonshade"), (10, "drain"), (20, "regen"), (30, "ward") },
+                  new SkillDef("u_moonshade", "달그림자 품", Effect.HealAll, 2.0f, 0, "달그림자로 감싸요") { Chain = ChainKind.Pair, Stacks = new[] { "가장 다친 동료 크게 회복", "동료 모두 회복", "동료 모두 회복 + 4초간 적 모두 공격 −15%" } }),
             };
 
             foreach (var c in Companions)
@@ -625,6 +646,11 @@ namespace DemonKing.Logic
             ["candy"] = new[] { new GearDef("candy", GearSlot.Weapon, "막대사탕 지팡이", "녹지 않는 마법 사탕"), new GearDef("candy", GearSlot.Charm, "설탕 별 머리핀", "반짝이면 단내가 난다", GearEffect.Haste) },
             ["firework"] = new[] { new GearDef("firework", GearSlot.Weapon, "축포 석궁", "쏠 때마다 펑 소리"), new GearDef("firework", GearSlot.Charm, "도화선 묶음", "불붙이기 전엔 얌전하다", GearEffect.KillHeal) },
             ["badger"] = new[] { new GearDef("badger", GearSlot.Weapon, "곡괭이 도끼", "굴도 파고 나무도 벤다"), new GearDef("badger", GearSlot.Charm, "흙 묻은 두건", "빨아도 흙냄새가 난다", GearEffect.Thorns) },
+            ["glacier"] = new[] { new GearDef("glacier", GearSlot.Weapon, "서리 망치", "두드리면 눈꽃이 튄다"), new GearDef("glacier", GearSlot.Charm, "얼음꽃 브로치", "한여름에도 녹지 않는다", GearEffect.StartShield) },
+            ["chime"] = new[] { new GearDef("chime", GearSlot.Weapon, "은 종 지팡이", "흔들면 바람이 분다"), new GearDef("chime", GearSlot.Charm, "깃털 리본", "바람결을 읽는다", GearEffect.TeamHeal) },
+            ["nebula"] = new[] { new GearDef("nebula", GearSlot.Weapon, "별가루 구슬", "안에서 작은 별이 돈다"), new GearDef("nebula", GearSlot.Charm, "유성 귀고리", "소원을 하나 들어준다고", GearEffect.KingCharge) },
+            ["flamedancer"] = new[] { new GearDef("flamedancer", GearSlot.Weapon, "쌍 곡도", "춤출 때 불꽃 꼬리가 남는다"), new GearDef("flamedancer", GearSlot.Charm, "붉은 비단 띠", "타지 않는 비단", GearEffect.Lifesteal) },
+            ["moonshade"] = new[] { new GearDef("moonshade", GearSlot.Weapon, "초승달 방울", "밤에만 소리가 난다"), new GearDef("moonshade", GearSlot.Charm, "검은 면사포", "달빛을 조금 가린다", GearEffect.TeamHeal) },
             ["wolf"] = new[] { new GearDef("wolf", GearSlot.Weapon, "달빛 송곳니 너클", "보름달 밤에 빛난다"), new GearDef("wolf", GearSlot.Charm, "뼈다귀 목걸이", "먹을수록 배고프다", GearEffect.Lifesteal) },
         };
         public const int GearMaxRank = 5, GearMaxPlus = 10;
@@ -652,9 +678,9 @@ namespace DemonKing.Logic
             };
         }
 
-        public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler", "dew", "armor", "mossrock", "acrobat", "hedgehog", "candy", "firework", "badger" };
+        public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler", "dew", "armor", "mossrock", "acrobat", "hedgehog", "candy", "firework", "badger", "glacier", "chime", "nebula", "flamedancer", "moonshade" };
         /// <summary>이야기에서는 만나지 않고 소환진에서만 나오는 동료.</summary>
-        public static readonly string[] SummonOnly = { "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler", "dew", "armor", "mossrock", "acrobat", "hedgehog", "candy", "firework", "badger" };
+        public static readonly string[] SummonOnly = { "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler", "dew", "armor", "mossrock", "acrobat", "hedgehog", "candy", "firework", "badger", "glacier", "chime", "nebula", "flamedancer", "moonshade" };
 
         public static string ChainName(ChainKind k) => k == ChainKind.Quick ? "1연결형" : k == ChainKind.Pair ? "2연결형" : "3연결형";
         public const float ActiveAsUlt = 1.9f;
@@ -694,6 +720,7 @@ namespace DemonKing.Logic
             ["salamander"] = "불씨 지키는 레서판다 기사", ["snowpriest"] = "눈꽃 무녀", ["lantern"] = "그림자 등불지기", ["courier"] = "번개 우편배달부", ["cartographer"] = "별 지도 그리는 사수",
             ["dew"] = "아침 이슬 정령", ["armor"] = "맹세 지키는 빈 갑옷", ["mossrock"] = "이끼 바위 정령", ["acrobat"] = "줄타기 곡예사", ["hedgehog"] = "약초 고슴도치",
             ["moonhunter"] = "달빛 사냥꾼", ["librarian"] = "마왕성 서고 사서", ["candy"] = "솜사탕 마녀", ["firework"] = "축포 장인", ["badger"] = "근성 오소리",
+            ["glacier"] = "얼음 방패 엘프 기사", ["chime"] = "바람 종지기", ["nebula"] = "별먼지 정령", ["flamedancer"] = "불꽃 검무가", ["moonshade"] = "달그림자 무녀",
         };
         public static readonly Dictionary<string, string> EvolveTitles = new()   // 진화하면 칭호가 바뀜
         {
@@ -706,6 +733,7 @@ namespace DemonKing.Logic
             ["salamander"] = "용광로의 수호 기사", ["snowpriest"] = "만년설의 무녀장", ["lantern"] = "밤길을 밝히는 등불", ["courier"] = "폭풍의 전령", ["cartographer"] = "별바다 항해사",
             ["dew"] = "새벽빛 정령", ["armor"] = "불멸의 맹세 기사", ["mossrock"] = "숲을 지키는 큰 바위", ["acrobat"] = "하늘 서커스의 별", ["hedgehog"] = "숲의 약초 선생",
             ["moonhunter"] = "보름달의 명사수", ["librarian"] = "금서고의 주인", ["candy"] = "구름 과자 대마녀", ["firework"] = "밤하늘의 축제왕", ["badger"] = "꺾이지 않는 오소리 대장",
+            ["glacier"] = "만년빙의 수호자", ["chime"] = "폭풍을 부르는 종", ["nebula"] = "은하의 정령", ["flamedancer"] = "태양의 검무가", ["moonshade"] = "그믐달의 무녀장",
         };
         public const string KingName = "카르녹스", WatcherName = "피오";
         public const int TutorialStages = 6;   // 1-1 ~ 2-3: 튜토리얼, 깨면 자동 전투가 열림

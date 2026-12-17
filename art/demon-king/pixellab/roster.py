@@ -76,6 +76,11 @@ ROSTER = {
     'candy': ('cheerful little demon witch girl with small curved horns, pink twin tails, pastel pink and mint dress with candy stripes, cotton candy cloud floating beside her, holding a big lollipop staff', 78, MG),
     'firework': ('cheerful demon boy with small horns, spiky orange hair, two big bright eyes clearly visible, round goggles pushed up on top of his head, red festival coat with star patterns, smiling, holding a small crossbow with a firework rocket', 80, R),
     'badger': ('cute chubby honey badger animal warrior, round badger face with small round ears and short snout, black fur with a wide white stripe from forehead down the back, two friendly eyes, brown headband, leather vest, holding a small pickaxe', 80, M),
+    'glacier': ('calm elf knight girl with long pale blue hair and pointed ears, light silver armor with ice crystal shoulder plates, white cape, holding a large round ice shield and a frost hammer', 80, M),
+    'chime': ('kind young human priest boy with short brown hair, white and sky blue priest robe with wind swirl patterns, feather ribbons, holding a staff topped with a silver bell', 80, P),
+    'nebula': ('full body small star spirit girl standing, short wavy indigo hair with tiny star sparkles, light violet starry dress with long sleeves, small feet visible, two bright friendly eyes, holding a glowing star orb in one hand', 78, MG),
+    'flamedancer': ('graceful elf sword dancer with red braided hair and pointed ears, modest long sleeved orange and gold dancer robe with silk sashes covering the body, loose trousers, holding two curved swords with small flames, cheerful smile', 80, M),
+    'moonshade': ('kind cheerful undead shrine maiden girl with pale lavender skin, long dark purple hair with a crescent moon hairpin, white and lilac robe with silver moon patterns, warm smile, two visible eyes, holding a small crescent moon bell staff', 80, P),
     'watcher': ('small cute guardian angel child with blonde hair, golden halo, big white wings, white robe', 74, P),
     # 적
     'slime': ('round blue-teal jelly slime monster with cute eyes', 50, 'bouncing forward to body slam'),

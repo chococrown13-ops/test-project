@@ -122,7 +122,7 @@ namespace DemonKing.View
             else if (url.Contains("debug=castle")) { Skip(Data.CastleStage); save.Gold = 40000; save.Facility[0] = 2; baseTab = 3; seen.Add("tut:done"); ShowBase(); }
             else if (url.Contains("debug=newmate"))   // 첫 추가 묶음: newmates(목록), newmate=<id>(상세), newfight(전투), newjoin(합류 화면)
             {
-                Skip(40); seen.Add("tut:done"); var ids = url.Contains("&b6") ? new[] { "moonhunter", "candy", "librarian", "firework", "badger" } : url.Contains("&b5") ? new[] { "dew", "armor", "mossrock", "acrobat", "hedgehog" } : url.Contains("&b4") ? new[] { "salamander", "snowpriest", "lantern", "courier", "cartographer" } : url.Contains("&b3") ? new[] { "orchard", "squirrel", "astro", "spring", "butler" } : url.Contains("&b2") ? new[] { "pickpocket", "petal", "nurse", "porter" } : new[] { "skel", "baker", "fox", "breeze" };   // &b2: 2차 묶음
+                Skip(40); seen.Add("tut:done"); var ids = url.Contains("&b7") ? new[] { "glacier", "chime", "nebula", "flamedancer", "moonshade" } : url.Contains("&b6") ? new[] { "moonhunter", "candy", "librarian", "firework", "badger" } : url.Contains("&b5") ? new[] { "dew", "armor", "mossrock", "acrobat", "hedgehog" } : url.Contains("&b4") ? new[] { "salamander", "snowpriest", "lantern", "courier", "cartographer" } : url.Contains("&b3") ? new[] { "orchard", "squirrel", "astro", "spring", "butler" } : url.Contains("&b2") ? new[] { "pickpocket", "petal", "nurse", "porter" } : new[] { "skel", "baker", "fox", "breeze" };   // &b2: 2차 묶음
                 foreach (var id in ids) { var c = save.Roster.First(x => x.Def.Id == id); save.Joined.Add(id); c.GainXp(Enumerable.Range(1, 24).Sum(Companion.XpToNext)); while (c.Pending.Count > 0) c.Resolve(-1); }
                 int at = url.IndexOf("debug=newmate=");
                 if (at >= 0) Detail(save.Roster.First(x => x.Def.Id == new string(url.Substring(at + 14).TakeWhile(char.IsLetter).ToArray())));
@@ -130,7 +130,7 @@ namespace DemonKing.View
             }
             else if (url.Contains("debug=newfight") || url.Contains("debug=newjoin"))
             {
-                Skip(40); seen.Add("tut:done"); var ids = url.Contains("&b6") ? new[] { "moonhunter", "candy", "librarian", "firework", "badger" } : url.Contains("&b5") ? new[] { "dew", "armor", "mossrock", "acrobat", "hedgehog" } : url.Contains("&b4") ? new[] { "salamander", "snowpriest", "lantern", "courier", "cartographer" } : url.Contains("&b3") ? new[] { "orchard", "squirrel", "astro", "spring", "butler" } : url.Contains("&b2") ? new[] { "pickpocket", "petal", "nurse", "porter" } : new[] { "skel", "baker", "fox", "breeze" };   // &b2: 2차 묶음
+                Skip(40); seen.Add("tut:done"); var ids = url.Contains("&b7") ? new[] { "glacier", "chime", "nebula", "flamedancer", "moonshade" } : url.Contains("&b6") ? new[] { "moonhunter", "candy", "librarian", "firework", "badger" } : url.Contains("&b5") ? new[] { "dew", "armor", "mossrock", "acrobat", "hedgehog" } : url.Contains("&b4") ? new[] { "salamander", "snowpriest", "lantern", "courier", "cartographer" } : url.Contains("&b3") ? new[] { "orchard", "squirrel", "astro", "spring", "butler" } : url.Contains("&b2") ? new[] { "pickpocket", "petal", "nurse", "porter" } : new[] { "skel", "baker", "fox", "breeze" };   // &b2: 2차 묶음
                 if (url.Contains("debug=newjoin")) { Join(save.Roster.First(x => x.Def.Id == ids[2]), ShowMap); }
                 else
                 {

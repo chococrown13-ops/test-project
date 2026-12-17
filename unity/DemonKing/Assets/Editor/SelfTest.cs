@@ -168,7 +168,7 @@ namespace DemonKing.EditorTools
             var missing = Data.Companions.Where(u => !Data.Titles.ContainsKey(u.Id) || !Data.EvolveTitles.ContainsKey(u.Id) || !Data.Gear.TryGetValue(u.Id, out var gr) || gr.Length != 2
                 || u.Ultimate.Stacks.Length != 3 || Resources.Load<Texture2D>("Art/units/" + u.Id) == null || !Story.Speaker.ContainsKey(u.Id)).Select(u => u.Id).ToList();
             Check(missing.Count == 0, $"every companion has titles, two gear pieces, three chain lines, art and a name (missing: {string.Join(",", missing)})");
-            Check(Data.Companions.Select(u => u.Id).Distinct().Count() == Data.Companions.Length && Data.Companions.Length >= 45, "companion ids are unique; the six new batches are in (45+)");
+            Check(Data.Companions.Select(u => u.Id).Distinct().Count() == Data.Companions.Length && Data.Companions.Length >= 50, "companion ids are unique; the seven new batches are in (50)");
             Check(!Data.Companions.Any(u => Data.Enemies.ContainsKey(u.Id)), $"companion ids never reuse an enemy id (art and big-unit checks go by id): {string.Join(",", Data.Companions.Where(u => Data.Enemies.ContainsKey(u.Id)).Select(u => u.Id))}");
             Check(Data.Companions.Take(17).Select(u => u.Id).SequenceEqual(new[] { "guard", "dwarf", "captain", "mage", "imp", "sprite", "elf", "wolf", "bear", "elder", "bard", "ghost", "cat", "angel", "sword", "veteran", "general" }), "old companions keep their order (saves keep the party by roster index)");
             // 둠바르 수리비: 같은 적을 때릴 때마다 방어 −8%씩, 3번까지 (예전엔 −8%에서 멈췄음)
@@ -225,6 +225,16 @@ namespace DemonKing.EditorTools
                 var ms6 = Save.NewStory(); for (int k = 0; k <= 47; k++) ms6.FirstClear(k);
                 Check(ms6.Joined.Contains("moonhunter") && !ms6.Joined.Contains("librarian"), "유엘 joins after stage 47, 델린 not yet");
             }
+            // 7차: 속성마다 넷째 동료 (인장 하나로 5명 단계가 가능) / 뮤리 회복은 방어막도
+            foreach (var sh in new[] { Shard.Fire, Shard.Frost, Shard.Shadow, Shard.Storm, Shard.Void })
+                Check(Data.Companions.Count(u => u.Shard == sh) >= 4, $"shard {sh} has four companions");
+            {
+                var ms7 = new Save(); ms7.Joined.Add("moonshade"); ms7.PlaceAt(ms7.Roster.FindIndex(c => c.Def.Id == "moonshade"), ms7.Cell[0]);
+                var mb7 = new Battle(ms7, 1, -1, ("시험", 10, new[] { new[] { "slime" } }, 0)); var mend7 = typeof(Battle).GetMethod("Mend", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var mu = mb7.Allies.First(a => a.Def.Id == "moonshade"); var o7 = mb7.Allies.First(a => a != mu); float sh0 = o7.Shield; o7.Hp = o7.MaxHp * .5f;
+                mend7.Invoke(mb7, new object[] { o7, 100f, false, mu });
+                Check(o7.Shield - sh0 > 29f * o7.HealMul && o7.Shield - sh0 < 31f * o7.HealMul, $"뮤리: healing also shields 30% (got {o7.Shield - sh0:0.0})");
+            }
             // 4차: 이야기 합류 동료. 새로 하면 그 스테이지를 깰 때 합류, 이미 지나간 옛 저장은 불러올 때 따라잡음
             {
                 var ns2 = Save.NewStory(); for (int k = 0; k <= 11; k++) ns2.FirstClear(k);
@@ -250,7 +260,7 @@ namespace DemonKing.EditorTools
                 Check(near.Count > 0 && near.All(a => Math.Abs(a.MaxHp - plain[a.RosterIndex] * 1.08f) < .5f) && far.All(a => !plain.ContainsKey(a.RosterIndex) || Math.Abs(a.MaxHp - plain[a.RosterIndex]) < .5f), $"모모: neighbours in 3x3 get +8% max hp, others not ({string.Join(" ", mb.Allies.Select(a => $"{a.Def.Id}@{a.HomeX},{a.HomeY}:{a.MaxHp:0}/{(plain.TryGetValue(a.RosterIndex, out var ph) ? ph : 0):0}"))})");
                 var tb2 = new Battle(new Save(), 1, -1, ("시험", 10, new[] { new[] { "slime", "slime", "slime", "slime" } }, 0));
                 var cast = typeof(Battle).GetMethod("Cast", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                foreach (var id in new[] { "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler", "salamander", "snowpriest", "lantern", "courier", "cartographer", "dew", "armor", "mossrock", "acrobat", "hedgehog", "moonhunter", "librarian", "candy", "firework", "badger" })
+                foreach (var id in new[] { "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler", "salamander", "snowpriest", "lantern", "courier", "cartographer", "dew", "armor", "mossrock", "acrobat", "hedgehog", "moonhunter", "librarian", "candy", "firework", "badger", "glacier", "chime", "nebula", "flamedancer", "moonshade" })
                 {
                     var d2 = Data.Companions.First(u => u.Id == id); var f2 = tb2.Allies[0]; var keep = f2.Def; f2.Def = d2;
                     bool ok = true;

@@ -320,6 +320,7 @@ namespace DemonKing.Logic
                 if (f.Has("pickpocket") && t.Alive && rng.NextDouble() < .15) Steal(f, t);                                          // 네리: 별 줍기
                 if (f.Has("petal")) { var n3 = Foes(f).Where(e => e.Alive && e != t && Near(e, t)).OrderBy(e => D(e, t)).FirstOrDefault(); if (n3 != null) Hurt(f, n3, Damage(f, n3, .3f), "hit"); }   // 페나: 꽃가루
                 if (f.Has("dew") && t.Alive && rng.NextDouble() < .2) AddBuff(t, "slow:이슬", .2f, 2f, "느려짐");                     // 아롤: 아침 이슬
+                if (f.Has("flamedancer") && burning && t.Alive) Hurt(f, t, Damage(f, t, .3f), "hit");                          // 레아나: 불꽃 검무
                 if (f.Has("candy") && t.Alive && rng.NextDouble() < .12 && Stun(t, 1f)) Events.Add(new BattleEvent { Kind = "stun", Dst = t });   // 니벨: 솜사탕 구름
                 if (f.Has("acrobat") && f.Swings % 3 == 0 && t.Alive) Hurt(f, t, Damage(f, t, 1f), "hit");                          // 티엘라: 공중제비
                 if (f.Has("breeze")) AddBuff(f, "spd:순풍", .02f * Math.Min(10, f.Swings), 99f);                                     // 휘리: 순풍
@@ -413,7 +414,8 @@ namespace DemonKing.Logic
             float def = dst.Def_ * Math.Max(0f, 1 + dst.DefUp + dst.Buff("def"));
             if (src.Side == 0) def *= 1 - Syn.Val(15);                                  // 공허 특성: 방어 무시
             if (src.Has("lantern") && dst.Hp < dst.MaxHp * .3f) atk *= 1.25f;
-            if (src.Has("librarian") && castingUlt) atk *= 1.15f;                           // 델린: 금서 낭독                 // 벨리스: 등불 그림자
+            if (src.Has("librarian") && castingUlt) atk *= 1.15f;
+            if (src.Has("nebula") && Foes(src).Count(e => e.Alive) >= 3) atk *= 1.15f;       // 샤이라: 별먼지                           // 델린: 금서 낭독                 // 벨리스: 등불 그림자
             if (src.Has("orchard") && dst.Hp > dst.MaxHp * .7f) atk *= 1.2f;                   // 하넬: 첫 화살
             if (src.Has("porter") && src.Hp < src.MaxHp * .5f) atk *= 1.2f;                   // 토르벤: 짐 메기
             if (src.Has("fox") && (dst.StunLeft > 0 || dst.Buff("slow") > 0)) atk *= 1.15f;   // 설이: 눈꽃 꼬리
@@ -473,6 +475,7 @@ namespace DemonKing.Logic
                 if (dst.Thorns > 0 && !src.Def.Ranged && src.Alive) { src.Hp -= amount * dst.Thorns; if (src.Hp <= 0) Ko(src); }
                 if (dst.Has("salamander") && !src.Def.Ranged && src.Alive) Ignite(src, dst.Atk * .3f, 2f);   // 살반: 불씨 방패
                 if (dst.Has("badger") && dst.Alive) { int bn = (int)Math.Round(dst.Buffs.Where(b => b.k == "atk:근성").Sum(b => b.v) / .03f); AddBuff(dst, "atk:근성", .03f * Math.Min(10, bn + 1), 99f); }   // 도란: 버티는 근성
+                if (dst.Has("glacier") && !src.Def.Ranged && src.Alive) AddBuff(src, "slow:얼음방패", .2f, 2f);   // 솔베: 얼음 방패
                 if (dst.Has("hedgehog") && !src.Def.Ranged && src.Alive && dst.Alive) { src.Hp -= dst.Atk * .4f; if (src.Hp <= 0) Ko(src); }   // 밀로: 약초 가시
             }
             if (dst.Hp <= 0 && dst.SeedLeft > 0) { dst.Hp = dst.MaxHp * .2f; foreach (var a in Allies) a.SeedLeft = 0; Events.Add(new BattleEvent { Kind = "heal", Dst = dst, Amount = dst.Hp }); }   // 모아 씨앗: 한 명 버팀
@@ -503,6 +506,8 @@ namespace DemonKing.Logic
             float before = f.Hp; f.Hp = Math.Min(f.MaxHp, f.Hp + amount);
             Add(Healed, by, f.Hp - before);
             if (by != null && by.Has("spring") && f.Alive) AddBuff(f, "def:샘물", .15f, 2f);   // 이엔: 맑은 샘
+            if (by != null && by.Has("chime") && f.Alive) AddBuff(f, "spd:종소리", .15f, 3f);   // 펠린: 바람 종
+            if (by != null && by.Has("moonshade") && f.Alive) f.Shield += amount * .3f;        // 뮤리: 그림자 달
             if (show) Events.Add(new BattleEvent { Kind = "heal", Dst = f, Amount = f.Hp - before });
         }
 
@@ -890,6 +895,29 @@ namespace DemonKing.Logic
                     if (chain == 1) { Hit(tgt, p * 2.3f); if (tgt != null && tgt.Alive && Stun(tgt, 1f)) Events.Add(new BattleEvent { Kind = "stun", Dst = tgt }); }
                     else foreach (var t in Row(tgt)) Hit(t, p * 1.2f);
                     if (chain >= 3) AddBuff(f, "atk:근성", .3f, 99f, "근성");
+                    break;
+                case "glacier":
+                    f.TauntLeft = 3f; Events.Add(new BattleEvent { Kind = "debuff", Dst = f, Text = "도발" });
+                    Shield(f, f.Atk * p * 1.5f);
+                    if (chain >= 2) foreach (var a in friends.Where(a => a != f && a.Alive && a.FrontRow)) Shield(a, f.Atk * p);
+                    if (chain >= 3) foreach (var t in foes.Where(e => e.Alive && Near(e, f)).ToList()) Chill(t);
+                    break;
+                case "chime":
+                    if (chain == 1) { var w = friends.Where(a => a.Alive).OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (w != null) Mend(w, f.Atk * p * 2f, true, f); }
+                    else foreach (var a in friends.Where(a => a.Alive)) { Mend(a, f.Atk * p * .7f, true, f); if (chain >= 3) AddBuff(a, "spd:종", .2f, 4f, a == f ? "빨라짐" : null); }
+                    break;
+                case "nebula":
+                    if (chain == 1) Hit(foes.Where(e => e.Alive).OrderByDescending(e => e.Hp).FirstOrDefault(), p * 2.3f);
+                    else if (chain == 2) foreach (var t in Around(tgt)) Hit(t, p * 1.1f);
+                    else { ignoreDef = .5f; All(t => Hit(t, p)); ignoreDef = 0; }
+                    break;
+                case "flamedancer":
+                    foreach (var t in chain == 1 ? new List<Fighter> { tgt } : Row(tgt)) if (t != null) { Hit(t, chain == 1 ? p * 2f : p * 1.1f); if (t.Alive) Ignite(t, f.Atk * .3f, 3f); }
+                    if (chain >= 3) AddBuff(f, "spd:검무", .3f, 4f, "빨라짐");
+                    break;
+                case "moonshade":
+                    if (chain == 1) { var w = friends.Where(a => a.Alive).OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (w != null) Mend(w, f.Atk * p * 2f, true, f); }
+                    else { foreach (var a in friends.Where(a => a.Alive)) Mend(a, f.Atk * p * .7f, true, f); if (chain >= 3) All(t => AddBuff(t, "atk:달그림자", -.15f, 4f, "공격↓")); }
                     break;
                 default: Hit(tgt, p); break;
             }
