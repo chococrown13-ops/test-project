@@ -695,5 +695,6 @@
 - 문구 갱신: `python3 Lang/extract.py` (unity/DemonKing에서). 새 문구는 영어 칸이 빈 채로 붙음
 - 확인: 시험용 주소(`debug=`)에서는 못 바꾼 문구가 콘솔에 `LANGMISS|`로 찍힘. 화면 32개(`debug=map`~`newjoin`, `&lang=en`)를 돌려 0개 확인
 - 시험: `SelfTest.Lang` (전체 Run에 포함, 빠르게는 `SelfTest.LangOnly`). 모든 스테이지·동료 이름이 영어로 바뀌는지 확인
+- 영어 제목: Demon King, Substitute Hero (사용자 선택 A)
 - 번역 초안은 직접 씀. 이야기 대사는 사용자가 읽어 보고 고칠 곳을 알려 주면 표만 고치면 됨
 - 규칙은 안 바꿔서 봇 승률은 이전 기록과 같음 (SelfTest.Run PASS)

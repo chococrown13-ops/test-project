@@ -1248,7 +1248,7 @@ Lv {0}, 별 {1}개가 되면 골드 {2}으로 진화할 수 있어요. 이름이
 {0}, {1}스테이지 깸\n동료 {2}명, 되찾은 조각 {3}/5	{0}, cleared {1} stages\n{2} allies, shards retaken {3}/5
 처음부터 시작	Start Over
 저장한 진행을 모두 지우고 이야기 처음부터 다시 해요. 되돌릴 수 없어요.	Erases all saved progress and restarts the story. This can't be undone.
-대타 용사는 마왕 (시험판)	The Demon King Is a Substitute Hero (Demo)
+대타 용사는 마왕 (시험판)	Demon King, Substitute Hero (Demo)
 골드	Gold
 강화, 진화, 서고, 상점	Upgrades, evolution, library, shop
 소환석	Summon Stones
