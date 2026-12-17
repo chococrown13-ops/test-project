@@ -129,6 +129,52 @@ namespace DemonKing.EditorTools
             Check(rb.Allies.Where(a => a.Y == 5).All(a => a.Hp < hpBefore[a]) && rb.Allies.Where(a => a.Y != 5).All(a => a.Hp == hpBefore[a]), "a row attack hits only the targeted row");
             // 영웅 차별화: 고유 특성은 Lv 1 패시브, 고유 궁극기는 영웅마다
             Check(Data.Companions.All(u => u.Learnset.Any(l => l.level == 1 && l.skill == "t_" + u.Id)), "every hero learns its own trait at level 1");
+            // 동료마다 빠짐없이: 칭호·진화 칭호·전용 장비 둘·궁극기 1·2·3연결 설명·그림·대사 이름
+            var missing = Data.Companions.Where(u => !Data.Titles.ContainsKey(u.Id) || !Data.EvolveTitles.ContainsKey(u.Id) || !Data.Gear.TryGetValue(u.Id, out var gr) || gr.Length != 2
+                || u.Ultimate.Stacks.Length != 3 || Resources.Load<Texture2D>("Art/units/" + u.Id) == null || !Story.Speaker.ContainsKey(u.Id)).Select(u => u.Id).ToList();
+            Check(missing.Count == 0, $"every companion has titles, two gear pieces, three chain lines, art and a name (missing: {string.Join(",", missing)})");
+            Check(Data.Companions.Select(u => u.Id).Distinct().Count() == Data.Companions.Length && Data.Companions.Length >= 25, "companion ids are unique; the first two new batches are in (25+)");
+            Check(Data.Companions.Take(17).Select(u => u.Id).SequenceEqual(new[] { "guard", "dwarf", "captain", "mage", "imp", "sprite", "elf", "wolf", "bear", "elder", "bard", "ghost", "cat", "angel", "sword", "veteran", "general" }), "old companions keep their order (saves keep the party by roster index)");
+            // 둠바르 수리비: 같은 적을 때릴 때마다 방어 −8%씩, 3번까지 (예전엔 −8%에서 멈췄음)
+            {
+                var rs9 = new Save(); var rb9 = new Battle(rs9, 1, -1, ("시험", 10, new[] { new[] { "bones" } }, 0));
+                var dw9 = rb9.Allies.FirstOrDefault(a => a.Def.Id == "dwarf");
+                if (dw9 == null) { rs9.Joined.Add("dwarf"); rs9.PlaceAt(rs9.Roster.FindIndex(c => c.Def.Id == "dwarf"), rs9.Cell[0]); rb9 = new Battle(rs9, 1, -1, ("시험", 10, new[] { new[] { "bones" } }, 0)); dw9 = rb9.Allies.First(a => a.Def.Id == "dwarf"); }
+                var foe9 = rb9.Enemies[0]; foe9.MaxHp = foe9.Hp = 1e9f; var got9 = new List<float>();
+                for (int t = 0; t < 4000 && got9.Count < 4; t++)
+                {
+                    int sw9 = dw9.Swings; rb9.Tick(); foe9.Hp = foe9.MaxHp;
+                    if (dw9.Swings > sw9 && dw9.Aim == foe9) got9.Add(foe9.Buffs.Where(b => b.k == "def:수리비").Sum(b => b.v));
+                }
+                Check(got9.Count == 4 && Math.Abs(got9[0] + .08f) < 1e-4 && Math.Abs(got9[1] + .16f) < 1e-4 && Math.Abs(got9[2] + .24f) < 1e-4 && Math.Abs(got9[3] + .24f) < 1e-4, $"둠바르 수리비 stacks −8/−16/−24% and stops at three (got {string.Join(",", got9.Select(v => v.ToString("0.00")))})");
+            }
+            // 소소 붕대 매듭: 전투마다 한 번, 쓰러질 동료를 체력 1로
+            {
+                var ns = new Save(); ns.Joined.Add("nurse"); Check(ns.PlaceAt(ns.Roster.FindIndex(c => c.Def.Id == "nurse"), ns.Cell[0]), "nurse takes a party place");
+                var nb = new Battle(ns, 1, -1, ("시험", 10, new[] { new[] { "slime" } }, 0)); var hurt = typeof(Battle).GetMethod("Hurt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var v1 = nb.Allies.First(a => a.Def.Id != "nurse"); hurt.Invoke(nb, new object[] { null, v1, v1.MaxHp * 5, "hit", true });
+                var v2 = nb.Allies.First(a => a.Def.Id != "nurse" && a != v1); hurt.Invoke(nb, new object[] { null, v2, v2.MaxHp * 5, "hit", true });
+                Check(v1.Alive && Math.Abs(v1.Hp - 1) < 1e-3 && !v2.Alive, "소소: the first fatal hit leaves 1 hp, the second one in the same battle knocks out");
+            }
+            // 새 동료 고유 특성
+            {
+                var ms = new Save(); int bi = ms.Roster.FindIndex(c => c.Def.Id == "baker"); ms.Joined.Add("baker");
+                Check(ms.PlaceAt(bi, ms.Cell[0]) && ms.PlaceAt(bi, 11), "baker takes a party place, then moves between two companions");
+                ms.Roster[bi].Skills.Remove("t_baker"); var plain = new Battle(ms, 1, 0).Allies.ToDictionary(a => a.RosterIndex, a => a.MaxHp); ms.Roster[bi].Skills.Add("t_baker");   // 특성만 뺀 같은 편성
+                var mb = new Battle(ms, 1, 0); var bk = mb.Allies.First(a => a.Def.Id == "baker");
+                var near = mb.Allies.Where(a => a != bk && Math.Abs(a.HomeX - bk.HomeX) <= 1 && Math.Abs(a.HomeY - bk.HomeY) <= 1).ToList();
+                var far = mb.Allies.Where(a => a != bk && !near.Contains(a)).ToList();
+                Check(near.Count > 0 && near.All(a => Math.Abs(a.MaxHp - plain[a.RosterIndex] * 1.08f) < .5f) && far.All(a => !plain.ContainsKey(a.RosterIndex) || Math.Abs(a.MaxHp - plain[a.RosterIndex]) < .5f), $"모모: neighbours in 3x3 get +8% max hp, others not ({string.Join(" ", mb.Allies.Select(a => $"{a.Def.Id}@{a.HomeX},{a.HomeY}:{a.MaxHp:0}/{(plain.TryGetValue(a.RosterIndex, out var ph) ? ph : 0):0}"))})");
+                var tb2 = new Battle(new Save(), 1, -1, ("시험", 10, new[] { new[] { "slime", "slime", "slime", "slime" } }, 0));
+                var cast = typeof(Battle).GetMethod("Cast", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                foreach (var id in new[] { "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter" })
+                {
+                    var d2 = Data.Companions.First(u => u.Id == id); var f2 = tb2.Allies[0]; var keep = f2.Def; f2.Def = d2;
+                    bool ok = true;
+                    for (int ch = 1; ch <= 3; ch++) try { cast.Invoke(tb2, new object[] { f2, d2.Ultimate, 1f, "ult", ch }); } catch { ok = false; }
+                    f2.Def = keep; Check(ok, $"{id}: signature ultimate runs at 1, 2 and 3 chains");
+                }
+            }
             var ts = new Save(); var tb = new Battle(ts, 1, -1, ("시험", 10, new[] { new[] { "slime", "slime", "slime" } }, 0));
             var guardF = tb.Allies.First(a => a.Def.Id == "guard");
             Check(guardF.Has("guard"), "the guard fights with his overtime trait");
@@ -355,6 +401,10 @@ namespace DemonKing.EditorTools
         {
             float F(string k, float d) => float.TryParse(System.Environment.GetEnvironmentVariable(k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : d;
             Data.WallHp = F("WALL_HP", Data.WallHp); Data.AllyAtk = F("ALLY_ATK", Data.AllyAtk); Data.AllyHp = F("ALLY_HP", Data.AllyHp); Data.EarlyBossHp = F("EARLY_BOSS", Data.EarlyBossHp); Data.LateBossHp = F("LATE_BOSS", Data.LateBossHp); Data.DiveAtk = F("DIVE_ATK", Data.DiveAtk); Data.BacklineAtk = F("BACK_ATK", Data.BacklineAtk); Data.EliteHp = F("ELITE_HP", Data.EliteHp); Data.GuardCut = F("GUARD", Data.GuardCut); Data.WallAtk = F("WALL_ATK", Data.WallAtk);
+            Battle.FreeMove = System.Environment.GetEnvironmentVariable("GRID") == null;   // 자유 이동이 기본, GRID=1이면 예전 칸 규칙
+            Battle.FreeEnemyHp = F("FREE_HP", Battle.FreeEnemyHp); Battle.FreeEnemyAtk = F("FREE_ATK", Battle.FreeEnemyAtk);
+            float[] L(string k, float[] d) { var v = System.Environment.GetEnvironmentVariable(k); return v == null ? d : v.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); }
+            Battle.FreeChHp = L("FREE_CH_HP", Battle.FreeChHp); Battle.FreeChAtk = L("FREE_CH_ATK", Battle.FreeChAtk); Battle.FreeBossHp = L("FREE_BOSS", Battle.FreeBossHp);
             var stages = (System.Environment.GetEnvironmentVariable("STAGES") ?? "0,1,2,3,4,5,6,10,15,20").Split(',').Select(int.Parse).ToArray();
             int seeds = (int)F("SEEDS", 30);
             foreach (var grind in System.Environment.GetEnvironmentVariable("SPEC_ONLY") != null ? new[] { F("GRIND", 2) } : new[] { 0f, F("GRIND", 2) })

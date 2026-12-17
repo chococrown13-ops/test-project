@@ -67,7 +67,8 @@ namespace DemonKing.View
             if (kingSprite == null) { var t = Resources.Load<Texture2D>("Art/demonking"); if (t) { t.filterMode = FilterMode.Point; kingSprite = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(.5f, .5f)); } }
             // 시험용: 주소 끝에 ?debug=learn 이면 경험치를 미리 줘서 '기술 배우기' 창부터 보여 줌
             var url = Application.absoluteURL;
-            promo = url.Contains("promo");   // 홍보 영상 녹화용: 동료 레벨을 올리고 자동 전투를 켬
+            promo = url.Contains("promo");
+            Battle.FreeMove = !url.Contains("grid");   // 자유 이동이 기본 (주소에 grid면 예전 칸 규칙)   // 홍보 영상 녹화용: 동료 레벨을 올리고 자동 전투를 켬
             if (url.Contains("debug=")) Persist.Clear();   // 시험용 주소는 저장을 건드리지 않고 새로 시작
             else if (Persist.Load(save, seen)) { }
             try { FirstScreen(url); }
@@ -105,6 +106,24 @@ namespace DemonKing.View
             else if (url.Contains("debug=codex")) { Skip(40); seen.Add("tut:done"); ShowCodex(); }
             else if (url.Contains("debug=settings")) { Skip(40); seen.Add("tut:done"); ShowSettings(); }
             else if (url.Contains("debug=castle")) { Skip(Data.CastleStage); save.Gold = 40000; save.Facility[0] = 2; baseTab = 3; seen.Add("tut:done"); ShowBase(); }
+            else if (url.Contains("debug=newmate"))   // 첫 추가 묶음: newmates(목록), newmate=<id>(상세), newfight(전투), newjoin(합류 화면)
+            {
+                Skip(40); seen.Add("tut:done"); var ids = url.Contains("&b2") ? new[] { "pickpocket", "petal", "nurse", "porter" } : new[] { "skel", "baker", "fox", "breeze" };   // &b2: 2차 묶음
+                foreach (var id in ids) { var c = save.Roster.First(x => x.Def.Id == id); save.Joined.Add(id); c.GainXp(Enumerable.Range(1, 24).Sum(Companion.XpToNext)); while (c.Pending.Count > 0) c.Resolve(-1); }
+                int at = url.IndexOf("debug=newmate=");
+                if (at >= 0) Detail(save.Roster.First(x => x.Def.Id == new string(url.Substring(at + 14).TakeWhile(char.IsLetter).ToArray())));
+                else ShowMates();
+            }
+            else if (url.Contains("debug=newfight") || url.Contains("debug=newjoin"))
+            {
+                Skip(40); seen.Add("tut:done"); var ids = url.Contains("&b2") ? new[] { "pickpocket", "petal", "nurse", "porter" } : new[] { "skel", "baker", "fox", "breeze" };   // &b2: 2차 묶음
+                if (url.Contains("debug=newjoin")) { Join(save.Roster.First(x => x.Def.Id == ids[2]), ShowMap); }
+                else
+                {
+                    for (int k = 0; k < ids.Length; k++) { var c = save.Roster.First(x => x.Def.Id == ids[k]); save.Joined.Add(ids[k]); c.GainXp(Enumerable.Range(1, 24).Sum(Companion.XpToNext)); while (c.Pending.Count > 0) c.Resolve(-1); save.Party[k + 1] = save.Roster.IndexOf(c); }
+                    current = 30; StartBattle(); auto = true;
+                }
+            }
             else if (url.Contains("debug=joinfull")) { Skip(56); seen.Add("tut:done"); Join(save.Roster.First(c => c.Def.Id == "veteran"), () => NextLearn()); }
             else if (url.Contains("debug=join")) { Join(save.Roster.First(c => c.Def.Id == "captain"), ShowMap); }
             else if (url.Contains("debug=talk")) { Talk("intro", ShowMap); }
@@ -326,22 +345,45 @@ namespace DemonKing.View
             chip($"{save.Gems:N0}", c => { if (!Icon(c, "gem", 8, 4, 44)) { var g = Box(c, 16, 14, 24, 24, Hex("#8a5ad0")); g.pivot = new Vector2(.5f, .5f); g.anchoredPosition = new Vector2(28, -26); g.localRotation = Quaternion.Euler(0, 0, 45); Dot(c, new Vector2(25, 22), 4, new Color(1, 1, 1, .7f)); } }, 230);
         }
 
-        /// <summary>Bottom bar on the menus: map, inn, cave (after the tutorial).</summary>
+        /// <summary>아래 탭: 지도·동료·여관·동굴·가방 다섯 칸이 늘 같은 자리 (엄지로 누르기 좋게 칸 전체가 버튼).
+        /// 아직 안 열린 동굴은 자물쇠, 할 일이 있으면 빨간 점이나 숫자.</summary>
         const int BagTab = 9;
         void NavBar(Transform s, int on)
         {
-            Box(s, 0, 1796, 1080, 124, Hex("#b4d4f2"));   // 하늘색 (진한 파랑은 무거워서 바꿈, 사용자 요청)
-            Box(s, 0, 1796, 1080, 6, Hex("#e0b84a"));
-            var tabs = new List<(string, Action)> { ("지도", ShowMap), ("동료", ShowMates), (save.CastleOpen ? "마왕성" : "여관", ShowBase) };
-            if (save.AutoUnlocked) tabs.Add(($"동굴 {save.DungeonLeft(Today)}", ShowDungeon));
-            tabs.Add(("가방", ShowBag));
-            float w = 1000f / tabs.Count;
-            for (int k = 0; k < tabs.Count; k++)
+            Box(s, 0, 1790, 1080, 130, Hex("#b4d4f2"));   // 하늘색 (진한 파랑은 무거워서 바꿈, 사용자 요청)
+            Box(s, 0, 1790, 1080, 6, Hex("#e0b84a"));
+            bool castle = save.CastleOpen, cave = save.AutoUnlocked;
+            int caveLeft = cave ? save.DungeonLeft(Today) : 0;
+            var tabs = new (string label, string icon, Action go, bool open, string badge)[]
             {
-                var (label, go) = tabs[k]; bool here = k == on || (on == BagTab && k == tabs.Count - 1);
-                Btn(s, label, 40 + k * w + 8, 1812, w - 16, 92, () => { if (!here) go(); }, here ? Hex("#f2c14e") : Hex("#4f6fa8"), 34);
+                ("지도", "tab_map", ShowMap, true, null),
+                ("동료", "mates", ShowMates, true, MatesTodo() ? "" : null),
+                (castle ? "마왕성" : "여관", castle ? "tab_castle" : "tab_inn", ShowBase, true, save.IdlePending(Now()).secs >= 3600 ? "" : null),
+                ("동굴", "tab_cave", ShowDungeon, cave, caveLeft > 0 ? caveLeft.ToString() : null),
+                ("가방", "tab_bag", ShowBag, true, null),
+            };
+            const float W = 1080f / 5;
+            for (int k = 0; k < tabs.Length; k++)
+            {
+                var t = tabs[k]; bool here = k == on || (on == BagTab && k == 4);
+                Action go = t.open ? () => { if (!here) t.go(); } : () => Banner("튜토리얼을 끝내면 열려요", 1f, false);
+                var b = Btn(s, "", k * W + 6, 1800, W - 12, 114, go, here ? Hex("#f2c14e") : t.open ? Hex("#dceaf8") : Hex("#c9cfd8"), 30);
+                var bt = b.transform;
+                if (here) { b.GetComponent<Image>().color = Hex("#ffc94a"); Box(bt, 20, 106, W - 52, 6, Hex("#b8741a")); }   // 지금 화면: 진한 금색 + 아래 밑줄
+                if (!Icon(bt, t.icon, (W - 12 - 70) / 2, 2, 70)) Dot(bt, new Vector2((W - 12) / 2, 40), 24, Hex("#6fa6e0"));
+                if (!t.open) { var ic = bt.Find("icon")?.GetComponent<Image>(); if (ic) ic.color = new Color(1, 1, 1, .35f); Text(bt, "잠김", 0, 74, W - 12, 34, 26, Dim, TextAlignmentOptions.Center, true); }
+                else Text(bt, t.label, 0, 74, W - 12, 34, 30, here ? Hex("#6b3f06") : Hex("#2f4a78"), TextAlignmentOptions.Center, true);
+                if (t.open && t.badge != null)   // 빨간 점 (숫자가 있으면 숫자)
+                {
+                    float bx = (W - 12) / 2 + 30, r = t.badge.Length > 0 ? 22 : 14;
+                    Dot(bt, new Vector2(bx, 14), r + 4, Color.white); Dot(bt, new Vector2(bx, 14), r, Hex("#e2483a"));
+                    if (t.badge.Length > 0) Text(bt, t.badge, bx - 22, -8, 44, 44, 28, Color.white, TextAlignmentOptions.Center, true);
+                }
             }
         }
+
+        /// <summary>동료 중 지금 할 수 있는 일이 있나: 기술 고르기, 별 올리기, 진화, 장비 만들기·별.</summary>
+        bool MatesTodo() => save.Owned.Any(c => c.Pending.Count > 0 || c.CanStarUp || save.CanEvolve(c) || save.CanForge(c, GearSlot.Weapon) || save.CanForge(c, GearSlot.Charm));
 
         RectTransform NewScreen(bool kingdom = true)
         {
@@ -379,9 +421,19 @@ namespace DemonKing.View
             float y = 210;
             int pages = Data.Chapters.Length;   // 한 장에 한 쪽
             if (mapPage < 0) mapPage = Data.ChapterOf(Math.Min(save.Stage, Data.Stages.Length - 1));
-            Btn(s, "이전 장", 120, 1672, 260, 96, () => { mapPage = Math.Max(0, mapPage - 1); ShowMap(); }, mapPage > 0 ? (Color?)null : Hex("#e6e0d2"), 36);
-            Btn(s, "다음 장", 700, 1672, 260, 96, () => { mapPage = Math.Min(pages - 1, mapPage + 1); ShowMap(); }, mapPage < pages - 1 ? (Color?)null : Hex("#e6e0d2"), 36);
-            Text(s, $"{mapPage + 1} / {pages}", 380, 1672, 320, 96, 34, Dim, TextAlignmentOptions.Center, true);
+            // 아래 줄: 양옆 작은 장 넘기기, 가운데 큰 '다음 판 출격' (지도에서 동그라미를 찾지 않아도 엄지로 바로)
+            Btn(s, $"<line-height=30>이전 장\n<size=24>{mapPage + 1} / {pages}</size>", 40, 1664, 190, 112, () => { mapPage = Math.Max(0, mapPage - 1); ShowMap(); }, mapPage > 0 ? (Color?)null : Hex("#e6e0d2"), 32);
+            Btn(s, "다음 장", 850, 1664, 190, 112, () => { mapPage = Math.Min(pages - 1, mapPage + 1); ShowMap(); }, mapPage < pages - 1 ? (Color?)null : Hex("#e6e0d2"), 32);
+            if (save.Stage < Data.Stages.Length)
+            {
+                int next = save.Stage; var ns = Data.Stages[next].name; int sp = ns.IndexOf(' ');
+                string code = sp > 0 ? ns.Substring(0, sp) : ns, rest = sp > 0 ? ns.Substring(sp + 1) : "";
+                bool boss = ns.Contains("(보스)");
+                int power = save.PartyMembers.Sum(Power);
+                Btn(s, $"<line-height=36>{code} 출격\n<size=26>{rest} · 편성 전투력 {power:N0}</size>", 250, 1664, 580, 112,
+                    () => { current = next; ShowFormation(); }, boss ? Hex("#f2b8a8") : Hex("#f2c14e"), 46);
+            }
+            else Text(s, $"{mapPage + 1} / {pages}", 250, 1664, 580, 112, 34, Dim, TextAlignmentOptions.Center, true);
             {
                 int ch = mapPage;
                 var idxs = Enumerable.Range(0, Data.Stages.Length).Where(i => Data.ChapterOf(i) == ch).ToList();
@@ -658,10 +710,11 @@ namespace DemonKing.View
             var s = NewScreen();
             Text(s, win ? $"{f + 1}층 돌파!" : "패배", 0, 260, 1080, 160, 110, win ? Gold : Red, TextAlignmentOptions.Center, true);
             Text(s, $"경험치 +{xp}", 0, 440, 1080, 60, 36, Ink, TextAlignmentOptions.Center);
-            Text(s, report.Count > 0 ? string.Join("\n", report) : "", 80, 540, 920, 600, 32, Ink);
+            Ranks(s, fought, 520);
+            Text(s, report.Count > 0 ? string.Join("\n", report) : "", 80, 1050, 920, 200, 28, Ink);
             if (!win)
             {
-                var tip = Box(s, 60, 1180, 960, 260, Hex("#d3e0f5"));
+                var tip = Box(s, 60, 1250, 960, 230, Hex("#d3e0f5"));
                 Text(tip, "배치를 바꾸거나 더 키워서", 30, 20, 900, 56, 40, Gold, TextAlignmentOptions.Left, true);
                 Text(tip, "적이 몰린 쪽과 줄·열 공격을 보고 다시 놓기\n동굴 · 다시 깨기 · 장비 · 별로 키우기", 30, 90, 900, 150, 30, Ink);
             }
@@ -1429,7 +1482,7 @@ namespace DemonKing.View
         Button autoBtn, speedBtn;
         int seed = 1;
 
-        sealed class UnitView { public RectTransform Rt; public RectTransform Hp, Shield; public TextMeshProUGUI Status, Name; public Image Body; public float Flash; public Sprite[] F; public float AtkUntil, HitUntil, Seed, DeadAt = -1; public Vector2 Pos, Target, Home; public bool Walking; public CanvasGroup G; public RectTransform BodyRt; public float FlipX = 1, Punch, KnockAmt = 12; public Vector2 KnockDir = Vector2.up, AimDir = Vector2.up; public float Face = 1; }
+        sealed class UnitView { public RectTransform Rt; public RectTransform Hp, Shield; public TextMeshProUGUI Status, Name; public Image Body; public float Flash; public Sprite[] F; public float AtkUntil, HitUntil, Seed, DeadAt = -1; public Vector2 Pos, Target, Home; public bool Walking; public CanvasGroup G; public RectTransform BodyRt; public float FlipX = 1, Punch, KnockAmt = 12; public Vector2 KnockDir = Vector2.up, AimDir = Vector2.up; public float Face = 1; public float AtkAt = -9, AtkK = 1; public bool AtkRanged; public Image Ring; }
         sealed class Pop { public RectTransform Rt; public float Age, Life, Stop = 99f, Grow = 1; public Vector2 From, Vel; public CanvasGroup G; public Sprite[] Frames; public float Fps; public Image Img; }   // Grow: 처음 크기 배율 → 0.15초 만에 1로   // Stop: 이 시간 뒤엔 멈춤
 
         void StartBattle()
@@ -1440,23 +1493,25 @@ namespace DemonKing.View
             int theme = dungeon >= 0 ? 4 : tower >= 0 ? Data.TowerScene(tower) : Data.SceneOf(current);   // 0 왕도, 1 대장간 거리, 2 엘프의 숲, 3 얼어붙은 성수, 4 보물 동굴
             var s = NewScreen(false); s.GetComponent<Image>().color = SceneSky[theme];
             Text(s, battle.Stage.name, 40, 30, 760, 60, 44, Gold, title: true);
-            waveText = Text(s, $"웨이브 1 / {battle.Stage.waves.Length}", 40, 88, 500, 44, 30, Dim);
+            waveText = Text(s, $"웨이브 1 / {battle.Stage.waves.Length}", 40, 88, 500, 44, 36, Ink);
             timeText = Text(s, $"남은 시간 {Battle.TimeLimit:0}초", 640, 36, 400, 56, 40, Ink, TextAlignmentOptions.Right, true);   // 첫 안내가 뜨기 전에도 보이게
             // 시너지 아이콘
             var syn = battle.Syn; float sx = 40;
             for (int k = 0; k < Synergies.All.Length; k++)
-                if (syn.On(k)) { var b = Box(s, sx, 140, 150, 52, Hex("#d3e0f5")); Text(b, $"{Synergies.All[k].name} {syn.Count(Synergies.All[k].tag)}", 0, 0, 150, 52, 26, Gold, TextAlignmentOptions.Center, true); sx += 160; }
-            if (syn.Truce) { var b = Box(s, sx, 140, 170, 52, Hex("#d3e0f5")); Text(b, "휴전", 0, 0, 170, 52, 28, Hex("#3f6fb5"), TextAlignmentOptions.Center, true); }
+                if (syn.On(k)) { var b = Round(Box(s, sx, 136, 200, 60, Hex("#fff3d6"))); Text(b, $"{Synergies.All[k].name} {syn.Count(Synergies.All[k].tag)}", 0, 0, 200, 60, 34, Hex("#8a5208"), TextAlignmentOptions.Center, true); sx += 210; }
+            if (syn.Truce) { var b = Round(Box(s, sx, 136, 170, 60, Hex("#e3ecfa"))); Text(b, "휴전", 0, 0, 170, 60, 34, Hex("#3f6fb5"), TextAlignmentOptions.Center, true); }
 
-            stage = Box(s, 0, 210, 1080, 980, SceneGround[theme], "stage");
+            stage = Box(s, 0, 210, 1080, StageH, SceneGround[theme], "stage");   // 예전 980 → 1200: 버튼 아래 빈 곳만큼 무대를 키움
             stage.gameObject.AddComponent<RectMask2D>();   // 풀포기·나무가 무대 밖(블록 줄)으로 넘치지 않게
             // 배경: 먼 기둥 실루엣(느리게)과 바닥 돌(빠르게). 웨이브 사이에 왼쪽으로 흘러 '앞으로 나아가는' 느낌
-            far = Box(stage, 0, 0, 1080, 980, new Color(0, 0, 0, 0), "far"); near = Box(stage, 0, 0, 1080, 980, new Color(0, 0, 0, 0), "ground");
+            far = Box(stage, 0, 0, 1080, StageH, new Color(0, 0, 0, 0), "far"); near = Box(stage, 0, 0, 1080, StageH, new Color(0, 0, 0, 0), "ground");
             var ground = Resources.Load<Texture2D>("Art/battle/fb" + theme);   // PixelLab 전투 바탕 (400×364)
             if (ground != null)
             {
                 ground.filterMode = FilterMode.Point;
-                var gi = stage.GetComponent<Image>(); gi.sprite = Sprite.Create(ground, new Rect(0, 0, ground.width, ground.height), new Vector2(.5f, .5f)); gi.color = Color.white;
+                float gw = StageH * ground.width / ground.height;   // 그림 비율을 지키려고 높이에 맞추고 양옆을 조금 잘라냄 (늘어나 보이지 않게)
+                var gb = Box(stage, (1080 - gw) / 2, 0, gw, StageH, Color.white, "groundart"); gb.SetSiblingIndex(0);
+                var gi = gb.GetComponent<Image>(); gi.sprite = Sprite.Create(ground, new Rect(0, 0, ground.width, ground.height), new Vector2(.5f, .5f));
             }
             else BuildScene(theme);
             // 판 칸은 전투 중에는 그리지 않음 (편성 화면에서만 보임)
@@ -1465,24 +1520,24 @@ namespace DemonKing.View
             fxRoot = Box(s, 0, 0, 1080, 1920, new Color(0, 0, 0, 0), "fx");
 
             // 블록 줄 9칸 + 마왕 칸
-            barRoot = Box(s, 20, 1260, 920, 170, Panel, "bar");
-            var king = Box(s, 948, 1250, 116, 190, Hex("#f6d6d0"), "king");
+            barRoot = Box(s, 20, 1260 + StageGrow, 920, 170, Panel, "bar");
+            var king = Box(s, 948, 1250 + StageGrow, 116, 190, Hex("#f6d6d0"), "king");
             var kingFace = Box(king, 8, 8, 100, 118, Color.white);
             if (kingSprite) { var img = kingFace.GetComponent<Image>(); img.sprite = kingSprite; img.preserveAspect = true; }
             var fill = Box(king, 0, 0, 116, 190, new Color(.66f, .14f, .22f, .55f), "fill").GetComponent<Image>();
             fill.type = Image.Type.Filled; fill.fillMethod = Image.FillMethod.Vertical; fill.fillOrigin = 0; kingFill = fill;
-            kingLabel = Text(king, "", 0, 128, 116, 60, 26, Ink, TextAlignmentOptions.Center, true);
+            kingLabel = Text(king, "", 0, 128, 116, 60, 38, Ink, TextAlignmentOptions.Center, true);
             var kb = king.gameObject.AddComponent<Button>(); king.GetComponent<Image>().raycastTarget = true;
             kb.onClick.AddListener(() => { if (battle != null && battle.UseKing()) Drain(); });
 
             if (promo) auto = true; else if (!save.AutoUnlocked) auto = false;
-            autoBtn = Btn(s, "자동 끔", 40, 1480, 300, 110, () =>
+            autoBtn = Btn(s, "자동 끔", 40, 1480 + StageGrow, 300, 110, () =>
             {
                 if (!save.AutoUnlocked) { Banner("2-3을 깨면 자동 전투가 열려요", 1.2f, false); return; }
                 auto = !auto; Label(autoBtn, auto ? "자동 켬" : "자동 끔");
             }, save.AutoUnlocked ? (Color?)null : Hex("#e6e0d2"));
-            speedBtn = Btn(s, "×1", 370, 1480, 200, 110, () => { speed = speed == 1 ? 2 : 1; Label(speedBtn, speed == 1 ? "×1" : "×2"); });
-            Btn(s, "그만두기", 760, 1480, 280, 110, ShowMap, Hex("#ece0c4"));
+            speedBtn = Btn(s, "×1", 370, 1480 + StageGrow, 200, 110, () => { speed = speed == 1 ? 2 : 1; Label(speedBtn, speed == 1 ? "×1" : "×2"); });
+            Btn(s, "그만두기", 760, 1480 + StageGrow, 280, 110, ShowMap, Hex("#ece0c4"));
             Label(autoBtn, !save.AutoUnlocked && !promo ? "자동 (잠김)" : auto ? "자동 켬" : "자동 끔"); Label(speedBtn, speed == 1 ? "×1" : "×2");
         }
 
@@ -1719,9 +1774,23 @@ namespace DemonKing.View
         static void Label(Button b, string s) => b.GetComponentInChildren<TextMeshProUGUI>().text = s;
 
         /// <summary>판 칸 → 무대 위 자리 (유닛 상자 왼쪽 위). 5열 × 6줄, 위 3줄이 적, 아래 3줄이 우리.</summary>
-        static Vector2 CellPos(int x, int y) => new Vector2(132 + x * 164, 14 + y * 158);   // 가운데로 좁힘: 양옆 130은 바탕 꾸밈 띠 (캐릭터가 벽·지붕 위에 서지 않게)
-        Vector2 SlotPos(Fighter f) => CellPos(f.X, f.Y);
+        const float StageH = 1200, StageGrow = StageH - 980;
+        static Vector2 CellPos(int x, int y) => new Vector2(132 + x * 164, 24 + y * 196);   // 줄 간격 158 → 196 (무대가 커진 만큼)   // 가운데로 좁힘: 양옆 130은 바탕 꾸밈 띠 (캐릭터가 벽·지붕 위에 서지 않게)
+        Vector2 SlotPos(Fighter f) => Battle.FreeMove && f.LX != -99 ? new Vector2(132 + f.PX * 164, 24 + f.PY * 196) : CellPos(f.X, f.Y);   // 자유 이동이면 실제 위치
         Vector2 Engage(Fighter f) => SlotPos(f);
+        /// <summary>보이는 위치만 칸에서 풀어 줌: 칸 안에서 사람마다 다른 자리(칸을 옮기면 새로), 근접은 싸울 때 적 쪽으로 붙음. 규칙(칸·사거리)은 그대로</summary>
+        Vector2 Loose(Fighter f, UnitView v)
+        {
+            if (Battle.FreeMove) return Vector2.zero;   // 이미 자유롭게 섬
+            float h1 = Mathf.Repeat(Mathf.Sin(f.X * 12.9898f + f.Y * 78.233f + v.Seed * 437.58f) * 43758.55f, 1), h2 = Mathf.Repeat(Mathf.Sin(f.X * 39.346f + f.Y * 11.135f + v.Seed * 91.71f) * 24634.63f, 1);
+            var off = new Vector2((h1 - .5f) * 70, (h2 - .5f) * 56);
+            if (f.Alive && !f.Def.Ranged && f.Aim != null && f.Aim.Alive && Math.Max(Math.Abs(f.Aim.X - f.X), Math.Abs(f.Aim.Y - f.Y)) <= f.Range)
+            {
+                var d = CellPos(f.Aim.X, f.Aim.Y) - CellPos(f.X, f.Y);
+                if (d.sqrMagnitude > 1) off += d.normalized * 46;   // 맞붙은 적 쪽으로 한 발
+            }
+            return off;
+        }
 
         UnitView MakeUnit(Fighter f)
         {
@@ -1733,7 +1802,7 @@ namespace DemonKing.View
             RectTransform body;
             if (fr != null)
             {
-                float w = boss ? 165 : 132, h = boss ? 195 : 156;   // 칸 66×78의 2배 (큰 적·보스 2.5배)
+                float w = boss ? 198 : 158, h = boss ? 234 : 187;   // 예전보다 1.2배   // 칸 66×78의 2배 (큰 적·보스 2.5배)
                 body = Pic(rt, fr[0], 80 - w / 2, 150 - h, w, h, f.Side == 1).rectTransform;
             }
             else
@@ -1743,13 +1812,14 @@ namespace DemonKing.View
             }
             if (f.Side == 0 && f.UltMul > 1) { var aura = Dot(rt, new Vector2(80, 152), 70, new Color(1f, .8f, .3f, .45f)); aura.sizeDelta = new Vector2(150, 40); aura.anchoredPosition = new Vector2(5, -132); aura.SetSiblingIndex(1); }   // 진화한 동료: 발밑 금빛
             body.pivot = new Vector2(.5f, 0); body.anchoredPosition = new Vector2(80, -150);   // 발밑 기준 (찌그러짐이 발에서)
+            var ring = Dot(rt, new Vector2(80, 152), 70, new Color(0, 0, 0, 0)); ring.sizeDelta = new Vector2(170, 44); ring.anchoredPosition = new Vector2(-5, -130); ring.SetSiblingIndex(1);   // 공격할 때 발밑에 켜지는 고리 (누가 때리는지)
             var name = Text(rt, f.Name, -40, boss ? -56 : -14, 240, 30, 24, Ink, TextAlignmentOptions.Center); name.gameObject.SetActive(false);   // 전투 중 이름은 숨김 (사용자 요청)
             Box(rt, 10, 158, 140, 12, Hex("#6a6272"));
             var hp = Box(rt, 10, 158, 140, 12, f.Side == 0 ? Green : Red);
             var sh = Box(rt, 10, 152, 0, 6, Blue);
-            var status = Text(rt, "", -40, 172, 240, 30, 22, Hex("#d9772b"), TextAlignmentOptions.Center);
-            var uv = new UnitView { BodyRt = body, FlipX = Mathf.Sign(body.localScale.x), Face = Mathf.Sign(body.localScale.x), AimDir = new Vector2(0, f.Side == 0 ? -1 : 1), Rt = rt, Hp = hp, Shield = sh, Status = status, Name = name, Body = body.GetComponent<Image>(), F = fr, Seed = UnityEngine.Random.value };
-            uv.Target = uv.Home = Engage(f); uv.G = rt.gameObject.AddComponent<CanvasGroup>();
+            var status = Text(rt, "", -40, 172, 240, 34, 30, Hex("#d9772b"), TextAlignmentOptions.Center);
+            var uv = new UnitView { BodyRt = body, FlipX = Mathf.Sign(body.localScale.x), Face = Mathf.Sign(body.localScale.x), AimDir = new Vector2(0, f.Side == 0 ? -1 : 1), Rt = rt, Hp = hp, Shield = sh, Status = status, Name = name, Body = body.GetComponent<Image>(), F = fr, Seed = UnityEngine.Random.value, Ring = ring.GetComponent<Image>() };
+            uv.Target = uv.Home = Engage(f) + Loose(f, uv); uv.G = rt.gameObject.AddComponent<CanvasGroup>();
             uv.Pos = f.Side == 1 ? uv.Target - new Vector2(0, 360) : uv.Target;   // 적은 위쪽 밖에서 걸어 내려옴
             return uv;
         }
@@ -1809,7 +1879,8 @@ namespace DemonKing.View
                 float now = Time.time;
                 if (v.F != null)
                 {
-                    int fi = !f.Alive || now < v.HitUntil ? 4 : now < v.AtkUntil ? (v.AtkUntil - now > .14f ? 2 : 3) : ((int)((now + v.Seed) * 2.2f) % 2);
+                    float aa = (now - v.AtkAt) / v.AtkK;   // 공격 시작부터 지난 시간 (×2 속도면 짧게)
+                    int fi = !f.Alive || now < v.HitUntil ? 4 : now < v.AtkUntil ? (aa < (v.AtkRanged ? .14f : .12f) ? 2 : aa < (v.AtkRanged ? .36f : .45f) ? 3 : 0) : ((int)((now + v.Seed) * 2.2f) % 2);
                     v.Body.sprite = v.F[fi];
                     v.Body.color = !f.Alive ? new Color(.35f, .33f, .4f, .55f) : Color.Lerp(Color.white, new Color(1f, .45f, .45f), v.Flash);
                 }
@@ -1824,7 +1895,7 @@ namespace DemonKing.View
                 v.AimDir = Vector2.Lerp(v.AimDir, fwd, 1 - Mathf.Exp(-12 * Time.deltaTime)).normalized;
                 // 판 위 칸을 따라 걸어감: 규칙이 한 칸 옮기는 시간(0.35초)에 맞춘 속도로 이어서 걸어 끊기지 않게
                 bool advancing = Time.time < advanceUntil;
-                if (f.Alive) v.Target = SlotPos(f);
+                if (f.Alive) v.Target = SlotPos(f) + Loose(f, v);
                 var to = v.Target - v.Pos;
                 v.Walking = to.magnitude > 2 && f.Alive;
                 if (advancing && f.Side == 0) v.Pos = Vector2.Lerp(v.Pos, v.Target, 1 - Mathf.Exp(-3.2f * Time.deltaTime));   // 웨이브 사이: 부드럽게 제자리로
@@ -1833,22 +1904,36 @@ namespace DemonKing.View
                 // 바라보는 쪽: 걷는 방향이나 노리는 적이 옆에 있으면 그쪽을 봄 (그림은 오른쪽을 봄)
                 float sideX = v.Walking && Mathf.Abs(to.x) > 20 ? to.x : fwd.x * 100;
                 if (Mathf.Abs(sideX) > 15) v.Face = Mathf.Sign(sideX);
-                // 공격: 근접은 살짝 뒤로 모았다가(준비) 적 쪽으로 찌르고 천천히 돌아옴, 원거리는 쏠 때 살짝 뒤로 밀림
-                float lungeAmt = 0;
+                // 공격: 근접은 뒤로 모았다가(0.12초) 적 쪽으로 크게 찌르고, 잠깐 멈췄다가 돌아옴. 원거리는 당겼다가 쏘면서 뒤로 밀림
+                float lungeAmt = 0, atkScale = 1, atkTilt = 0, ringA = 0;
                 if (now < v.AtkUntil && f.Alive)
                 {
-                    float t = Mathf.Clamp01(1 - (v.AtkUntil - now) / .28f);
-                    if (!f.Def.Ranged) lungeAmt = t < .3f ? -12 * Mathf.Sin(t / .3f * Mathf.PI / 2) : t < .5f ? Mathf.Lerp(-12, 46, (t - .3f) / .2f) : 46 * Mathf.Pow(1 - (t - .5f) / .5f, 2);
-                    else lungeAmt = t < .45f ? -9 * Mathf.Sin(t / .45f * Mathf.PI) : 0;
+                    float a = (now - v.AtkAt) / v.AtkK;
+                    if (!v.AtkRanged)
+                    {
+                        if (a < .12f) { float u = a / .12f; lungeAmt = -22 * EaseOut(u); atkScale = 1 + .1f * u; atkTilt = 6; }
+                        else if (a < .2f) { lungeAmt = -22 + 112 * EaseOut((a - .12f) / .08f); atkScale = 1.12f; atkTilt = -8; }
+                        else if (a < .38f) { lungeAmt = 90; atkScale = 1.12f; atkTilt = -8; }
+                        else { float u = Mathf.Clamp01((a - .38f) / .27f); lungeAmt = 90 * (1 - EaseOut(u)); atkScale = 1.12f - .12f * u; atkTilt = -8 * (1 - u); }
+                        ringA = 1 - Mathf.Clamp01((a - .22f) / .18f);   // 찌르는 순간까지만 (여럿이 동시에 켜져 흐려지지 않게)
+                    }
+                    else
+                    {
+                        if (a < .14f) { float u = a / .14f; lungeAmt = -6 * u; atkScale = 1 + .08f * u; }
+                        else if (a < .36f) { lungeAmt = -22 * (1 - (a - .14f) / .22f); atkScale = 1.08f; }
+                        else { atkScale = 1.08f - .08f * Mathf.Clamp01((a - .36f) / .24f); }
+                        ringA = 1 - Mathf.Clamp01((a - .16f) / .18f);
+                    }
                 }
+                if (v.Ring) v.Ring.color = f.Side == 0 ? new Color(1f, .84f, .35f, .8f * ringA) : new Color(1f, .5f, .45f, .6f * ringA);
                 Vector2 lunge = v.AimDir * lungeAmt;
                 Vector2 knock = v.Flash > 0 ? v.KnockDir * v.KnockAmt * v.Flash * v.Flash : Vector2.zero;   // 때린 쪽 반대로 밀렸다가 빨리 돌아옴
                 float bob = v.Walking ? Mathf.Abs(Mathf.Sin((now + v.Seed) * 11)) * -5 : 0;                  // 걸을 때 작게 통통
                 if (!f.Alive && v.DeadAt < 0) v.DeadAt = now;
                 float fall = v.DeadAt >= 0 ? Mathf.Min(1, (now - v.DeadAt) * 3) * 18 : 0;
                 v.Punch = Mathf.Max(0, v.Punch - Time.deltaTime * 7);
-                float lean = v.Walking ? -4 * v.Face : 0;                                                   // 걸을 때 앞으로 살짝 기울임
-                if (v.BodyRt) { v.BodyRt.localScale = new Vector3(v.Face * (1 + .2f * v.Punch), 1 - .16f * v.Punch, 1); v.BodyRt.localRotation = Quaternion.Euler(0, 0, Mathf.LerpAngle(v.BodyRt.localEulerAngles.z, lean, 1 - Mathf.Exp(-10 * Time.deltaTime))); }
+                float lean = v.Walking ? -4 * v.Face : atkTilt * v.Face;                                                   // 걸을 때 앞으로 살짝 기울임
+                if (v.BodyRt) { v.BodyRt.localScale = new Vector3(v.Face * (1 + .25f * v.Punch) * atkScale, (1 - .2f * v.Punch) * atkScale, 1); v.BodyRt.localRotation = Quaternion.Euler(0, 0, Mathf.LerpAngle(v.BodyRt.localEulerAngles.z, lean, 1 - Mathf.Exp(-(now < v.AtkUntil ? 30 : 10) * Time.deltaTime))); }
                 var P = v.Pos + lunge + knock;
                 v.Rt.anchoredPosition = new Vector2(P.x, -(P.y + bob + fall));
                 // 쓰러진 캐릭터는 0.5초 동안 흐려진 뒤 전투 화면에서 사라짐 (블록 줄에는 회색으로 남음)
@@ -1856,6 +1941,7 @@ namespace DemonKing.View
                 if (v.G.alpha <= 0 && v.Rt.gameObject.activeSelf) v.Rt.gameObject.SetActive(false);
                 if (v.F != null && v.Walking && now >= v.AtkUntil && now >= v.HitUntil) v.Body.sprite = v.F[(int)((now + v.Seed) * 6) % 2];
             }
+            foreach (var uv in views.Values.Where(x => x.Rt != null).OrderBy(x => x.Pos.y)) uv.Rt.SetAsLastSibling();   // 자유롭게 서니 아래(앞)에 선 캐릭터가 위에 그려지게
             if (Time.time < advanceUntil)
             {
                 scroll += 520 * Time.deltaTime;
@@ -1925,20 +2011,18 @@ namespace DemonKing.View
                             var hv = v; var amount = e.Amount; bool foe = e.Dst.Side == 0; int tier = e.Chain; bool melee = e.Src != null && !e.Src.Def.Ranged; bool magicHit = e.Src != null && e.Src.Def.Ranged && (e.Src.Def.Job == Job.Mage || e.Src.Def.Job == Job.Priest);
                             Action land = () =>
                             {
-                                if (hv == null) return;
-                                hv.HitUntil = Time.time + (tier > 0 ? .24f : .16f); hv.Flash = 1;
+                                if (hv == null || hv.Rt == null) return;   // 날아가는 사이 화면이 바뀜
+                                hv.HitUntil = Time.time + (tier > 0 ? .3f : .24f); hv.Flash = 1;
                                 if (e.Src != null && views.TryGetValue(e.Src, out var sv) && (hv.Pos - sv.Pos).sqrMagnitude > 1) hv.KnockDir = (hv.Pos - sv.Pos).normalized;   // 맞은 쪽 반대로 밀림
                                 else hv.KnockDir = new Vector2(0, e.Dst.Side == 0 ? 1 : -1);
-                                hv.Punch = tier >= 3 ? 1.3f : tier > 0 ? 1f : .6f; hv.KnockAmt = tier >= 3 ? 46 : tier > 0 ? 30 : 14;
+                                hv.Punch = tier >= 3 ? 1.3f : tier > 0 ? 1f : .6f; hv.KnockAmt = tier >= 3 ? 50 : tier > 0 ? 36 : 28;
                                 var at = Center(hv);
                                 if (amount < 1) { PopAt(hv, "막음", Blue, 30); Sfx("shield", .4f); return; }   // 방어막이 다 막음
-                                if (tier >= 3) PopAt(hv, $"{Mathf.RoundToInt(amount)}", Gold, 58, 0, 1.9f);
-                                else if (tier > 0) PopAt(hv, $"{Mathf.RoundToInt(amount)}", Hex("#d98a00"), 46, 0, 1.6f);
-                                else PopAt(hv, $"{Mathf.RoundToInt(amount)}", foe ? Red : Ink, 36, 0, 1.35f);
-                                Spark(at, Hex("#fff2d0"), tier > 0 ? 6 : 3, tier > 0 ? 220 : 150, tier > 0 ? 10 : 7);
+                                // 데미지 숫자는 띄우지 않음 (사용자 요청: 동작과 효과로만 보여 줌)
+                                Spark(at, Hex("#fff2d0"), tier > 0 ? 8 : 5, tier > 0 ? 240 : 180, tier > 0 ? 12 : 10);
                                 if (tier > 0) Fx("burst", at, 2f + tier * .35f);                                   // 궁극기: 큰 폭발
                                 else if (magicHit) Fx("magic", at, 1.6f);
-                                else if (melee) Fx("slash", at, 2.4f);
+                                else if (melee) Fx("slash", at, 3.4f);
                                 else Fx("burst", at, 1.1f);                                                          // 화살 등
                                 if (tier >= 3) Fx("shock", at, 2.6f, 30);
                                 HitStop(tier >= 4 ? .14f : tier >= 3 ? .1f : tier == 2 ? .06f : tier == 1 ? .035f : 0);
@@ -1946,15 +2030,22 @@ namespace DemonKing.View
                             };
                             if (e.Src != null && views.TryGetValue(e.Src, out var av))
                             {
-                                if (Time.time > av.AtkUntil) av.AtkUntil = Time.time + .28f;
-                                if (e.Src.Def.Ranged && hv != null) { Shot(av, hv, e.Src); Sfx(e.Src.Def.Job == Job.Mage || e.Src.Def.Job == Job.Priest ? "magic" : "shot", .5f); later.Add((Time.time + .22f, land)); break; }
+                                bool fresh = StartAttack(av, e.Src.Def.Ranged);
+                                if (e.Src.Def.Ranged && hv != null)
+                                {
+                                    // 당긴 뒤(0.14초) 쏘고, 0.3초 날아가 맞음
+                                    float rel = fresh ? .14f * av.AtkK : 0, fly = .3f * av.AtkK; var src = e.Src;
+                                    later.Add((Time.time + rel, () => { if (av.Rt == null || hv.Rt == null) return; Shot(av, hv, src, fly); Sfx(src.Def.Job == Job.Mage || src.Def.Job == Job.Priest ? "magic" : "shot", .5f); }));
+                                    later.Add((Time.time + rel + fly, land)); break;
+                                }
+                                if (hv != null && fresh) { later.Add((Time.time + .2f * av.AtkK, land)); break; }   // 찌르기가 닿는 순간에 맞음
                             }
                             land();
                             break;
                         }
                     case "burn": break;
                     case "miss": if (v != null) { PopAt(v, e.Text, Hex("#7d8a99"), 28, -30); Sfx("shield", .3f); } break;
-                    case "heal": if (v != null && e.Amount >= 1) { PopAt(v, $"+{Mathf.RoundToInt(e.Amount)}", Green, 34, 0, 1.3f); Sfx("heal", .5f); } break;
+                    case "heal": if (v != null && e.Amount >= 1) Sfx("heal", .5f); break;   // 치유 숫자도 띄우지 않음 (사용자 요청)
                     case "shield": if (v != null) { PopAt(v, "방어막", Blue, 28); Sfx("shield", .5f); } break;
                     case "stun": if (v != null) PopAt(v, "기절!", Hex("#d98a00"), 30); break;
                     case "debuff": if (v != null) { PopAt(v, e.Text, Hex("#2f8fd1"), 28, -40); Sfx("debuff", .5f); } break;
@@ -1965,9 +2056,9 @@ namespace DemonKing.View
                     case "ult":
                         if (e.Src != null && views.TryGetValue(e.Src, out var sv))
                         {
-                            sv.AtkUntil = Time.time + .28f;
+                            StartAttack(sv, e.Src.Def.Ranged);
                             bool ult = e.Kind == "ult";
-                            PopAt(sv, ult && e.Chain > 1 ? $"{e.Text} ×{e.Chain}" : e.Text, ult ? Gold : Hex("#7a52c0"), ult ? 32 : 24, 30);
+                            PopAt(sv, ult && e.Chain > 1 ? $"{e.Text} ×{e.Chain}" : e.Text, ult ? Gold : Hex("#7a52c0"), ult ? 42 : 34, 30);   // 기술 이름: 폰에서 읽히게 크게
                             SkillFx(e.Src, e.Eff, ult ? 1 + e.Chain : 1);
                             Sfx(ult ? $"ult{Mathf.Clamp(e.Chain, 1, 3)}" : "magic", ult ? 1f : .45f);
                         }
@@ -1981,6 +2072,16 @@ namespace DemonKing.View
                 }
             }
             battle.Events.Clear();
+        }
+
+        static float EaseOut(float x) => 1 - Mathf.Pow(1 - Mathf.Clamp01(x), 3);
+        /// <summary>공격 동작 시작. 아직 앞 동작 중이면 새로 시작하지 않고 false (맞는 때를 바로로).</summary>
+        bool StartAttack(UnitView v, bool ranged)
+        {
+            if (Time.time < v.AtkUntil) return false;
+            v.AtkAt = Time.time; v.AtkK = speed > 1 ? .65f : 1f; v.AtkRanged = ranged;
+            v.AtkUntil = v.AtkAt + (ranged ? .6f : .65f) * v.AtkK;
+            return true;
         }
 
         void PopAt(UnitView v, string s, Color c, float size, float dy = 0, float grow = 1)
@@ -2055,13 +2156,20 @@ namespace DemonKing.View
         }
 
         /// <summary>A ranged attack: a short bolt flies from the shooter to the target.</summary>
-        void Shot(UnitView from, UnitView to, Fighter src)
+        void Shot(UnitView from, UnitView to, Fighter src, float fly = .3f)
         {
             var a = Center(from) + new Vector2(0, src.Side == 0 ? 50 : -50); var b2 = Center(to);
-            var c = src.Def.Job switch { Job.Mage => Hex("#8a5ad0"), Job.Priest => Hex("#9cf0a0"), Job.Rogue => Hex("#d8dde6"), _ => Hex("#e8c890") };
-            var bolt = Box(fxRoot, a.x, -a.y, src.Def.Job == Job.Mage ? 18 : 6, src.Def.Job == Job.Mage ? 18 : 26, c, "shot");   // 세로 전투: 화살은 세로로
+            bool orb = src.Def.Job == Job.Mage || src.Def.Job == Job.Priest;
+            var c = src.Def.Job switch { Job.Mage => Hex("#8a5ad0"), Job.Priest => Hex("#9cf0a0"), Job.Rogue => Hex("#d8dde6"), _ => Hex("#8a5a2a") };
+            var d = b2 - a; float ang = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg - 90;   // 긴 쪽(세로)이 날아가는 쪽을 봄
+            var bolt = Box(fxRoot, a.x, -a.y, orb ? 34 : 16, orb ? 34 : 52, orb ? new Color(c.r, c.g, c.b, .5f) : Color.white, "shot");   // 흰 테두리 → 어느 바닥에서도 보이게
+            bolt.pivot = new Vector2(.5f, .5f); bolt.anchoredPosition = a; bolt.localRotation = Quaternion.Euler(0, 0, ang);
+            if (orb) { bolt.GetComponent<Image>().sprite = circle; var core = Dot(bolt, new Vector2(17, 17), 10, Color.white); }
+            else Box(bolt, 4, 4, 8, 44, c);
+            var tail = Box(bolt, orb ? 9 : 3, orb ? 30 : 48, orb ? 16 : 10, 130, orb ? new Color(c.r, c.g, c.b, .35f) : new Color(1f, .96f, .82f, .55f), "tail");   // 빛 꼬리 (뒤로)
             var g = bolt.gameObject.AddComponent<CanvasGroup>();
-            pops.Add(new Pop { Rt = bolt, From = bolt.anchoredPosition, Vel = (b2 - a) / .22f, Stop = .22f, Life = .24f, G = g });
+            pops.Add(new Pop { Rt = bolt, From = bolt.anchoredPosition, Vel = d / fly, Stop = fly, Life = fly + .02f, G = g });
+            Spark(a, Hex("#fffae0"), 4, 120, 8, .2f);   // 쏘는 순간 반짝
         }
 
         /// <summary>What a skill looks like when it goes off: colour and shape by its effect, bigger for a chained ultimate.</summary>
@@ -2140,6 +2248,7 @@ namespace DemonKing.View
 
         void ShowResult()
         {
+            fought = battle;   // 순위표용 (아래에서 battle을 비움)
             bool win = battle.Result == 1;
             Sfx(win ? "win" : "lose", .8f);
             int xp = win ? battle.Stage.xp : battle.Stage.xp / 3;
@@ -2179,14 +2288,48 @@ namespace DemonKing.View
             var s = NewScreen();
             Text(s, win ? "승리!" : "패배", 0, 260, 1080, 160, 120, win ? Gold : Red, TextAlignmentOptions.Center, true);
             Text(s, $"경험치 +{xp}" + (win ? $"   골드 +{reward.Item1}   소환석 +{reward.Item2}" : ""), 0, 440, 1080, 60, 40, Ink, TextAlignmentOptions.Center);
-            Text(s, report.Count > 0 ? string.Join("\n", report) : "레벨이 오른 동료는 없어요", 80, 620, 920, 700, 32, Ink);
+            Ranks(s, fought, 520);
+            Text(s, report.Count > 0 ? string.Join("\n", report) : "레벨이 오른 동료는 없어요", 80, 1050, 920, 200, 28, Ink);
             if (!win && cleared >= Data.WallFrom)   // 3장부터는 스펙을 올려야 깸: 무엇을 하면 되는지
             {
-                var tip = Box(s, 60, 1180, 960, 260, Hex("#d3e0f5"));
+                var tip = Box(s, 60, 1250, 960, 230, Hex("#d3e0f5"));
                 Text(tip, "더 강해져서 다시 와요", 30, 20, 900, 56, 40, Gold, TextAlignmentOptions.Left, true);
                 Text(tip, "지난 스테이지 다시 깨기 · 보물고 경험치 · 경험치 물약으로 레벨 올리기\n장비 굴에서 조각을 모아 전용 장비 · 소환진에서 별 올리기", 30, 90, 900, 150, 30, Ink);
             }
             Btn(s, "다음", 290, 1500, 500, 140, () => afterResult(), Hex("#f2a83f"), 52);
+        }
+
+        Battle fought;   // 방금 끝난 전투 (결과 화면 순위표)
+        /// <summary>전투 끝 순위표: 피해량 · 치유량 · 받은 피해, 세 칸 나란히 (우리 동료만)</summary>
+        void Ranks(Transform s, Battle b, float y)
+        {
+            if (b == null) return;
+            var cols = new (string title, Dictionary<string, float> d, Color c, string none)[]
+            {
+                ("피해량", b.Dealt, Hex("#e0763a"), "없음"),
+                ("치유량", b.Healed, Green, "치유한 동료 없음"),
+                ("받은 피해", b.Taken, Hex("#5a86c8"), "없음"),
+            };
+            for (int k = 0; k < 3; k++)
+            {
+                var (title, d, c, none) = cols[k];
+                var card = Round(Box(s, 24 + k * 348, y, 336, 500, Panel));
+                Text(card, title, 0, 14, 336, 50, 34, Gold, TextAlignmentOptions.Center, true);
+                var rows = b.Allies.Select(a => (a, v: d.TryGetValue(a.Def.Id, out var x) ? x : 0f)).Where(r => r.v >= 1).OrderByDescending(r => r.v).Take(5).ToList();
+                if (rows.Count == 0) { Text(card, none, 0, 220, 336, 50, 26, Dim, TextAlignmentOptions.Center); continue; }
+                float top = rows[0].v;
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    var (f, v) = rows[i]; float ry = 72 + i * 84;
+                    if (i == 0) Round(Box(card, 8, ry - 4, 320, 80, new Color(1f, .86f, .45f, .35f)));   // 1등
+                    Text(card, $"{i + 1}", 6, ry + 14, 34, 44, 30, i == 0 ? Gold : Dim, TextAlignmentOptions.Center, true);
+                    var fc = Face(f.Def.Id); if (fc != null) Pic(card, fc, 40, ry, 68, 68);
+                    Text(card, f.Name, 114, ry + 2, 214, 34, 25, Ink, TextAlignmentOptions.Left, true);
+                    Box(card, 114, ry + 44, 120, 14, Hex("#e6dcc6"));
+                    Box(card, 114, ry + 44, Mathf.Max(4, 120 * v / top), 14, c);
+                    Text(card, Mathf.RoundToInt(v).ToString("N0"), 230, ry + 32, 96, 36, 23, Ink, TextAlignmentOptions.Right);
+                }
+            }
         }
 
         void DungeonResult(bool win, int xp)
@@ -2199,7 +2342,8 @@ namespace DemonKing.View
             var s = NewScreen();
             Text(s, win ? "승리!" : "패배", 0, 260, 1080, 160, 120, win ? Gold : Red, TextAlignmentOptions.Center, true);
             Text(s, win ? $"경험치 +{xp}   남은 도전 {save.DungeonLeft(Today, lv)}번" : $"경험치 +{xp}   (지면 도전 횟수가 줄지 않아요)", 0, 440, 1080, 60, 36, Ink, TextAlignmentOptions.Center);
-            Text(s, report.Count > 0 ? string.Join("\n", report) : "", 80, 540, 920, 600, 32, Ink);
+            Ranks(s, fought, 520);
+            Text(s, report.Count > 0 ? string.Join("\n", report) : "", 80, 1050, 920, 200, 28, Ink);
             Btn(s, "다음", 290, 1500, 500, 140, () => { if (win) Loot(got, Data.Dungeons[lv].name + " 보상", () => NextLearn()); else NextLearn(); }, Hex("#f2a83f"), 52);
         }
 
