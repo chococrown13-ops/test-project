@@ -56,6 +56,7 @@ namespace DemonKing.Logic
         public float KingGauge; public readonly int KingShards;
         public readonly Dictionary<string, float> Dealt = new(), UltDealt = new();   // 동료별 준 피해 (밸런스 확인용)
         bool nurseKnot;   // 소소 붕대 매듭: 전투마다 한 번
+        public readonly Dictionary<string, float> Healed = new(), Taken = new();   // 동료별 치유한 양(실제로 찬 체력), 받은 피해(방어막이 막은 것 포함) · 전투 끝 순위
         bool castingUlt, countering; int hitTier; float ignoreDef;   // 맞는 소리·연출 세기: 0 보통, 1~3 궁극기 연결 수, 4 마왕
         public float TimeLeft => Math.Max(0, TimeLimit - Time);
         float blockTimer, waveDelay, secT;
@@ -222,8 +223,8 @@ namespace DemonKing.Logic
                 secT -= 1f;
                 foreach (var a in Allies.Where(a => a.Alive))
                 {
-                    if (a.Regen > 0) Mend(a, a.MaxHp * a.Regen, false);
-                    if (Allies.Any(m => m.Alive && m.Has("sprite") && Dist(m, a) <= 1)) Mend(a, a.MaxHp * .01f, false);   // 모아 새싹 바닥
+                    if (a.Regen > 0) Mend(a, a.MaxHp * a.Regen, false, a);
+                    { var sp = Allies.FirstOrDefault(m => m.Alive && m.Has("sprite") && Dist(m, a) <= 1); if (sp != null) Mend(a, a.MaxHp * .01f, false, sp); }   // 모아 새싹 바닥
                 }
             }
             foreach (var f in Allies.Concat(Enemies).ToList()) Act(f);
@@ -405,20 +406,21 @@ namespace DemonKing.Logic
                     if (cov != null) { var part = amount * .3f; amount -= part; Hurt(null, cov, part, "hit", true); }
                 }
             }
+            if (dst.Side == 0) Add(Taken, dst, amount);
             if (dst.Shield > 0) { var a = Math.Min(dst.Shield, amount); dst.Shield -= a; amount -= a; }
             dst.Hp -= amount;
             if (src != null && src.Side == 0) { Dealt.TryGetValue(src.Def.Id, out var x); Dealt[src.Def.Id] = x + amount; if (castingUlt) { UltDealt.TryGetValue(src.Def.Id, out var y); UltDealt[src.Def.Id] = y + amount; } }
             Events.Add(new BattleEvent { Kind = kind, Src = src, Dst = dst, Amount = amount, Chain = hitTier });
             if (src != null && !dot)
             {
-                if (src.Lifesteal > 0) Mend(src, amount * src.Lifesteal, false);
+                if (src.Lifesteal > 0) Mend(src, amount * src.Lifesteal, false, src);
                 if (dst.Thorns > 0 && !src.Def.Ranged && src.Alive) { src.Hp -= amount * dst.Thorns; if (src.Hp <= 0) Ko(src); }
             }
             if (dst.Hp <= 0 && dst.SeedLeft > 0) { dst.Hp = dst.MaxHp * .2f; foreach (var a in Allies) a.SeedLeft = 0; Events.Add(new BattleEvent { Kind = "heal", Dst = dst, Amount = dst.Hp }); }   // 모아 씨앗: 한 명 버팀
-            if (dst.Alive && dst.Has("bear") && !dst.Napped && dst.Hp < dst.MaxHp * .3f) { dst.Napped = true; dst.StunLeft = 2f; Mend(dst, dst.MaxHp * .3f); Events.Add(new BattleEvent { Kind = "debuff", Dst = dst, Text = "쿨쿨" }); }   // 우르: 낮잠
+            if (dst.Alive && dst.Has("bear") && !dst.Napped && dst.Hp < dst.MaxHp * .3f) { dst.Napped = true; dst.StunLeft = 2f; Mend(dst, dst.MaxHp * .3f, true, dst); Events.Add(new BattleEvent { Kind = "debuff", Dst = dst, Text = "쿨쿨" }); }   // 우르: 낮잠
             if (dst.Hp <= 0 && dst.Side == 0 && !nurseKnot && Allies.Any(n => n.Alive && n.Has("nurse")))   // 소소: 붕대 매듭
             { nurseKnot = true; dst.Hp = 1; Events.Add(new BattleEvent { Kind = "buff", Dst = dst, Text = "붕대 매듭" }); }
-            if (dst.Hp <= 0) { Ko(dst); if (src != null && src.Alive && src.KillHeal > 0) Mend(src, src.MaxHp * src.KillHeal); if (src != null && src.Alive && src.Has("wolf")) { Mend(src, src.MaxHp * .15f); src.Aim = null; } }
+            if (dst.Hp <= 0) { Ko(dst); if (src != null && src.Alive && src.KillHeal > 0) Mend(src, src.MaxHp * src.KillHeal, true, src); if (src != null && src.Alive && src.Has("wolf")) { Mend(src, src.MaxHp * .15f, true, src); src.Aim = null; } }
         }
 
         void Ko(Fighter f)
@@ -428,11 +430,15 @@ namespace DemonKing.Logic
             Events.Add(new BattleEvent { Kind = "ko", Dst = f });
         }
 
-        void Mend(Fighter f, float amount, bool show = true)
+        static void Add(Dictionary<string, float> d, Fighter f, float v) { if (f == null || f.Side != 0 || v <= 0) return; d.TryGetValue(f.Def.Id, out var x); d[f.Def.Id] = x + v; }
+
+        /// <summary>체력 회복. by: 치유한 동료 (치유량 순위에 들어감, null이면 안 셈: 마왕 등)</summary>
+        void Mend(Fighter f, float amount, bool show = true, Fighter by = null)
         {
             amount *= f.HealMul;
             if (!f.Alive) return;
             float before = f.Hp; f.Hp = Math.Min(f.MaxHp, f.Hp + amount);
+            Add(Healed, by, f.Hp - before);
             if (show) Events.Add(new BattleEvent { Kind = "heal", Dst = f, Amount = f.Hp - before });
         }
 
@@ -525,9 +531,9 @@ namespace DemonKing.Logic
                         foreach (var t in foes.Where(e => s.Effect == Effect.Row ? e.Y == c.Y : s.Effect == Effect.Column ? e.X == c.X : Dist(e, c) <= 1).ToList()) Hurt(f, t, Damage(f, t, p), "hit");
                         break;
                     }
-                case Effect.Heal: { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p); break; }
+                case Effect.Heal: { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p, true, f); break; }
                 case Effect.HealAll:
-                    foreach (var t in friends) { Mend(t, f.Atk * p); if (ult && chain >= 3) { t.Shield += f.Atk * p * 0.6f; Events.Add(new BattleEvent { Kind = "shield", Dst = t }); } }
+                    foreach (var t in friends) { Mend(t, f.Atk * p, true, f); if (ult && chain >= 3) { t.Shield += f.Atk * p * 0.6f; Events.Add(new BattleEvent { Kind = "shield", Dst = t }); } }
                     break;
                 case Effect.Shield:
                     {
@@ -537,7 +543,7 @@ namespace DemonKing.Logic
                         foreach (var t in targets)
                         {
                             t.Shield += f.Atk * p * 1.5f; Events.Add(new BattleEvent { Kind = "shield", Dst = t, Amount = f.Atk * p * 1.5f });
-                            if (ult && chain >= 3) Mend(t, f.Atk * p * 0.5f);
+                            if (ult && chain >= 3) Mend(t, f.Atk * p * 0.5f, true, f);
                             if (signature && f.Def.Id == "guard") AddBuff(t, "def:철벽", 0.3f, 4f);
                         }
                         break;
@@ -609,8 +615,8 @@ namespace DemonKing.Logic
                         break;
                     }
                 case "sprite":
-                    if (chain == 1) { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p * 2.2f); }
-                    else foreach (var a in friends) Mend(a, f.Atk * p);
+                    if (chain == 1) { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p * 2.2f, true, f); }
+                    else foreach (var a in friends) Mend(a, f.Atk * p, true, f);
                     if (chain >= 3) foreach (var a in friends) { a.SeedLeft = 5f; } 
                     if (chain >= 3) Events.Add(new BattleEvent { Kind = "buff", Dst = f, Text = "생명의 씨앗" });
                     break;
@@ -648,7 +654,7 @@ namespace DemonKing.Logic
                     break;
                 case "general":
                     foreach (var a in chain == 1 ? friends.Where(a => a.Front).DefaultIfEmpty(f) : friends) Shield(a, f.Atk * p * 1.5f);
-                    if (chain >= 3) { foreach (var a in friends) Mend(a, f.Atk * p * .5f); All(t => AddBuff(t, "atk:군기", -.3f, 4f, "공격↓")); }
+                    if (chain >= 3) { foreach (var a in friends) Mend(a, f.Atk * p * .5f, true, f); All(t => AddBuff(t, "atk:군기", -.3f, 4f, "공격↓")); }
                     break;
                 case "angel":
                     if (chain == 1) Hit(tgt, p);
@@ -661,7 +667,7 @@ namespace DemonKing.Logic
                     break;
                 case "bard":
                     foreach (var a in friends) AddBuff(a, "atk:노래", .25f, 4f, a == f ? "공격↑" : null);
-                    if (chain >= 2) foreach (var a in friends) Mend(a, f.Atk * p * .6f);
+                    if (chain >= 2) foreach (var a in friends) Mend(a, f.Atk * p * .6f, true, f);
                     if (chain >= 3) foreach (var a in friends) AddBlocks(a.Slot, 1);
                     break;
                 case "ghost":
@@ -683,8 +689,8 @@ namespace DemonKing.Logic
                     else All(t => { Hit(t, p * .9f); if (t.Alive) AddBuff(t, "atk:그림자화살", -.2f, 4f, "공격↓"); });
                     break;
                 case "baker":
-                    if (chain == 1) { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p * 2f); }
-                    else foreach (var a in friends) { Mend(a, f.Atk * p * .6f); AddBuff(a, "atk:빵", .15f, 4f, a == f ? "공격↑" : null); }
+                    if (chain == 1) { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p * 2f, true, f); }
+                    else foreach (var a in friends) { Mend(a, f.Atk * p * .6f, true, f); AddBuff(a, "atk:빵", .15f, 4f, a == f ? "공격↑" : null); }
                     if (chain >= 3) All(t => Ignite(t, f.Atk * p * .12f, 3f));
                     break;
                 case "fox":
@@ -705,12 +711,12 @@ namespace DemonKing.Logic
                 case "petal":
                     if (chain == 1) Hit(tgt, p * 2.3f);
                     else if (chain == 2) foreach (var t in Around(tgt)) Hit(t, p * 1.2f);
-                    else { All(t => Hit(t, p)); foreach (var a in friends) Mend(a, f.Atk * p * .3f); }
+                    else { All(t => Hit(t, p)); foreach (var a in friends) Mend(a, f.Atk * p * .3f, true, f); }
                     break;
                 case "nurse":
-                    if (chain == 1) { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p * 2.2f); }
-                    else if (chain == 2) foreach (var a in friends.OrderBy(a => a.Hp / a.MaxHp).Take(2).ToList()) { Mend(a, f.Atk * p * 1.2f); Shield(a, f.Atk * p * .8f); }
-                    else foreach (var a in friends) { Mend(a, f.Atk * p); if (a.Buffs.RemoveAll(b => b.v < 0 || b.k.StartsWith("slow")) > 0) Events.Add(new BattleEvent { Kind = "buff", Dst = a, Text = "개운함" }); }
+                    if (chain == 1) { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p * 2.2f, true, f); }
+                    else if (chain == 2) foreach (var a in friends.OrderBy(a => a.Hp / a.MaxHp).Take(2).ToList()) { Mend(a, f.Atk * p * 1.2f, true, f); Shield(a, f.Atk * p * .8f); }
+                    else foreach (var a in friends) { Mend(a, f.Atk * p, true, f); if (a.Buffs.RemoveAll(b => b.v < 0 || b.k.StartsWith("slow")) > 0) Events.Add(new BattleEvent { Kind = "buff", Dst = a, Text = "개운함" }); }
                     break;
                 case "porter":
                     if (chain == 1) { Hit(tgt, p * 1.3f); if (tgt != null && Stun(tgt, 1f)) Events.Add(new BattleEvent { Kind = "stun", Dst = tgt }); }
@@ -755,7 +761,7 @@ namespace DemonKing.Logic
             float mul = Data.ChainMul(owner.Def.Ultimate.Chain)[len] * Data.ActiveAsUlt;   // 어떤 액티브든 같은 식: 위력 ×1.5 × 동료의 연결형 배율
             Cast(owner, sk, mul * owner.UltMul * best * (1 + Syn.Val(14)), "ult", len);   // 폭풍 특성: 궁극기 위력
             if (owner.Has("mage") && owner.Alive && rng.NextDouble() < .15) { Events.Add(new BattleEvent { Kind = "buff", Dst = owner, Text = "한 번 더!" }); Cast(owner, sk, mul * owner.UltMul * best * (1 + Syn.Val(14)), "ult", len); }   // 루미: 메아리 주문
-            if (owner.TeamHeal > 0) foreach (var a in Allies.Where(a => a.Alive)) Mend(a, a.MaxHp * owner.TeamHeal);
+            if (owner.TeamHeal > 0) foreach (var a in Allies.Where(a => a.Alive)) Mend(a, a.MaxHp * owner.TeamHeal, true, owner);
             castingUlt = false; hitTier = 0;   // 캐릭터마다 좋아하는 연결 수가 다름
             return true;
         }
