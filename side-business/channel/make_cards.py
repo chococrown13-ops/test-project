@@ -170,9 +170,58 @@ def cards(out: Path):
     sheet.save(out / "post01_sheet.jpg", quality=85)
 
 
+def cards02(out: Path):
+    """둘째 글: KDP 등록하다 막힌 칸들 + 출간 승인 소식. 한 장에 한 칸."""
+    total = 7
+    pages = []
+    cover = Image.open(BOOK / "covers/cover_A_card.png").convert("RGB")
+
+    # 1 표지
+    img, d = frame(1, total)
+    text_block(d, 70, 110, ["아마존에 책 내다가", "막힌 칸들"], 92, CREAM, gap=1.18, title=True)
+    label(d, (70, 350), "KDP 종이책 등록 · 실제로 헤맨 곳만", 44)
+    round_paste(img, cover, (275, 450, 805, 1136), radius=24)
+    pages.append(img)
+
+    def step(n, tag, big, body, big_size=104):
+        img, d = frame(n, total)
+        label(d, (70, 120), tag, 46, MOON)
+        y = text_block(d, 70, 210, big, big_size, CREAM, gap=1.15, title=True)
+        text_block(d, 70, max(y + 90, 640), body, 46, SOFT, gap=1.55)
+        pages.append(img)
+
+    step(2, "1 · 맨 처음 화면", ["Paperback을", "고른다"],
+         ["컬러링북을 전자책으로 내면", "칠할 수가 없어서 불만 리뷰가 달리기 쉬워요.", "", "제출하고 'Start your eBook now'가 떠도", "그냥 닫았어요."])
+    step(3, "2 · 저자 이름", ["필명도", "된다"],
+         ["First name, Last name 칸이 나뉘어 있어서", "Little Otter / Press로 나눠 넣었어요.", "", "아마존에는 한 줄로 이어져 보여요."])
+    step(4, "3 · 미리보기", ["글자 앞에", "작은 아이콘이", "붙어 있었다"],
+         ["PDF 안에 글꼴이 안 들어가 있었어요.", "글꼴을 넣어 PDF를 다시 만들었더니", "사라졌어요."], big_size=96)
+    step(5, "4 · 가격", ["인세는", "내가 받는 돈"],
+         ["미국은 $9.99부터 60%, 그 아래는 50%.", "", "다른 나라 값은 환율로 자동으로 채워지는데", "스웨덴이 105크로나로 들어가서 50%가 됐어요.", "119로 고쳤어요."])
+    step(6, "5 · 세금", ["30%가", "10%로"],
+         ["조세조약을 적용하면", "미국이 떼 가는 세금이 줄어요.", "", "마지막 화면에서 10%로 나오는지", "꼭 확인하세요."], big_size=150)
+
+    # 7 결과
+    img, d = frame(7, total)
+    label(d, (70, 120), "그리고", 46, MOON)
+    text_block(d, 70, 210, ["화요일에 내고", "금요일 새벽,", "출간 메일이 왔다"], 92, CREAM, gap=1.18, title=True)
+    text_block(d, 70, 600, ["표지를 조금 고쳐서 다시 냈고,", "지금은 그 부분만 다시 심사 중이에요.", "", "한 달 뒤 판매 권수, 0권이어도 올릴게요."], 44, SOFT, gap=1.55)
+    round_paste(img, otters(), (640, 880, 1010, 1250), radius=40)
+    pages.append(img)
+
+    for i, p in enumerate(pages, 1):
+        p.save(out / f"post02_{i}.png")
+    sheet = Image.new("RGB", (W * 4 // 3 + 30, H * 2 // 3 + 10), "#111")
+    for i, p in enumerate(pages):
+        sm = p.resize((W // 3, H // 3))
+        sheet.paste(sm, ((i % 4) * (W // 3 + 10), (i // 4) * (H // 3 + 10)))
+    sheet.save(out / "post02_sheet.jpg", quality=85)
+
+
 if __name__ == "__main__":
     out = Path(sys.argv[1] if len(sys.argv) > 1 else HERE / "cards")
     out.mkdir(parents=True, exist_ok=True)
     profile(out)
     cards(out)
+    cards02(out)
     print("저장:", out)

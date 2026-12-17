@@ -17,6 +17,7 @@
 | `cards/profile.png` | 프로필 이미지 (노트북 앞 수달, AI로 만들고 오른쪽 아래 표시만 지움) |
 | `cards/profile_moon.png` | 예전 프로필 (달 안의 수달 두 마리) |
 | `cards/post01_1~7.png` | 첫 글 카드뉴스 (1080×1350) |
+| `cards/post02_1~7.png` | 둘째 글 카드뉴스 (KDP 막힌 칸, 출간 소식). 올리는 자료: https://claude.ai/artifact/HszY1E6jVYGJZFTVTVZL4d |
 | `fonts/` | Jua, Gowun Dodum (SIL OFL) |
 
 ## 계정 설정 안내
