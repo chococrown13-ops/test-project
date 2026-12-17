@@ -286,7 +286,7 @@ namespace DemonKing.Logic
                 Hurt(f, t, Damage(f, t, pw), "hit");
                 if (f.Side == 0 && Syn.Fire2 && t.Alive) Ignite(t, f.Atk * Syn.Val(2), 2f);
                 if (f.Has("captain") && burning && t.Alive) t.BurnLeft = Math.Min(6f, t.BurnLeft + 1f);                         // 이그나: 불씨
-                if (f.Has("dwarf") && t.Alive) { int n = (int)Math.Round(-t.Buff("def:수리비") / .08f); AddBuff(t, "def:수리비", -.08f * Math.Min(3, n + 1), 99f); }   // 둠바르: 수리비
+                if (f.Has("dwarf") && t.Alive) { int n = (int)Math.Round(-t.Buffs.Where(b => b.k == "def:수리비").Sum(b => b.v) / .08f); AddBuff(t, "def:수리비", -.08f * Math.Min(3, n + 1), 99f); }   // 둠바르: 수리비
                 if (f.Has("skel") && t.Alive) AddBuff(t, "def:뼈화살", -.1f, 3f);                                                  // 본디: 뼈 화살
                 if (f.Has("breeze")) AddBuff(f, "spd:순풍", .02f * Math.Min(10, f.Swings), 99f);                                     // 휘리: 순풍
                 if (f.Has("elder") && t.Alive) AddBuff(t, "slow:서리숨결", .1f, 4f);                                               // 엘레시아: 서리 숨결

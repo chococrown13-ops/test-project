@@ -135,6 +135,19 @@ namespace DemonKing.EditorTools
             Check(missing.Count == 0, $"every companion has titles, two gear pieces, three chain lines, art and a name (missing: {string.Join(",", missing)})");
             Check(Data.Companions.Select(u => u.Id).Distinct().Count() == Data.Companions.Length && Data.Companions.Length >= 21, "companion ids are unique; the first new batch is in (21+)");
             Check(Data.Companions.Take(17).Select(u => u.Id).SequenceEqual(new[] { "guard", "dwarf", "captain", "mage", "imp", "sprite", "elf", "wolf", "bear", "elder", "bard", "ghost", "cat", "angel", "sword", "veteran", "general" }), "old companions keep their order (saves keep the party by roster index)");
+            // 둠바르 수리비: 같은 적을 때릴 때마다 방어 −8%씩, 3번까지 (예전엔 −8%에서 멈췄음)
+            {
+                var rs9 = new Save(); var rb9 = new Battle(rs9, 1, -1, ("시험", 10, new[] { new[] { "bones" } }, 0));
+                var dw9 = rb9.Allies.FirstOrDefault(a => a.Def.Id == "dwarf");
+                if (dw9 == null) { rs9.Joined.Add("dwarf"); rs9.PlaceAt(rs9.Roster.FindIndex(c => c.Def.Id == "dwarf"), rs9.Cell[0]); rb9 = new Battle(rs9, 1, -1, ("시험", 10, new[] { new[] { "bones" } }, 0)); dw9 = rb9.Allies.First(a => a.Def.Id == "dwarf"); }
+                var foe9 = rb9.Enemies[0]; foe9.MaxHp = foe9.Hp = 1e9f; var got9 = new List<float>();
+                for (int t = 0; t < 4000 && got9.Count < 4; t++)
+                {
+                    int sw9 = dw9.Swings; rb9.Tick(); foe9.Hp = foe9.MaxHp;
+                    if (dw9.Swings > sw9 && dw9.Aim == foe9) got9.Add(foe9.Buffs.Where(b => b.k == "def:수리비").Sum(b => b.v));
+                }
+                Check(got9.Count == 4 && Math.Abs(got9[0] + .08f) < 1e-4 && Math.Abs(got9[1] + .16f) < 1e-4 && Math.Abs(got9[2] + .24f) < 1e-4 && Math.Abs(got9[3] + .24f) < 1e-4, $"둠바르 수리비 stacks −8/−16/−24% and stops at three (got {string.Join(",", got9.Select(v => v.ToString("0.00")))})");
+            }
             // 새 동료 고유 특성
             {
                 var ms = new Save(); int bi = ms.Roster.FindIndex(c => c.Def.Id == "baker"); ms.Joined.Add("baker");

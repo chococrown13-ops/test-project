@@ -337,7 +337,7 @@ namespace DemonKing.Logic
         /// <summary>2장 보스 체력 배율 (이야기대로만 깨도 넘을 수 있게).</summary>
         public static float EarlyBossHp = .7f;
         /// <summary>7장부터 장 보스 체력 배율 (장비가 다 갖춰진 뒤라 더 단단하게).</summary>
-        public static float LateBossHp = 1.3f;
+        public static float LateBossHp = 1.45f;
         public static int LateFrom => EliteFrom + ChapterLength(5);
         public static int EliteFrom => ChapterLength(0) + ChapterLength(1) + ChapterLength(2) + ChapterLength(3) + ChapterLength(4);
 
