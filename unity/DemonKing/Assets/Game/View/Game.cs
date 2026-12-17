@@ -1441,17 +1441,17 @@ namespace DemonKing.View
                 color.color = new Color(1, 1, 1, 0);
             }
             var title = Text(s, $"{c.FullName} 합류!", 40, 1200, 1000, 110, 80, Gold, TextAlignmentOptions.Center, true);
-            var sub = Text(s, $"{Names.Of(c.Def.Race)} {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $", {Names.Of(c.Def.Shard)} 조각" : "") + $"\n궁극기 {c.Def.Ultimate.Name}, {Data.ChainName(c.Def.Ultimate.Chain)}", 0, 1320, 1080, 60, 34, Ink, TextAlignmentOptions.Center);
+            var sub = Text(s, "", 0, 1320, 1080, 60, 34, Ink, TextAlignmentOptions.Center);   // 종족·직업·궁극기 설명은 상세에서 (합류 화면은 이름만)
             title.alpha = 0; sub.alpha = 0;
             joinAnim = (Time.time, gray, color, title, sub);
             var tap = s.gameObject.AddComponent<Button>(); s.GetComponent<Image>().raycastTarget = true;
             tap.onClick.AddListener(() => { if (Time.time - joinAnim.t0 > 1.2f) { joinAnim = default; done(); } });
             int slot = save.Party.IndexOf(save.Roster.IndexOf(c));
-            if (slot >= 0) Text(s, $"파티 {(slot < 2 ? "앞줄" : "뒷줄")}에 바로 들어갔어요", 0, 1440, 1080, 50, 30, Green, TextAlignmentOptions.Center);
+            if (slot >= 0) Text(s, $"파티 {(slot < 2 ? "앞줄" : "뒷줄")}에 바로 들어갔어요", 0, 1340, 1080, 50, 30, Green, TextAlignmentOptions.Center);
             else
             {
-                Text(s, "파티가 꽉 찼어요. 편성에서 바꿔 넣을 수 있어요", 0, 1440, 1080, 50, 30, Dim, TextAlignmentOptions.Center);
-                Btn(s, "지금 편성하기", 290, 1510, 500, 110, () => { joinAnim = default; afterLearn = () => { dungeon = -1; tower = -1; current = Math.Min(save.Stage, Data.Stages.Length - 1); ShowFormation(); }; done(); }, Hex("#a9c3ea"), 40);
+                Text(s, "파티가 꽉 찼어요. 편성에서 바꿔 넣을 수 있어요", 0, 1340, 1080, 50, 30, Dim, TextAlignmentOptions.Center);
+                Btn(s, "지금 편성하기", 290, 1410, 500, 110, () => { joinAnim = default; afterLearn = () => { dungeon = -1; tower = -1; current = Math.Min(save.Stage, Data.Stages.Length - 1); ShowFormation(); }; done(); }, Hex("#a9c3ea"), 40);
             }
             Text(s, "화면을 누르면 계속", 0, 1700, 1080, 50, 28, Dim, TextAlignmentOptions.Center);
             later.Add((Time.time + 0.9f, () => { if (joinAnim.color != null) Spark(new Vector2(540, -770), Gold, 40, 420, 14, .9f); }));
