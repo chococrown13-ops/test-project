@@ -27,3 +27,9 @@ Pick five companions, place them on the board and let them fight on their own. F
 - 장르: RPG (태그 후보: Idle, Hero, Collect, Pixel, Fantasy)
 - Progress Save: Data Module
 - 방향: 세로 (Portrait)
+
+## 미리보기 영상 (필수, 2026-12-17)
+- 가로 1920×1080, 세로 1080×1620(2:3), 각 18.7초, 소리 없음, 첫 1.5초는 표지 (`art/demon-king/covers/final/*.mp4`)
+- 장면: 숲 전투(마왕의 일격) → 얼음 보스전 → 동료 합류 → 호숫가 전투 → 승리 → 지도. 영어 화면, 실제 속도, 홍보 문구 없음
+- 가로 영상은 세로 게임 화면을 가운데 두고 양옆은 흐린 성 배경 (검은 띠 금지 규정)
+- 만들기: public/에서 4190 서버 → `node art/demon-king/covers/video/rec.cjs <raw>` → `python3 art/demon-king/covers/video/make.py <raw> <out>`
