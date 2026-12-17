@@ -52,6 +52,10 @@ ROSTER = {
     'baker': ('cheerful demon girl baker nun with two small red curved horns poking out of a short white veil, short purple hair, plum dress with white apron, small demon tail, holding a big round bread loaf', 80, P),
     'fox': ('small arctic fox beastman mage with fluffy white fur, big fluffy tail, light blue scarf and blue robe, holding a short icicle wand', 76, MG),
     'breeze': ('playful wind spirit child archer with soft short mint green hair tied with a leaf, pale skin, white and mint tunic with leaf cape, holding a wooden bow with a green feather arrow', 78, R),
+    'pickpocket': ('cheerful elf girl thief with pointed ears, short navy hair with a star hairpin, dark blue hooded short cape with tiny stars, violet scarf, holding a small curved dagger', 78, M),
+    'petal': ('gentle elf boy mage with pointed ears, soft pink hair, white and pink robe with flower petals, holding a wooden staff topped with a big blooming flower', 80, MG),
+    'nurse': ('cute friendly little ghost girl nurse, pale translucent blue body with a wavy tail instead of legs, white nurse cap with a red cross, holding a big bandage roll', 72, P),
+    'porter': ('demon boy with two clearly visible curved black horns growing from his head, short black hair, light purple skin, pointed ears, cheerful smile, brown work vest, big leather backpack, holding a wooden mallet', 80, M),
     'watcher': ('small cute guardian angel child with blonde hair, golden halo, big white wings, white robe', 74, P),
     # 적
     'slime': ('round blue-teal jelly slime monster with cute eyes', 50, 'bouncing forward to body slam'),
