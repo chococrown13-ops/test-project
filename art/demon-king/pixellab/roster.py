@@ -71,6 +71,11 @@ ROSTER = {
     'mossrock': ('cute round moss covered stone golem spirit, mossy green back with tiny flowers, a little bird nest on its head, two big round gentle eyes, stubby stone arms', 78, M),
     'acrobat': ('cheerful young human acrobat girl, circus outfit in red and white stripes, ribbons, small bells on ankles, ponytail, holding two ribbon daggers', 80, M),
     'hedgehog': ('cute hedgehog beastman healer, brown spines with herb sprigs tucked in, round glasses, green apron with pockets of herbs, holding a small wooden staff with a mint leaf', 76, P),
+    'moonhunter': ('calm elf huntress with long silver blue hair in a braid and pointed ears, dark green hooded cloak with crescent moon clasp, owl feather in hair, holding a curved moon shaped bow', 80, R),
+    'librarian': ('sleepy friendly undead librarian boy, pale grey skin, messy ash hair, round glasses, long navy scholar robe with many book straps, holding a thick old glowing book', 80, MG),
+    'candy': ('cheerful little demon witch girl with small curved horns, pink twin tails, pastel pink and mint dress with candy stripes, cotton candy cloud floating beside her, holding a big lollipop staff', 78, MG),
+    'firework': ('cheerful demon boy with small horns, spiky orange hair, two big bright eyes clearly visible, round goggles pushed up on top of his head, red festival coat with star patterns, smiling, holding a small crossbow with a firework rocket', 80, R),
+    'badger': ('cute chubby honey badger animal warrior, round badger face with small round ears and short snout, black fur with a wide white stripe from forehead down the back, two friendly eyes, brown headband, leather vest, holding a small pickaxe', 80, M),
     'watcher': ('small cute guardian angel child with blonde hair, golden halo, big white wings, white robe', 74, P),
     # 적
     'slime': ('round blue-teal jelly slime monster with cute eyes', 50, 'bouncing forward to body slam'),

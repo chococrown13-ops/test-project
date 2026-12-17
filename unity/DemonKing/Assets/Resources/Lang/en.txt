@@ -1518,3 +1518,83 @@ slow:이슬	slow:Dew
 한 적을 두 번 찌름	Stabs one enemy twice
 한 적을 크게 벰	A big slash on one enemy
 햇빛에 무지개가 진다	Makes rainbows in the sun
+atk:근성	atk:Grit
+atk:사탕	atk:Candy
+def:금서	def:Forbidden Book
+가장 깊은 책장을 연다	Opens the deepest shelf
+가장 약한 적에게 큰 사탕	A giant candy on the weakest enemy
+같은 적을 계속 쏘면 피해 +5%씩, 최대 +25%	Each shot at the same enemy deals +5% more, up to +25%
+고개를 숙이고 돌진해요	Head down, full charge
+곡괭이 도끼	Pickaxe Axe
+공격이 12% 확률로 적을 1초 기절시켜요	Attacks have a 12% chance to stun for 1s
+구름 과자 대마녀	Grand Witch of Cloud Sweets
+굴도 파고 나무도 벤다	Digs burrows and chops trees
+궁극기 피해 +15%	Ultimate damage +15%
+근성	Grit
+근성 오소리	Gritty Badger
+금서 낭독	Forbidden Reading
+금서고의 주인	Keeper of the Forbidden Stacks
+꺾이지 않는 오소리 대장	Unbreakable Badger Chief
+노린 적 둘레 + 1초 기절	Around the target + 1s stun
+노린 적 둘레 3×3	3×3 around the target
+노린 적 둘레 폭발	Explodes around the target
+노린 적에게 큰 축포	A big firework at the target
+노린 적의 열을 꿰뚫음	Pierces the target's column
+노린 적의 줄에 박치기	Headbutts the target's row
+녹지 않는 마법 사탕	Magic candy that never melts
+니벨	Nibel
+달빛 사냥	Moonlight Hunt
+달빛 사냥꾼	Moonlight Hunter
+달빛 사냥꾼 유엘이에요. 숲이 아픈 이유를 찾는 중이라면, 저도 같이 갈게요.	I'm Yuel, the moonlight hunter. If you're looking for why the forest is sick, I'll come with you.
+달빛 화살비	Moonlight Arrow Rain
+달빛을 엮어 쏴요	Weaves moonlight into arrows
+달이 차면 시위도 팽팽해진다	The string tightens as the moon fills
+델린	Delin
+델린, 너 아직도 여기 있었나. 성이 이 꼴인데.	Delin, you're still here? With the castle in this state?
+도란	Doran
+도화선 묶음	Bundle of Fuses
+두꺼운 금서	Thick Forbidden Book
+마왕님? 서고 먼지를 털다 깜빡 잠들었어요. 몇 년이 지났나요?	My lord? I dozed off dusting the library. How many years has it been?
+마왕성 서고 사서	Demon Castle Librarian
+마왕이다. 숲을 태우러 온 건 아니니 활은 내려라.	I'm the Demon King. I'm not here to burn the forest, so lower that bow.
+막대사탕 지팡이	Lollipop Staff
+맞을 때마다 공격 +3%, 최대 +30%	Attack +3% each time he's hit, up to +30%
+반짝이면 단내가 난다	Smells sweet when it sparkles
+밤길에도 길을 잃지 않는다	Never lost on a night road
+밤하늘에 축포를 쏴요	Fires celebration rockets into the night sky
+밤하늘의 축제왕	Festival King of the Night Sky
+버티는 근성	Stubborn Grit
+베개로 쓰면 꿈을 꾼다	Use it as a pillow and you'll dream
+보름달의 명사수	Full Moon Marksman
+부엉이 깃털	Owl Feather
+불꽃놀이	Fireworks
+불붙이기 전엔 얌전하다	Calm until lit
+빨아도 흙냄새가 난다	Smells of earth even after washing
+사탕 소나기	Candy Shower
+서고 열쇠	Library Key
+설탕 별 머리핀	Sugar Star Hairpin
+솜사탕 구름	Cotton Candy Cloud
+솜사탕 마녀	Cotton Candy Witch
+쉿. 달이 뜨면 숲 짐승들이 길을 알려 줘요. …당신들, 마족이죠?	Shh. When the moon rises, the forest animals show the way. …You're demons, aren't you?
+쏠 때마다 펑 소리	Goes pop with every shot
+오소리 박치기	Badger Headbutt
+유엘	Yuel
+잠든 책장	Sleeping Shelves
+적 모두 + 4초간 방어 −20%	All enemies + defense −20% for 4s
+적 모두 + 가장 약한 적에게 한 발 더	All enemies + one more shot at the weakest
+적 모두 + 동료 모두 4초간 공격 +10%	All enemies + all allies attack +10% for 4s
+적 모두 폭발 + 화상	Explodes on all enemies + burn
+적을 쓰러뜨리면 둘레 적에게 공격력 50% 폭발	Defeating an enemy blasts nearby enemies for 50% of his attack
+제피	Zephy
+줄에 박치기 + 근성 가득	Headbutts the row + full grit
+책은 다 무사해요. 이제 성을 되찾으러 가시는 거죠? 금서 몇 권 챙길게요.	The books are all safe. You're taking the castle back now, right? I'll pack a few forbidden books.
+초승달 활	Crescent Bow
+축포	Celebration Blast
+축포 석궁	Firework Crossbow
+축포 장인	Firework Artisan
+펼친 책에서 잠이 쏟아져요	Sleep pours out of the open book
+하늘에서 사탕이 쏟아져요	Candy pours from the sky
+한 적에게 박치기 + 1초 기절	Headbutts one enemy + 1s stun
+한 적에게 큰 달빛 화살	A big moonlight arrow on one enemy
+한 적에게 큰 피해 + 2초 기절	Big damage on one enemy + 2s stun
+흙 묻은 두건	Muddy Headband
