@@ -47,7 +47,8 @@ namespace DemonKing.Logic
         public const float TimeLimit = 90f;
         public static float LateScale = 0.06f;   // 6레벨 뒤 적이 레벨당 강해지는 정도
         public static bool FreeMove;   // 시험: 칸 대신 실제 위치로 걸어감 (사거리는 거리로). 꺼져 있으면 예전 규칙 그대로
-        public const float FreeSpace = .8f;   // 자유 이동: 서로 이만큼(칸)보다 가까우면 비켜 섬
+        public const float FreeSpace = 1f;
+        public static float FreeEnemyHp = 1.2f, FreeEnemyAtk = 1.1f;   // 봇으로 맞춤 (2026-12-17): 1.2·1.1에서 스펙 올린 봇 95~100%, 안 올린 봇은 3장부터 대부분 낮음   // 자유 이동: 서로 이만큼(칸)보다 가까우면 비켜 섬
         public static float SameOwnerBias = 0.5f;   // 방금 떨어진 블록과 같은 동료가 또 떨어질 확률 (연결이 생기게)
 
         public readonly List<Fighter> Allies = new(), Enemies = new();
@@ -113,6 +114,7 @@ namespace DemonKing.Logic
         Fighter Make(UnitDef d, int side, int slot, float scale, IEnumerable<SkillDef> skills)
         {
             var f = new Fighter { Name = d.Name, Def = d, Side = side, Slot = slot, MaxHp = d.Hp * scale, Atk = d.Atk * scale, Def_ = d.Def * scale, Range = Data.RangeOf(d) };
+            if (FreeMove && side == 1) { f.MaxHp *= FreeEnemyHp; f.Atk *= FreeEnemyAtk; }   // 자유 이동: 뒷줄도 막힘 없이 싸우러 가서 우리가 세짐 → 적을 조금 세게
             f.Hp = f.MaxHp; f.AtkTimer = (float)rng.NextDouble() * d.AtkInterval;
             if (side == 0 && Syn != null)   // 아군에게 시너지
             {
@@ -151,7 +153,7 @@ namespace DemonKing.Logic
             Enemies.Clear(); Spawned++;
             var ids = Stage.waves[Wave];
             float scale = 1f + (Math.Min(Stage.level, 6) - 1) * 0.12f + Math.Max(0, Stage.level - 6) * LateScale;   // 3장부터는 완만하게 (동료는 레벨당 +2%라)
-            foreach (var a in Allies.Where(a => a.Alive)) { a.X = a.HomeX; a.Y = a.HomeY; a.Aim = null; a.MoveT = 0; a.Leap = a.Has("imp"); }   // 새 무리 앞에서 제자리로 (핌은 다시 숨어들기)
+            foreach (var a in Allies.Where(a => a.Alive)) { a.X = a.HomeX; a.Y = a.HomeY; a.PX = a.X; a.PY = a.Y; a.LX = a.X; a.LY = a.Y; a.Aim = null; a.MoveT = 0; a.Leap = a.Has("imp"); }   // 새 무리 앞에서 제자리로 (핌은 다시 숨어들기)
             var cells = EnemyCells(ids);
             for (int i = 0; i < ids.Length; i++)
             {
@@ -227,7 +229,7 @@ namespace DemonKing.Logic
                 foreach (var a in Allies.Where(a => a.Alive))
                 {
                     if (a.Regen > 0) Mend(a, a.MaxHp * a.Regen, false, a);
-                    { var sp = Allies.FirstOrDefault(m => m.Alive && m.Has("sprite") && Dist(m, a) <= 1); if (sp != null) Mend(a, a.MaxHp * .01f, false, sp); }   // 모아 새싹 바닥
+                    { var sp = Allies.FirstOrDefault(m => m.Alive && m.Has("sprite") && Near(m, a)); if (sp != null) Mend(a, a.MaxHp * .01f, false, sp); }   // 모아 새싹 바닥
                 }
             }
             foreach (var f in Allies.Concat(Enemies).ToList()) Act(f);
@@ -235,7 +237,7 @@ namespace DemonKing.Logic
             if (Enemies.All(e => !e.Alive))
             {
                 if (Wave + 1 >= Stage.waves.Length) Result = 1;
-                else { Wave++; waveDelay = 1.6f; foreach (var a in Allies.Where(a => a.Alive)) { a.X = a.HomeX; a.Y = a.HomeY; a.Aim = null; } Events.Add(new BattleEvent { Kind = "cleared" }); }   // 다음 무리까지: 파티가 앞으로 나아가는 시간
+                else { Wave++; waveDelay = 1.6f; foreach (var a in Allies.Where(a => a.Alive)) { a.X = a.HomeX; a.Y = a.HomeY; a.PX = a.X; a.PY = a.Y; a.LX = a.X; a.LY = a.Y; a.Aim = null; } Events.Add(new BattleEvent { Kind = "cleared" }); }   // 다음 무리까지: 파티가 앞으로 나아가는 시간
             }
             if (Allies.All(a => !a.Alive) || Time >= TimeLimit) Result = -1;
         }
@@ -305,10 +307,10 @@ namespace DemonKing.Logic
                 if (f.Has("dwarf") && t.Alive) { int n = (int)Math.Round(-t.Buffs.Where(b => b.k == "def:수리비").Sum(b => b.v) / .08f); AddBuff(t, "def:수리비", -.08f * Math.Min(3, n + 1), 99f); }   // 둠바르: 수리비
                 if (f.Has("skel") && t.Alive) AddBuff(t, "def:뼈화살", -.1f, 3f);                                                  // 본디: 뼈 화살
                 if (f.Has("pickpocket") && t.Alive && rng.NextDouble() < .15) Steal(f, t);                                          // 네리: 별 줍기
-                if (f.Has("petal")) { var n3 = Foes(f).Where(e => e.Alive && e != t && Dist(e, t) <= 1).OrderBy(e => Dist(e, t)).FirstOrDefault(); if (n3 != null) Hurt(f, n3, Damage(f, n3, .3f), "hit"); }   // 페나: 꽃가루
+                if (f.Has("petal")) { var n3 = Foes(f).Where(e => e.Alive && e != t && Near(e, t)).OrderBy(e => D(e, t)).FirstOrDefault(); if (n3 != null) Hurt(f, n3, Damage(f, n3, .3f), "hit"); }   // 페나: 꽃가루
                 if (f.Has("breeze")) AddBuff(f, "spd:순풍", .02f * Math.Min(10, f.Swings), 99f);                                     // 휘리: 순풍
                 if (f.Has("elder") && t.Alive) AddBuff(t, "slow:서리숨결", .1f, 4f);                                               // 엘레시아: 서리 숨결
-                if (f.Has("angel") && f.Swings % 3 == 0) { var n2 = Foes(f).Where(e => e.Alive && e != t).OrderBy(e => Dist(e, t)).FirstOrDefault(); if (n2 != null) Hurt(f, n2, Damage(f, n2, .5f), "hit"); }   // 루첼: 튕기는 번개
+                if (f.Has("angel") && f.Swings % 3 == 0) { var n2 = Foes(f).Where(e => e.Alive && e != t).OrderBy(e => D(e, t)).FirstOrDefault(); if (n2 != null) Hurt(f, n2, Damage(f, n2, .5f), "hit"); }   // 루첼: 튕기는 번개
             }
         }
 
@@ -321,6 +323,11 @@ namespace DemonKing.Logic
         // ------------------------------------------------------------------ the board
         public const int BoardW = 5, BoardH = 6;
         public static int Dist(Fighter a, Fighter b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
+        // 자유 이동 2단계: 칸 대신 실제 위치로 '같은 줄 · 같은 열 · 둘레 · 거리'를 봄 (꺼져 있으면 예전 칸 그대로)
+        public static float D(Fighter a, Fighter b) => FreeMove ? FreeDist(a, b) : Dist(a, b);
+        public static bool SameRow(Fighter a, Fighter b) => FreeMove ? Math.Abs(a.PY - b.PY) < .5f : a.Y == b.Y;
+        public static bool SameCol(Fighter a, Fighter b) => FreeMove ? Math.Abs(a.PX - b.PX) < .5f : a.X == b.X;
+        public static bool Near(Fighter a, Fighter b) => FreeMove ? FreeDist(a, b) <= 1.5f : Dist(a, b) <= 1;   // 둘레 한 칸 (대각선 포함)
         public static float FreeDist(Fighter a, Fighter b) { float dx = a.PX - b.PX, dy = a.PY - b.PY; return (float)Math.Sqrt(dx * dx + dy * dy); }
         /// <summary>자유 이동: 가까운 다른 캐릭터에게서 비켜 서고 판 밖으로 안 나가게, 그리고 가장 가까운 칸을 X·Y로</summary>
         void Settle(Fighter f)
@@ -344,16 +351,16 @@ namespace DemonKing.Logic
         {
             if (f.Aim != null && f.Aim.Alive && Foes(f).Contains(f.Aim))
             {
-                if (f.Side != 0) { var tk = Allies.Where(a => a.Alive && a.TauntLeft > 0).OrderBy(a => Dist(f, a)).FirstOrDefault(); return tk ?? f.Aim; }
-                var near = Foes(f).Where(e => e.Alive).OrderBy(e => Dist(f, e)).First();   // 우리 편: 훨씬 가까이 온 적(뛰어든 적)이 있으면 그쪽으로
-                if (Dist(f, near) <= Dist(f, f.Aim) - 2) f.Aim = near;
+                if (f.Side != 0) { var tk = Allies.Where(a => a.Alive && a.TauntLeft > 0).OrderBy(a => D(f, a)).FirstOrDefault(); return tk ?? f.Aim; }
+                var near = Foes(f).Where(e => e.Alive).OrderBy(e => D(f, e)).First();   // 우리 편: 훨씬 가까이 온 적(뛰어든 적)이 있으면 그쪽으로
+                if (D(f, near) <= D(f, f.Aim) - 2) f.Aim = near;
                 return f.Aim;
             }
-            if (f.Side == 1) { var tk = Allies.Where(a => a.Alive && a.TauntLeft > 0).OrderBy(a => Dist(f, a)).FirstOrDefault(); if (tk != null) return f.Aim = tk; }   // 도발
+            if (f.Side == 1) { var tk = Allies.Where(a => a.Alive && a.TauntLeft > 0).OrderBy(a => D(f, a)).FirstOrDefault(); if (tk != null) return f.Aim = tk; }   // 도발
             if (f.Side == 0 && (f.Has("wolf") || f.Leap)) return f.Aim = Enemies.Where(e => e.Alive).OrderBy(e => e.Hp).FirstOrDefault();   // 가르 사냥감, 핌 숨어들기
             if (f.Role != Role.None)   // 뛰어드는 적, 뒷줄 노리는 적: 가장 뒷줄 동료 (같으면 가까운 열)
                 return f.Aim = Foes(f).Where(e => e.Alive).OrderByDescending(e => e.Y).ThenBy(e => Math.Abs(e.X - f.X)).FirstOrDefault();
-            f.Aim = Foes(f).Where(e => e.Alive).OrderBy(e => Dist(f, e)).ThenBy(e => Math.Abs(e.X - f.X)).ThenBy(e => e.Hp).FirstOrDefault();
+            f.Aim = Foes(f).Where(e => e.Alive).OrderBy(e => FreeMove ? (float)Math.Round(FreeDist(f, e) * 2) / 2 : Dist(f, e)).ThenBy(e => Math.Abs(e.X - f.X)).ThenBy(e => e.Hp).FirstOrDefault();
             return f.Aim;
         }
 
@@ -558,7 +565,7 @@ namespace DemonKing.Logic
                 case Effect.Row: case Effect.Column: case Effect.Splash:
                     {
                         var c = PickTarget(f); if (c == null) break;
-                        foreach (var t in foes.Where(e => s.Effect == Effect.Row ? e.Y == c.Y : s.Effect == Effect.Column ? e.X == c.X : Dist(e, c) <= 1).ToList()) Hurt(f, t, Damage(f, t, p), "hit");
+                        foreach (var t in foes.Where(e => s.Effect == Effect.Row ? SameRow(e, c) : s.Effect == Effect.Column ? SameCol(e, c) : Near(e, c)).ToList()) Hurt(f, t, Damage(f, t, p), "hit");
                         break;
                     }
                 case Effect.Heal: { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p, true, f); break; }
@@ -588,6 +595,7 @@ namespace DemonKing.Logic
         void Shove(Fighter f, Fighter t)
         {
             if (!t.Alive) return;
+            if (FreeMove) { t.PY = Math.Clamp(t.PY + (t.Side == 1 ? -1 : 1), -.2f, BoardH - .8f); t.MoveT = 0; Settle(t); return; }   // 자유 이동: 실제 위치를 한 칸만큼 밀어냄
             int ny = t.Y + (t.Side == 1 ? -1 : 1);
             if (ny >= 0 && ny < BoardH && !Occupied(t.X, ny)) { t.Y = ny; t.MoveT = 0; }
         }
@@ -599,7 +607,7 @@ namespace DemonKing.Logic
             for (int i = 0; i < n && cur != null; i++)
             {
                 Hurt(f, cur, Damage(f, cur, p), "hit"); hit.Add(cur); p *= .8f;
-                var from = cur; cur = Foes(f).Where(e => e.Alive && !hit.Contains(e)).OrderBy(e => Dist(e, from)).FirstOrDefault();
+                var from = cur; cur = Foes(f).Where(e => e.Alive && !hit.Contains(e)).OrderBy(e => D(e, from)).FirstOrDefault();
             }
         }
 
@@ -610,16 +618,16 @@ namespace DemonKing.Logic
             void Shield(Fighter t, float amt) { t.Shield += amt; Events.Add(new BattleEvent { Kind = "shield", Dst = t, Amount = amt }); }
             void All(Action<Fighter> a) { foreach (var t in foes.Where(e => e.Alive).ToList()) a(t); }
             Fighter tgt = PickTarget(f), low = foes.Where(e => e.Alive).OrderBy(e => e.Hp).FirstOrDefault();
-            List<Fighter> Row(Fighter c) => c == null ? new List<Fighter>() : foes.Where(e => e.Alive && e.Y == c.Y).ToList();
-            List<Fighter> Col(Fighter c) => c == null ? new List<Fighter>() : foes.Where(e => e.Alive && e.X == c.X).ToList();
-            List<Fighter> Around(Fighter c) => c == null ? new List<Fighter>() : foes.Where(e => e.Alive && Dist(e, c) <= 1).ToList();
+            List<Fighter> Row(Fighter c) => c == null ? new List<Fighter>() : foes.Where(e => e.Alive && SameRow(e, c)).ToList();
+            List<Fighter> Col(Fighter c) => c == null ? new List<Fighter>() : foes.Where(e => e.Alive && SameCol(e, c)).ToList();
+            List<Fighter> Around(Fighter c) => c == null ? new List<Fighter>() : foes.Where(e => e.Alive && Near(e, c)).ToList();
             void Fear(Fighter t) { if (Stun(t, 2f)) Events.Add(new BattleEvent { Kind = "debuff", Dst = t, Text = "공포" }); Shove(f, t); }
             switch (f.Def.Id)
             {
                 case "guard":
                     f.TauntLeft = 3f; Events.Add(new BattleEvent { Kind = "debuff", Dst = f, Text = "도발" });
                     Shield(f, f.Atk * p * 1.5f); AddBuff(f, "def:철벽", .3f, 4f);
-                    if (chain >= 2) foreach (var a in friends.Where(a => a != f && a.Y == f.Y)) { Shield(a, f.Atk * p); AddBuff(a, "def:철벽", .3f, 4f); }
+                    if (chain >= 2) foreach (var a in friends.Where(a => a != f && SameRow(a, f))) { Shield(a, f.Atk * p); AddBuff(a, "def:철벽", .3f, 4f); }
                     if (chain >= 3) { f.CoverLeft = 4f; Events.Add(new BattleEvent { Kind = "buff", Dst = f, Text = "대신 맞기" }); }
                     break;
                 case "dwarf":
@@ -652,7 +660,7 @@ namespace DemonKing.Logic
                     break;
                 case "elf":
                     {
-                        var far = foes.Where(e => e.Alive).OrderByDescending(e => Dist(f, e)).FirstOrDefault();
+                        var far = foes.Where(e => e.Alive).OrderByDescending(e => D(f, e)).FirstOrDefault();
                         if (chain == 1) Hit(far, p * 2.2f);
                         else if (chain == 2) foreach (var t in Col(far)) Hit(t, p * 1.2f);
                         else All(t => { Hit(t, p); if (t.Alive) AddBuff(t, "def:화살", -.4f, 4f, "방어↓"); });
@@ -679,7 +687,7 @@ namespace DemonKing.Logic
                     break;
                 case "veteran":
                     if (chain == 1) Hit(tgt, p * 2.2f);
-                    else if (chain == 2) { int fy = foes.Where(e => e.Alive).Select(e => e.Y).DefaultIfEmpty(0).Max(); foreach (var t in foes.Where(e => e.Alive && e.Y == fy).ToList()) Hit(t, p * 1.2f); }
+                    else if (chain == 2) { var back = foes.Where(e => e.Alive).OrderByDescending(e => FreeMove ? e.PY : e.Y).FirstOrDefault(); if (back != null) foreach (var t in foes.Where(e => e.Alive && SameRow(e, back)).ToList()) Hit(t, p * 1.2f); }
                     else { All(t => Hit(t, p)); AddBuff(f, "atk:일섬", .4f, 4f, "공격↑"); }
                     break;
                 case "general":
