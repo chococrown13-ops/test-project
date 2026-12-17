@@ -31,6 +31,30 @@ namespace DemonKing.EditorTools
 
         static void Make(string outRel, bool fallback, WebGLCompressionFormat comp)
         {
+            // Unity는 새 빌드를 만들 때 바로 전 빌드 폴더의 게임 파일을 지움 (사이트 빌드 ↔ CrazyGames 빌드가 서로 지움, 2026-12-17 두 번 겪음)
+            // → 다른 쪽 폴더를 잠시 옮겨 두었다가 되돌림
+            var other = Path.GetFullPath(Path.Combine(Application.dataPath, "..", outRel == OUT ? "Builds/CrazyGames" : OUT));
+            var keep = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Temp", "keep_other_build"));
+            if (Directory.Exists(keep)) Directory.Delete(keep, true);
+            if (Directory.Exists(other)) { Directory.CreateDirectory(Path.GetDirectoryName(keep)); CopyDir(other, keep); }
+            bool ok = false;
+            try { ok = MakeInner(outRel, fallback, comp); }
+            finally
+            {
+                if (Directory.Exists(keep)) { if (Directory.Exists(other)) Directory.Delete(other, true); CopyDir(keep, other); Directory.Delete(keep, true); }
+            }
+            if (Application.isBatchMode) EditorApplication.Exit(ok ? 0 : 1);
+        }
+
+        static void CopyDir(string from, string to)
+        {
+            Directory.CreateDirectory(to);
+            foreach (var f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
+            foreach (var d in Directory.GetDirectories(from)) CopyDir(d, Path.Combine(to, Path.GetFileName(d)));
+        }
+
+        static bool MakeInner(string outRel, bool fallback, WebGLCompressionFormat comp)
+        {
             MakeScene();
             PlayerSettings.companyName = "chococrown";
             PlayerSettings.productName = "대타 용사는 마왕";
@@ -47,7 +71,7 @@ namespace DemonKing.EditorTools
             if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
             var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = outDir, target = BuildTarget.WebGL });
             Debug.Log($"BUILD {outRel} {r.summary.result} {r.summary.totalSize / 1e6:0.0} MB {r.summary.totalTime}");
-            if (Application.isBatchMode) EditorApplication.Exit(r.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? 0 : 1);
+            return r.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
         }
     }
 }

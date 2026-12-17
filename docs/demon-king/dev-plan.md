@@ -813,3 +813,5 @@
 - 고침(`Portal.cs`): SDK에 쓴 뒤 다시 읽어 확인, 안 남아 있으면 그때부터 브라우저(PlayerPrefs)에 저장. 설정 화면에 '저장 위치: CrazyGames / 이 브라우저'
 - 시험: `unity/DemonKing/Tests/crazy_save.cjs` (SDK 저장을 꺼 둔 경우와 켠 경우 모두 새로 고친 뒤 지도에서 이어서 함). 고치기 전 빌드는 off에서 처음 대사로 돌아가는 것을 확인
 - 참고: SDK 저장은 1초(최대 30초) 모아서 씀. 저장 직후 바로 새로 고치면 마지막 것이 빠질 수 있음
+- 진단 빌드: 설정 화면(CrazyGames에서만)에 `주소 · 환경 · start(켤 때 읽은 저장: sdk/prefs/none) · saves(저장 횟수) · last(마지막 저장 시각)`. 미리보기에서 'Saved to: CrazyGames'인데 F5 뒤 초기화, CrazyGames의 'Conflicting game progress' 창 → Reload progress 해도 초기화. 진단 결과를 받아 원인을 가릴 것
+- 빌드가 서로 지우던 문제: Unity가 새 빌드 때 바로 전 빌드 폴더의 게임 파일을 지움 (사이트 ↔ CrazyGames). `BuildWeb.Make`가 다른 쪽 폴더를 Temp에 옮겨 두었다가 되돌림. BuildCrazy 뒤에도 사이트 빌드 파일이 남는 것 확인
