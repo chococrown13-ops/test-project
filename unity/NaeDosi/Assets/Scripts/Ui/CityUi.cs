@@ -79,6 +79,35 @@ namespace NaeDosi.Ui
             ShowStart(true);
             FocusStart();
             Cloud.Boot().Changed += OnCloudChanged;
+            // ?prof (or ?prof=3 for the speed): load the demo city, run it and log a PROF line every few seconds.
+            string url = Application.absoluteURL ?? "";
+            int pi = url.IndexOf("prof", StringComparison.Ordinal);
+            if (pi >= 0 && Resources.Load<TextAsset>("Cities/demo") is TextAsset demo)
+            {
+                Prof.On = true;
+                UseWorld(Save.unpack(demo.text));
+                Begin();
+                double sp = 3; if (pi + 5 < url.Length && url[pi + 4] == '=') double.TryParse(url.Substring(pi + 5, 1), out sp);
+                SetSpeed(sp);
+                // &low: the lighter quality setting; &noshadow: no sun shadows (to weigh what the GPU spends on them).
+                if (url.Contains("low")) G.SetQuality(false);
+                if (url.Contains("noshadow")) G.NoShadows();
+                // &style=0|1|2 (로우폴리·툰·실사) and &noink (no normals pass for the ink lines), to compare what each costs.
+                int si = url.IndexOf("style=", StringComparison.Ordinal);
+                if (si >= 0 && si + 6 < url.Length && char.IsDigit(url[si + 6])) G.artStyle = Mathf.Clamp(url[si + 6] - '0', 0, 2);
+                if (url.Contains("noink")) G.inkOff = true;
+                if (url.Contains("oldnoise")) Shader.SetGlobalFloat("_OldNoise", 1); // the per-pixel hash noise, for comparing
+                // &zoom=N: the camera this many metres from the city's middle (to look at the models up close).
+                int zi = url.IndexOf("zoom=", StringComparison.Ordinal);
+                if (zi >= 0) { int e = zi + 5; while (e < url.Length && char.IsDigit(url[e])) e++; if (int.TryParse(url.Substring(zi + 5, e - zi - 5), out int zd)) {
+                        // Look at the building nearest the middle of the town (the middle itself can be a field).
+                        double cx = 0, cz = 0; int nb = 0; foreach (var b in sim.w.buildings.Values) { cx += b.x; cz += b.y; nb++; }
+                        if (nb > 0) { cx /= nb; cz /= nb; double bd = double.MaxValue; foreach (var b in sim.w.buildings.Values) { double d = (b.x - cx) * (b.x - cx) + (b.y - cz) * (b.y - cz); if (d < bd) { bd = d; G.view.tx = b.x * CELL + CELL / 2.0; G.view.tz = b.y * CELL + CELL / 2.0; } } }
+                        G.view.Jump(G.view.tx, G.view.tz, zd, G.view.yaw, G.view.pitch);
+                    } }
+                if (url.Contains("noidle")) G.idleOff = true; // keep 60 frames a second while paused and untouched
+                if (url.Contains("bench")) G.StartBench();
+            }
         }
 
         // ---------------------------------------------------------------- layout

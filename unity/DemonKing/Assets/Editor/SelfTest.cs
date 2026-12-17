@@ -18,8 +18,9 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave(); Tower();
             Bots();
+            TowerBots("36,96,156", 6);
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
         }
@@ -62,17 +63,17 @@ namespace DemonKing.EditorTools
 
         static void Learning()
         {
-            var c = new Companion(Data.Companions[0]);   // guard: bash, guard at 1; cover 10; thorn 20; whirl 30
-            Check(c.Skills.SequenceEqual(new[] { "bash", "guard" }) && !c.Skills.Contains(c.Def.Ultimate.Id), "level 1: one active and one passive; the signature ultimate takes no slot");
+            var c = new Companion(Data.Companions[0]);   // guard: bash, t_guard(고유 특성) at 1; cover 10; taunt 20; shove 30
+            Check(c.Skills.SequenceEqual(new[] { "bash", "t_guard" }) && !c.Skills.Contains(c.Def.Ultimate.Id), "level 1: one active and one passive; the signature ultimate takes no slot");
             c.GainXp(10000000);
-            Check(c.Skills.Count == 4 && c.Pending.Count == 1 && c.Pending.Peek() == "whirl", "fifth skill waits for a choice");
+            Check(c.Skills.Count == 4 && c.Pending.Count == 1 && c.Pending.Peek() == "shove", "fifth skill waits for a choice");
             c.Resolve(0);
-            Check(c.Skills[0] == "whirl" && c.Forgotten.Contains("bash"), "replace slot 0 → whirl, bash forgotten");
+            Check(c.Skills[0] == "shove" && c.Forgotten.Contains("bash"), "replace slot 0 → shove, bash forgotten");
             // 서고: 버린 기술을 다시 배움 (칸이 차 있으면 바꿀 칸을 골라야 함)
-            Check(c.Relearnable.Any(l => l.skill == "bash") && !c.Relearn("bash", -1) && c.Relearn("bash", 1) && c.Skills[1] == "bash" && c.Forgotten.Contains("guard") && !c.Forgotten.Contains("bash"), "the library brings a dropped skill back in place of another");
+            Check(c.Relearnable.Any(l => l.skill == "bash") && !c.Relearn("bash", -1) && c.Relearn("bash", 1) && c.Skills[1] == "bash" && c.Forgotten.Contains("t_guard") && !c.Forgotten.Contains("bash"), "the library brings a dropped skill back in place of another");
             Check(!c.Relearnable.Any(l => l.level > c.Level), "the library only has skills from levels already passed");
             var d = new Companion(Data.Companions[0]); d.GainXp(10000000); d.Resolve(-1);
-            Check(!d.Skills.Contains("whirl") && d.Forgotten.Contains("whirl") && d.Skills.Count == 4, "not learning keeps the four");
+            Check(!d.Skills.Contains("shove") && d.Forgotten.Contains("shove") && d.Skills.Count == 4, "not learning keeps the four");
             Check(d.Level == Companion.MaxLevel, "level stops at 300");
             var e = new Companion(Data.Companions[0]); e.GainXp(Enumerable.Range(1, 9).Sum(Companion.XpToNext));
             Check(e.Level == 10 && e.Skills.Count == 3, "level 10 brings the third skill");
@@ -109,6 +110,76 @@ namespace DemonKing.EditorTools
             Check(b.Allies.All(a => a.X == s.Cell[a.Slot] % Save.Cols && a.Y == 3 + s.Cell[a.Slot] / Save.Cols), "battle puts each companion on its own cell");
             Check(b.Allies.First(a => a.RosterIndex == 1).Front && !b.Allies.First(a => a.RosterIndex == 2).Front, "the front row counts as front, the middle row does not");
             Check(b.Enemies.All(e => e.Y <= 2) && b.Enemies.Select(e => (e.X, e.Y)).Distinct().Count() == b.Enemies.Count, "enemies stand on their own cells in the top half");
+            // 배치 고민: 뛰어드는 적, 기사 보호, 줄 공격, 열을 정한 적
+            var ds = new Save(); var dive = new Battle(ds, 1, -1, ("시험", 10, new[] { new[] { "frostwolf" } }, 0));
+            var back = dive.Allies.OrderByDescending(a => a.Y).First().Y;
+            for (int t = 0; t < 10; t++) dive.Tick();
+            var wolf = dive.Enemies[0];
+            Check(wolf.Aim != null && wolf.Aim.Y == back && Battle.Dist(wolf, wolf.Aim) <= 1, "a diving wolf leaps next to a back-row companion");
+            Check(Battle.EnemyCells(new[] { "archer@4", "slime@0", "slime" }).SequenceEqual(new[] { (4, 0), (0, 1), (2, 1) }), "an enemy with @column stands in that column");
+            var gs = new Save(); int knight = gs.Roster.FindIndex(c => c.Def.Job == Job.Knight && gs.Party.Contains(gs.Roster.IndexOf(c)));
+            int other = gs.Party.First(r => r >= 0 && gs.Roster[r].Def.Job != Job.Knight);
+            gs.PlaceAt(knight, 2); gs.PlaceAt(other, 7);
+            var gb = new Battle(gs, 1, 0); var behind = gb.Allies.First(a => a.RosterIndex == other);
+            Check(gb.Guarded(behind) && !gb.Guarded(gb.Allies.First(a => a.RosterIndex == knight)), "a knight in front guards the companion behind it in the same column");
+            var rs = new Save(); var rb = new Battle(rs, 1, -1, ("시험", 10, new[] { new[] { "bosselder" } }, 0));
+            var elder = rb.Enemies[0]; var row = rb.Allies.Where(a => a.Y == 5).ToList(); var hpBefore = rb.Allies.ToDictionary(a => a, a => a.Hp);
+            elder.Aim = row[0];
+            typeof(Battle).GetMethod("Cast", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(rb, new object[] { elder, Data.EnemySkills["bosselder"][0], 1f, "skill", 1 });
+            Check(rb.Allies.Where(a => a.Y == 5).All(a => a.Hp < hpBefore[a]) && rb.Allies.Where(a => a.Y != 5).All(a => a.Hp == hpBefore[a]), "a row attack hits only the targeted row");
+            // 영웅 차별화: 고유 특성은 Lv 1 패시브, 고유 궁극기는 영웅마다
+            Check(Data.Companions.All(u => u.Learnset.Any(l => l.level == 1 && l.skill == "t_" + u.Id)), "every hero learns its own trait at level 1");
+            // 동료마다 빠짐없이: 칭호·진화 칭호·전용 장비 둘·궁극기 1·2·3연결 설명·그림·대사 이름
+            var missing = Data.Companions.Where(u => !Data.Titles.ContainsKey(u.Id) || !Data.EvolveTitles.ContainsKey(u.Id) || !Data.Gear.TryGetValue(u.Id, out var gr) || gr.Length != 2
+                || u.Ultimate.Stacks.Length != 3 || Resources.Load<Texture2D>("Art/units/" + u.Id) == null || !Story.Speaker.ContainsKey(u.Id)).Select(u => u.Id).ToList();
+            Check(missing.Count == 0, $"every companion has titles, two gear pieces, three chain lines, art and a name (missing: {string.Join(",", missing)})");
+            Check(Data.Companions.Select(u => u.Id).Distinct().Count() == Data.Companions.Length && Data.Companions.Length >= 25, "companion ids are unique; the first two new batches are in (25+)");
+            Check(Data.Companions.Take(17).Select(u => u.Id).SequenceEqual(new[] { "guard", "dwarf", "captain", "mage", "imp", "sprite", "elf", "wolf", "bear", "elder", "bard", "ghost", "cat", "angel", "sword", "veteran", "general" }), "old companions keep their order (saves keep the party by roster index)");
+            // 둠바르 수리비: 같은 적을 때릴 때마다 방어 −8%씩, 3번까지 (예전엔 −8%에서 멈췄음)
+            {
+                var rs9 = new Save(); var rb9 = new Battle(rs9, 1, -1, ("시험", 10, new[] { new[] { "bones" } }, 0));
+                var dw9 = rb9.Allies.FirstOrDefault(a => a.Def.Id == "dwarf");
+                if (dw9 == null) { rs9.Joined.Add("dwarf"); rs9.PlaceAt(rs9.Roster.FindIndex(c => c.Def.Id == "dwarf"), rs9.Cell[0]); rb9 = new Battle(rs9, 1, -1, ("시험", 10, new[] { new[] { "bones" } }, 0)); dw9 = rb9.Allies.First(a => a.Def.Id == "dwarf"); }
+                var foe9 = rb9.Enemies[0]; foe9.MaxHp = foe9.Hp = 1e9f; var got9 = new List<float>();
+                for (int t = 0; t < 4000 && got9.Count < 4; t++)
+                {
+                    int sw9 = dw9.Swings; rb9.Tick(); foe9.Hp = foe9.MaxHp;
+                    if (dw9.Swings > sw9 && dw9.Aim == foe9) got9.Add(foe9.Buffs.Where(b => b.k == "def:수리비").Sum(b => b.v));
+                }
+                Check(got9.Count == 4 && Math.Abs(got9[0] + .08f) < 1e-4 && Math.Abs(got9[1] + .16f) < 1e-4 && Math.Abs(got9[2] + .24f) < 1e-4 && Math.Abs(got9[3] + .24f) < 1e-4, $"둠바르 수리비 stacks −8/−16/−24% and stops at three (got {string.Join(",", got9.Select(v => v.ToString("0.00")))})");
+            }
+            // 소소 붕대 매듭: 전투마다 한 번, 쓰러질 동료를 체력 1로
+            {
+                var ns = new Save(); ns.Joined.Add("nurse"); Check(ns.PlaceAt(ns.Roster.FindIndex(c => c.Def.Id == "nurse"), ns.Cell[0]), "nurse takes a party place");
+                var nb = new Battle(ns, 1, -1, ("시험", 10, new[] { new[] { "slime" } }, 0)); var hurt = typeof(Battle).GetMethod("Hurt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var v1 = nb.Allies.First(a => a.Def.Id != "nurse"); hurt.Invoke(nb, new object[] { null, v1, v1.MaxHp * 5, "hit", true });
+                var v2 = nb.Allies.First(a => a.Def.Id != "nurse" && a != v1); hurt.Invoke(nb, new object[] { null, v2, v2.MaxHp * 5, "hit", true });
+                Check(v1.Alive && Math.Abs(v1.Hp - 1) < 1e-3 && !v2.Alive, "소소: the first fatal hit leaves 1 hp, the second one in the same battle knocks out");
+            }
+            // 새 동료 고유 특성
+            {
+                var ms = new Save(); int bi = ms.Roster.FindIndex(c => c.Def.Id == "baker"); ms.Joined.Add("baker");
+                Check(ms.PlaceAt(bi, ms.Cell[0]) && ms.PlaceAt(bi, 11), "baker takes a party place, then moves between two companions");
+                ms.Roster[bi].Skills.Remove("t_baker"); var plain = new Battle(ms, 1, 0).Allies.ToDictionary(a => a.RosterIndex, a => a.MaxHp); ms.Roster[bi].Skills.Add("t_baker");   // 특성만 뺀 같은 편성
+                var mb = new Battle(ms, 1, 0); var bk = mb.Allies.First(a => a.Def.Id == "baker");
+                var near = mb.Allies.Where(a => a != bk && Math.Abs(a.HomeX - bk.HomeX) <= 1 && Math.Abs(a.HomeY - bk.HomeY) <= 1).ToList();
+                var far = mb.Allies.Where(a => a != bk && !near.Contains(a)).ToList();
+                Check(near.Count > 0 && near.All(a => Math.Abs(a.MaxHp - plain[a.RosterIndex] * 1.08f) < .5f) && far.All(a => !plain.ContainsKey(a.RosterIndex) || Math.Abs(a.MaxHp - plain[a.RosterIndex]) < .5f), $"모모: neighbours in 3x3 get +8% max hp, others not ({string.Join(" ", mb.Allies.Select(a => $"{a.Def.Id}@{a.HomeX},{a.HomeY}:{a.MaxHp:0}/{(plain.TryGetValue(a.RosterIndex, out var ph) ? ph : 0):0}"))})");
+                var tb2 = new Battle(new Save(), 1, -1, ("시험", 10, new[] { new[] { "slime", "slime", "slime", "slime" } }, 0));
+                var cast = typeof(Battle).GetMethod("Cast", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                foreach (var id in new[] { "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter" })
+                {
+                    var d2 = Data.Companions.First(u => u.Id == id); var f2 = tb2.Allies[0]; var keep = f2.Def; f2.Def = d2;
+                    bool ok = true;
+                    for (int ch = 1; ch <= 3; ch++) try { cast.Invoke(tb2, new object[] { f2, d2.Ultimate, 1f, "ult", ch }); } catch { ok = false; }
+                    f2.Def = keep; Check(ok, $"{id}: signature ultimate runs at 1, 2 and 3 chains");
+                }
+            }
+            var ts = new Save(); var tb = new Battle(ts, 1, -1, ("시험", 10, new[] { new[] { "slime", "slime", "slime" } }, 0));
+            var guardF = tb.Allies.First(a => a.Def.Id == "guard");
+            Check(guardF.Has("guard"), "the guard fights with his overtime trait");
+            typeof(Battle).GetMethod("Cast", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(tb, new object[] { guardF, guardF.Def.Ultimate, 3f, "ult", 1 });
+            Check(guardF.TauntLeft > 0 && tb.Enemies.All(e => tb.GetType().GetMethod("AimAt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(tb, new object[] { e }) == guardF), "the guard's wall taunts every enemy");
             var w = new Battle(new Save(), 1, 0); var melee = w.Allies.Where(a => !a.Def.Ranged).ToList();
             for (int t = 0; t < 80; t++) w.Tick();
             Check(melee.Any(a => a.Y < a.HomeY), "melee companions walk toward the enemy");
@@ -191,7 +262,7 @@ namespace DemonKing.EditorTools
             s.Stage = Data.GearStage; s.AddShards(m, Data.WeaponShards); s.Forge(m, GearSlot.Weapon);
             Check(m.SignatureUlt && !m.Skills.Contains(m.Def.Ultimate.Id), "making the weapon opens the signature ultimate (it takes no skill slot)");
             m.Choose("bolt"); Check(m.UltChoice.Id == "bolt", "an active can still be chosen after that");
-            Check(F().AtkUp > 0, "passives stay on");
+            Check(F().Has("mage"), "passives stay on (the level-1 trait)");
         }
 
         static void Frost()
@@ -270,7 +341,7 @@ namespace DemonKing.EditorTools
                     for (int seed = 0; seed < 60; seed++)
                     {
                         var s = Save.NewStory();
-                        for (int k = 0; k < stage; k++) { foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp); s.FirstClear(k); }
+                        for (int k = 0; k < stage; k++) { foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp * 3); s.FirstClear(k); }   // 스펙 봇과 같은 경험치
                         int lv = s.PartyMembers.First().Level;
                         foreach (var c in s.Roster) { s.Joined.Add(c.Def.Id); if (c.Level < lv) c.GainXp(Enumerable.Range(c.Level, lv - c.Level).Sum(Companion.XpToNext)); while (c.Pending.Count > 0) c.Resolve(-1); s.AddShards(c, Data.WeaponShards); s.Forge(c, GearSlot.Weapon); }
                         int R(string id) => s.Roster.FindIndex(c => c.Def.Id == id);
@@ -289,7 +360,7 @@ namespace DemonKing.EditorTools
         public static void Probe()
         {
             var s = Save.NewStory(); int stage = int.TryParse(System.Environment.GetEnvironmentVariable("PROBE_STAGE"), out var ps) ? ps : 19; string mode = System.Environment.GetEnvironmentVariable("PROBE_MODE") ?? "hand";
-            for (int k = 0; k < stage; k++) { foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp); s.FirstClear(k); }
+            for (int k = 0; k < stage; k++) { foreach (var c in s.PartyMembers) c.GainXp(Data.Stages[k].xp * 3); s.FirstClear(k); }   // 스펙 봇과 같은 경험치
             while (s.Roster.Any(c => c.Pending.Count > 0)) foreach (var c in s.Roster) c.Resolve(-1);
             int armed = stage >= 36 ? 5 : stage >= Data.GearStage + 9 ? 3 : stage >= Data.GearStage + 4 ? 1 : 0;   // 봇과 같은 장비
             foreach (var c in s.PartyMembers.Take(armed)) { s.AddShards(c, Data.WeaponShards); s.Forge(c, GearSlot.Weapon); }
@@ -316,10 +387,12 @@ namespace DemonKing.EditorTools
             bool ok = DemonKing.View.Persist.Load(s, seen);
             Check(ok && s.Stage == 40 && s.Gold == 1234 && s.Roster.First(c => c.Def.Id == "guard").Level == 30, "an old save opens with its stage, gold and levels");
             Check(s.Seal == new Tag(Shard.Frost) && s.Seal2 == null, "an old save gets one seal, the newest shard it has");
+            Check(s.Roster.First(c => c.Def.Id == "guard").Skills.Contains("t_guard") && !s.Roster.First(c => c.Def.Id == "guard").Skills.Contains("guard"), "an old save swaps the old level-1 passive for the hero's own trait");
             Check(s.Party.Where(r => r >= 0).Select((r, k) => s.Cell[s.Party.IndexOf(r)]).Distinct().Count() == s.PartyCount, "an old save gets one board cell per companion");
             bool ran = true;
             try { var b = new Battle(s, 1, s.Stage); for (int t = 0; t < 400 && b.Result == 0; t++) { if (b.Bar.Count > 0) b.UseBlock(0); b.Tick(); } } catch (System.Exception e) { ran = false; Debug.LogError(e); }
             Check(ran, "a battle runs with an old save");
+            Check(s.Tower == 0, "an old save starts the tower at floor 1");
             if (keep != null) PlayerPrefs.SetString(key, keep); else PlayerPrefs.DeleteKey(key);
         }
 
@@ -327,10 +400,14 @@ namespace DemonKing.EditorTools
         public static void Wall()
         {
             float F(string k, float d) => float.TryParse(System.Environment.GetEnvironmentVariable(k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : d;
-            Data.WallHp = F("WALL_HP", Data.WallHp); Data.WallAtk = F("WALL_ATK", Data.WallAtk);
+            Data.WallHp = F("WALL_HP", Data.WallHp); Data.AllyAtk = F("ALLY_ATK", Data.AllyAtk); Data.AllyHp = F("ALLY_HP", Data.AllyHp); Data.EarlyBossHp = F("EARLY_BOSS", Data.EarlyBossHp); Data.LateBossHp = F("LATE_BOSS", Data.LateBossHp); Data.DiveAtk = F("DIVE_ATK", Data.DiveAtk); Data.BacklineAtk = F("BACK_ATK", Data.BacklineAtk); Data.EliteHp = F("ELITE_HP", Data.EliteHp); Data.GuardCut = F("GUARD", Data.GuardCut); Data.WallAtk = F("WALL_ATK", Data.WallAtk);
+            Battle.FreeMove = System.Environment.GetEnvironmentVariable("GRID") == null;   // 자유 이동이 기본, GRID=1이면 예전 칸 규칙
+            Battle.FreeEnemyHp = F("FREE_HP", Battle.FreeEnemyHp); Battle.FreeEnemyAtk = F("FREE_ATK", Battle.FreeEnemyAtk);
+            float[] L(string k, float[] d) { var v = System.Environment.GetEnvironmentVariable(k); return v == null ? d : v.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); }
+            Battle.FreeChHp = L("FREE_CH_HP", Battle.FreeChHp); Battle.FreeChAtk = L("FREE_CH_ATK", Battle.FreeChAtk); Battle.FreeBossHp = L("FREE_BOSS", Battle.FreeBossHp);
             var stages = (System.Environment.GetEnvironmentVariable("STAGES") ?? "0,1,2,3,4,5,6,10,15,20").Split(',').Select(int.Parse).ToArray();
             int seeds = (int)F("SEEDS", 30);
-            foreach (var grind in new[] { 0f, F("GRIND", 2) })
+            foreach (var grind in System.Environment.GetEnvironmentVariable("SPEC_ONLY") != null ? new[] { F("GRIND", 2) } : new[] { 0f, F("GRIND", 2) })
                 foreach (var mode in BotModes)
                     foreach (int stage in stages) BotLine(mode, stage, seeds, grind);
             if (Application.isBatchMode) EditorApplication.Exit(0);
@@ -346,10 +423,38 @@ namespace DemonKing.EditorTools
         }
         public const float Grind = 2;   // 스펙을 올린 사람: 스테이지마다 두 번 더 깬 만큼의 경험치
 
+        /// <summary>PLACE=best: 생각하는 사람처럼 스테이지마다 배치를 골라 봄 (기본·기사 보호·열마다 한 명·무작위 중 가장 잘 이기는 것).</summary>
+        static readonly string[] Plans = { "default", "guard", "spread", "random" };
         static void BotLine(string mode, int stage, int seeds, float grind)
+        {
+            var place = System.Environment.GetEnvironmentVariable("PLACE") ?? (grind > 0 ? "best" : "default");   // 스펙을 올린 사람은 배치도 고민함
+            if (place != "best") { BotRun(mode, stage, seeds, grind, place, true); return; }
+            var best = Plans.OrderByDescending(p => BotRun(mode, stage, seeds, grind, p, false)).First();
+            BotRun(mode, stage, seeds, grind, best, true);
+        }
+
+        static int BotRun(string mode, int stage, int seeds, float grind, string place, bool log)
         {
             int wins = 0; float time = 0; int lost = 0; var dealt = new Dictionary<string, float>();
             for (int seed = 0; seed < seeds; seed++)
+            {
+                var s = SpecSave(stage, grind);
+                Arrange(s, seed, place);
+                var b = new Battle(s, seed + 100, stage);
+                while (b.Result == 0) { Play(b, mode); b.Tick(); }
+                if (b.Result == 1) wins++;
+                time += b.Time; lost += b.Allies.Count(a => !a.Alive);
+                foreach (var kv in b.Dealt) { dealt.TryGetValue(kv.Key, out var x); dealt[kv.Key] = x + kv.Value; }
+            }
+            string tag = grind > 0 ? mode + "+" : mode;
+            if (!log) return wins;
+            Debug.Log($"BOT {tag,-5} stage {stage + 1}: win {wins * 100 / seeds}% [{place}]  avg {time / seeds:0.0}s  fallen {lost / (float)seeds:0.00}  share " + string.Join(" ", dealt.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value * 100 / Math.Max(1, dealt.Values.Sum()):0}%")));
+            return wins;
+        }
+
+        /// <summary>이야기대로 stage까지 깬 저장 (grind면 경험치를 더 벌고 장비도 갖춤).</summary>
+        static Save SpecSave(int stage, float grind)
+        {
             {
                 var s = Save.NewStory();
                 for (int k = 0; k < stage; k++)   // 이야기대로 앞 스테이지를 깬 상태 (grind면 경험치를 더)
@@ -364,14 +469,92 @@ namespace DemonKing.EditorTools
                 foreach (var c in s.PartyMembers.Take(armed)) { s.AddShards(c, Data.WeaponShards); s.Forge(c, GearSlot.Weapon); }
                 foreach (var c in s.PartyMembers.Take(grind <= 0 ? 0 : stage >= 76 ? 5 : stage >= 56 ? 3 : 0)) { s.AddShards(c, Data.CharmShards); s.Forge(c, GearSlot.Charm); }   // 5장: 장신구 셋, 6장부터 모두
                 if (grind > 0 && stage >= 96) foreach (var c in s.PartyMembers) { s.AddShards(c, 20); s.Forge(c, GearSlot.Weapon); }   // 7장: 무기 별 하나 더
-                var b = new Battle(s, seed + 100, stage);
-                while (b.Result == 0) { Play(b, mode); b.Tick(); }
-                if (b.Result == 1) wins++;
-                time += b.Time; lost += b.Allies.Count(a => !a.Alive);
-                foreach (var kv in b.Dealt) { dealt.TryGetValue(kv.Key, out var x); dealt[kv.Key] = x + kv.Value; }
+                return s;
             }
-            string tag = grind > 0 ? mode + "+" : mode;
-            Debug.Log($"BOT {tag,-5} stage {stage + 1}: win {wins * 100 / seeds}%  avg {time / seeds:0.0}s  fallen {lost / (float)seeds:0.00}  share " + string.Join(" ", dealt.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value * 100 / Math.Max(1, dealt.Values.Sum()):0}%")));
+        }
+
+        /// <summary>무한 탑 규칙: 층 모양, 보스·강적 층, 처음 깬 층만 보상, 싸움이 돌아감.</summary>
+        static void Tower()
+        {
+            var f4 = Data.TowerFloor(4); var f9 = Data.TowerFloor(9); var f0 = Data.TowerFloor(0);
+            Check(f4.name.Contains("(강적)") && f9.name.Contains("(보스)") && !f0.name.Contains("("), "tower: floor 5 is an elite, floor 10 a boss");
+            Check(Enumerable.Range(0, 10).Count(f => Data.TowerFloor(f).waves[0].Any(id => id.Contains("@"))) >= 5, "tower: most floors fix where the enemies stand");
+            Check(Data.TowerFloor(20).level > Data.TowerFloor(10).level && Data.TowerFloor(500).level > 0, "tower: floors get stronger without end");
+            var s = SpecSave(Data.TowerStage, 2);
+            Check(s.TowerOpen && !SpecSave(Data.TowerStage - 1, 2).TowerOpen, "tower opens once chapter 3 is cleared");
+            long g = s.Gold; int gems = s.Gems; var rng = new System.Random(1);
+            var got = s.TowerClear(0, rng);
+            Check(s.Tower == 1 && s.Gold > g && s.Gems > gems && got.Count >= 2, "tower: the first win of a floor pays and climbs one");
+            g = s.Gold; Check(s.TowerClear(0, rng).Count == 0 && s.Gold == g && s.Tower == 1, "tower: winning a floor again pays nothing");
+            for (int f = 1; f < 9; f++) s.TowerClear(f, rng);
+            int mem = s.PartyMembers.Sum(c => c.Memory); s.TowerClear(9, rng);
+            Check(s.PartyMembers.Sum(c => c.Memory) == mem + 10, "tower: floor 10 gives memory pieces");
+            bool ran = true;
+            try { var b = new Battle(s, 1, -1, Data.TowerFloor(9)); for (int t = 0; t < 4000 && b.Result == 0; t++) { if (b.Bar.Count > 0) b.UseBlock(0); b.Tick(); } } catch (System.Exception e) { ran = false; Debug.LogError(e); }
+            Check(ran, "tower: a boss floor battle runs");
+        }
+
+        /// <summary>탑 봇: 이야기 어디쯤(스펙 봇)에서 몇 층까지 오르나. 층마다 배치 둘(기본·기사 보호) 중 나은 것, 직접 하기로 50% 넘게 이기는 가장 높은 층.
+        /// TOWER_AT(스테이지들), TOWER_SEEDS, TOWER_GRIND로 바꿈. 이야기 끝(156) 뒤는 GRIND를 늘려 '며칠 더 키운' 것으로 봄.</summary>
+        public static void TowerWall()
+        {
+            float F(string k, float d) => float.TryParse(System.Environment.GetEnvironmentVariable(k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : d;
+            Data.TowerLv0 = F("TOWER_LV0", Data.TowerLv0); Data.TowerPer = F("TOWER_PER", Data.TowerPer);
+            TowerBots(null, 10);
+            if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+        static void TowerBots(string stages, int seeds)
+        {
+            var at = (System.Environment.GetEnvironmentVariable("TOWER_AT") ?? stages ?? "36,56,76,96,116,136,156").Split(',').Select(int.Parse).ToArray();
+            if (int.TryParse(System.Environment.GetEnvironmentVariable("TOWER_SEEDS"), out var sd)) seeds = sd;
+            float extra = float.TryParse(System.Environment.GetEnvironmentVariable("TOWER_GRIND"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var eg) ? eg : 0;
+            foreach (int stage in at)
+                foreach (var mode in BotModes)
+                {
+                    int top = 0; var line = new List<string>();
+                    for (int f = 0; f < 400; f += 2)
+                    {
+                        int best = 0;
+                        foreach (var place in new[] { "default", "guard" })
+                        {
+                            int w = 0;
+                            for (int seed = 0; seed < seeds; seed++)
+                            {
+                                var s = SpecSave(stage, Grind + extra); Arrange(s, seed, place);
+                                var b = new Battle(s, seed + 100, -1, Data.TowerFloor(f));
+                                while (b.Result == 0) { Play(b, mode); b.Tick(); }
+                                if (b.Result == 1) w++;
+                            }
+                            best = Math.Max(best, w);
+                        }
+                        if (f % 10 == 0 || best * 2 <= seeds) line.Add($"{f + 1}:{best * 100 / seeds}");
+                        if (best * 2 <= seeds) break;
+                        top = f + 1;
+                    }
+                    Debug.Log($"TOWER {mode + "+",-5} story {stage + 1}{(extra > 0 ? $" grind+{extra}" : "")}: reaches ~{top}F  [{string.Join(" ", line)}]");
+                }
+        }
+
+        /// <summary>배치 시험 (PLACE 환경 변수): default = 기본 칸, random = 15칸 중 아무 데나, flip = 근접은 뒷줄·원거리는 앞줄, line = 다섯 모두 앞줄.</summary>
+        static void Arrange(Save s, int seed, string place)
+        {
+            if (place == "default") return;
+            var r = new System.Random(seed * 7 + 3); var used = new HashSet<int>();
+            for (int k = 0; k < Save.Slots; k++)
+            {
+                if (s.Party[k] < 0) continue;
+                bool ranged = s.Roster[s.Party[k]].Def.Ranged; int cell;
+                if (place == "random") { do cell = r.Next(Save.Cells); while (used.Contains(cell)); }
+                else if (place == "guard") { var kn = s.Roster[s.Party[k]].Def.Job == Job.Knight; cell = (kn ? new[] { 1, 3, 2, 0, 4 } : ranged ? new[] { 11, 13, 6, 8, 12 } : new[] { 2, 0, 4, 7, 5 }).Concat(Enumerable.Range(0, 15)).First(c => !used.Contains(c)); }
+                else if (place == "spread")   // 열마다 한 명: 근접은 앞줄, 원거리는 뒷줄 (줄·열 공격에 한 명씩만)
+                {
+                    var cols = new[] { 2, 0, 4, 1, 3 }.Where(x => !used.Any(u => u % 5 == x)).ToList();
+                    cell = cols.Count > 0 ? (ranged ? 10 : 0) + cols[0] : Enumerable.Range(0, 15).First(c => !used.Contains(c));
+                }
+                else if (place == "line") cell = new[] { 0, 1, 2, 3, 4 }.First(c => !used.Contains(c));
+                else cell = (ranged ? new[] { 1, 3, 2, 0, 4, 6, 8, 7, 5, 9 } : new[] { 11, 13, 12, 10, 14, 6, 8, 7, 5, 9 }).First(c => !used.Contains(c));
+                used.Add(cell); s.Cell[k] = cell;
+            }
         }
 
         /// <summary>auto = what the auto button does (always the oldest block, chain as it lies; the king when ready).

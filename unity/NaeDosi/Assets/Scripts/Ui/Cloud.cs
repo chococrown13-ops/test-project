@@ -304,9 +304,11 @@ namespace NaeDosi.Ui
                 while (true) { a.Add(Value(s, ref i)); Ws(s, ref i); if (s[i] == ',') { i++; continue; } i++; return a; }
             }
             if (c == '"') return Str(s, ref i);
-            if (s.Substring(i).StartsWith("true")) { i += 4; return true; }
-            if (s.Substring(i).StartsWith("false")) { i += 5; return false; }
-            if (s.Substring(i).StartsWith("null")) { i += 4; return null; }
+            // compare in place: Substring(i) copied the whole rest of the text for every value, and the web build
+            // cannot collect garbage inside one frame, so a 2 MB map file grew the heap to 4 GB and crashed
+            if (string.CompareOrdinal(s, i, "true", 0, 4) == 0) { i += 4; return true; }
+            if (string.CompareOrdinal(s, i, "false", 0, 5) == 0) { i += 5; return false; }
+            if (string.CompareOrdinal(s, i, "null", 0, 4) == 0) { i += 4; return null; }
             int st = i; while (i < s.Length && "+-0123456789.eE".IndexOf(s[i]) >= 0) i++;
             return double.Parse(s.Substring(st, i - st), CultureInfo.InvariantCulture);
         }

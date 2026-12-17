@@ -572,7 +572,7 @@ namespace NaeDosi
             {
                 tr.clock += h;
                 step(w, tr, nd, h, done);
-                if (done.Count > 0) tr.cars = tr.cars.Where(c => !c.done).ToList();
+                if (done.Count > 0) tr.cars.RemoveAll(c => c.done);
             }
             return done;
         }
@@ -585,35 +585,46 @@ namespace NaeDosi
 
         static void push<K>(Dictionary<K, List<Car>> m, K k, Car c)
         {
-            if (m.TryGetValue(k, out var l)) l.Add(c); else m[k] = new List<Car> { c };
+            if (m.TryGetValue(k, out var l)) l.Add(c); else m[k] = Rent(c);
         }
+
+        // The scene is rebuilt every sub-step; its maps and lists are kept and refilled rather than made anew (they were
+        // most of the simulation's garbage). One simulation runs at a time, on the main thread.
+        static readonly Dictionary<long, List<Car>> groupsBuf = new Dictionary<long, List<Car>>();
+        static readonly Dictionary<int, List<Car>> occBuf = new Dictionary<int, List<Car>>(), nearBuf = new Dictionary<int, List<Car>>();
+        static readonly List<long> orderBuf = new List<long>();
+        static readonly Stack<List<Car>> pool = new Stack<List<Car>>();
+        static readonly Scene sceneBuf = new Scene { groups = groupsBuf, groupOrder = orderBuf, near = nearBuf, occ = occBuf };
+        static List<Car> Rent(Car c) { var l = pool.Count > 0 ? pool.Pop() : new List<Car>(4); l.Add(c); return l; }
+        static void Recycle<K>(Dictionary<K, List<Car>> m) { foreach (var l in m.Values) { l.Clear(); pool.Push(l); } m.Clear(); }
 
         static double Clamp0(double v) => Math.Max(0, v);
 
         static void step(World w, TrafficState tr, Junctions.Nodes nd, double h, List<Car> done)
         {
-            var groups = new Dictionary<long, List<Car>>(); var order = new List<long>();
+            Recycle(groupsBuf); Recycle(occBuf); Recycle(nearBuf); orderBuf.Clear();
+            var groups = groupsBuf; var order = orderBuf;
             foreach (var c in tr.cars)
             {
                 long k = keyOf(c.path[c.i], c.path[c.i + 1], c.lane);
-                if (groups.TryGetValue(k, out var l)) l.Add(c); else { groups[k] = new List<Car> { c }; order.Add(k); }
+                if (groups.TryGetValue(k, out var l)) l.Add(c); else { groups[k] = Rent(c); order.Add(k); }
             }
             foreach (long k in order) { var g = groups[k]; if (g.Count > 1) StableSortDesc(g); }
-            var occ = new Dictionary<int, List<Car>>(); var near = new Dictionary<int, List<Car>>();
+            var occ = occBuf; var near = nearBuf;
             foreach (var c in tr.cars) if (c.jn >= 0) push(occ, c.jn, c);
             foreach (long k in order)
             {
                 var g = groups[k];
                 int j = g[0].path[g[0].i + 1];
                 if (!Junctions.isJunction(nd, j)) continue;
-                var c = g.Find(o => o.jn != j);
+                Car c = null; foreach (var o in g) if (o.jn != j) { c = o; break; }
                 if (c == null) continue;
                 double L = Junctions.linkLen(c.path[c.i], j), d = L - Junctions.stopBack(w, j, L) - (c.t * L + LENGTH[c.kind] / 2);
                 if (d > Math.Max(15, c.v * 1.2 + 8)) { c.at = -1; continue; }
                 if (c.at < 0) c.at = tr.clock;
                 push(near, j, c);
             }
-            var sc = new Scene { groups = groups, groupOrder = order, near = near, occ = occ };
+            var sc = sceneBuf;
 
             foreach (long gk in order)
             {
@@ -742,8 +753,13 @@ namespace NaeDosi
         /// <summary>Stable sort, front (largest t) first, as Array.prototype.sort does.</summary>
         static void StableSortDesc(List<Car> g)
         {
-            var arr = g.Select((c, k) => (c, k)).OrderByDescending(e => e.c.t).ThenBy(e => e.k).Select(e => e.c).ToList();
-            g.Clear(); g.AddRange(arr);
+            // Insertion sort: stable (ties keep their order, as OrderByDescending did), no garbage, and the groups are short.
+            for (int i = 1; i < g.Count; i++)
+            {
+                var c = g[i]; int j = i - 1;
+                while (j >= 0 && g[j].t < c.t) { g[j + 1] = g[j]; j--; }
+                g[j + 1] = c;
+            }
         }
 
         static bool mayEnter(World w, TrafficState tr, Junctions.Nodes nd, Scene sc, Car c, double d)

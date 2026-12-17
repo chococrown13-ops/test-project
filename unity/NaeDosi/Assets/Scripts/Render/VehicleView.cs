@@ -105,14 +105,18 @@ namespace NaeDosi.Render
         }
 
         Mesh[] plain, real;
+        /// <summary>실사 cars further than this from the camera are drawn with the plain model (a few pixels long there).</summary>
+        const float LOD = 380;
         public void SetReal(bool r)
         {
             var m = r ? real : plain;
-            for (int k = 0; k < 3; k++) models[k].mesh = m[k];
+            for (int k = 0; k < 3; k++) { models[k].mesh = m[k]; models[k].lod = r ? plain[k] : null; models[k].lodDist = LOD; }
             parked.mesh = m[0]; busesByLine.mesh = m[1];
+            parked.lod = r ? plain[0] : null; busesByLine.lod = r ? plain[1] : null; parked.lodDist = busesByLine.lodDist = LOD;
         }
 
         static Color C(string hex) { ColorUtility.TryParseHtmlString(hex, out var c); return c.linear; }
+        static readonly Color[][] PAL = { Array.ConvertAll(CAR_COLORS, C), Array.ConvertAll(BUS_COLORS, C), Array.ConvertAll(TRUCK_COLORS, C), Array.ConvertAll(SCOOTER_COLORS, C) };
 
         /// <summary>A web-space pose (centre, direction with slope) as a Unity matrix; models face +x.</summary>
         static Matrix4x4 Pose(double x, double y, double z, double dx, double dy, double dz)
@@ -152,14 +156,13 @@ namespace NaeDosi.Render
         public void Update(World w, TrafficState tr)
         {
             UpdateParked(w);
-            var mats = new List<Matrix4x4>[4]; var cols = new List<Color>[4];
-            for (int k = 0; k < 4; k++) { mats[k] = new List<Matrix4x4>(); cols[k] = new List<Color>(); }
-            var bm = new List<Matrix4x4>(); var bc = new List<Color>();
+            var mats = matBuf; var cols = colBuf;
+            for (int k = 0; k < 4; k++) { mats[k].Clear(); cols[k].Clear(); }
             double dt = Math.Max(0, Math.Min(0.5, tr.clock - lastClock));
             lastClock = tr.clock;
             double ease = 1 - Math.Exp(-dt * 6);
             spots.Clear(); busPoses.Clear();
-            var live = new HashSet<Car>();
+            var live = liveBuf; live.Clear();
             var a = new LanePath.P3(); var b = new LanePath.P3();
             foreach (var car in tr.cars)
             {
@@ -182,8 +185,8 @@ namespace NaeDosi.Render
                 }
                 int kind = car.kind;
                 mats[kind].Add(pose);
-                var pal = kind == 0 ? CAR_COLORS : kind == 1 ? BUS_COLORS : kind == 2 ? TRUCK_COLORS : SCOOTER_COLORS;
-                cols[kind].Add(C(pal[(int)Math.Floor(car.look * 997) % pal.Length]));
+                var pal = PAL[kind];
+                cols[kind].Add(pal[(int)Math.Floor(car.look * 997) % pal.Length]);
             }
             if (side.Count > live.Count * 2 + 100) { var dead = new List<Car>(); foreach (var k in side.Keys) if (!live.Contains(k)) dead.Add(k); foreach (var k in dead) side.Remove(k); }
             for (int k = 0; k < 4; k++) models[k].Set(mats[k], cols[k]);
@@ -217,13 +220,18 @@ namespace NaeDosi.Render
             return car.kind == 3 ? (pk ? 1.1 : 2.9) : pk ? 1.1 : 1.75;
         }
 
+        static readonly LanePath.Nodes nodes = new LanePath.Nodes();
+        readonly List<Matrix4x4>[] matBuf = { new List<Matrix4x4>(), new List<Matrix4x4>(), new List<Matrix4x4>(), new List<Matrix4x4>() };
+        readonly List<Color>[] colBuf = { new List<Color>(), new List<Color>(), new List<Color>(), new List<Color>() };
+        readonly HashSet<Car> liveBuf = new HashSet<Car>();
+
         static void Sample(World w, Car car, double s, double lane, ref LanePath.P3 o)
         {
             var path = car.path; int last = path.Length - 1;
             s = Math.Max(0, Math.Min(last, s));
             int i = Math.Min(last - 1, (int)Math.Floor(s)); double f = s - i;
             int n0 = path[Math.Max(0, i)], n1 = path[Math.Min(last, i + 1)];
-            LanePath.laneAt(k => CityRoads.nodeCentre(path[k], w), last, s, lane, 6, false, ref o);
+            LanePath.laneAt(nodes.On(path, w), last, s, lane, 6, false, ref o);
             if (LanePath.onRing(w, path, s, lane, out double rx, out double rz)) { o.x = rx; o.z = rz; }
             o.y = CityRoads.roadY(w, n0, n1, f, o.x, o.z);
         }

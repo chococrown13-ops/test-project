@@ -45,17 +45,17 @@ namespace NaeDosi
         {
             var w = s.w;
             w.day += 1;
-            Attractions.updateFestivals(w);
-            Transit.pruneLines(w);
-            Network.updateUtilities(w);
-            if (w.day % 4 == 0) Growth.updateLand(w);
-            Growth.updateBuildings(w);
-            if (w.day % 2 == 0) Parking.updateParking(w);
-            Growth.updateDemand(w);
-            Growth.grow(w);
-            Hazards.stepHazards(w);
-            Economy.accrueDay(w);
-            Traffic.closeDay(w, s.tr);
+            Prof.Begin("day.updateFestivals"); Attractions.updateFestivals(w); Prof.End();
+            Prof.Begin("day.pruneLines"); Transit.pruneLines(w); Prof.End();
+            Prof.Begin("day.updateUtilities"); Network.updateUtilities(w); Prof.End();
+            Prof.Begin("day.updateLand"); if (w.day % 4 == 0) Growth.updateLand(w); Prof.End();
+            Prof.Begin("day.updateBuildings"); Growth.updateBuildings(w); Prof.End();
+            Prof.Begin("day.updateParking"); if (w.day % 2 == 0) Parking.updateParking(w); Prof.End();
+            Prof.Begin("day.updateDemand"); Growth.updateDemand(w); Prof.End();
+            Prof.Begin("day.grow"); Growth.grow(w); Prof.End();
+            Prof.Begin("day.stepHazards"); Hazards.stepHazards(w); Prof.End();
+            Prof.Begin("day.accrueDay"); Economy.accrueDay(w); Prof.End();
+            Prof.Begin("day.closeDay"); Traffic.closeDay(w, s.tr); Prof.End();
             if (w.day % 30 == 0) { Economy.closeMonth(w); Transit.closeTransitMonth(w); Attractions.closeMobilityMonth(w); }
             foreach (var (n, text, grant) in MILESTONES)
             {
@@ -64,8 +64,8 @@ namespace NaeDosi
                 w.money += grant;
                 notify(w, $"{text} 국비 지원 {Defs.Won(grant)}만 원", "good");
             }
-            Goals.checkAchievements(w);
-            Special.checkSpecs(w);
+            Prof.Begin("day.checkAchievements"); Goals.checkAchievements(w); Prof.End();
+            Prof.Begin("day.checkSpecs"); Special.checkSpecs(w); Prof.End();
             if (w.day % 15 == 0) warnings(w);
             if (w.day % 30 == 0) seasonNotice(w);
         }
@@ -104,10 +104,10 @@ namespace NaeDosi
             if (speed == 0) return;
             double t = Math.Min(0.1, dt) * speed * GAME_PACE;
             s.clock = (s.clock + (t / CLOCK_SECONDS) * 24) % 24;
-            Traffic.stepTraffic(s.w, s.tr, t, s.clock);
+            Prof.Begin("sim.traffic"); Traffic.stepTraffic(s.w, s.tr, t, s.clock); Prof.End();
             s.acc += t;
             int days = 0;
-            while (s.acc >= DAY_SECONDS && days < 4) { s.acc -= DAY_SECONDS; stepDay(s); days++; }
+            while (s.acc >= DAY_SECONDS && days < 4) { s.acc -= DAY_SECONDS; Prof.Begin("sim.day"); stepDay(s); Prof.End(); days++; }
         }
     }
 }

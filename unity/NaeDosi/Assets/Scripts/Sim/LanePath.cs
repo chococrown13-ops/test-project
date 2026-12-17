@@ -12,6 +12,16 @@ namespace NaeDosi
         public struct P3 { public double x, z, y; }
         static double len(V a, V b) { double d = Math.Sqrt((b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z)); return d == 0 ? 1e-6 : d; }
 
+        /// <summary>A path's node centres as a reusable function: point it at a path and pass <see cref="F"/>, instead of a
+        /// fresh lambda per car or walker each frame.</summary>
+        public sealed class Nodes
+        {
+            public IList<int> path; public World w;
+            public readonly Func<int, V> F;
+            public Nodes() { F = q => CityRoads.nodeCentre(path[q], w); }
+            public Func<int, V> On(IList<int> p, World world) { path = p; w = world; return F; }
+        }
+
         public static void laneAt(Func<int, V> pts, int last, double s, double off, double rMax, bool sharp, ref P3 o)
         {
             s = Math.Max(0, Math.Min(last, s));

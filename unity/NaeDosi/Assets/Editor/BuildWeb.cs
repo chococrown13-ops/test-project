@@ -17,6 +17,8 @@ public static class BuildWeb
         PlayerSettings.WebGL.decompressionFallback = true;
         PlayerSettings.WebGL.template = "PROJECT:NaeDosi";
         PlayerSettings.WebGL.dataCaching = true;
+        // File names carry a hash of their contents: a phone that kept the last build in its cache picks up the new one at once.
+        PlayerSettings.WebGL.nameFilesAsHashes = true;
         PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.FullWithoutStacktrace; // a stray bug shows a note and play goes on, instead of stopping the whole game
         PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
         PlayerSettings.WebGL.maximumMemorySize = 4096; // headroom on desktop browsers (phones stop earlier anyway)

@@ -21,12 +21,27 @@ namespace DemonKing.Logic
         Heal,        // the ally with the least hp share, power × atk
         HealAll,     // every ally
         Shield,      // the front ally with the least hp: a shield of power × atk
+        Row,         // 적 기술: 노린 동료와 같은 줄 모두
+        Column,      // 적 기술: 노린 동료와 같은 열 모두
+        Splash,      // 적 기술: 노린 동료와 그 둘레 한 칸 (3×3)
+        Chain,       // 노린 적부터 가까운 적으로 튕김 (3명, 갈수록 약해짐)
+        Execute,     // 한 적, 체력 30% 아래면 2배
+        Taunt,       // 자기에게 도발(3초) + 방어막
+        Push,        // 한 적 + 한 칸 밀치기
         // passives
+        Trait,       // 영웅 고유 특성 (Lv 1 패시브, 규칙은 Battle에서 영웅마다)
+        Evade,       // power 확률로 피함
+        Counter,     // 근접으로 맞으면 power 확률로 반격
+        Haste,       // 공격·이동 속도 +power
+        Regen,       // 초당 최대 체력 power 회복
         AtkUp,       // +power share of atk
         DefUp,       // +power share of def
         Lifesteal,   // heals power share of the damage it deals
         Thorns,      // returns power share of melee damage taken
     }
+
+    /// <summary>적의 움직임: Dive = 첫걸음에 가장 뒷줄 동료 옆으로 뛰어듦, Backline = 가장 뒷줄 동료를 노림.</summary>
+    public enum Role { None, Dive, Backline }
 
     /// <summary>Which chain an ultimate likes: Quick 1연결형 (use as they come), Pair 2연결형, Big 3연결형.</summary>
     public enum ChainKind { Quick, Pair, Big }
@@ -80,6 +95,15 @@ namespace DemonKing.Logic
         public static readonly Dictionary<string, SkillDef> Skills = new();
         static SkillDef S(string id, string name, Effect e, float p, float cd, string desc, bool passive = false)
         { var s = new SkillDef(id, name, e, p, cd, desc, passive); Skills[id] = s; return s; }
+        /// <summary>영웅 고유 특성: id "t_영웅", Lv 1 패시브로 배움.</summary>
+        static void T(string hero, string name, string desc) => S("t_" + hero, name, Effect.Trait, 0, 0, desc, true);
+        public static bool IsTrait(string id) => id.StartsWith("t_");
+        /// <summary>옛 저장: 고유 특성 전에 Lv 1에 배우던 패시브 → 고유 특성으로 바꿈.</summary>
+        public static readonly Dictionary<string, string> OldFirstPassive = new()
+        {
+            ["guard"] = "guard", ["dwarf"] = "thorn", ["captain"] = "rage", ["mage"] = "focus", ["imp"] = "drain", ["sprite"] = "calm", ["elf"] = "eagle", ["wolf"] = "howl",
+            ["bear"] = "guard", ["elder"] = "calm", ["bard"] = "eagle", ["ghost"] = "guard", ["cat"] = "drain", ["angel"] = "eagle", ["sword"] = "rage", ["veteran"] = "rage", ["general"] = "guard",
+        };
 
         // ---- 일반 기술 (액티브와 패시브)
         static Data()
@@ -111,66 +135,132 @@ namespace DemonKing.Logic
             S("claw", "할퀴기", Effect.Strike, 1.6f, 4, "빠르게 할퀴어요");
             S("pounce", "덮치기", Effect.Stun, 1.3f, 8, "덮쳐서 기절시켜요");
             S("howl", "울부짖음", Effect.AtkUp, 0.3f, 0, "공격 +30%", true);
+            // 모양·움직임이 있는 기술
+            S("pierce", "꿰뚫는 화살", Effect.Column, 1.4f, 8, "노린 적의 열을 꿰뚫어요");
+            S("lance", "관통 찌르기", Effect.Column, 1.3f, 8, "노린 적의 열을 함께 찔러요");
+            S("sweep", "앞줄 베기", Effect.Row, 1.3f, 8, "노린 적의 줄을 모두 베요");
+            S("blast", "화염구", Effect.Splash, 1.3f, 9, "노린 적 둘레 3×3 폭발");
+            S("quake", "땅 구르기", Effect.Splash, 1.2f, 9, "노린 적 둘레 3×3을 울려요");
+            S("chainbolt", "연쇄 번개", Effect.Chain, 1.4f, 8, "번개가 적 셋에게 튕겨요");
+            S("execute", "마무리 일격", Effect.Execute, 1.6f, 7, "한 적, 체력 30% 아래면 2배");
+            S("taunt", "도발", Effect.Taunt, 1.2f, 10, "3초간 적이 나를 노리고, 방어막");
+            S("shove", "방패 밀치기", Effect.Push, 1.1f, 7, "한 적을 치고 한 칸 밀어내요");
+            S("evade", "몸놀림", Effect.Evade, 0.12f, 0, "12% 확률로 피해요", true);
+            S("counter", "반격 자세", Effect.Counter, 0.2f, 0, "근접 공격을 받으면 20% 확률로 반격", true);
+            S("haste", "날렵함", Effect.Haste, 0.15f, 0, "공격·이동 속도 +15%", true);
+            S("regen", "재생", Effect.Regen, 0.012f, 0, "초당 최대 체력 1.2% 회복", true);
+            // 영웅 고유 특성 (Lv 1 패시브)
+            T("guard", "야근", "전투 10초마다 방어 +6% (최대 +30%)");
+            T("dwarf", "수리비", "같은 적을 때릴 때마다 그 적 방어 −8% (최대 3번)");
+            T("captain", "불씨", "화상 걸린 적을 치면 화상이 1초 늘어나요");
+            T("mage", "메아리 주문", "궁극기가 15% 확률로 한 번 더 터져요");
+            T("imp", "숨어들기", "무리마다 첫걸음에 체력이 가장 적은 적 뒤로 뛰어들어요");
+            T("sprite", "새싹 바닥", "둘레 3×3 동료가 초당 최대 체력 1% 회복");
+            T("elf", "백발백중(자칭)", "기본 공격 10% 빗나감, 맞으면 20% 확률로 2배");
+            T("wolf", "사냥감", "체력이 가장 적은 적을 쫓고, 쓰러뜨리면 최대 체력 15% 회복");
+            T("bear", "낮잠", "처음 체력 30% 아래가 되면 2초 잠들며 체력 30% 회복");
+            T("elder", "서리 숨결", "맞힌 적 4초간 공격 속도 −10%");
+            T("veteran", "받아치기", "근접 공격의 20%를 막고 바로 반격");
+            T("general", "군기", "같은 열 뒤쪽 동료 공격 +10%");
+            T("angel", "튕기는 번개", "세 번째 공격마다 옆 적에게 절반 피해로 튕겨요");
+            T("sword", "성검", "공격이 방어 30% 무시");
+            T("bard", "연주", "같은 줄 동료 공격·이동 속도 +10%");
+            T("ghost", "겁먹음", "체력 절반 아래면 30% 확률로 피해요");
+            T("cat", "날쌘 발", "15% 확률로 피하고, 피하면 바로 반격");
+            T("skel", "뼈 화살", "기본 공격이 맞힌 적 3초간 방어 −10%");
+            T("baker", "든든한 아침", "둘레 3×3 동료 최대 체력 +8%");
+            T("fox", "눈꽃 꼬리", "느려지거나 기절한 적에게 피해 +15%");
+            T("breeze", "순풍", "쏠 때마다 공격 속도 +2% (최대 +20%)");
+            T("pickpocket", "별 줍기", "기본 공격이 15% 확률로 적의 강화 하나를 훔쳐요");
+            T("petal", "꽃가루", "기본 공격이 옆 칸 적 하나에게도 30% 피해");
+            T("nurse", "붕대 매듭", "전투마다 한 번, 쓰러질 동료를 체력 1로 붙잡아요");
+            T("porter", "짐 메기", "체력이 절반 아래면 공격 +20%");
 
             Companions = new[]
             {
                 U("guard", "브로크", Race.Human, Job.Knight, Shard.None, 260, 18, 14, 1.4f, false,
-                  new[] { (1, "bash"), (1, "guard"), (10, "cover"), (20, "thorn"), (30, "whirl") },
-                  new SkillDef("u_guard", "철벽", Effect.Shield, 3.0f, 0, "앞줄 모두에게 큰 방어막") { Chain = ChainKind.Quick, Stacks = new[] { "앞줄 방어막 ×1, 받은 동료 4초간 방어 +30%", "앞줄 방어막 ×1.8, 받은 동료 4초간 방어 +30%", "동료 모두 방어막 ×2.5 + 회복, 4초간 방어 +30%" } }),
+                  new[] { (1, "bash"), (1, "t_guard"), (10, "cover"), (20, "taunt"), (30, "shove") },
+                  new SkillDef("u_guard", "철벽", Effect.Shield, 3.0f, 0, "3초간 도발 + 자기 방어막") { Chain = ChainKind.Quick, Stacks = new[] { "3초간 도발(적이 나를 노림) + 자기 방어막", "+ 같은 줄 동료에게도 방어막", "4초간 동료가 받는 피해의 30%를 대신 받음 + 큰 방어막" } }),
                 U("dwarf", "둠바르", Race.Human, Job.Knight, Shard.None, 240, 22, 12, 1.5f, false,
-                  new[] { (1, "slash"), (1, "thorn"), (10, "guard"), (20, "bash"), (30, "rage") },
-                  new SkillDef("u_dwarf", "모루 내려치기", Effect.Chill, 3.2f, 0, "약화: 5초간 공격 −25%, 10초 안에 3번 걸리면 동상(공격 속도 −40%)") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 ×1 피해 + 약화 1번", "두 적에게 ×3.4 피해 + 약화 2번", "두 적에게 ×4.4 피해 + 바로 동상" } }),
+                  new[] { (1, "slash"), (1, "t_dwarf"), (10, "guard"), (20, "bash"), (30, "quake") },
+                  new SkillDef("u_dwarf", "모루 내려치기", Effect.Chill, 3.2f, 0, "한 적을 모루로 내려쳐 약화") { Chain = ChainKind.Pair, Stacks = new[] { "한 적 큰 피해 + 약화", "같은 적을 두 번 내려침 + 4초간 방어 −30%", "땅을 내려쳐 둘레 3×3 적 1초 기절 + 약화" } }),
                 U("captain", "이그나", Race.Human, Job.Warrior, Shard.Fire, 210, 30, 8, 1.2f, false,
-                  new[] { (1, "slash"), (1, "rage"), (10, "blaze"), (20, "whirl"), (30, "drain") },
-                  new SkillDef("u_captain", "불꽃 돌진", Effect.Burn, 3.6f, 0, "한 적을 크게 불태워요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 ×1 불꽃", "두 적에게 ×3.4 불꽃, 4초간 동료 모두 공격 +20%", "두 적에게 ×4.4 불꽃, 4초간 동료 모두 공격 +20%" } }),
+                  new[] { (1, "slash"), (1, "t_captain"), (10, "blaze"), (20, "lance"), (30, "drain") },
+                  new SkillDef("u_captain", "불꽃 돌진", Effect.Burn, 3.6f, 0, "불꽃을 두르고 돌진") { Chain = ChainKind.Pair, Stacks = new[] { "앞 적 한 명 불꽃 베기", "노린 적의 열을 뚫고 돌진, 지나간 적 모두 화상", "돌진 + 4초간 동료 모두 공격 +20% (함성)" } }),
                 U("mage", "루미", Race.Human, Job.Mage, Shard.None, 140, 34, 4, 1.6f, true,
-                  new[] { (1, "bolt"), (1, "focus"), (10, "storm"), (20, "frost"), (30, "calm") },
-                  new SkillDef("u_mage", "유성", Effect.Cleave, 1.8f, 0, "적 모두에게 큰 피해") { Chain = ChainKind.Big, Stacks = new[] { "적 모두에게 ×1", "적 모두에게 ×2.4", "적 모두에게 ×6 + 불, 다른 동료 블록 1개 생김" } }),
+                  new[] { (1, "bolt"), (1, "t_mage"), (10, "storm"), (20, "blast"), (30, "chainbolt") },
+                  new SkillDef("u_mage", "유성", Effect.Cleave, 1.8f, 0, "하늘에서 유성을 떨어뜨려요") { Chain = ChainKind.Big, Stacks = new[] { "한 적에게 큰 유성", "노린 적 둘레 3×3 폭발", "유성우: 적 모두 + 불타는 바닥(화상)" } }),
                 U("imp", "핌", Race.Demon, Job.Rogue, Shard.None, 160, 30, 6, 1.0f, true,
-                  new[] { (1, "stab"), (1, "drain"), (10, "poison"), (20, "smoke"), (30, "rage") },
-                  new SkillDef("u_imp", "그림자 난도질", Effect.Snipe, 4.0f, 0, "체력이 가장 적은 적에게 큰 피해") { Chain = ChainKind.Big, Stacks = new[] { "가장 약한 적에게 ×1", "가장 약한 적에게 ×2.4", "적 모두에게 ×6, 쓰러뜨린 적마다 마왕 충전 +4초" } }),
+                  new[] { (1, "stab"), (1, "t_imp"), (10, "poison"), (20, "smoke"), (30, "execute") },
+                  new SkillDef("u_imp", "그림자 난도질", Effect.Snipe, 4.0f, 0, "그림자에서 튀어나와 찔러요") { Chain = ChainKind.Big, Stacks = new[] { "가장 약한 적 찌르기, 체력 30% 아래면 2배", "그림자 분신과 함께 두 번 찌르기", "적 모두 한 번씩 찌르고, 쓰러뜨린 적마다 마왕 충전 +4초" } }),
                 U("sprite", "모아", Race.Spirit, Job.Priest, Shard.None, 150, 20, 6, 1.5f, true,
-                  new[] { (1, "mend"), (1, "calm"), (10, "ward"), (20, "bless"), (30, "focus") },
-                  new SkillDef("u_sprite", "생명의 숲", Effect.HealAll, 2.4f, 0, "동료 모두 크게 회복") { Chain = ChainKind.Quick, Stacks = new[] { "동료 모두 회복 ×1, 다른 동료 블록 1개 생김", "동료 모두 회복 ×1.8, 다른 동료 블록 1개 생김", "동료 모두 회복 ×2.5 + 방어막, 다른 동료 블록 1개 생김" } }),
+                  new[] { (1, "mend"), (1, "t_sprite"), (10, "ward"), (20, "bless"), (30, "regen") },
+                  new SkillDef("u_sprite", "생명의 숲", Effect.HealAll, 2.4f, 0, "숲의 생명으로 동료를 살려요") { Chain = ChainKind.Quick, Stacks = new[] { "가장 다친 동료 크게 회복", "동료 모두 회복", "모두 회복 + 5초간 쓰러질 동료 한 명을 체력 20%로 버티게 하는 씨앗" } }),
                 // ---- 모집(소환진)으로 만나는 동료
                 U("elf", "실비엔", Race.Elf, Job.Archer, Shard.None, 160, 34, 5, 1.2f, true,
-                  new[] { (1, "aim"), (1, "eagle"), (10, "volley"), (20, "frost"), (30, "focus") },
-                  new SkillDef("u_elf", "천 개의 화살", Effect.Cleave, 2.4f, 0, "적 모두에게 화살비") { Chain = ChainKind.Pair, Stacks = new[] { "적 모두에게 ×1", "적 모두에게 ×3.4, 4초간 방어 −40%", "적 모두에게 ×4.4, 4초간 방어 −40%" } }),
+                  new[] { (1, "aim"), (1, "t_elf"), (10, "volley"), (20, "pierce"), (30, "focus") },
+                  new SkillDef("u_elf", "천 개의 화살", Effect.Cleave, 2.4f, 0, "백발백중(자칭)의 화살") { Chain = ChainKind.Pair, Stacks = new[] { "가장 먼 적 저격", "노린 적의 열을 꿰뚫는 화살", "화살비: 적 모두 + 4초간 방어 −40%" } }),
                 U("wolf", "가르", Race.Beast, Job.Rogue, Shard.None, 200, 28, 8, 0.9f, false,
-                  new[] { (1, "claw"), (1, "howl"), (10, "pounce"), (20, "drain"), (30, "rage") },
-                  new SkillDef("u_wolf", "달밤의 사냥", Effect.Snipe, 4.2f, 0, "체력이 가장 적은 적을 물어뜯어요") { Chain = ChainKind.Quick, Stacks = new[] { "가장 약한 적에게 ×1, 쓰러뜨리면 자기 블록 1개", "가장 약한 적에게 ×1.8, 쓰러뜨리면 자기 블록 1개", "가장 약한 적에게 ×2.5, 쓰러뜨리면 자기 블록 1개" } }),
+                  new[] { (1, "claw"), (1, "t_wolf"), (10, "pounce"), (20, "execute"), (30, "haste") },
+                  new SkillDef("u_wolf", "달밤의 사냥", Effect.Snipe, 4.2f, 0, "달밤에 사냥감을 물어요") { Chain = ChainKind.Quick, Stacks = new[] { "약한 적 물기, 쓰러뜨리면 자기 블록 1개", "두 번 연속 물기", "늑대 울음: 4초간 동료 모두 공격·이동 속도 +30% + 물기" } }),
                 // ---- 3·4장 서리 편
                 U("bear", "우르", Race.Beast, Job.Knight, Shard.None, 300, 18, 15, 1.5f, false,
-                  new[] { (1, "bash"), (1, "guard"), (10, "thorn"), (20, "cover"), (30, "rage") },
-                  new SkillDef("u_bear", "통나무 내려치기", Effect.Stun, 2.4f, 0, "앞의 적을 내려쳐 잠깐 기절") { Chain = ChainKind.Quick, Stacks = new[] { "한 적에게 ×1 + 짧은 기절", "한 적에게 ×1.8 + 기절", "한 적에게 ×2.5 + 긴 기절" } }),
+                  new[] { (1, "bash"), (1, "t_bear"), (10, "thorn"), (20, "cover"), (30, "quake") },
+                  new SkillDef("u_bear", "통나무 내려치기", Effect.Stun, 2.4f, 0, "통나무로 내려쳐 기절") { Chain = ChainKind.Quick, Stacks = new[] { "한 적 기절", "노린 적의 줄을 휘둘러 치고 한 칸 밀치기", "둘레 3×3 큰 기절" } }),
                 U("elder", "엘레시아", Race.Elf, Job.Mage, Shard.Frost, 160, 40, 5, 1.5f, true,
-                  new[] { (1, "frost"), (1, "calm"), (10, "storm"), (20, "ward"), (30, "focus") },
-                  new SkillDef("u_elder", "얼음꽃 폭풍", Effect.Chill, 2.0f, 0, "약화: 5초간 공격 −25%, 3번 쌓이면 동상(공격 속도 −40%)") { Chain = ChainKind.Big, Stacks = new[] { "한 적에게 ×1 + 약화 1번", "한 적에게 ×2.4 + 약화 2번", "적 모두에게 ×6 + 모두 바로 동상" } }),
+                  new[] { (1, "frost"), (1, "t_elder"), (10, "storm"), (20, "ward"), (30, "focus") },
+                  new SkillDef("u_elder", "얼음꽃 폭풍", Effect.Chill, 2.0f, 0, "얼음꽃으로 적을 묶어요") { Chain = ChainKind.Big, Stacks = new[] { "한 적 약화 2번", "노린 적의 줄 모두 약화 2번", "적 모두 바로 동상" } }),
                 // ---- 소환진에서만 만나는 동료 (이야기에는 나오지 않음)
                 U("bard", "리라", Race.Elf, Job.Priest, Shard.None, 140, 22, 5, 1.5f, true,
-                  new[] { (1, "mend"), (1, "eagle"), (10, "bless"), (20, "volley"), (30, "focus") },
-                  new SkillDef("u_bard", "용기의 노래", Effect.HealAll, 2.0f, 0, "동료 모두 회복하는 노래") { Chain = ChainKind.Pair, Stacks = new[] { "동료 모두 회복 ×1", "동료 모두 회복 ×3.4, 4초간 동료 모두 공격 +25%", "동료 모두 회복 ×4.4 + 방어막, 4초간 동료 모두 공격 +25%" } }),
+                  new[] { (1, "mend"), (1, "t_bard"), (10, "bless"), (20, "volley"), (30, "haste") },
+                  new SkillDef("u_bard", "용기의 노래", Effect.HealAll, 2.0f, 0, "동료에게 용기를 주는 노래") { Chain = ChainKind.Pair, Stacks = new[] { "4초간 동료 모두 공격 +25%", "+ 동료 모두 회복", "+ 동료마다 블록 하나씩" } }),
                 U("ghost", "부우", Race.Undead, Job.Knight, Shard.None, 280, 18, 14, 1.5f, false,
-                  new[] { (1, "bash"), (1, "guard"), (10, "cover"), (20, "calm"), (30, "thorn") },
-                  new SkillDef("u_ghost", "깜짝이야!", Effect.Stun, 2.2f, 0, "놀래켜서 잠깐 기절") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 ×1 + 기절", "두 적에게 ×3.4 + 기절", "두 적에게 ×4.4 + 긴 기절, 자기 방어막" } }),
+                  new[] { (1, "bash"), (1, "t_ghost"), (10, "cover"), (20, "evade"), (30, "thorn") },
+                  new SkillDef("u_ghost", "깜짝이야!", Effect.Stun, 2.2f, 0, "놀래켜서 겁을 줘요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적 기절", "둘레 3×3 적 공포: 2초간 못 움직이고 한 칸 밀려남", "적 모두 공포 + 자기 방어막" } }),
                 U("cat", "미야", Race.Beast, Job.Rogue, Shard.None, 180, 32, 6, 0.85f, false,
-                  new[] { (1, "claw"), (1, "drain"), (10, "poison"), (20, "pounce"), (30, "rage") },
-                  new SkillDef("u_cat", "냥냥 연속 할퀴기", Effect.Strike, 3.0f, 0, "한 적을 빠르게 할퀴어요") { Chain = ChainKind.Quick, Stacks = new[] { "한 적에게 ×1", "한 적에게 ×1.8, 4초간 자기 공격 +30%", "한 적에게 ×2.5, 4초간 자기 공격 +30%" } }),
+                  new[] { (1, "claw"), (1, "t_cat"), (10, "poison"), (20, "pounce"), (30, "counter") },
+                  new SkillDef("u_cat", "냥냥 연속 할퀴기", Effect.Strike, 3.0f, 0, "한 적을 쉴 새 없이 할퀴어요") { Chain = ChainKind.Quick, Stacks = new[] { "한 적 3연타", "5연타 + 적의 강화 하나를 훔쳐 자기에게", "7연타 + 4초간 자기 공격 +30%" } }),
                 // ---- 6장 구름 계단 (폭풍 조각 편)
                 U("angel", "루첼", Race.Spirit, Job.Warrior, Shard.Storm, 200, 30, 9, 1.1f, false,
-                  new[] { (1, "slash"), (1, "eagle"), (10, "pounce"), (20, "whirl"), (30, "rage") },
-                  new SkillDef("u_angel", "번개 창", Effect.Strike, 3.4f, 0, "번개 창으로 한 적을 꿰뚫어요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 ×1", "두 적에게 ×3.4, 4초간 적 모두 공격 속도 −30%(감전)", "두 적에게 ×4.4, 4초간 적 모두 공격 속도 −30%(감전)" } }),
+                  new[] { (1, "slash"), (1, "t_angel"), (10, "pounce"), (20, "chainbolt"), (30, "rage") },
+                  new SkillDef("u_angel", "번개 창", Effect.Strike, 3.4f, 0, "번개 창을 던져요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적 꿰뚫기", "번개가 3명에게 튕김", "5명에게 튕김 + 4초간 감전(공격 속도 −30%)" } }),
                 // ---- 9장 틈의 문 (공허 조각 편 끝): 용사의 검이 사람 모습으로
                 U("sword", "블레이아", Race.Spirit, Job.Warrior, Shard.Void, 210, 33, 9, 1.1f, false,
-                  new[] { (1, "slash"), (1, "rage"), (10, "whirl"), (20, "pounce"), (30, "drain") },
-                  new SkillDef("u_sword", "틈 가르기", Effect.Cleave, 2.8f, 0, "공허의 칼날로 적 모두를 베어요") { Chain = ChainKind.Pair, Stacks = new[] { "적 모두에게 ×1", "적 모두에게 ×3.4, 적의 방어막을 모두 지움", "적 모두에게 ×4.4, 적의 방어막과 강화를 모두 지움" } }),
+                  new[] { (1, "slash"), (1, "t_sword"), (10, "whirl"), (20, "lance"), (30, "drain") },
+                  new SkillDef("u_sword", "틈 가르기", Effect.Cleave, 2.8f, 0, "공허의 칼날로 틈을 갈라요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적 방어 무시 베기", "노린 적의 열 베기 + 적 방어막 지움", "적 모두 베기 + 방어막과 강화 지움" } }),
                 // ---- 4장 국경 요새, 5장 그림자 편
                 U("veteran", "베른", Race.Human, Job.Warrior, Shard.None, 250, 32, 10, 1.3f, false,
-                  new[] { (1, "slash"), (1, "rage"), (10, "whirl"), (20, "guard"), (30, "drain") },
-                  new SkillDef("u_veteran", "대검 일섬", Effect.Cleave, 2.6f, 0, "적 모두를 한 번에 베어요") { Chain = ChainKind.Pair, Stacks = new[] { "적 모두에게 ×1", "적 모두에게 ×3.4, 4초간 자기 공격 +40%", "적 모두에게 ×4.4, 4초간 자기 공격 +40%" } }),
+                  new[] { (1, "slash"), (1, "t_veteran"), (10, "sweep"), (20, "guard"), (30, "drain") },
+                  new SkillDef("u_veteran", "대검 일섬", Effect.Cleave, 2.6f, 0, "은퇴한 대검사의 일섬") { Chain = ChainKind.Pair, Stacks = new[] { "앞 적 한 명 큰 베기", "맨 앞줄 적 모두 베기", "적 모두 베기 + 4초간 자기 공격 +40%" } }),
                 U("general", "모르가", Race.Demon, Job.Knight, Shard.Shadow, 300, 22, 16, 1.5f, false,
-                  new[] { (1, "bash"), (1, "guard"), (10, "cover"), (20, "drain"), (30, "thorn") },
-                  new SkillDef("u_general", "그림자 군기", Effect.Shield, 2.6f, 0, "앞줄 모두에게 그림자 방어막") { Chain = ChainKind.Big, Stacks = new[] { "앞줄 방어막 ×1", "앞줄 방어막 ×2.4", "동료 모두 방어막 ×6 + 회복, 4초간 적 모두 공격 −30%" } }),
+                  new[] { (1, "bash"), (1, "t_general"), (10, "cover"), (20, "drain"), (30, "taunt") },
+                  new SkillDef("u_general", "그림자 군기", Effect.Shield, 2.6f, 0, "그림자 군기 아래 방어막") { Chain = ChainKind.Big, Stacks = new[] { "앞줄 방어막", "동료 모두 방어막", "모두 방어막 + 회복, 4초간 적 모두 공격 −30%" } }),
+                // ---- 첫 추가 묶음: 소환진에서만 만나는 동료 (맨 뒤에 붙임: 저장은 동료 순서 번호로 파티를 기억)
+                U("skel", "본디", Race.Undead, Job.Archer, Shard.Shadow, 150, 35, 5, 1.3f, true,
+                  new[] { (1, "aim"), (1, "t_skel"), (10, "pierce"), (20, "volley"), (30, "eagle") },
+                  new SkillDef("u_skel", "그림자 화살비", Effect.Cleave, 1.8f, 0, "허리를 펴고 화살비를 쏴요") { Chain = ChainKind.Big, Stacks = new[] { "가장 약한 적 저격", "가장 약한 적 셋에게 화살", "적 모두에게 화살비 + 4초간 공격 −20%" } }),
+                U("baker", "모모", Race.Demon, Job.Priest, Shard.Fire, 150, 22, 6, 1.5f, true,
+                  new[] { (1, "mend"), (1, "t_baker"), (10, "bless"), (20, "ward"), (30, "regen") },
+                  new SkillDef("u_baker", "화덕 빵 나눔", Effect.HealAll, 2.0f, 0, "갓 구운 빵을 나눠요") { Chain = ChainKind.Pair, Stacks = new[] { "가장 다친 동료 크게 회복", "동료 모두 회복 + 4초간 공격 +15%", "+ 화덕 불씨로 적 모두 화상" } }),
+                U("fox", "설이", Race.Beast, Job.Mage, Shard.Frost, 150, 38, 5, 1.5f, true,
+                  new[] { (1, "frost"), (1, "t_fox"), (10, "storm"), (20, "blast"), (30, "focus") },
+                  new SkillDef("u_fox", "눈보라 꼬리", Effect.Chill, 2.0f, 0, "꼬리를 흔들어 눈보라를 불러요") { Chain = ChainKind.Big, Stacks = new[] { "한 적 얼음 피해 + 약화", "노린 적 둘레 3×3 피해 + 4초간 느려짐", "적 모두 피해 + 1초 얼려 기절" } }),
+                U("breeze", "휘리", Race.Spirit, Job.Archer, Shard.Storm, 140, 30, 4, 1.0f, true,
+                  new[] { (1, "aim"), (1, "t_breeze"), (10, "chainbolt"), (20, "haste"), (30, "volley") },
+                  new SkillDef("u_breeze", "돌개바람", Effect.Strike, 3.0f, 0, "바람 화살로 적을 밀어내요") { Chain = ChainKind.Quick, Stacks = new[] { "한 적 맞히고 한 칸 밀어냄", "노린 적의 줄을 모두 맞히고 밀어냄", "적 모두 맞힘 + 4초간 동료 모두 공격 속도 +20%" } }),
+                // ---- 2차 묶음: 소환진에서만 만나는 동료
+                U("pickpocket", "네리", Race.Elf, Job.Rogue, Shard.Void, 170, 31, 6, 0.95f, false,
+                  new[] { (1, "stab"), (1, "t_pickpocket"), (10, "smoke"), (20, "execute"), (30, "evade") },
+                  new SkillDef("u_pickpocket", "별똥 소매치기", Effect.Snipe, 3.6f, 0, "별똥처럼 스쳐 가며 훔쳐요") { Chain = ChainKind.Pair, Stacks = new[] { "가장 약한 적 찌르고 강화 하나 훔침", "약한 적 둘을 찌르고 하나씩 훔침", "적 모두 스치며 강화·방어막을 모두 지움" } }),
+                U("petal", "페나", Race.Elf, Job.Mage, Shard.None, 150, 37, 5, 1.6f, true,
+                  new[] { (1, "bolt"), (1, "t_petal"), (10, "blast"), (20, "storm"), (30, "focus") },
+                  new SkillDef("u_petal", "꽃잎 폭풍", Effect.Cleave, 1.8f, 0, "꽃잎을 휘몰아쳐요") { Chain = ChainKind.Big, Stacks = new[] { "한 적에게 큰 꽃잎 회오리", "노린 적 둘레 3×3 꽃잎 폭발", "적 모두 꽃잎 폭풍 + 동료 모두 조금 회복" } }),
+                U("nurse", "소소", Race.Undead, Job.Priest, Shard.None, 150, 20, 6, 1.5f, true,
+                  new[] { (1, "mend"), (1, "t_nurse"), (10, "ward"), (20, "regen"), (30, "bless") },
+                  new SkillDef("u_nurse", "밤샘 간호", Effect.Heal, 2.4f, 0, "붕대를 감아 줘요") { Chain = ChainKind.Quick, Stacks = new[] { "가장 다친 동료 크게 회복", "다친 동료 둘 회복 + 방어막", "동료 모두 회복 + 약화·느려짐을 모두 풀어요" } }),
+                U("porter", "토르벤", Race.Demon, Job.Warrior, Shard.None, 240, 30, 10, 1.3f, false,
+                  new[] { (1, "slash"), (1, "t_porter"), (10, "quake"), (20, "sweep"), (30, "rage") },
+                  new SkillDef("u_porter", "땅 울리기", Effect.Splash, 3.0f, 0, "짐을 내려놓고 망치로 땅을 쳐요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적 크게 치고 1초 기절", "노린 적 둘레 3×3 1초 기절", "둘레 3×3 밀어내기 + 4초간 동료 모두 방어 +20%" } }),
             };
 
             foreach (var c in Companions)
@@ -192,9 +282,9 @@ namespace DemonKing.Logic
                 ["golem"] = U("golem", "불꽃 골렘", Race.Spirit, Job.Warrior, Shard.Fire, 1300, 30, 12, 1.6f, false, new (int, string)[0], null),
             };
             Enemies["bosscaptain"] = U("bosscaptain", "불꽃에 휘둘린 경비대장", Race.Human, Job.Warrior, Shard.Fire, 1500, 28, 10, 1.2f, false, new (int, string)[0], null);
-            EnemySkills["bosscaptain"] = new[] { new SkillDef("e_blaze", "불꽃 베기", Effect.Burn, 1.5f, 7, ""), new SkillDef("e_whirl", "불길 휘두르기", Effect.Cleave, 0.9f, 10, "") };
+            EnemySkills["bosscaptain"] = new[] { new SkillDef("e_blaze", "불꽃 베기", Effect.Burn, 1.5f, 7, ""), new SkillDef("e_whirl", "불길 휘두르기", Effect.Splash, 1.1f, 10, "") };
             Enemies["bosselder"] = U("bosselder", "서리에 휘둘린 장로", Race.Elf, Job.Mage, Shard.Frost, 1950, 36, 10, 1.4f, true, new (int, string)[0], null);
-            EnemySkills["bosselder"] = new[] { new SkillDef("e_blizzard", "눈보라", Effect.Cleave, 1.0f, 9, ""), new SkillDef("e_freeze", "얼려 버리기", Effect.Chill, 1.6f, 6, "") };
+            EnemySkills["bosselder"] = new[] { new SkillDef("e_blizzard", "눈보라", Effect.Row, 1.2f, 9, ""), new SkillDef("e_freeze", "얼려 버리기", Effect.Chill, 1.6f, 6, "") };
             EnemySkills["wisp"] = new[] { new SkillDef("e_chill", "냉기", Effect.Chill, 1.2f, 8, "") };
             // 4장 국경 요새: 산적과 오우거
             Enemies["bandit"] = U("bandit", "국경 산적", Race.Human, Job.Rogue, Shard.None, 160, 20, 6, 1.1f, false, new (int, string)[0], null);
@@ -202,22 +292,22 @@ namespace DemonKing.Logic
             Enemies["ogre"] = U("ogre", "바위 오우거", Race.Beast, Job.Warrior, Shard.None, 1450, 32, 12, 1.8f, false, new (int, string)[0], null);
             Enemies["bossbandit"] = U("bossbandit", "국경 산적 두목", Race.Human, Job.Rogue, Shard.None, 1600, 32, 10, 1.1f, false, new (int, string)[0], null);
             EnemySkills["crossbow"] = new[] { new SkillDef("e_bolt", "꿰뚫는 화살", Effect.Snipe, 1.8f, 9, "") };
-            EnemySkills["ogre"] = new[] { new SkillDef("e_slam", "몽둥이 휘두르기", Effect.Cleave, 1.0f, 9, "") };
-            EnemySkills["bossbandit"] = new[] { new SkillDef("e_twin", "쌍칼 난도질", Effect.Snipe, 1.8f, 7, ""), new SkillDef("e_spin", "칼바람", Effect.Cleave, 1.0f, 9, "") };
+            EnemySkills["ogre"] = new[] { new SkillDef("e_slam", "몽둥이 휘두르기", Effect.Splash, 1.2f, 9, "") };
+            EnemySkills["bossbandit"] = new[] { new SkillDef("e_twin", "쌍칼 난도질", Effect.Snipe, 1.8f, 7, ""), new SkillDef("e_spin", "칼바람", Effect.Splash, 1.2f, 9, "") };
             // 5장 그림자 숲길·폐허 마왕성: 마왕군 잔당과 그림자
             Enemies["remnant"] = U("remnant", "마왕군 잔당", Race.Demon, Job.Warrior, Shard.Shadow, 190, 22, 8, 1.2f, false, new (int, string)[0], null);
             Enemies["shade"] = U("shade", "그림자 박쥐", Race.Beast, Job.Rogue, Shard.Shadow, 90, 22, 2, 1.3f, true, new (int, string)[0], null);
             Enemies["darkknight"] = U("darkknight", "그림자 기사", Race.Undead, Job.Knight, Shard.Shadow, 1400, 30, 14, 1.8f, false, new (int, string)[0], null);
             Enemies["bossgeneral"] = U("bossgeneral", "그림자에 휘둘린 장군", Race.Demon, Job.Knight, Shard.Shadow, 1450, 34, 12, 1.3f, false, new (int, string)[0], null);
             EnemySkills["shade"] = new[] { new SkillDef("e_dive", "그림자 내리꽂기", Effect.Snipe, 1.4f, 7, "") };
-            EnemySkills["darkknight"] = new[] { new SkillDef("e_dark", "어둠 베기", Effect.Cleave, 1.0f, 9, "") };
+            EnemySkills["darkknight"] = new[] { new SkillDef("e_dark", "어둠 베기", Effect.Row, 1.2f, 9, "") };
             // 6장 구름 계단, 7장 하늘 섬 신전: 폭풍
             Enemies["cloudsprite"] = U("cloudsprite", "구름 정령", Race.Spirit, Job.Mage, Shard.Storm, 110, 24, 3, 1.6f, true, new (int, string)[0], null);
             Enemies["harpy"] = U("harpy", "폭풍 하피", Race.Beast, Job.Rogue, Shard.Storm, 150, 24, 5, 0.9f, false, new (int, string)[0], null);
             Enemies["stormgolem"] = U("stormgolem", "번개 골렘", Race.Spirit, Job.Warrior, Shard.Storm, 1500, 34, 14, 1.8f, false, new (int, string)[0], null);
             Enemies["angelguard"] = U("angelguard", "신전 수호 천사", Race.Spirit, Job.Knight, Shard.None, 190, 22, 12, 1.6f, false, new (int, string)[0], null);
             Enemies["angelarcher"] = U("angelarcher", "천사 궁수", Race.Spirit, Job.Archer, Shard.None, 110, 26, 3, 1.6f, true, new (int, string)[0], null);
-            Enemies["bossharpy"] = U("bossharpy", "폭풍 하피 여왕", Race.Beast, Job.Rogue, Shard.Storm, 1350, 34, 10, 1.0f, false, new (int, string)[0], null);
+            Enemies["bossharpy"] = U("bossharpy", "폭풍 하피 여왕", Race.Beast, Job.Rogue, Shard.Storm, 1150, 34, 10, 1.0f, false, new (int, string)[0], null);
             Enemies["bossangel"] = U("bossangel", "폭풍에 휘둘린 대천사", Race.Spirit, Job.Knight, Shard.Storm, 950, 36, 12, 1.3f, false, new (int, string)[0], null);
             EnemySkills["cloudsprite"] = new[] { new SkillDef("e_zap", "찌릿", Effect.Strike, 1.4f, 8, "") };
             // 8장 세계의 가장자리, 9장 틈의 문: 공허
@@ -225,20 +315,25 @@ namespace DemonKing.Logic
             Enemies["riftmage"] = U("riftmage", "틈의 마법사", Race.Demon, Job.Mage, Shard.Void, 120, 28, 3, 1.6f, true, new (int, string)[0], null);
             Enemies["edgeknight"] = U("edgeknight", "가장자리 기사", Race.Undead, Job.Knight, Shard.None, 210, 24, 13, 1.6f, false, new (int, string)[0], null);
             Enemies["riftbeast"] = U("riftbeast", "틈의 짐승", Race.Beast, Job.Warrior, Shard.Void, 1350, 36, 14, 1.8f, false, new (int, string)[0], null);
-            Enemies["bosswarden"] = U("bosswarden", "틈의 파수꾼", Race.Spirit, Job.Knight, Shard.Void, 1050, 34, 12, 1.3f, false, new (int, string)[0], null);
+            Enemies["bosswarden"] = U("bosswarden", "틈의 파수꾼", Race.Spirit, Job.Knight, Shard.Void, 780, 34, 12, 1.3f, false, new (int, string)[0], null);
             Enemies["bosssword"] = U("bosssword", "공허에 휘둘린 용사의 검", Race.Spirit, Job.Warrior, Shard.Void, 720, 34, 12, 1.2f, false, new (int, string)[0], null);
             EnemySkills["riftmage"] = new[] { new SkillDef("e_rift", "틈 화살", Effect.Snipe, 1.6f, 8, "") };
             EnemySkills["edgeknight"] = new[] { new SkillDef("e_edge", "가장자리 방패", Effect.Shield, 0.6f, 12, "") };
-            EnemySkills["riftbeast"] = new[] { new SkillDef("e_maw", "틈 물어뜯기", Effect.Cleave, 1.1f, 9, "") };
-            EnemySkills["bosswarden"] = new[] { new SkillDef("e_seal", "봉인의 창", Effect.Cleave, 1.1f, 8, ""), new SkillDef("e_bind", "공허 묶기", Effect.Stun, 1.4f, 10, "") };
-            EnemySkills["bosssword"] = new[] { new SkillDef("e_void", "공허 베기", Effect.Cleave, 1.15f, 8, ""), new SkillDef("e_pierce", "틈 찌르기", Effect.Snipe, 1.9f, 7, "") };
-            EnemySkills["stormgolem"] = new[] { new SkillDef("e_thunder", "천둥 내려치기", Effect.Cleave, 1.1f, 9, "") };
+            EnemySkills["riftbeast"] = new[] { new SkillDef("e_maw", "틈 물어뜯기", Effect.Splash, 1.3f, 9, "") };
+            EnemySkills["bosswarden"] = new[] { new SkillDef("e_seal", "봉인의 창", Effect.Column, 1.4f, 8, ""), new SkillDef("e_bind", "공허 묶기", Effect.Stun, 1.4f, 10, "") };
+            EnemySkills["bosssword"] = new[] { new SkillDef("e_void", "공허 베기", Effect.Row, 1.35f, 8, ""), new SkillDef("e_pierce", "틈 찌르기", Effect.Snipe, 1.9f, 7, "") };
+            EnemySkills["stormgolem"] = new[] { new SkillDef("e_thunder", "천둥 내려치기", Effect.Column, 1.4f, 9, "") };
             EnemySkills["angelguard"] = new[] { new SkillDef("e_ward", "빛의 방패", Effect.Shield, 0.6f, 12, "") };
             EnemySkills["angelarcher"] = new[] { new SkillDef("e_light", "빛 화살", Effect.Snipe, 1.6f, 9, "") };
-            EnemySkills["bossharpy"] = new[] { new SkillDef("e_gale", "돌풍", Effect.Cleave, 1.0f, 8, ""), new SkillDef("e_talon", "발톱 낚아채기", Effect.Snipe, 1.8f, 7, "") };
-            EnemySkills["bossangel"] = new[] { new SkillDef("e_storm", "폭풍 심판", Effect.Cleave, 1.1f, 8, ""), new SkillDef("e_smite", "번개 내리치기", Effect.Stun, 1.4f, 10, "") };
-            EnemySkills["bossgeneral"] = new[] { new SkillDef("e_march", "군단 돌격", Effect.Cleave, 1.1f, 8, ""), new SkillDef("e_crush", "방패 찍기", Effect.Stun, 1.4f, 10, "") };
-            EnemySkills["golem"] = new[] { new SkillDef("e_quake", "땅 울림", Effect.Cleave, 1.1f, 9, "") };
+            EnemySkills["bossharpy"] = new[] { new SkillDef("e_gale", "돌풍", Effect.Row, 1.2f, 8, ""), new SkillDef("e_talon", "발톱 낚아채기", Effect.Snipe, 1.8f, 7, "") };
+            EnemySkills["bossangel"] = new[] { new SkillDef("e_storm", "폭풍 심판", Effect.Row, 1.3f, 8, ""), new SkillDef("e_smite", "번개 내리치기", Effect.Stun, 1.4f, 10, "") };
+            EnemySkills["bossgeneral"] = new[] { new SkillDef("e_march", "군단 돌격", Effect.Column, 1.4f, 8, ""), new SkillDef("e_crush", "방패 찍기", Effect.Stun, 1.4f, 10, "") };
+            EnemySkills["golem"] = new[] { new SkillDef("e_quake", "땅 울림", Effect.Splash, 1.3f, 9, "") };
+            Roles = new Dictionary<string, Role>
+            {
+                ["frostwolf"] = Role.Dive, ["harpy"] = Role.Dive, ["voidling"] = Role.Dive, ["bossharpy"] = Role.Dive,
+                ["crossbow"] = Role.Backline, ["shade"] = Role.Backline, ["angelarcher"] = Role.Backline, ["riftmage"] = Role.Backline,
+            };
             EnemySkills["archer"] = new[] { new SkillDef("e_volley", "집중 사격", Effect.Snipe, 1.6f, 8, "") };
         }
 
@@ -248,9 +343,25 @@ namespace DemonKing.Logic
         public static UnitDef[] Companions;
         public static Dictionary<string, UnitDef> Enemies;
         public static readonly Dictionary<string, SkillDef[]> EnemySkills = new();
+        public static Dictionary<string, Role> Roles = new();
+        public static Role RoleOf(string id) => Roles.TryGetValue(id, out var r) ? r : Role.None;
+        /// <summary>기사 보호: 편성 때 같은 열 앞쪽에 살아 있는 기사가 있으면 받는 피해가 줄어요.</summary>
+        public static float GuardCut = .25f;
+        /// <summary>뛰어드는 적·뒷줄 노리는 적의 공격 배율 (뒷줄에 바로 닿으니 약하게).</summary>
+        public static float DiveAtk = .7f, BacklineAtk = .75f;
+        /// <summary>6장부터 강적 무리 체력 배율 (자동으로도 90초 안에).</summary>
+        public static float EliteHp = .45f;
+        /// <summary>2장 보스 체력 배율 (이야기대로만 깨도 넘을 수 있게).</summary>
+        public static float EarlyBossHp = .7f;
+        /// <summary>7장부터 장 보스 체력 배율 (장비가 다 갖춰진 뒤라 더 단단하게).</summary>
+        public static float LateBossHp = 1.45f;
+        public static int LateFrom => EliteFrom + ChapterLength(5);
+        public static int EliteFrom => ChapterLength(0) + ChapterLength(1) + ChapterLength(2) + ChapterLength(3) + ChapterLength(4);
 
         /// <summary>Stages: waves of enemy ids with a level that scales their stats.</summary>
         /// <summary>Stages: waves of enemy ids with a level that scales their stats. 1장 축제 끝난 왕도, 2장 불타는 대장간 거리.</summary>
+        /// <summary>장마다 적 무리 (무한 탑이 10층마다 돌려 씀). BuildStages가 채움.</summary>
+        static readonly List<(int ch, float lv0, string[] pool, string[] mini, string[] boss)> Themes = new();
         public static readonly (string name, int level, string[][] waves, int xp)[] Stages = BuildStages();
 
         /// <summary>1장 튜토리얼 6스테이지(손으로), 2장부터 장마다 15스테이지 (5·10번째 중간 보스, 15번째 장 보스).</summary>
@@ -295,6 +406,7 @@ namespace DemonKing.Logic
 
         static void Chapter(List<(string, int, string[][], int)> list, int ch, float lv0, string[] names, string[] pool, string[] mini, string[] boss)
         {
+            Themes.Add((ch, lv0, pool, mini, boss));
             if (names.Length != ChapterLength(ch - 1)) throw new Exception($"{ch}장은 {ChapterLength(ch - 1)}스테이지여야 함");
             int last = names.Length - 1;
             for (int i = 0; i < names.Length; i++)
@@ -308,6 +420,40 @@ namespace DemonKing.Logic
                 list.Add(($"{ch}-{i + 1} {names[i]}{tag}", lv, waves, 220 + 14 * (list.Count - 6)));
             }
         }
+        // ---------------------------------------------------------------- 무한 탑: 3장을 깨면 열림, 위로만, 처음 깬 층만 보상
+        /// <summary>탑이 열리는 스테이지 (3장을 깨면 = 4장 첫 스테이지).</summary>
+        public static int TowerStage => ChapterLength(0) + ChapterLength(1) + ChapterLength(2);
+        /// <summary>층마다 적 레벨: 1층 TowerLv0, 한 층에 TowerPer. 봇으로 맞춤 (하루 30분~1시간에 몇 층씩).</summary>
+        public static float TowerLv0 = 40, TowerPer = .8f;
+        /// <summary>층의 적 배치 모양: 그대로 · 왼쪽 · 오른쪽 · 양 끝 · 가운데 (적이 몰린 쪽에 맞춰 놓게).</summary>
+        static readonly int[][] TowerShapes = { null, new[] { 0, 1 }, new[] { 4, 3 }, new[] { 0, 4 }, new[] { 2, 1, 3 } };
+        public static readonly string[] TowerShapeNames = { "", "왼쪽에 몰림", "오른쪽에 몰림", "양 끝", "가운데" };
+        public static int TowerShape(int f) => f % 10 == 9 ? 0 : (f * 3 + f / 10) % TowerShapes.Length;
+        /// <summary>층 f(0부터)의 적 무리: 그 층 적 레벨에 맞는 장 (이야기와 같은 세기). 9장 레벨을 넘으면 7·8·9장을 10층마다 돌아감.</summary>
+        static (int ch, float lv0, string[] pool, string[] mini, string[] boss) TowerTheme(int f)
+        {
+            float lv = TowerLv0 + (f / 10 * 10) * TowerPer;   // 10층 묶음의 첫 층 레벨로 (묶음 안에서는 같은 장)
+            var last = Themes[Themes.Count - 1];
+            if (lv >= last.lv0 + 10) { var late = Themes.Where(x => x.ch >= 7).ToList(); return late[f / 10 % late.Count]; }
+            return Themes.Where(x => x.ch >= 3 && x.lv0 <= lv).DefaultIfEmpty(Themes.First(x => x.ch == 3)).Last();
+        }
+        public static int TowerScene(int f) { int ch = TowerTheme(f).ch, at = 0; for (int c = 0; c < ch - 1; c++) at += ChapterLength(c); return SceneOf(at); }
+        public static (string name, int level, string[][] waves, int xp) TowerFloor(int f)
+        {
+            var t = TowerTheme(f); int i = f % 10, n = f < 30 ? 4 : 5;
+            var sh = TowerShapes[TowerShape(f)];
+            string At(string id, int k) => sh == null ? id : $"{id}@{sh[k % sh.Length]}";
+            var w1 = new string[n]; var w2 = new string[n];
+            for (int k = 0; k < n; k++) { w1[k] = At(t.pool[(f + k) % t.pool.Length], k); w2[k] = At(t.pool[(f * 2 + k + 1) % t.pool.Length], k + 1); }
+            bool boss = i == 9, elite = i == 4;
+            var last = boss ? t.boss : elite ? t.mini.Select((id, k) => At(id, k)).ToArray() : w2;
+            string tag = boss ? " (보스)" : elite ? " (강적)" : "";
+            return ($"탑 {f + 1}층{tag}", (int)(TowerLv0 + f * TowerPer), new[] { w1, last }, 400 + 30 * f);
+        }
+        /// <summary>처음 깬 층 보상: 골드·소환석, 5층마다 장비 조각, 10층마다 기억 조각과 소환석 더.</summary>
+        public static (long gold, int gems, int shards, int memory) TowerPrize(int f)
+            => (500 + 40L * f, f % 10 == 9 ? 120 : 20, f % 5 == 4 ? 5 : 0, f % 10 == 9 ? 10 : 0);
+
         /// <summary>Who can come out of the summoning circle (story companions too, once you could meet them).</summary>
         /// <summary>보물 동굴(던전): 굴 셋, 굴마다 하루 2번. 골드 굴 = 골드, 수련 굴 = 경험치 물약, 장비 굴(3장부터) = 장비 조각.</summary>
         public static readonly (string name, int level, string[][] waves, int xp)[] Dungeons =
@@ -367,6 +513,14 @@ namespace DemonKing.Logic
             ["cat"] = new[] { new GearDef("cat", GearSlot.Weapon, "생선뼈 단검", "아직 비린내가 난다"), new GearDef("cat", GearSlot.Charm, "방울 목걸이", "도적인데 소리가 난다", GearEffect.Haste) },
             ["veteran"] = new[] { new GearDef("veteran", GearSlot.Weapon, "용사단의 낡은 대검", "날에 다섯 이름이 새겨져 있다"), new GearDef("veteran", GearSlot.Charm, "용사가 남긴 쪽지", "'끝난 게 아니야'", GearEffect.KillHeal) },
             ["general"] = new[] { new GearDef("general", GearSlot.Weapon, "마왕군 군기창", "찢어진 군기가 아직 펄럭인다"), new GearDef("general", GearSlot.Charm, "부서진 군단 휘장", "옛 부하들의 이름이 적혀 있다", GearEffect.StartShield) },
+            ["skel"] = new[] { new GearDef("skel", GearSlot.Weapon, "덜그럭 뼈활", "쏠 때마다 어깨가 덜그럭거린다"), new GearDef("skel", GearSlot.Charm, "따뜻한 찜질팩", "뼈마디에 그만이다", GearEffect.KillHeal) },
+            ["baker"] = new[] { new GearDef("baker", GearSlot.Weapon, "긴 빵 주걱", "빵도 꺼내고 적도 친다"), new GearDef("baker", GearSlot.Charm, "화덕 모양 브로치", "늘 따뜻하다", GearEffect.TeamHeal) },
+            ["fox"] = new[] { new GearDef("fox", GearSlot.Weapon, "고드름 지팡이", "핥으면 혀가 붙는다"), new GearDef("fox", GearSlot.Charm, "털실 목도리", "꼬리에 감으면 딱 맞다", GearEffect.BlockBias) },
+            ["breeze"] = new[] { new GearDef("breeze", GearSlot.Weapon, "깃털 활", "바람이 대신 시위를 당긴다"), new GearDef("breeze", GearSlot.Charm, "풍향계 귀걸이", "늘 엉뚱한 쪽을 가리킨다", GearEffect.Haste) },
+            ["pickpocket"] = new[] { new GearDef("pickpocket", GearSlot.Weapon, "별 조각 단검", "주운 별을 갈아 만들었다"), new GearDef("pickpocket", GearSlot.Charm, "빈 별 주머니", "아직 반도 못 채웠다", GearEffect.Lifesteal) },
+            ["petal"] = new[] { new GearDef("petal", GearSlot.Weapon, "꽃대 지팡이", "물을 주면 조금 자란다"), new GearDef("petal", GearSlot.Charm, "꽃잎 책갈피", "읽다 만 마법서에 꽂혀 있다", GearEffect.BlockBias) },
+            ["nurse"] = new[] { new GearDef("nurse", GearSlot.Weapon, "큰 붕대 두루마리", "끝이 보이지 않는다"), new GearDef("nurse", GearSlot.Charm, "식은 찻잔", "밤샘의 친구", GearEffect.TeamHeal) },
+            ["porter"] = new[] { new GearDef("porter", GearSlot.Weapon, "짐꾼의 나무망치", "말뚝도 박고 적도 박는다"), new GearDef("porter", GearSlot.Charm, "닳은 멜빵", "짐이 무거울수록 든든하다", GearEffect.StartShield) },
             ["wolf"] = new[] { new GearDef("wolf", GearSlot.Weapon, "달빛 송곳니 너클", "보름달 밤에 빛난다"), new GearDef("wolf", GearSlot.Charm, "뼈다귀 목걸이", "먹을수록 배고프다", GearEffect.Lifesteal) },
         };
         public const int GearMaxRank = 5, GearMaxPlus = 10;
@@ -394,13 +548,13 @@ namespace DemonKing.Logic
             };
         }
 
-        public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf", "bard", "ghost", "cat" };
+        public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter" };
         /// <summary>이야기에서는 만나지 않고 소환진에서만 나오는 동료.</summary>
-        public static readonly string[] SummonOnly = { "elf", "wolf", "bard", "ghost", "cat" };
+        public static readonly string[] SummonOnly = { "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter" };
 
         public static string ChainName(ChainKind k) => k == ChainKind.Quick ? "1연결형" : k == ChainKind.Pair ? "2연결형" : "3연결형";
         public const float ActiveAsUlt = 1.9f;
-        public static float AllyAtk = 1.22f, AllyHp = 1.15f;   // 액티브가 스스로 안 나가는 만큼 동료 기본 힘을 올림 (봇으로 맞춤)   // 배운 액티브를 궁극기로 쓰면 위력 ×1.5 (연결 배율은 동료의 연결형대로)
+        public static float AllyAtk = 1.45f, AllyHp = 1.4f;   // 액티브가 스스로 안 나가는 만큼 동료 기본 힘을 올림 (봇으로 맞춤)   // 배운 액티브를 궁극기로 쓰면 위력 ×1.5 (연결 배율은 동료의 연결형대로)
         public static float Big3 = 6f;
         public static float[] ChainMul(SkillDef s) => s.Mul ?? ChainMul(s.Chain);
         public static float[] ChainMul(ChainKind k) => k == ChainKind.Quick ? new[] { 0, 1f, 1.8f, 2.5f } : k == ChainKind.Pair ? new[] { 0, 1f, 3.4f, 4.4f } : new[] { 0, 1f, 2.4f, Big3 };
@@ -430,12 +584,16 @@ namespace DemonKing.Logic
             ["guard"] = "야근 경비병", ["dwarf"] = "외상 사절", ["captain"] = "불꽃 감독관", ["mage"] = "방랑 견습생",
             ["imp"] = "옛 마왕군 막내", ["sprite"] = "새싹 정령", ["elf"] = "백발백중(자칭)", ["wolf"] = "배고픈 사냥꾼", ["bear"] = "졸린 숲지기", ["elder"] = "얼음꽃 장로",
             ["veteran"] = "은퇴한 대검사", ["general"] = "옛 마왕군 장군", ["angel"] = "길 잃은 천사 견습생", ["sword"] = "깨어난 용사의 검", ["bard"] = "떠돌이 음유시인", ["ghost"] = "겁 많은 유령 기사", ["cat"] = "길고양이 도적",
+            ["skel"] = "뼈마디 쑤시는 명사수", ["baker"] = "빵 굽는 마족 수녀", ["fox"] = "꼬리 시린 눈여우", ["breeze"] = "장난꾸러기 바람",
+            ["pickpocket"] = "별 줍는 소매치기", ["petal"] = "꽃잎 마법사", ["nurse"] = "밤샘 유령 간호사", ["porter"] = "힘센 마족 짐꾼",
         };
         public static readonly Dictionary<string, string> EvolveTitles = new()   // 진화하면 칭호가 바뀜
         {
             ["guard"] = "철벽의", ["dwarf"] = "명장", ["captain"] = "홍염 기사단장", ["mage"] = "대마법사",
             ["imp"] = "그림자 도깨비 왕", ["sprite"] = "고목의", ["elf"] = "바람의 명사수", ["wolf"] = "은빛 늑대왕", ["bear"] = "숲의 수호곰", ["elder"] = "만년설의 대장로",
             ["veteran"] = "다시 든 대검", ["general"] = "그림자 군단장", ["angel"] = "폭풍의 대천사", ["sword"] = "틈을 가르는 성검", ["bard"] = "전설의 음유시인", ["ghost"] = "용감한 유령 기사", ["cat"] = "밤거리의 왕",
+            ["skel"] = "달빛 해골 명사수", ["baker"] = "화덕의 성녀", ["fox"] = "눈보라 여우 대마법사", ["breeze"] = "돌개바람 명궁",
+            ["pickpocket"] = "은하의 대도", ["petal"] = "꽃비의 현자", ["nurse"] = "새벽빛 간호장", ["porter"] = "산을 나르는 장사",
         };
         public const string KingName = "카르녹스", WatcherName = "피오";
         public const int TutorialStages = 6;   // 1-1 ~ 2-3: 튜토리얼, 깨면 자동 전투가 열림

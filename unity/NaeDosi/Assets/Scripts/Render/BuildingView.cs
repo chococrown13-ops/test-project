@@ -26,7 +26,24 @@ namespace NaeDosi.Render
         readonly Dictionary<int, List<Part>> pocketsBy = new Dictionary<int, List<Part>>();
         static int ChunkOf(double x, double z) => Math.Max(0, Math.Min(N / CHUNK - 1, (int)(z / CELL) / CHUNK)) * (N / CHUNK) + Math.Max(0, Math.Min(N / CHUNK - 1, (int)(x / CELL) / CHUNK));
         readonly Dictionary<int, double> born = new Dictionary<int, double>();
-        readonly Dictionary<int, (string key, List<Part> parts)> cache = new Dictionary<int, (string, List<Part>)>();
+        readonly Dictionary<int, (string kind, int floors, int roads, List<Part> parts)> cache = new Dictionary<int, (string, int, int, List<Part>)>();
+        // Reused every frame (the city is checked each frame; fresh lists here were garbage at 60 fps).
+        readonly List<(Building b, List<Part> ps)> all = new List<(Building, List<Part>)>();
+        readonly HashSet<int> live = new HashSet<int>();
+        readonly Dictionary<int, List<(Building b, List<Part> ps)>> byChunk = new Dictionary<int, List<(Building, List<Part>)>>();
+        readonly Stack<List<(Building b, List<Part> ps)>> listPool = new Stack<List<(Building, List<Part>)>>();
+        readonly HashSet<int> seen = new HashSet<int>(), pending = new HashSet<int>(), inMesh = new HashSet<int>();
+        readonly List<int> lost = new List<int>(), todo = new List<int>();
+        readonly Dictionary<int, List<int>> chunkIds = new Dictionary<int, List<int>>();
+        readonly Dictionary<int, string> names = new Dictionary<int, string>();
+        List<Part> pocketsFor;
+        bool risingLeft, pocketsReal;
+        static readonly Building pocket = new Building { id = -1, kind = "park", size = 1, powered = true, watered = true };
+        readonly Dictionary<List<Part>, List<Part>> roofed = new Dictionary<List<Part>, List<Part>>();
+        static int[] seq = new int[0]; // 0, 1, 2, … shared by every batch's index buffer
+        readonly List<int> gone = new List<int>();
+        (int b, int r, int z, bool real) verNow = (-1, -1, -1, false);
+        long infoNow = -1;
         bool first = true;
         string ver = "", pocketKey = "", infoKey = "";
         List<Part> pocketParts = new List<Part>();
@@ -82,7 +99,7 @@ namespace NaeDosi.Render
                 var list = new List<Matrix4x4>(); var cols = new List<Color>();
                 foreach (var L in chunks.Values) { foreach (var t in L.treeM) list.Add(m * t); cols.AddRange(L.treeC); }
                 if (list.Count == 0 && lotTrees == null) return;
-                lotTrees ??= new Instances(Geo.ToMesh("treeR"), plainMat);
+                lotTrees ??= new Instances(Geo.ToMesh("treeR"), plainMat) { lod = Geo.ToMesh("tree"), lodDist = 380 };
                 lotTrees.Set(list, cols);
             }
             lotTrees?.Draw();
@@ -101,29 +118,28 @@ namespace NaeDosi.Render
         {
             neonMat.SetColor("_Emit", MeshKit.Lin("#ff2a1f") * (0.25f + night * 3f));
             double now = Now;
-            string v = $"{w.ver.buildings}:{w.ver.roads}:{w.ver.zones}:{Real}";
+            var v = (w.ver.buildings, w.ver.roads, w.ver.zones, Real);
             // Power and abandonment light or darken windows without a version change.
             long ik = 17;
             foreach (var b in w.buildings.Values) ik = ik * 31 + (b.powered ? 1 : 0) * 2 + (b.abandoned ? 1 : 0) + b.id * 7;
-            string info = ik.ToString();
-            bool changed = v != ver || info != infoKey;
-            if (!changed && !animating) return;
-            ver = v; infoKey = info;
+            bool changed = v != verNow || ik != infoNow;
+            if (!changed && !animating && pending.Count == 0 && !risingLeft) return;
+            verNow = v; infoNow = ik;
 
-            var all = new List<(Building b, List<Part> ps)>();
-            var live = new HashSet<int>();
+            Prof.Begin("bld.scan");
+            all.Clear(); live.Clear();
             foreach (var b in w.buildings.Values)
             {
                 live.Add(b.id);
                 if (!born.ContainsKey(b.id)) { born[b.id] = first ? -99 : now; if (!first) onBorn?.Invoke(b); }
-                string key = $"{b.kind}:{b.floors}:{w.ver.roads}";
-                if (!cache.TryGetValue(b.id, out var e) || e.key != key) { e = (key, BuildingParts.parts(b, w)); cache[b.id] = e; }
+                if (!cache.TryGetValue(b.id, out var e) || e.kind != b.kind || e.floors != b.floors || e.roads != w.ver.roads) { Prof.Begin("bld.parts"); e = (b.kind, b.floors, w.ver.roads, BuildingParts.parts(b, w)); cache[b.id] = e; Prof.End(); }
                 all.Add((b, e.parts));
             }
-            var gone = new List<int>();
+            gone.Clear();
             foreach (var id in born.Keys) if (!live.Contains(id)) gone.Add(id);
             foreach (var id in gone) { born.Remove(id); cache.Remove(id); }
             string pk = $"{w.ver.roads}:{w.ver.zones}:{w.ver.buildings}";
+            Prof.Begin("bld.pockets");
             if (pk != pocketKey)
             {
                 pocketKey = pk;
@@ -134,70 +150,98 @@ namespace NaeDosi.Render
                     pocketParts.AddRange(pp);
                 }
             }
+            Prof.End();
             first = false;
+            Prof.End();
 
             bool wasAnimating = animating;
             animating = false;
             bool anySettled = false;
             foreach (var (b, _) in all) { double age = now - born[b.id]; if (age < 1.4) animating = true; else if (age < 1.4 + 0.5 && wasAnimating) anySettled = true; }
             // The still layer changes with the city, and whenever a building finishes rising: only the chunks where something did.
+            Prof.Begin("bld.still");
             if (changed || anySettled || (wasAnimating && !animating))
             {
-                var dirty = new HashSet<int>();
-                var byChunk = new Dictionary<int, List<(Building b, List<Part> ps)>>();
-                var seen = new HashSet<int>();
+                // Which chunks need redrawing. Everything here is kept between frames and refilled.
+                foreach (var l in byChunk.Values) { l.Clear(); listPool.Push(l); }
+                byChunk.Clear(); seen.Clear(); lost.Clear();
                 foreach (var (b, ps) in all)
                 {
                     if (now - born[b.id] < 1.4) continue; // still rising: drawn in the rising layer
                     int c = ChunkOf(b.x * CELL + 1, b.y * CELL + 1);
                     long sig = ((((long)ps.GetHashCode() * 31 + (b.powered ? 1 : 0)) * 31 + (b.abandoned ? 1 : 0)) * 31 + (Real ? 1 : 0)) * 31 + (long)Math.Round(b.look * 1000);
                     seen.Add(b.id);
-                    if (!drawn.TryGetValue(b.id, out var d) || d.sig != sig || d.chunk != c) { dirty.Add(c); if (d.sig != 0 || d.chunk != 0) dirty.Add(d.chunk); drawn[b.id] = (c, sig); }
-                    if (!byChunk.TryGetValue(c, out var l)) byChunk[c] = l = new List<(Building, List<Part>)>();
+                    if (!drawn.TryGetValue(b.id, out var d) || d.sig != sig || d.chunk != c) { pending.Add(c); if (d.sig != 0 || d.chunk != 0) pending.Add(d.chunk); drawn[b.id] = (c, sig); }
+                    if (!byChunk.TryGetValue(c, out var l)) byChunk[c] = l = listPool.Count > 0 ? listPool.Pop() : new List<(Building, List<Part>)>();
                     l.Add((b, ps));
                 }
-                var lost = new List<int>();
-                foreach (var kv in drawn) if (!seen.Contains(kv.Key)) { lost.Add(kv.Key); dirty.Add(kv.Value.chunk); }
+                foreach (var kv in drawn) if (!seen.Contains(kv.Key)) { lost.Add(kv.Key); pending.Add(kv.Value.chunk); }
                 foreach (var id in lost) drawn.Remove(id);
-                // Pocket parks, sorted into chunks; a chunk whose pockets changed is rebuilt too.
-                var pb = new Dictionary<int, List<Part>>();
-                foreach (var p in pocketParts) { int c = ChunkOf(p.x, p.z); if (!pb.TryGetValue(c, out var l)) pb[c] = l = new List<Part>(); l.Add(p); }
-                var keys = new HashSet<int>(pb.Keys); keys.UnionWith(pocketSig.Keys);
-                foreach (int c in keys)
+                // Pocket parks, sorted into chunks; a chunk whose pockets changed is redrawn too.
+                if (pocketsFor != pocketParts || pocketsReal != Real)
                 {
-                    long sig = 17;
-                    if (pb.TryGetValue(c, out var l)) foreach (var p in l) sig = sig * 31 + (long)(p.x * 7 + p.z * 13 + p.sy * 3) + p.shape.Length;
-                    sig = sig * 31 + (Real ? 1 : 0);
-                    if (!pocketSig.TryGetValue(c, out var old) || old != sig) { dirty.Add(c); pocketSig[c] = sig; }
+                    pocketsFor = pocketParts; pocketsReal = Real;
+                    var pb = new Dictionary<int, List<Part>>();
+                    foreach (var p in pocketParts) { int c = ChunkOf(p.x, p.z); if (!pb.TryGetValue(c, out var l)) pb[c] = l = new List<Part>(); l.Add(p); }
+                    var keys = new HashSet<int>(pb.Keys); keys.UnionWith(pocketSig.Keys);
+                    foreach (int c in keys)
+                    {
+                        long sig = 17;
+                        if (pb.TryGetValue(c, out var l)) foreach (var p in l) sig = sig * 31 + (long)(p.x * 7 + p.z * 13 + p.sy * 3) + p.shape.Length;
+                        sig = sig * 31 + (Real ? 1 : 0);
+                        if (!pocketSig.TryGetValue(c, out var old) || old != sig) { pending.Add(c); pocketSig[c] = sig; }
+                    }
+                    pocketsBy.Clear(); foreach (var kv in pb) pocketsBy[kv.Key] = kv.Value;
                 }
-                pocketsBy.Clear(); foreach (var kv in pb) pocketsBy[kv.Key] = kv.Value;
-                var pocket = new Building { id = -1, kind = "park", size = 1, powered = true, watered = true };
-                foreach (int c in dirty)
+            }
+            // Redraw the waiting chunks a few at a time (about 3 ms a frame) instead of all at once: a big city changing
+            // everywhere at once used to stall a frame for tens of ms. The very first fill is done whole.
+            if (pending.Count > 0)
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                bool whole = inMesh.Count == 0;
+                todo.Clear(); todo.AddRange(pending);
+                foreach (int c in todo)
                 {
+                    if (!whole && sw.Elapsed.TotalMilliseconds > 3) break;
+                    pending.Remove(c);
                     if (!chunks.TryGetValue(c, out var L)) chunks[c] = L = new Layer();
                     foreach (var bt in L.batches.Values) bt.Clear();
                     L.treeM.Clear(); L.treeC.Clear();
-                    if (byChunk.TryGetValue(c, out var list)) foreach (var (b, ps) in list) Emit(L, b, ps, 1, w, Real);
+                    if (chunkIds.TryGetValue(c, out var ids)) { foreach (int id in ids) inMesh.Remove(id); ids.Clear(); }
+                    else chunkIds[c] = ids = new List<int>();
+                    if (byChunk.TryGetValue(c, out var list)) foreach (var (b, ps) in list) { Emit(L, b, ps, 1, w, Real); ids.Add(b.id); inMesh.Add(b.id); }
                     if (pocketsBy.TryGetValue(c, out var pp)) Emit(L, pocket, pp, 1, w, Real);
-                    Flush(L, "still-" + c);
+                    if (!names.TryGetValue(c, out var nm)) names[c] = nm = "still-" + c;
+                    Flush(L, nm);
+                    treeScaleY = -1; // re-send the trees on the next draw
                 }
-                if (dirty.Count > 0) treeScaleY = -1; // re-send the trees on the next draw
             }
+            Prof.End();
+            Prof.Begin("bld.rising");
             foreach (var bt in rising.batches.Values) bt.Clear();
+            // Rising buildings, plus any that finished rising but whose chunk hasn't been redrawn yet (so none blinks out).
             foreach (var (b, ps) in all)
             {
                 double age = now - born[b.id];
-                if (age >= 1.4) continue;
-                double g = Math.Max(0.02, 1 - Math.Pow(1 - age / 1.4, 3));
+                if (age >= 1.4 && inMesh.Contains(b.id)) continue;
+                double g = age >= 1.4 ? 1 : Math.Max(0.02, 1 - Math.Pow(1 - age / 1.4, 3));
                 Emit(rising, b, ps, g, w);
             }
-            Flush(rising, "rising");
+            Prof.Begin("bld.flush"); Flush(rising, "rising"); Prof.End();
+            risingLeft = pending.Count > 0;
+            Prof.End();
         }
 
         void Emit(Layer L, Building b, List<Part> ps, double g, World w, bool treesApart = false)
         {
             double bas = b.kind == "tower" ? heightAt(b.x * CELL + CELL / 2.0, b.y * CELL + CELL / 2.0) : 0;
-            if (b.id >= 0) ps = SwapRoofProps(b, ClampRoof(ps));
+            if (b.id >= 0)
+            {
+                // Roof clamping and prop swaps depend only on the (cached) parts list: work them out once per list, not per frame.
+                if (!roofed.TryGetValue(ps, out var r)) { if (roofed.Count > 4 * cache.Count + 64) roofed.Clear(); roofed[ps] = r = SwapRoofProps(b, ClampRoof(ps)); }
+                ps = r;
+            }
             if (Real && b.id >= 0) ps = WithLedges(WithRoofKit(b, ps));
             foreach (var p in ps)
             {
@@ -385,9 +429,9 @@ namespace NaeDosi.Render
                 m.Clear();
                 m.SetVertices(bt.v); m.SetNormals(bt.n); m.SetColors(bt.c);
                 if (kv.Key == "box") { m.SetUVs(1, bt.u1); m.SetUVs(2, bt.u2); m.SetUVs(3, bt.u3); }
-                var idx = new int[bt.v.Count];
-                for (int i = 0; i < idx.Length; i++) idx[i] = i;
-                m.SetIndices(idx, MeshTopology.Triangles, 0);
+                int nv = bt.v.Count;
+                if (seq.Length < nv) { seq = new int[Math.Max(nv, seq.Length * 2)]; for (int i = 0; i < seq.Length; i++) seq[i] = i; }
+                m.SetIndices(seq, 0, nv, MeshTopology.Triangles, 0);
                 m.RecalculateBounds();
                 bt.go.SetActive(bt.v.Count > 0);
             }

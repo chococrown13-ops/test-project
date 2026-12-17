@@ -127,15 +127,22 @@ namespace NaeDosi.Render
             hwy.AddComponent<MeshRenderer>().sharedMaterial = hwyMat;
         }
 
+        (int, int) keyNow = (-1, -1); int hwyNow = -1, lampKey = -1;
+        readonly List<Color> lampCols = new List<Color>();
+
         public void Update(World w, double clock, double camDist)
         {
             visible = camDist < 900;
-            string k = $"{w.ver.roads}:{w.roundabouts.Count}";
-            if (k != key) { key = k; Rebuild(w); }
-            if (hwyKey != $"{w.ver.roads}") { hwyKey = $"{w.ver.roads}"; Highway(w); }
+            var k = (w.ver.roads, w.roundabouts.Count);
+            if (k != keyNow) { keyNow = k; lampKey = -1; Rebuild(w); }
+            if (hwyNow != w.ver.roads) { hwyNow = w.ver.roads; Highway(w); }
             if (!visible) return;
             int g0 = Signals.lightFor(0, clock), g1 = Signals.lightFor(1, clock);
-            var cols = new List<Color>(lampMats.Count);
+            // The lamps only change when a light does: re-send them then, not every frame.
+            int lk = g0 * 16 + g1;
+            if (lk == lampKey) return;
+            lampKey = lk;
+            var cols = lampCols; cols.Clear();
             for (int i = 0; i < axes.Count; i++)
             {
                 int on = axes[i] == 0 ? g0 : g1;

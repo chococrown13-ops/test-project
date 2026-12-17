@@ -28,7 +28,7 @@ namespace NaeDosi.Render
             {
                 var m = new Material(badge) { enableInstancing = true };
                 m.SetTexture("_MainTex", Icon(k));
-                byKind[k] = new Instances(quad, m) { shadows = false };
+                byKind[k] = new Instances(quad, m) { shadows = false, cull = false };
                 pos[k] = new List<Matrix4x4>();
             }
         }

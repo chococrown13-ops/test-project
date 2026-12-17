@@ -21,6 +21,9 @@ namespace NaeDosi.Render
         readonly Instances mesh;
         static readonly string[] SHIRTS = { "#d9473b", "#2f6db3", "#f2f2f0", "#1b1c1e", "#e2a92b", "#3d9a62", "#8e9599", "#c2457e", "#5b4232", "#7cc6fe" };
         public bool visible;
+        readonly List<Matrix4x4> matBuf = new List<Matrix4x4>(); readonly List<Color> colBuf = new List<Color>();
+        readonly LanePath.Nodes nodes = new LanePath.Nodes();
+        static readonly Color[] shirts = Array.ConvertAll(SHIRTS, C);
 
         public PeopleView(Shader shader)
         {
@@ -38,7 +41,8 @@ namespace NaeDosi.Render
         }
 
         Mesh plain, real;
-        public void SetReal(bool r) { mesh.mesh = r ? real : plain; }
+        // 실사 walkers further than this are drawn plain: they are a few pixels tall there.
+        public void SetReal(bool r) { mesh.mesh = r ? real : plain; mesh.lod = r ? plain : null; mesh.lodDist = 220; }
 
         /// <summary>실사: two legs and shoes, a shirt with arms, hands, a neck, a rounder head with hair.</summary>
         static Mesh RealWalker()
@@ -158,7 +162,7 @@ namespace NaeDosi.Render
             int want = (int)Math.Min(MAX, Math.Floor((w.stats.pop / 6 + starts.Count * 0.08) * (1 - night * 0.75) + 0.5));
             while (walkers.Count < want) { var p = Spawn(w); if (p == null) break; walkers.Add(p); }
             if (walkers.Count > want) walkers.RemoveRange(want, walkers.Count - want);
-            var mats = new List<Matrix4x4>(); var cols = new List<Color>();
+            var mats = matBuf; var cols = colBuf; mats.Clear(); cols.Clear();
             var pt = new LanePath.P3(); var pv = new LanePath.P3();
             for (int k = 0; k < walkers.Count; k++)
             {
@@ -199,15 +203,16 @@ namespace NaeDosi.Render
                     }
                 }
                 var path = wk.path;
-                LanePath.laneAt(q => CityRoads.nodeCentre(path[q], w), path.Count - 1, wk.i + wk.t, off, Math.Abs(off) + 1.5, true, ref pt);
+                var at = nodes.On(path, w);
+                LanePath.laneAt(at, path.Count - 1, wk.i + wk.t, off, Math.Abs(off) + 1.5, true, ref pt);
                 double y = SW;
                 if (!hold) y += Math.Abs(Math.Sin(wk.t * L / 0.7)) * 0.05;
-                LanePath.laneAt(q => CityRoads.nodeCentre(path[q], w), path.Count - 1, Math.Max(0, wk.i + wk.t - 0.05), off, Math.Abs(off) + 1.5, true, ref pv);
+                LanePath.laneAt(at, path.Count - 1, Math.Max(0, wk.i + wk.t - 0.05), off, Math.Abs(off) + 1.5, true, ref pv);
                 double hx = pt.x - pv.x, hz = pt.z - pv.z;
                 if (hx * hx + hz * hz <= 1e-6) { hx = ddx; hz = ddz; }
                 var fwd = new Vector3((float)hx, 0, (float)-hz);
                 mats.Add(Matrix4x4.TRS(MeshKit.P(pt.x, y, pt.z), Quaternion.LookRotation(fwd, Vector3.up), Vector3.one * 1.4f));
-                cols.Add(C(SHIRTS[(int)Math.Floor(wk.look * 997) % SHIRTS.Length]));
+                cols.Add(shirts[(int)Math.Floor(wk.look * 997) % SHIRTS.Length]);
             }
             mesh.Set(mats, cols);
         }
