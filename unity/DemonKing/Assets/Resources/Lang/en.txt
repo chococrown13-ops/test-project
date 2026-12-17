@@ -1446,3 +1446,75 @@ spd:속달	spd:Express
 여기서부터는 지도에 없는 땅이에요. 별 지도로 길을 찾고 있었어요.	From here on, the land isn't on any map. I was finding the way with my star map.
 마족이 왜 이런 끝자락에 있지.	Why is a demon out at the edge like this?
 아스텔이에요. 끝을 봐야 지도를 마저 그리거든요. 길은 제가 찾을게요!	I'm Astel. I have to see the end to finish my map. I'll find the way!
++ 같은 열 동료에게도 방어막	+ shields allies in the same column
++ 둘레 적 1초 기절	+ stuns nearby enemies for 1s
+atk:곡예	atk:Acrobatics
+def:맹세	def:Oath
+def:약초	def:Herbs
+slow:이슬	slow:Dew
+가장 약한 적 둘을 찌르고 느리게	Stabs the two weakest enemies and slows them
+가장 약한 적을 찌르고 느리게	Stabs the weakest enemy and slows it
+걸을 때마다 딸랑	Jingles with every step
+공격하면 20% 확률로 적을 2초간 느리게 해요	Attacks have a 20% chance to slow the enemy for 2s
+공중제비	Somersault
+그론	Gron
+근접 공격을 받으면 그 적에게 공격력 40% 피해	Melee attackers take 40% of her attack as damage
+끝에 민트가 자란다	Mint grows at the tip
+노린 적 둘레를 돌며 찌름	Spins around the target, stabbing everyone near it
+노린 적의 줄을 모두 벰	Slashes the target's whole row
+녹슨 검에 맹세를 담아요	An oath carried in a rusty blade
+녹슨 기사검	Rusty Knight's Sword
+녹슨 맹세	Rusty Oath
+녹은 슬어도 맹세는 그대로	Rust can't touch an oath
+도토리 약병	Acorn Medicine Bottle
+돌릴수록 반짝인다	Sparkles the more it spins
+동료 모두 회복 + 4초간 방어 +20%	Heals all allies + defense +20% for 4s
+등에 꽂은 약초를 나눠요	Shares the herbs tucked in his spines
+로데른	Rodern
+리본 단도	Ribbon Dagger
+맹세	Oath
+맹세 지키는 빈 갑옷	Oath-Keeping Empty Armor
+맹세의 일격	Oath Strike
+머리 위에 새가 산다	A bird lives on top
+물방울 귀걸이	Droplet Earring
+밀로	Milo
+받는 피해 −10%	Takes 10% less damage
+방울 발찌	Bell Anklet
+불멸의 맹세 기사	Knight of the Undying Oath
+빛바랜 문장	Faded Crest
+새 둥지	Bird's Nest
+새벽마다 이슬로 닦는다	Polished with dew every dawn
+새벽빛 정령	Spirit of Daybreak
+세 번째 공격마다 한 번 더 찔러요	Every third attack stabs once more
+손에 꼭 맞는 돌	A stone that fits the hand just right
+숲을 지키는 큰 바위	Great Rock of the Forest
+숲의 약초 선생	Herb Teacher of the Forest
+쓴맛은 조금	Only a little bitter
+아롤	Arol
+아침 이슬	Morning Dew
+아침 이슬 정령	Morning Dew Spirit
+아침 이슬처럼 스며들어요	Seeps in like morning dew
+약초 가시	Herb Spines
+약초 고슴도치	Herbal Hedgehog
+약초 꾸러미	Herb Bundle
+약초 지팡이	Herb Staff
+옛 왕국의 문장이다	The crest of an old kingdom
+이끼 갑옷	Moss Armor
+이끼 낀 바위가 솟아요	Mossy rocks rise up
+이끼 바위 정령	Mossy Rock Spirit
+이끼 바위벽	Mossy Rock Wall
+이끼 주먹돌	Mossy Fist Stone
+이슬 칼날	Dew Blade
+적 모두 찌르고 3초간 느리게	Stabs all enemies and slows them for 3s
+적 모두 찌르고 4초간 공격 −15%	Stabs all enemies, attack −15% for 4s
+줄 위에서 빙그르르 돌아요	Twirls on the tightrope
+줄을 모두 베고 자기 방어막	Slashes the whole row + shields himself
+줄타기 곡예사	Tightrope Acrobat
+줄타기 춤	Tightrope Dance
+체력이 처음 절반 아래가 되면 5초간 방어 +30%	The first time HP drops below half, defense +30% for 5s
+티엘라	Tiela
+풀잎 단검	Grass Blade Dagger
+하늘 서커스의 별	Star of the Sky Circus
+한 적을 두 번 찌름	Stabs one enemy twice
+한 적을 크게 벰	A big slash on one enemy
+햇빛에 무지개가 진다	Makes rainbows in the sun

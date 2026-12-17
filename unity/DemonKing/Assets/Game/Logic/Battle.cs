@@ -62,6 +62,7 @@ namespace DemonKing.Logic
         public float KingGauge; public readonly int KingShards;
         public readonly Dictionary<string, float> Dealt = new(), UltDealt = new();   // 동료별 준 피해 (밸런스 확인용)
         bool nurseKnot;   // 소소 붕대 매듭: 전투마다 한 번
+        readonly HashSet<Fighter> oathUsed = new();   // 로데른 녹슨 맹세: 전투마다 한 번
         public readonly Dictionary<string, float> Healed = new(), Taken = new();   // 동료별 치유한 양(실제로 찬 체력), 받은 피해(방어막이 막은 것 포함) · 전투 끝 순위
         bool castingUlt, countering; int hitTier; float ignoreDef;   // 맞는 소리·연출 세기: 0 보통, 1~3 궁극기 연결 수, 4 마왕
         public float TimeLeft => Math.Max(0, TimeLimit - Time);
@@ -315,6 +316,8 @@ namespace DemonKing.Logic
                 if (f.Has("skel") && t.Alive) AddBuff(t, "def:뼈화살", -.1f, 3f);                                                  // 본디: 뼈 화살
                 if (f.Has("pickpocket") && t.Alive && rng.NextDouble() < .15) Steal(f, t);                                          // 네리: 별 줍기
                 if (f.Has("petal")) { var n3 = Foes(f).Where(e => e.Alive && e != t && Near(e, t)).OrderBy(e => D(e, t)).FirstOrDefault(); if (n3 != null) Hurt(f, n3, Damage(f, n3, .3f), "hit"); }   // 페나: 꽃가루
+                if (f.Has("dew") && t.Alive && rng.NextDouble() < .2) AddBuff(t, "slow:이슬", .2f, 2f, "느려짐");                     // 아롤: 아침 이슬
+                if (f.Has("acrobat") && f.Swings % 3 == 0 && t.Alive) Hurt(f, t, Damage(f, t, 1f), "hit");                          // 티엘라: 공중제비
                 if (f.Has("breeze")) AddBuff(f, "spd:순풍", .02f * Math.Min(10, f.Swings), 99f);                                     // 휘리: 순풍
                 if (f.Has("elder") && t.Alive) AddBuff(t, "slow:서리숨결", .1f, 4f);                                               // 엘레시아: 서리 숨결
                 if (f.Has("angel") && f.Swings % 3 == 0) { var n2 = Foes(f).Where(e => e.Alive && e != t).OrderBy(e => D(e, t)).FirstOrDefault(); if (n2 != null) Hurt(f, n2, Damage(f, n2, .5f), "hit"); }   // 루첼: 튕기는 번개
@@ -417,6 +420,7 @@ namespace DemonKing.Logic
             float d = atk * power * 60f / (60f + def);
             if (dst.Side == 0 && dst.Front) d *= 1 - Syn.Val(1);
             if (dst.Side == 0 && Guarded(dst)) d *= 1 - Data.GuardCut;                  // 기사 보호: 같은 열 앞에 기사
+            if (dst.Has("mossrock")) d *= .9f;                                          // 그론: 이끼 갑옷
             if (src.Side == 0 && dst.BurnLeft > 0 && KingShards >= 1) d *= 1.10f;   // 불꽃 조각: 화상 걸린 적에게 +10%
             if (dst.Side == 0 && KingShards >= 2) d *= .95f;                            // 서리 조각: 파티가 받는 피해 −5%
             return d * (0.92f + 0.16f * (float)rng.NextDouble());
@@ -463,8 +467,10 @@ namespace DemonKing.Logic
                 if (src.Lifesteal > 0) Mend(src, amount * src.Lifesteal, false, src);
                 if (dst.Thorns > 0 && !src.Def.Ranged && src.Alive) { src.Hp -= amount * dst.Thorns; if (src.Hp <= 0) Ko(src); }
                 if (dst.Has("salamander") && !src.Def.Ranged && src.Alive) Ignite(src, dst.Atk * .3f, 2f);   // 살반: 불씨 방패
+                if (dst.Has("hedgehog") && !src.Def.Ranged && src.Alive && dst.Alive) { src.Hp -= dst.Atk * .4f; if (src.Hp <= 0) Ko(src); }   // 밀로: 약초 가시
             }
             if (dst.Hp <= 0 && dst.SeedLeft > 0) { dst.Hp = dst.MaxHp * .2f; foreach (var a in Allies) a.SeedLeft = 0; Events.Add(new BattleEvent { Kind = "heal", Dst = dst, Amount = dst.Hp }); }   // 모아 씨앗: 한 명 버팀
+            if (dst.Alive && dst.Has("armor") && dst.Hp < dst.MaxHp * .5f && oathUsed.Add(dst)) AddBuff(dst, "def:맹세", .3f, 5f, "맹세");   // 로데른: 녹슨 맹세
             if (dst.Alive && dst.Has("bear") && !dst.Napped && dst.Hp < dst.MaxHp * .3f) { dst.Napped = true; dst.StunLeft = 2f; Mend(dst, dst.MaxHp * .3f, true, dst); Events.Add(new BattleEvent { Kind = "debuff", Dst = dst, Text = "쿨쿨" }); }   // 우르: 낮잠
             if (dst.Hp <= 0 && dst.Side == 0 && !nurseKnot && Allies.Any(n => n.Alive && n.Has("nurse")))   // 소소: 붕대 매듭
             { nurseKnot = true; dst.Hp = 1; Events.Add(new BattleEvent { Kind = "buff", Dst = dst, Text = "붕대 매듭" }); }
@@ -826,6 +832,32 @@ namespace DemonKing.Logic
                         else { ignoreDef = .5f; All(t => Hit(t, p)); ignoreDef = 0; }
                         break;
                     }
+                case "dew":
+                    {
+                        var marks = chain == 3 ? foes.Where(e => e.Alive).ToList() : foes.Where(e => e.Alive).OrderBy(e => e.Hp).Take(chain).ToList();
+                        foreach (var t in marks) { Hit(t, chain == 1 ? p * 2f : chain == 2 ? p * 1.1f : p * .8f); if (t.Alive) AddBuff(t, "slow:이슬", .25f, 3f, "느려짐"); }
+                        break;
+                    }
+                case "armor":
+                    if (chain == 1) Hit(tgt, p * 2.3f);
+                    else foreach (var t in Row(tgt)) Hit(t, p * 1.2f);
+                    if (chain >= 3) Shield(f, f.Atk * p * 1.5f);
+                    break;
+                case "mossrock":
+                    f.TauntLeft = 3f; Events.Add(new BattleEvent { Kind = "debuff", Dst = f, Text = "도발" });
+                    Shield(f, f.Atk * p * 1.5f);
+                    if (chain >= 2) foreach (var a in friends.Where(a => a != f && a.Alive && SameCol(a, f))) Shield(a, f.Atk * p);
+                    if (chain >= 3) foreach (var t in foes.Where(e => e.Alive && Near(e, f)).ToList()) if (Stun(t, 1f)) Events.Add(new BattleEvent { Kind = "stun", Dst = t });
+                    break;
+                case "acrobat":
+                    if (chain == 1) { Hit(tgt, p); Hit(tgt, p); }
+                    else if (chain == 2) foreach (var t in Around(tgt)) Hit(t, p * 1.1f);
+                    else All(t => { Hit(t, p * .9f); if (t.Alive) AddBuff(t, "atk:곡예", -.15f, 4f, "공격↓"); });
+                    break;
+                case "hedgehog":
+                    if (chain == 1) { var w = friends.Where(a => a.Alive).OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (w != null) Mend(w, f.Atk * p * 2f, true, f); }
+                    else foreach (var a in friends.Where(a => a.Alive)) { Mend(a, f.Atk * p * .7f, true, f); if (chain >= 3) AddBuff(a, "def:약초", .2f, 4f, a == f ? "방어↑" : null); }
+                    break;
                 default: Hit(tgt, p); break;
             }
         }
