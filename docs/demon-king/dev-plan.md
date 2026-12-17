@@ -766,3 +766,19 @@
 | 니벨 | 71% |
 | 제피 | 73% |
 | 도란 | 68% |
+## 2026-12-17 CrazyGames SDK 연결
+- 사용자: "진행하자" (다음 단계로 SDK 연결)
+- SDK 5.40 (`Assets/CrazySDK`, `Assets/Plugins/crazySDK.jslib`). 데모 폴더는 뺌. 우리 사이트 `chococrown13-ops.github.io`를 `CrazyGamesSettings` 허용 주소에 넣음 (SDK의 사이트 잠금이 다른 주소에서 게임을 멈추기 때문. SDK를 다시 넣으면 이 설정이 지워지니 다시 넣을 것)
+- `View/Portal.cs`: CrazyGames 주소(또는 localhost + `crazy=1`)에서만 SDK를 켬. 다른 주소에서 SDK를 부르면 7초 기다린 뒤 꺼지고 부를 때마다 오류라서
+  - 시작: SDK 초기화가 끝난 뒤 저장을 읽고 첫 화면 (`Game.Boot`)
+  - 저장: 키 `demonking.save.v1`와 JSON 형식 그대로, CrazyGames에서는 SDK Data에 둠 (계정에 묶임). SDK 쪽이 비어 있으면 브라우저 저장을 한 번 읽어 옮기고 브라우저 쪽은 지움
+  - 언어: 설정에서 고른 것이 없으면 CrazyGames가 알려 준 locale (ko면 한국어)
+  - 전투 중(`battle.Result == 0`)일 때만 GameplayStart, 끝나거나 메뉴면 GameplayStop
+- 확인 (웹 빌드, Playwright):
+  | 연 주소 | 결과 |
+  |---|---|
+  | localhost (지금처럼) | SDK 안 켬, 첫 화면 정상 |
+  | localhost `?crazy=1` | SDK ready, env=local, 저장이 `SDK_DATA_local`에 들어가고 새로 고치면 이어서 시작, 전투 때 GAME 이벤트 로그 |
+  | chococrown13-ops.github.io (주소를 로컬로 돌려 시험) | 사이트 잠금에 안 걸리고 정상 |
+- SelfTest.Run PASS (에디터에서는 SDK를 안 켜서 저장 시험은 그대로)
+- 다음: 썸네일·설명문, CrazyGames 개발자 포털에 올려 Preview/QA 도구로 확인 → Basic Launch 제출
