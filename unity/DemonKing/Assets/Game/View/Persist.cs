@@ -1,4 +1,4 @@
-// 저장: 브라우저(PlayerPrefs = IndexedDB)에 이야기 진행, 동료 레벨·기술, 파티, 인장, 본 장면을 JSON으로.
+// 저장: 브라우저(PlayerPrefs = IndexedDB, CrazyGames에서는 SDK Data: Portal)에 이야기 진행, 동료 레벨·기술, 파티, 인장, 본 장면을 JSON으로.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,7 +32,7 @@ namespace DemonKing.View
                     d.mates.Add(new Mate { id = c.Def.Id, level = c.Level, xp = c.Xp, star = c.Star, memory = c.Memory, evolved = c.Evolved, chosen = c.Chosen ?? "", weaponRank = c.GearRank[0], weaponPlus = c.GearPlus[0], charmRank = c.GearRank[1], charmPlus = c.GearPlus[1], skills = c.Skills.ToList(), forgotten = c.Forgotten.ToList(), pending = c.Pending.ToList() });
                 d.dungeonDay = s.DungeonDay; d.caveRuns = s.DungeonRuns.ToArray(); d.shopDay = s.ShopDay; d.shopBought = s.ShopBought; d.potions = s.XpPotions; d.facility = s.Facility.ToArray(); d.cells = s.Cell.ToArray(); d.tower = s.Tower;
                 foreach (var kv in s.GearShards) { d.shardIds.Add(kv.Key); d.shardCounts.Add(kv.Value); }
-                PlayerPrefs.SetString(Key, JsonUtility.ToJson(d)); PlayerPrefs.Save();
+                Portal.SetString(Key, JsonUtility.ToJson(d));
             }
             catch (Exception e) { Debug.LogWarning("save failed: " + e.Message); }
         }
@@ -42,7 +42,7 @@ namespace DemonKing.View
         {
             try
             {
-                var json = PlayerPrefs.GetString(Key, "");
+                var json = Portal.GetString(Key);
                 if (string.IsNullOrEmpty(json)) return false;
                 var d = JsonUtility.FromJson<Dto>(json);
                 s.Stage = d.ver >= 2 || d.stage <= Data.TutorialStages ? d.stage : Math.Min(Data.Stages.Length, Data.TutorialStages + (d.stage - Data.TutorialStages) * 5);   // 옛 저장(장마다 3스테이지) → 장마다 15
@@ -80,11 +80,12 @@ namespace DemonKing.View
                 s.Tower = Math.Max(0, d.tower);   // 무한 탑 (옛 저장은 0층)
                 s.GearShards.Clear(); for (int k = 0; k < d.shardIds.Count && k < d.shardCounts.Count; k++) s.GearShards[d.shardIds[k]] = d.shardCounts[k];
                 seen.Clear(); foreach (var k in d.seen) seen.Add(k);
+                s.CatchUpJoins();   // 나중에 더한 이야기 동료: 이미 지나간 합류 스테이지면 바로 함께함
                 return true;
             }
             catch (Exception e) { Debug.LogWarning("load failed: " + e.Message); return false; }
         }
 
-        public static void Clear() { PlayerPrefs.DeleteKey(Key); PlayerPrefs.Save(); }
+        public static void Clear() => Portal.DeleteKey(Key);
     }
 }

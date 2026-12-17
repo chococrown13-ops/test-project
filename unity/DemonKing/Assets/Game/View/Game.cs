@@ -69,6 +69,20 @@ namespace DemonKing.View
             var url = Application.absoluteURL;
             promo = url.Contains("promo");
             Battle.FreeMove = !url.Contains("grid");   // 자유 이동이 기본 (주소에 grid면 예전 칸 규칙)   // 홍보 영상 녹화용: 동료 레벨을 올리고 자동 전투를 켬
+            Portal.Decide(url);   // CrazyGames에서 열렸으면 SDK를 켠 뒤(저장·언어를 SDK에서 받음) 시작
+            Portal.Init(() => Boot(url));
+        }
+
+        void Boot(string url)
+        {
+            {   // 언어: 주소 lang=en/ko > 설정에서 고른 것 > CrazyGames가 알려 준 언어 > 브라우저 언어 (한국어가 아니면 영어)
+                string pick = PlayerPrefs.GetString("demonking.lang", "");
+                if (url.Contains("lang=en")) pick = "en"; else if (url.Contains("lang=ko")) pick = "ko";
+                var loc = Portal.Locale;
+                if (pick == "" && loc != "") pick = loc.StartsWith("ko") ? "ko" : "en";
+                L.Set(pick == "" ? Application.systemLanguage != SystemLanguage.Korean : pick == "en");
+                L.LogMissing = url.Contains("debug=");
+            }
             if (url.Contains("debug=")) Persist.Clear();   // 시험용 주소는 저장을 건드리지 않고 새로 시작
             else if (Persist.Load(save, seen)) { }
             try { FirstScreen(url); }
@@ -108,7 +122,7 @@ namespace DemonKing.View
             else if (url.Contains("debug=castle")) { Skip(Data.CastleStage); save.Gold = 40000; save.Facility[0] = 2; baseTab = 3; seen.Add("tut:done"); ShowBase(); }
             else if (url.Contains("debug=newmate"))   // 첫 추가 묶음: newmates(목록), newmate=<id>(상세), newfight(전투), newjoin(합류 화면)
             {
-                Skip(40); seen.Add("tut:done"); var ids = url.Contains("&b2") ? new[] { "pickpocket", "petal", "nurse", "porter" } : new[] { "skel", "baker", "fox", "breeze" };   // &b2: 2차 묶음
+                Skip(40); seen.Add("tut:done"); var ids = url.Contains("&b7") ? new[] { "glacier", "chime", "nebula", "flamedancer", "moonshade" } : url.Contains("&b6") ? new[] { "moonhunter", "candy", "librarian", "firework", "badger" } : url.Contains("&b5") ? new[] { "dew", "armor", "mossrock", "acrobat", "hedgehog" } : url.Contains("&b4") ? new[] { "salamander", "snowpriest", "lantern", "courier", "cartographer" } : url.Contains("&b3") ? new[] { "orchard", "squirrel", "astro", "spring", "butler" } : url.Contains("&b2") ? new[] { "pickpocket", "petal", "nurse", "porter" } : new[] { "skel", "baker", "fox", "breeze" };   // &b2: 2차 묶음
                 foreach (var id in ids) { var c = save.Roster.First(x => x.Def.Id == id); save.Joined.Add(id); c.GainXp(Enumerable.Range(1, 24).Sum(Companion.XpToNext)); while (c.Pending.Count > 0) c.Resolve(-1); }
                 int at = url.IndexOf("debug=newmate=");
                 if (at >= 0) Detail(save.Roster.First(x => x.Def.Id == new string(url.Substring(at + 14).TakeWhile(char.IsLetter).ToArray())));
@@ -116,11 +130,11 @@ namespace DemonKing.View
             }
             else if (url.Contains("debug=newfight") || url.Contains("debug=newjoin"))
             {
-                Skip(40); seen.Add("tut:done"); var ids = url.Contains("&b2") ? new[] { "pickpocket", "petal", "nurse", "porter" } : new[] { "skel", "baker", "fox", "breeze" };   // &b2: 2차 묶음
+                Skip(40); seen.Add("tut:done"); var ids = url.Contains("&b7") ? new[] { "glacier", "chime", "nebula", "flamedancer", "moonshade" } : url.Contains("&b6") ? new[] { "moonhunter", "candy", "librarian", "firework", "badger" } : url.Contains("&b5") ? new[] { "dew", "armor", "mossrock", "acrobat", "hedgehog" } : url.Contains("&b4") ? new[] { "salamander", "snowpriest", "lantern", "courier", "cartographer" } : url.Contains("&b3") ? new[] { "orchard", "squirrel", "astro", "spring", "butler" } : url.Contains("&b2") ? new[] { "pickpocket", "petal", "nurse", "porter" } : new[] { "skel", "baker", "fox", "breeze" };   // &b2: 2차 묶음
                 if (url.Contains("debug=newjoin")) { Join(save.Roster.First(x => x.Def.Id == ids[2]), ShowMap); }
                 else
                 {
-                    for (int k = 0; k < ids.Length; k++) { var c = save.Roster.First(x => x.Def.Id == ids[k]); save.Joined.Add(ids[k]); c.GainXp(Enumerable.Range(1, 24).Sum(Companion.XpToNext)); while (c.Pending.Count > 0) c.Resolve(-1); save.Party[k + 1] = save.Roster.IndexOf(c); }
+                    for (int k = 0; k < Math.Min(ids.Length, Save.Slots - 1); k++) { var c = save.Roster.First(x => x.Def.Id == ids[k]); save.Joined.Add(ids[k]); c.GainXp(Enumerable.Range(1, 24).Sum(Companion.XpToNext)); while (c.Pending.Count > 0) c.Resolve(-1); save.Party[k + 1] = save.Roster.IndexOf(c); }
                     current = 30; StartBattle(); auto = true;
                 }
             }
@@ -234,8 +248,9 @@ namespace DemonKing.View
             rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0, 1);
             rt.anchoredPosition = new Vector2(x, -y); rt.sizeDelta = new Vector2(w, h);
             var t = go.AddComponent<TextMeshProUGUI>();
-            t.font = title ? titleFont : bodyFont; t.text = s; t.fontSize = size; t.color = c; t.alignment = align;
+            t.font = title ? titleFont : bodyFont; t.text = L.T(s); t.fontSize = size; t.color = c; t.alignment = align;
             t.raycastTarget = false; t.textWrappingMode = TextWrappingModes.Normal; t.overflowMode = TextOverflowModes.Overflow;
+            if (L.En && h > 0) { t.enableAutoSizing = true; t.fontSizeMax = size; t.fontSizeMin = Mathf.Max(16, size * .75f); }   // 영어는 한국어보다 길어서 칸에 맞게 줄여 줌
             return t;
         }
 
@@ -1433,18 +1448,18 @@ namespace DemonKing.View
                 gray = Pic(s, Gray(c.Def.Id), 240, 420, 600, 708);
                 color.color = new Color(1, 1, 1, 0);
             }
-            var title = Text(s, $"{c.FullName} 합류!", 0, 1200, 1080, 110, 80, Gold, TextAlignmentOptions.Center, true);
-            var sub = Text(s, $"{Names.Of(c.Def.Race)} {Names.Of(c.Def.Job)}" + (c.Def.Shard != Shard.None ? $", {Names.Of(c.Def.Shard)} 조각" : "") + $"\n궁극기 {c.Def.Ultimate.Name}, {Data.ChainName(c.Def.Ultimate.Chain)}", 0, 1320, 1080, 60, 34, Ink, TextAlignmentOptions.Center);
+            var title = Text(s, $"{c.FullName} 합류!", 40, 1200, 1000, 110, 80, Gold, TextAlignmentOptions.Center, true);
+            var sub = Text(s, "", 0, 1320, 1080, 60, 34, Ink, TextAlignmentOptions.Center);   // 종족·직업·궁극기 설명은 상세에서 (합류 화면은 이름만)
             title.alpha = 0; sub.alpha = 0;
             joinAnim = (Time.time, gray, color, title, sub);
             var tap = s.gameObject.AddComponent<Button>(); s.GetComponent<Image>().raycastTarget = true;
             tap.onClick.AddListener(() => { if (Time.time - joinAnim.t0 > 1.2f) { joinAnim = default; done(); } });
             int slot = save.Party.IndexOf(save.Roster.IndexOf(c));
-            if (slot >= 0) Text(s, $"파티 {(slot < 2 ? "앞줄" : "뒷줄")}에 바로 들어갔어요", 0, 1440, 1080, 50, 30, Green, TextAlignmentOptions.Center);
+            if (slot >= 0) Text(s, $"파티 {(slot < 2 ? "앞줄" : "뒷줄")}에 바로 들어갔어요", 0, 1340, 1080, 50, 30, Green, TextAlignmentOptions.Center);
             else
             {
-                Text(s, "파티가 꽉 찼어요. 편성에서 바꿔 넣을 수 있어요", 0, 1440, 1080, 50, 30, Dim, TextAlignmentOptions.Center);
-                Btn(s, "지금 편성하기", 290, 1510, 500, 110, () => { joinAnim = default; afterLearn = () => { dungeon = -1; tower = -1; current = Math.Min(save.Stage, Data.Stages.Length - 1); ShowFormation(); }; done(); }, Hex("#a9c3ea"), 40);
+                Text(s, "파티가 꽉 찼어요. 편성에서 바꿔 넣을 수 있어요", 0, 1340, 1080, 50, 30, Dim, TextAlignmentOptions.Center);
+                Btn(s, "지금 편성하기", 290, 1410, 500, 110, () => { joinAnim = default; afterLearn = () => { dungeon = -1; tower = -1; current = Math.Min(save.Stage, Data.Stages.Length - 1); ShowFormation(); }; done(); }, Hex("#a9c3ea"), 40);
             }
             Text(s, "화면을 누르면 계속", 0, 1700, 1080, 50, 28, Dim, TextAlignmentOptions.Center);
             later.Add((Time.time + 0.9f, () => { if (joinAnim.color != null) Spark(new Vector2(540, -770), Gold, 40, 420, 14, .9f); }));
@@ -1537,7 +1552,7 @@ namespace DemonKing.View
                 auto = !auto; Label(autoBtn, auto ? "자동 켬" : "자동 끔");
             }, save.AutoUnlocked ? (Color?)null : Hex("#e6e0d2"));
             speedBtn = Btn(s, "×1", 370, 1480 + StageGrow, 200, 110, () => { speed = speed == 1 ? 2 : 1; Label(speedBtn, speed == 1 ? "×1" : "×2"); });
-            Btn(s, "그만두기", 760, 1480 + StageGrow, 280, 110, ShowMap, Hex("#ece0c4"));
+            Btn(s, L.En ? "Retreat" : "그만두기", 760, 1480 + StageGrow, 280, 110, ShowMap, Hex("#ece0c4"));   // 영어: 같은 한국어라도 전투에서는 Retreat
             Label(autoBtn, !save.AutoUnlocked && !promo ? "자동 (잠김)" : auto ? "자동 켬" : "자동 끔"); Label(speedBtn, speed == 1 ? "×1" : "×2");
         }
 
@@ -1771,7 +1786,7 @@ namespace DemonKing.View
             var b = Box(parent, centre.x - r, centre.y - r, r * 2, r * 2, c, "dot"); b.GetComponent<Image>().sprite = circle; return b;
         }
 
-        static void Label(Button b, string s) => b.GetComponentInChildren<TextMeshProUGUI>().text = s;
+        static void Label(Button b, string s) => b.GetComponentInChildren<TextMeshProUGUI>().text = L.T(s);
 
         /// <summary>판 칸 → 무대 위 자리 (유닛 상자 왼쪽 위). 5열 × 6줄, 위 3줄이 적, 아래 3줄이 우리.</summary>
         const float StageH = 1200, StageGrow = StageH - 980;
@@ -1826,6 +1841,7 @@ namespace DemonKing.View
 
         void Update()
         {
+            Portal.Gameplay(battle != null && battle.Result == 0);   // CrazyGames: 전투 중일 때만 '플레이 중'
             if (climb != null)   // 무한 탑: 계단을 따라 위로 훑어 올라감
             {
                 climbT += Time.deltaTime; float t = Mathf.Clamp01((climbT - .15f) / 1.1f); t = 1 - Mathf.Pow(1 - t, 3);
@@ -1867,14 +1883,14 @@ namespace DemonKing.View
 
         void Refresh()
         {
-            waveText.text = $"웨이브 {battle.Wave + 1} / {battle.Stage.waves.Length}";
-            timeText.text = $"남은 시간 {battle.TimeLeft:0}초"; timeText.color = battle.TimeLeft < 15 ? Red : Ink;
+            waveText.text = L.T($"웨이브 {battle.Wave + 1} / {battle.Stage.waves.Length}");
+            timeText.text = L.T($"남은 시간 {battle.TimeLeft:0}초"); timeText.color = battle.TimeLeft < 15 ? Red : Ink;
             foreach (var (f, v) in views)
             {
                 float k = Mathf.Clamp01(f.Hp / f.MaxHp);
                 v.Hp.sizeDelta = new Vector2(140 * k, 12);
                 v.Shield.sizeDelta = new Vector2(Mathf.Min(140, 140 * f.Shield / f.MaxHp), 6);
-                v.Status.text = (f.BurnLeft > 0 ? "화상 " : "") + (f.StunLeft > 0 ? "기절" : "");
+                v.Status.text = L.T(f.BurnLeft > 0 ? "화상" : "") + (f.BurnLeft > 0 && f.StunLeft > 0 ? " " : "") + L.T(f.StunLeft > 0 ? "기절" : "");
                 v.Flash = Mathf.Max(0, v.Flash - Time.deltaTime * 4);
                 float now = Time.time;
                 if (v.F != null)
@@ -1952,7 +1968,7 @@ namespace DemonKing.View
             for (int i = later.Count - 1; i >= 0; i--) if (Time.time >= later[i].at) { var a = later[i].act; later.RemoveAt(i); a(); }
             DrawBar();
             kingFill.fillAmount = battle.KingGauge / Data.KingCharge;
-            kingLabel.text = battle.KingReady ? "<color=#c27a10>마왕!</color>" : $"{Data.KingCharge - battle.KingGauge:0}초";
+            kingLabel.text = L.T(battle.KingReady ? "<color=#c27a10>마왕!</color>" : $"{Data.KingCharge - battle.KingGauge:0}초");
             TickPops();
         }
 
@@ -2513,12 +2529,14 @@ namespace DemonKing.View
             var s = NewScreen();
             Text(s, "설정", 48, 50, 700, 80, 64, Gold, title: true);
             Btn(s, "지도로", 780, 50, 250, 90, ShowMap, Hex("#ece0c4"), 34);
-            var box = Box(s, 40, 200, 1000, 300, Panel);
+            var box = Box(s, 40, 200, 1000, 400, Panel);
             Text(box, "효과음", 30, 30, 400, 60, 40, Ink, title: true);
             Btn(box, muted ? "꺼짐" : "켜짐", 700, 20, 270, 80, () => { muted = !muted; PlayerPrefs.SetInt("demonking.mute", muted ? 1 : 0); PlayerPrefs.Save(); ShowSettings(); }, muted ? Hex("#ece0c4") : Hex("#a9c3ea"), 34);
-            Text(box, "진행", 30, 130, 400, 60, 40, Ink, title: true);
-            Text(box, $"{Data.Chapters[Data.ChapterOf(Math.Min(save.Stage, Data.Stages.Length - 1))]}, {save.Stage}스테이지 깸\n동료 {save.Joined.Count}명, 되찾은 조각 {save.KingShards}/5", 30, 190, 940, 90, 28, Dim);
-            var danger = Box(s, 40, 560, 1000, 260, Hex("#f6e6e0"));
+            Text(box, "언어", 30, 130, 400, 60, 40, Ink, title: true);   // Language: 고른 언어는 저장과 따로 (demonking.lang)
+            Btn(box, L.En ? "English" : "한국어", 700, 120, 270, 80, () => { L.Set(!L.En); PlayerPrefs.SetString("demonking.lang", L.En ? "en" : "ko"); PlayerPrefs.Save(); ShowSettings(); }, Hex("#a9c3ea"), 34);
+            Text(box, "진행", 30, 230, 400, 60, 40, Ink, title: true);
+            Text(box, $"{Data.Chapters[Data.ChapterOf(Math.Min(save.Stage, Data.Stages.Length - 1))]}, {save.Stage}스테이지 깸\n동료 {save.Joined.Count}명, 되찾은 조각 {save.KingShards}/5", 30, 290, 940, 90, 28, Dim);
+            var danger = Box(s, 40, 660, 1000, 260, Hex("#f6e6e0"));
             Text(danger, "처음부터 시작", 30, 30, 600, 60, 40, Red, title: true);
             Text(danger, "저장한 진행을 모두 지우고 이야기 처음부터 다시 해요. 되돌릴 수 없어요.", 30, 100, 940, 60, 28, Ink);
             Btn(danger, "처음부터", 30, 170, 300, 70, () => ConfirmReset(s), Hex("#f2b8a8"), 32);

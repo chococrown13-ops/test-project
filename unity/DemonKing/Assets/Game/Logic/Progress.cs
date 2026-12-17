@@ -85,7 +85,7 @@ namespace DemonKing.Logic
         public bool Evolved;
         public string Name => Def.Name;
         public string Title => Evolved ? Data.EvolveTitles[Def.Id] : Def.Title;
-        public string FullName => $"{Title} {Name}";
+        public string FullName => L.En ? $"{L.T(Name)}, the {L.T(Title)}" : $"{Title} {Name}";   // 영어는 "이름, the 칭호" (사용자 선택 A)
         public bool EvolveReady => !Evolved && Level >= Data.EvolveLevel && Star >= Data.EvolveStar;
         public bool StarUp() { if (!CanStarUp) return false; Memory -= MemoryToNext(Star); Star++; return true; }
     }
@@ -217,6 +217,22 @@ namespace DemonKing.Logic
         }
 
         /// <summary>A stage won for the first time: who joins, which shard comes back. Returns the companion who joined (or null).</summary>
+        /// <summary>옛 저장: 이미 지나간 스테이지에서 합류했어야 할 동료(나중에 더한 이야기 동료)를 데려옴. 파티는 건드리지 않음.</summary>
+        public List<string> CatchUpJoins()
+        {
+            var got = new List<string>();
+            foreach (var kv in Story.JoinAfter.OrderBy(kv => kv.Key))
+            {
+                if (kv.Key >= Stage || Joined.Contains(kv.Value)) continue;
+                var c = Roster.FirstOrDefault(x => x.Def.Id == kv.Value); if (c == null) continue;
+                Joined.Add(kv.Value); got.Add(kv.Value);
+                int avg = (int)PartyMembers.Select(x => x.Level).DefaultIfEmpty(1).Average();
+                c.GainXp(Enumerable.Range(1, Math.Max(0, avg - 1)).Sum(Companion.XpToNext));
+                while (c.Pending.Count > 0) c.Resolve(-1);
+            }
+            return got;
+        }
+
         public Companion FirstClear(int stage)
         {
             if (stage != Stage) return null;

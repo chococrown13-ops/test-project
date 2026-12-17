@@ -7,14 +7,14 @@ namespace DemonKing.Logic
     public static class Story
     {
         public static readonly string[] StartWith = { "guard", "mage" };
-        public static readonly Dictionary<int, string> JoinAfter = new() { [0] = "sprite", [1] = "dwarf", [2] = "imp", [5] = "captain", [14] = "bear", [35] = "elder", [55] = "veteran", [75] = "general", [95] = "angel", [155] = "sword" };
+        public static readonly Dictionary<int, string> JoinAfter = new() { [0] = "sprite", [1] = "dwarf", [2] = "imp", [5] = "captain", [14] = "bear", [35] = "elder", [55] = "veteran", [75] = "general", [95] = "angel", [155] = "sword", [11] = "salamander", [28] = "snowpriest", [66] = "lantern", [88] = "courier", [126] = "cartographer", [47] = "moonhunter", [117] = "librarian" };
         public static readonly Dictionary<int, Shard> ShardAfter = new() { [5] = Shard.Fire, [35] = Shard.Frost, [75] = Shard.Shadow, [115] = Shard.Storm, [155] = Shard.Void };
 
         public static readonly Dictionary<string, string> Speaker = new()
         {
             ["king"] = "마왕 카르녹스", ["watcher"] = "감시자 피오", ["guard"] = "브로크", ["mage"] = "루미", ["sprite"] = "모아",
             ["dwarf"] = "둠바르", ["imp"] = "핌", ["captain"] = "이그나", ["bosscaptain"] = "이그나", ["bear"] = "우르", ["elder"] = "엘레시아", ["bosselder"] = "엘레시아",
-            ["veteran"] = "베른", ["bard"] = "리라", ["ghost"] = "부우", ["cat"] = "미야", ["elf"] = "실비엔", ["wolf"] = "가르", ["skel"] = "본디", ["baker"] = "모모", ["fox"] = "설이", ["breeze"] = "휘리", ["pickpocket"] = "네리", ["petal"] = "페나", ["nurse"] = "소소", ["porter"] = "토르벤",
+            ["veteran"] = "베른", ["bard"] = "리라", ["ghost"] = "부우", ["cat"] = "미야", ["elf"] = "실비엔", ["wolf"] = "가르", ["skel"] = "본디", ["baker"] = "모모", ["fox"] = "설이", ["breeze"] = "휘리", ["pickpocket"] = "네리", ["petal"] = "페나", ["nurse"] = "소소", ["porter"] = "토르벤", ["orchard"] = "하넬", ["squirrel"] = "세릴", ["astro"] = "오브린", ["spring"] = "이엔", ["butler"] = "노크트", ["salamander"] = "살반", ["snowpriest"] = "에이라", ["lantern"] = "벨리스", ["courier"] = "카이렌", ["cartographer"] = "아스텔", ["dew"] = "아롤", ["armor"] = "로데른", ["mossrock"] = "그론", ["acrobat"] = "티엘라", ["hedgehog"] = "밀로", ["moonhunter"] = "유엘", ["librarian"] = "델린", ["candy"] = "니벨", ["firework"] = "제피", ["badger"] = "도란", ["glacier"] = "솔베", ["chime"] = "펠린", ["nebula"] = "샤이라", ["flamedancer"] = "레아나", ["moonshade"] = "뮤리",
             ["sword"] = "블레이아", ["bosssword"] = "용사의 검", ["bosswarden"] = "틈의 파수꾼", ["riftmage"] = "틈의 마법사",
             ["angel"] = "루첼", ["bossharpy"] = "하피 여왕", ["bossangel"] = "대천사 세라핀", ["angelguard"] = "수호 천사", ["bossbandit"] = "산적 두목", ["bandit"] = "국경 산적", ["general"] = "모르가", ["bossgeneral"] = "모르가", ["remnant"] = "마왕군 잔당",
         };
@@ -93,6 +93,49 @@ namespace DemonKing.Logic
                 ("watcher", "어… 그 말, 계약서 맨 아래에도 비슷한 문구가 있었던 것 같은데요."),
                 ("king", "보여 줘 봐라."),
                 ("watcher", "아, 아니에요! 잘못 봤어요. 어서 가요!"),
+            },
+            // ---- 4차 묶음: 속성마다 셋째 동료 합류
+            ["after:11"] = new[]
+            {
+                ("salamander", "숲 변두리 불씨지기 살반이에요. 불꽃 조각이 날뛸 때 오두막 불이 꺼질 뻔했지 뭐예요."),
+                ("king", "그 조각은 이제 내 거다."),
+                ("salamander", "그럼 불씨 지키는 기사가 옆에 있어야겠네요. 같이 갈게요!"),
+            },
+            ["after:28"] = new[]
+            {
+                ("snowpriest", "성수가 얼어붙은 뒤로 기도가 닿지 않아요… 저는 눈꽃 무녀 에이라이에요."),
+                ("king", "장로가 이상해진 탓이다. 곧 녹여 주마."),
+                ("snowpriest", "그럼 녹을 때까지 곁에서 기도할게요. 다치면 말씀하세요."),
+            },
+            ["after:66"] = new[]
+            {
+                ("lantern", "…길을 잃었나요? 이 숲은 등불 없이는 못 지나가요."),
+                ("king", "넌 뭐냐. 그림자 속에서 불쑥."),
+                ("lantern", "등불지기 벨리스예요. 그림자가 짙어져서 길을 밝히던 중이었어요. 같이 가요."),
+            },
+            ["after:88"] = new[]
+            {
+                ("courier", "배달 왔습니다! 받는 분이… 대타 용사님?"),
+                ("king", "편지? 누가 나한테."),
+                ("courier", "감시자 피오 님이요. '계단 조심'이래요. 번개 우편배달부 카이렌, 꼭대기까지 같이 올라가 드릴게요!"),
+            },
+            ["after:126"] = new[]
+            {
+                ("cartographer", "여기서부터는 지도에 없는 땅이에요. 별 지도로 길을 찾고 있었어요."),
+                ("king", "마족이 왜 이런 끝자락에 있지."),
+                ("cartographer", "아스텔이에요. 끝을 봐야 지도를 마저 그리거든요. 길은 제가 찾을게요!"),
+            },
+            ["after:47"] = new[]
+            {
+                ("moonhunter", "쉿. 달이 뜨면 숲 짐승들이 길을 알려 줘요. …당신들, 마족이죠?"),
+                ("king", "마왕이다. 숲을 태우러 온 건 아니니 활은 내려라."),
+                ("moonhunter", "달빛 사냥꾼 유엘이에요. 숲이 아픈 이유를 찾는 중이라면, 저도 같이 갈게요."),
+            },
+            ["after:117"] = new[]
+            {
+                ("librarian", "마왕님? 서고 먼지를 털다 깜빡 잠들었어요. 몇 년이 지났나요?"),
+                ("king", "델린, 너 아직도 여기 있었나. 성이 이 꼴인데."),
+                ("librarian", "책은 다 무사해요. 이제 성을 되찾으러 가시는 거죠? 금서 몇 권 챙길게요."),
             },
             ["after:14"] = new[]
             {

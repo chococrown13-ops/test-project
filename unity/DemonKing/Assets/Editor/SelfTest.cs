@@ -15,10 +15,45 @@ namespace DemonKing.EditorTools
         static void Check(bool ok, string what) { if (!ok) { fails++; Debug.LogError("FAIL " + what); } else Debug.Log("ok   " + what); }
 
         [MenuItem("DemonKing/Self Test")]
+        public static void LangOnly()   // 영어 문구표만 빠르게
+        {
+            fails = 0; Lang();
+            Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
+            if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
+        }
+
+        static void Lang()
+        {
+            var table = System.IO.File.ReadAllText("Assets/Resources/Lang/en.txt");
+            L.Load(table); L.Set(true, table);
+            Check(L.T("힘껏 치기") == "Power Strike", "lang: exact line");
+            Check(L.T("골드 +350") == "Gold +350", "lang: template with a number");
+            Check(L.T("브로크의 장비 조각 +3") == "Brok's Gear Shards +3", "lang: a name inside a template is translated too: " + L.T("브로크의 장비 조각 +3"));
+            Check(L.T("웨이브 2 / 3") == "Wave 2 / 3", "lang: wave label");
+            Check(L.T("2장 엘프의 숲 변두리") == "Ch.2 Edge of the Elf Forest", "lang: chapter name");
+            // 데이터 속 이름·스테이지·기술·대사가 모두 바뀌는지
+            var miss = new List<string>();
+            foreach (var st in Data.Stages) if (L.T(st.name) == st.name) miss.Add(st.name);
+            foreach (var c in Data.Companions) { if (L.T(c.Name) == c.Name) miss.Add(c.Name); if (c.Title != "" && L.T(c.Title) == c.Title) miss.Add(c.Title); }
+            Check(miss.Count == 0, "lang: every stage and companion name has English (" + string.Join(", ", miss.Take(8)) + ")");
+            Check(L.T("브로크 <size=20><color=#7d6e57>Lv 47</color></size>") == "Brok <size=20><color=#7d6e57>Lv 47</color></size>", "lang: text between rich-text tags");
+            Check(L.T("불꽃 감독관 이그나 합류!") == "Flame Overseer Igna joined!", "lang: title + name inside a template: " + L.T("불꽃 감독관 이그나 합류!"));
+            Check(L.T("인간 2/3") == "Human 2/3", "lang: a number after a word");
+            Check(L.T("3-10 서리 늑대 무리 (강적)") == "3-10 Frost Wolf Pack (Elite)", "lang: a stage name is not read as a wave number: " + L.T("3-10 서리 늑대 무리 (강적)"));
+            Check(L.T("인간 전사, 불꽃 조각\n궁극기 불꽃 돌진, 2연결형") == "Human Warrior, Flame Shard\nUltimate Flame Charge, 2-chain type", "lang: join card lines: " + L.T("인간 전사, 불꽃 조각\n궁극기 불꽃 돌진, 2연결형"));
+            Check(L.T("이 문장은 표에 없음") == "이 문장은 표에 없음", "lang: a missing line stays Korean");
+            var fox = new Companion(Data.Companions.First(d => d.Name == "설이"));
+            Check(fox.FullName == "Seol, the Shivering Snow Fox", "lang: English full name is 'Name, the Title': " + fox.FullName);
+            Check(L.T(fox.FullName + " 합류!") == "Seol, the Shivering Snow Fox joined!", "lang: join title");
+            L.Set(false);
+            Check(fox.FullName == "꼬리 시린 눈여우 설이", "lang: Korean full name stays 'title name'");
+            Check(L.T("힘껏 치기") == "힘껏 치기", "lang: Korean mode leaves text alone");
+        }
+
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave(); Tower();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave(); Tower(); Lang();
             Bots();
             TowerBots("36,96,156", 6);
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
@@ -133,7 +168,8 @@ namespace DemonKing.EditorTools
             var missing = Data.Companions.Where(u => !Data.Titles.ContainsKey(u.Id) || !Data.EvolveTitles.ContainsKey(u.Id) || !Data.Gear.TryGetValue(u.Id, out var gr) || gr.Length != 2
                 || u.Ultimate.Stacks.Length != 3 || Resources.Load<Texture2D>("Art/units/" + u.Id) == null || !Story.Speaker.ContainsKey(u.Id)).Select(u => u.Id).ToList();
             Check(missing.Count == 0, $"every companion has titles, two gear pieces, three chain lines, art and a name (missing: {string.Join(",", missing)})");
-            Check(Data.Companions.Select(u => u.Id).Distinct().Count() == Data.Companions.Length && Data.Companions.Length >= 25, "companion ids are unique; the first two new batches are in (25+)");
+            Check(Data.Companions.Select(u => u.Id).Distinct().Count() == Data.Companions.Length && Data.Companions.Length >= 50, "companion ids are unique; the seven new batches are in (50)");
+            Check(!Data.Companions.Any(u => Data.Enemies.ContainsKey(u.Id)), $"companion ids never reuse an enemy id (art and big-unit checks go by id): {string.Join(",", Data.Companions.Where(u => Data.Enemies.ContainsKey(u.Id)).Select(u => u.Id))}");
             Check(Data.Companions.Take(17).Select(u => u.Id).SequenceEqual(new[] { "guard", "dwarf", "captain", "mage", "imp", "sprite", "elf", "wolf", "bear", "elder", "bard", "ghost", "cat", "angel", "sword", "veteran", "general" }), "old companions keep their order (saves keep the party by roster index)");
             // 둠바르 수리비: 같은 적을 때릴 때마다 방어 −8%씩, 3번까지 (예전엔 −8%에서 멈췄음)
             {
@@ -156,6 +192,63 @@ namespace DemonKing.EditorTools
                 var v2 = nb.Allies.First(a => a.Def.Id != "nurse" && a != v1); hurt.Invoke(nb, new object[] { null, v2, v2.MaxHp * 5, "hit", true });
                 Check(v1.Alive && Math.Abs(v1.Hp - 1) < 1e-3 && !v2.Alive, "소소: the first fatal hit leaves 1 hp, the second one in the same battle knocks out");
             }
+            // 이엔 맑은 샘: 이엔이 회복한 동료만 2초간 방어 +15%
+            {
+                var es = new Save(); es.Joined.Add("spring"); es.PlaceAt(es.Roster.FindIndex(c => c.Def.Id == "spring"), es.Cell[0]);
+                var eb = new Battle(es, 1, -1, ("시험", 10, new[] { new[] { "slime" } }, 0)); var mend = typeof(Battle).GetMethod("Mend", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var sp9 = eb.Allies.First(a => a.Def.Id == "spring"); var o1 = eb.Allies.First(a => a != sp9); var o2 = eb.Allies.First(a => a != sp9 && a != o1);
+                mend.Invoke(eb, new object[] { o1, 1f, false, sp9 }); mend.Invoke(eb, new object[] { o2, 1f, false, null });
+                Check(o1.Buffs.Any(b => b.k == "def:샘물") && !o2.Buffs.Any(b => b.k == "def:샘물"), "이엔: only her healing gives +15% defence");
+            }
+            // 5차: 로데른 녹슨 맹세는 처음 절반 아래일 때 한 번만, 그론은 받는 피해 −10%
+            {
+                var oath5 = new Save(); oath5.Joined.Add("armor"); oath5.Joined.Add("mossrock");
+                oath5.PlaceAt(oath5.Roster.FindIndex(c => c.Def.Id == "armor"), oath5.Cell[0]); oath5.PlaceAt(oath5.Roster.FindIndex(c => c.Def.Id == "mossrock"), oath5.Cell[1]);
+                var ob5 = new Battle(oath5, 1, -1, ("시험", 10, new[] { new[] { "slime" } }, 0)); var hurt5 = typeof(Battle).GetMethod("Hurt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var ar = ob5.Allies.First(a => a.Def.Id == "armor");
+                hurt5.Invoke(ob5, new object[] { null, ar, ar.MaxHp * .6f, "hit", true }); int n1 = ar.Buffs.Count(b => b.k == "def:맹세");
+                ar.Hp = ar.MaxHp; hurt5.Invoke(ob5, new object[] { null, ar, ar.MaxHp * .6f, "hit", true }); int n2 = ar.Buffs.Count(b => b.k == "def:맹세");
+                Check(n1 == 1 && n2 == 1, $"로데른: the oath buff comes once per battle (got {n1},{n2})");
+                var dmg = typeof(Battle).GetMethod("Damage", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var go = ob5.Allies.First(a => a.Def.Id == "mossrock"); var sl = ob5.Enemies.First();
+                float avg() { float s = 0; for (int k = 0; k < 400; k++) s += (float)dmg.Invoke(ob5, new object[] { sl, go, 1f }); return s / 400; }   // 피해는 ±8% 흔들림
+                float withT = avg(); go.Traits.Remove("t_mossrock"); float without = avg(); go.Traits.Add("t_mossrock");
+                Check(Math.Abs(withT / without - .9f) < .02f, $"그론: takes 10% less damage (got {withT / without:0.000})");
+            }
+            // 6차: 도란 근성은 맞을 때마다 +3%, 열 번에서 멈춤 / 유엘은 4장(47 뒤)에 합류
+            {
+                var bs6 = new Save(); bs6.Joined.Add("badger"); bs6.PlaceAt(bs6.Roster.FindIndex(c => c.Def.Id == "badger"), bs6.Cell[0]);
+                var bb6 = new Battle(bs6, 1, -1, ("시험", 10, new[] { new[] { "slime" } }, 0)); var hurt6 = typeof(Battle).GetMethod("Hurt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var bd = bb6.Allies.First(a => a.Def.Id == "badger"); var sl6 = bb6.Enemies.First(); var got6 = new List<float>();
+                for (int k = 0; k < 12; k++) { bd.Hp = bd.MaxHp; hurt6.Invoke(bb6, new object[] { sl6, bd, 1f, "hit", false }); got6.Add(bd.Buffs.Where(b => b.k == "atk:근성").Sum(b => b.v)); }
+                Check(Math.Abs(got6[0] - .03f) < 1e-4 && Math.Abs(got6[2] - .09f) < 1e-4 && Math.Abs(got6[11] - .3f) < 1e-4, $"도란: grit +3% per hit, stops at +30% (got {got6[0]:0.00},{got6[2]:0.00},{got6[11]:0.00})");
+                var ms6 = Save.NewStory(); for (int k = 0; k <= 47; k++) ms6.FirstClear(k);
+                Check(ms6.Joined.Contains("moonhunter") && !ms6.Joined.Contains("librarian"), "유엘 joins after stage 47, 델린 not yet");
+            }
+            // 7차: 속성마다 넷째 동료 (인장 하나로 5명 단계가 가능) / 뮤리 회복은 방어막도
+            foreach (var sh in new[] { Shard.Fire, Shard.Frost, Shard.Shadow, Shard.Storm, Shard.Void })
+                Check(Data.Companions.Count(u => u.Shard == sh) >= 4, $"shard {sh} has four companions");
+            {
+                var ms7 = new Save(); ms7.Joined.Add("moonshade"); ms7.PlaceAt(ms7.Roster.FindIndex(c => c.Def.Id == "moonshade"), ms7.Cell[0]);
+                var mb7 = new Battle(ms7, 1, -1, ("시험", 10, new[] { new[] { "slime" } }, 0)); var mend7 = typeof(Battle).GetMethod("Mend", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var mu = mb7.Allies.First(a => a.Def.Id == "moonshade"); var o7 = mb7.Allies.First(a => a != mu); float sh0 = o7.Shield; o7.Hp = o7.MaxHp * .5f;
+                mend7.Invoke(mb7, new object[] { o7, 100f, false, mu });
+                Check(o7.Shield - sh0 > 29f * o7.HealMul && o7.Shield - sh0 < 31f * o7.HealMul, $"뮤리: healing also shields 30% (got {o7.Shield - sh0:0.0})");
+            }
+            // 4차: 이야기 합류 동료. 새로 하면 그 스테이지를 깰 때 합류, 이미 지나간 옛 저장은 불러올 때 따라잡음
+            {
+                var ns2 = Save.NewStory(); for (int k = 0; k <= 11; k++) ns2.FirstClear(k);
+                Check(ns2.Joined.Contains("salamander") && !ns2.Joined.Contains("snowpriest"), "살반 joins after 2-6 (stage 11), 에이라 not yet");
+                var old = Save.NewStory(); for (int k = 0; k < 130; k++) old.FirstClear(k);
+                foreach (var id in new[] { "salamander", "snowpriest", "lantern", "courier", "cartographer" }) old.Joined.Remove(id);   // 옛 저장 흉내: 그때는 없던 동료
+                foreach (var pm in old.PartyMembers) pm.GainXp(Enumerable.Range(1, 19).Sum(Companion.XpToNext));   // 파티는 Lv 20쯤
+                var caught = old.CatchUpJoins();
+                Check(caught.SequenceEqual(new[] { "salamander", "snowpriest", "lantern", "courier", "cartographer" }) && old.Roster.First(c => c.Def.Id == "cartographer").Level >= 15 && old.CatchUpJoins().Count == 0, $"an old save past the join stages catches up the new story companions once (got {string.Join(",", caught)})");
+                var early = Save.NewStory(); for (int k = 0; k < 20; k++) early.FirstClear(k); early.Joined.Remove("salamander");
+                Check(early.CatchUpJoins().SequenceEqual(new[] { "salamander" }) && !early.Joined.Contains("snowpriest"), "catch-up only brings companions whose join stage is already behind");
+                var c4 = new[] { Shard.Fire, Shard.Frost, Shard.Shadow, Shard.Storm, Shard.Void }.Select(sh => Data.Companions.Count(u => u.Shard == sh)).ToList();
+                Check(c4.All(n => n >= 3), $"every shard has three companions so its third step can turn on ({string.Join(",", c4)})");
+            }
             // 새 동료 고유 특성
             {
                 var ms = new Save(); int bi = ms.Roster.FindIndex(c => c.Def.Id == "baker"); ms.Joined.Add("baker");
@@ -167,7 +260,7 @@ namespace DemonKing.EditorTools
                 Check(near.Count > 0 && near.All(a => Math.Abs(a.MaxHp - plain[a.RosterIndex] * 1.08f) < .5f) && far.All(a => !plain.ContainsKey(a.RosterIndex) || Math.Abs(a.MaxHp - plain[a.RosterIndex]) < .5f), $"모모: neighbours in 3x3 get +8% max hp, others not ({string.Join(" ", mb.Allies.Select(a => $"{a.Def.Id}@{a.HomeX},{a.HomeY}:{a.MaxHp:0}/{(plain.TryGetValue(a.RosterIndex, out var ph) ? ph : 0):0}"))})");
                 var tb2 = new Battle(new Save(), 1, -1, ("시험", 10, new[] { new[] { "slime", "slime", "slime", "slime" } }, 0));
                 var cast = typeof(Battle).GetMethod("Cast", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                foreach (var id in new[] { "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter" })
+                foreach (var id in new[] { "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler", "salamander", "snowpriest", "lantern", "courier", "cartographer", "dew", "armor", "mossrock", "acrobat", "hedgehog", "moonhunter", "librarian", "candy", "firework", "badger", "glacier", "chime", "nebula", "flamedancer", "moonshade" })
                 {
                     var d2 = Data.Companions.First(u => u.Id == id); var f2 = tb2.Allies[0]; var keep = f2.Def; f2.Def = d2;
                     bool ok = true;

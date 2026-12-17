@@ -62,6 +62,9 @@ namespace DemonKing.Logic
         public float KingGauge; public readonly int KingShards;
         public readonly Dictionary<string, float> Dealt = new(), UltDealt = new();   // 동료별 준 피해 (밸런스 확인용)
         bool nurseKnot;   // 소소 붕대 매듭: 전투마다 한 번
+        readonly HashSet<Fighter> oathUsed = new();
+        readonly Dictionary<Fighter, (Fighter t, int n)> hunt = new();   // 유엘 달빛 사냥: 같은 적을 쏜 횟수
+        bool fireworking;   // 제피 축포가 또 축포를 부르지 않게   // 로데른 녹슨 맹세: 전투마다 한 번
         public readonly Dictionary<string, float> Healed = new(), Taken = new();   // 동료별 치유한 양(실제로 찬 체력), 받은 피해(방어막이 막은 것 포함) · 전투 끝 순위
         bool castingUlt, countering; int hitTier; float ignoreDef;   // 맞는 소리·연출 세기: 0 보통, 1~3 궁극기 연결 수, 4 마왕
         public float TimeLeft => Math.Max(0, TimeLimit - Time);
@@ -108,6 +111,8 @@ namespace DemonKing.Logic
             }
             foreach (var b in Allies.Where(a => a.Has("bard")).ToList()) foreach (var a in Allies.Where(a => a.HomeY == b.HomeY)) a.Haste *= 1.1f;   // 리라 연주: 같은 줄
             foreach (var b in Allies.Where(a => a.Has("baker")).ToList()) foreach (var a in Allies.Where(a => Math.Abs(a.HomeX - b.HomeX) <= 1 && Math.Abs(a.HomeY - b.HomeY) <= 1)) { a.MaxHp *= 1.08f; a.Hp = a.MaxHp; }   // 모모 든든한 아침: 둘레 3×3
+            foreach (var b in Allies.Where(a => a.Has("astro")).ToList()) { var lucky = Allies[rng.Next(Allies.Count)]; lucky.Atk *= 1.15f; Events.Add(new BattleEvent { Kind = "buff", Dst = lucky, Text = "별점 좋음" }); }   // 오브린 오늘의 별점
+            foreach (var b in Allies.Where(a => a.Has("snowpriest")).ToList()) foreach (var a in Allies.Where(a => a.FrontRow)) { float sh = a.MaxHp * .1f; a.Shield += sh; }   // 에이라 서리 장막: 앞줄 방어막
             kingBonus += Data.ThroneCharge * save.Facility[3]; kingMul = 1 + Data.ThronePower * save.Facility[3];   // 마왕성 옥좌
             KingGauge = Math.Min(Data.KingCharge, Data.KingStart + kingBonus);
             SpawnWave();
@@ -152,6 +157,7 @@ namespace DemonKing.Logic
 
         void SpawnWave()
         {
+            foreach (var a in Allies.Where(a => a.Alive && a.Has("courier"))) AddBuff(a, "spd:배달", .4f, 3f, "빠른 배달");   // 카이렌: 무리마다 처음 3초
             Enemies.Clear(); Spawned++;
             var ids = Stage.waves[Wave];
             float scale = 1f + (Math.Min(Stage.level, 6) - 1) * 0.12f + Math.Max(0, Stage.level - 6) * LateScale;   // 3장부터는 완만하게 (동료는 레벨당 +2%라)
@@ -304,13 +310,19 @@ namespace DemonKing.Logic
                 float pw = 1f;
                 if (f.Has("elf")) { if (rng.NextDouble() < .1) { Events.Add(new BattleEvent { Kind = "miss", Dst = t, Src = f, Text = "빗나감" }); return; } if (rng.NextDouble() < .2) pw = 2f; }   // 실비엔: 백발백중(자칭)
                 bool burning = t.BurnLeft > 0;
-                Hurt(f, t, Damage(f, t, pw), "hit");
+                if (f.Has("moonhunter")) { hunt.TryGetValue(f, out var h); int hn = h.t == t ? Math.Min(5, h.n + 1) : 0; hunt[f] = (t, hn); pw *= 1 + .05f * hn; }   // 유엘: 달빛 사냥
+                if (f.Has("butler") && f.Swings % 4 == 0) ignoreDef = 1f;                                                     // 노크트: 열쇠 꾸러미
+                Hurt(f, t, Damage(f, t, pw), "hit"); ignoreDef = 0;
                 if (f.Side == 0 && Syn.Fire2 && t.Alive) Ignite(t, f.Atk * Syn.Val(2), 2f);
                 if (f.Has("captain") && burning && t.Alive) t.BurnLeft = Math.Min(6f, t.BurnLeft + 1f);                         // 이그나: 불씨
                 if (f.Has("dwarf") && t.Alive) { int n = (int)Math.Round(-t.Buffs.Where(b => b.k == "def:수리비").Sum(b => b.v) / .08f); AddBuff(t, "def:수리비", -.08f * Math.Min(3, n + 1), 99f); }   // 둠바르: 수리비
                 if (f.Has("skel") && t.Alive) AddBuff(t, "def:뼈화살", -.1f, 3f);                                                  // 본디: 뼈 화살
                 if (f.Has("pickpocket") && t.Alive && rng.NextDouble() < .15) Steal(f, t);                                          // 네리: 별 줍기
                 if (f.Has("petal")) { var n3 = Foes(f).Where(e => e.Alive && e != t && Near(e, t)).OrderBy(e => D(e, t)).FirstOrDefault(); if (n3 != null) Hurt(f, n3, Damage(f, n3, .3f), "hit"); }   // 페나: 꽃가루
+                if (f.Has("dew") && t.Alive && rng.NextDouble() < .2) AddBuff(t, "slow:이슬", .2f, 2f, "느려짐");                     // 아롤: 아침 이슬
+                if (f.Has("flamedancer") && burning && t.Alive) Hurt(f, t, Damage(f, t, .3f), "hit");                          // 레아나: 불꽃 검무
+                if (f.Has("candy") && t.Alive && rng.NextDouble() < .12 && Stun(t, 1f)) Events.Add(new BattleEvent { Kind = "stun", Dst = t });   // 니벨: 솜사탕 구름
+                if (f.Has("acrobat") && f.Swings % 3 == 0 && t.Alive) Hurt(f, t, Damage(f, t, 1f), "hit");                          // 티엘라: 공중제비
                 if (f.Has("breeze")) AddBuff(f, "spd:순풍", .02f * Math.Min(10, f.Swings), 99f);                                     // 휘리: 순풍
                 if (f.Has("elder") && t.Alive) AddBuff(t, "slow:서리숨결", .1f, 4f);                                               // 엘레시아: 서리 숨결
                 if (f.Has("angel") && f.Swings % 3 == 0) { var n2 = Foes(f).Where(e => e.Alive && e != t).OrderBy(e => D(e, t)).FirstOrDefault(); if (n2 != null) Hurt(f, n2, Damage(f, n2, .5f), "hit"); }   // 루첼: 튕기는 번개
@@ -401,8 +413,13 @@ namespace DemonKing.Logic
             float atk = src.Atk * Math.Max(0.1f, 1 + src.AtkUp + src.Buff("atk"));
             float def = dst.Def_ * Math.Max(0f, 1 + dst.DefUp + dst.Buff("def"));
             if (src.Side == 0) def *= 1 - Syn.Val(15);                                  // 공허 특성: 방어 무시
+            if (src.Has("lantern") && dst.Hp < dst.MaxHp * .3f) atk *= 1.25f;
+            if (src.Has("librarian") && castingUlt) atk *= 1.15f;
+            if (src.Has("nebula") && Foes(src).Count(e => e.Alive) >= 3) atk *= 1.15f;       // 샤이라: 별먼지                           // 델린: 금서 낭독                 // 벨리스: 등불 그림자
+            if (src.Has("orchard") && dst.Hp > dst.MaxHp * .7f) atk *= 1.2f;                   // 하넬: 첫 화살
             if (src.Has("porter") && src.Hp < src.MaxHp * .5f) atk *= 1.2f;                   // 토르벤: 짐 메기
             if (src.Has("fox") && (dst.StunLeft > 0 || dst.Buff("slow") > 0)) atk *= 1.15f;   // 설이: 눈꽃 꼬리
+            if (src.Has("cartographer")) def *= .85f;                                   // 아스텔: 별 지도
             if (src.Has("sword")) def *= .7f;                                           // 블레이아: 성검
             def *= 1 - ignoreDef;                                                       // 방어 무시 궁극기
             if (dst.Has("guard")) def *= 1 + Math.Min(.3f, .06f * (int)(Time / 10));     // 브로크: 야근
@@ -410,6 +427,7 @@ namespace DemonKing.Logic
             float d = atk * power * 60f / (60f + def);
             if (dst.Side == 0 && dst.Front) d *= 1 - Syn.Val(1);
             if (dst.Side == 0 && Guarded(dst)) d *= 1 - Data.GuardCut;                  // 기사 보호: 같은 열 앞에 기사
+            if (dst.Has("mossrock")) d *= .9f;                                          // 그론: 이끼 갑옷
             if (src.Side == 0 && dst.BurnLeft > 0 && KingShards >= 1) d *= 1.10f;   // 불꽃 조각: 화상 걸린 적에게 +10%
             if (dst.Side == 0 && KingShards >= 2) d *= .95f;                            // 서리 조각: 파티가 받는 피해 −5%
             return d * (0.92f + 0.16f * (float)rng.NextDouble());
@@ -455,12 +473,20 @@ namespace DemonKing.Logic
             {
                 if (src.Lifesteal > 0) Mend(src, amount * src.Lifesteal, false, src);
                 if (dst.Thorns > 0 && !src.Def.Ranged && src.Alive) { src.Hp -= amount * dst.Thorns; if (src.Hp <= 0) Ko(src); }
+                if (dst.Has("salamander") && !src.Def.Ranged && src.Alive) Ignite(src, dst.Atk * .3f, 2f);   // 살반: 불씨 방패
+                if (dst.Has("badger") && dst.Alive) { int bn = (int)Math.Round(dst.Buffs.Where(b => b.k == "atk:근성").Sum(b => b.v) / .03f); AddBuff(dst, "atk:근성", .03f * Math.Min(10, bn + 1), 99f); }   // 도란: 버티는 근성
+                if (dst.Has("glacier") && !src.Def.Ranged && src.Alive) AddBuff(src, "slow:얼음방패", .2f, 2f);   // 솔베: 얼음 방패
+                if (dst.Has("hedgehog") && !src.Def.Ranged && src.Alive && dst.Alive) { src.Hp -= dst.Atk * .4f; if (src.Hp <= 0) Ko(src); }   // 밀로: 약초 가시
             }
             if (dst.Hp <= 0 && dst.SeedLeft > 0) { dst.Hp = dst.MaxHp * .2f; foreach (var a in Allies) a.SeedLeft = 0; Events.Add(new BattleEvent { Kind = "heal", Dst = dst, Amount = dst.Hp }); }   // 모아 씨앗: 한 명 버팀
+            if (dst.Alive && dst.Has("armor") && dst.Hp < dst.MaxHp * .5f && oathUsed.Add(dst)) AddBuff(dst, "def:맹세", .3f, 5f, "맹세");   // 로데른: 녹슨 맹세
             if (dst.Alive && dst.Has("bear") && !dst.Napped && dst.Hp < dst.MaxHp * .3f) { dst.Napped = true; dst.StunLeft = 2f; Mend(dst, dst.MaxHp * .3f, true, dst); Events.Add(new BattleEvent { Kind = "debuff", Dst = dst, Text = "쿨쿨" }); }   // 우르: 낮잠
             if (dst.Hp <= 0 && dst.Side == 0 && !nurseKnot && Allies.Any(n => n.Alive && n.Has("nurse")))   // 소소: 붕대 매듭
             { nurseKnot = true; dst.Hp = 1; Events.Add(new BattleEvent { Kind = "buff", Dst = dst, Text = "붕대 매듭" }); }
             if (dst.Hp <= 0) { Ko(dst); if (src != null && src.Alive && src.KillHeal > 0) Mend(src, src.MaxHp * src.KillHeal, true, src); if (src != null && src.Alive && src.Has("wolf")) { Mend(src, src.MaxHp * .15f, true, src); src.Aim = null; } }
+            if (dst.Hp <= 0 && src != null && src.Alive && src.Has("firework") && !fireworking)   // 제피: 축포
+            { fireworking = true; foreach (var e in Foes(src).Where(e => e.Alive && e != dst && Near(e, dst)).ToList()) Hurt(src, e, Damage(src, e, .5f), "hit"); fireworking = false; }
+            if (dst.Hp <= 0 && src != null && src.Alive && src.Side == 0 && src.Has("squirrel") && rng.NextDouble() < .5) AddBlocks(src.Slot, 1);   // 세릴: 도토리 비축
         }
 
         void Ko(Fighter f)
@@ -479,6 +505,9 @@ namespace DemonKing.Logic
             if (!f.Alive) return;
             float before = f.Hp; f.Hp = Math.Min(f.MaxHp, f.Hp + amount);
             Add(Healed, by, f.Hp - before);
+            if (by != null && by.Has("spring") && f.Alive) AddBuff(f, "def:샘물", .15f, 2f);   // 이엔: 맑은 샘
+            if (by != null && by.Has("chime") && f.Alive) AddBuff(f, "spd:종소리", .15f, 3f);   // 펠린: 바람 종
+            if (by != null && by.Has("moonshade") && f.Alive) f.Shield += amount * .3f;        // 뮤리: 그림자 달
             if (show) Events.Add(new BattleEvent { Kind = "heal", Dst = f, Amount = f.Hp - before });
         }
 
@@ -763,6 +792,132 @@ namespace DemonKing.Logic
                     if (chain == 1) { Hit(tgt, p * 1.3f); if (tgt != null && Stun(tgt, 1f)) Events.Add(new BattleEvent { Kind = "stun", Dst = tgt }); }
                     else foreach (var t in Around(tgt)) { Hit(t, p * .8f); if (chain == 2) { if (Stun(t, 1f)) Events.Add(new BattleEvent { Kind = "stun", Dst = t }); } else Shove(f, t); }
                     if (chain >= 3) foreach (var a in friends) AddBuff(a, "def:짐꾼", .2f, 4f, a == f ? "방어↑" : null);
+                    break;
+                case "orchard":
+                    if (chain == 1) Hit(tgt, p * 2f);
+                    else if (chain == 2) foreach (var t in Col(tgt)) { Hit(t, p * 1.1f); Shove(f, t); }
+                    else All(t => { Hit(t, p * .8f); if (t.Alive) AddBuff(t, "atk:허수아비", -.15f, 4f, "공격↓"); });
+                    break;
+                case "squirrel":
+                    if (chain == 1) Hit(tgt, p * 2.3f);
+                    else if (chain == 2) foreach (var t in Around(tgt)) Hit(t, p * 1.1f);
+                    else All(t => Hit(t, p * .9f));
+                    break;
+                case "astro":
+                    if (chain == 1) Hit(tgt, p * 2.2f);
+                    else if (chain == 2) foreach (var t in foes.Where(e => e.Alive).OrderBy(_ => rng.Next()).Take(3).ToList()) Hit(t, p * 1.1f);
+                    else { All(t => Hit(t, p)); foreach (var a in friends) AddBuff(a, "atk:별점", .15f, 4f, a == f ? "공격↑" : null); }
+                    break;
+                case "spring":
+                    if (chain == 1) { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p * 2f, true, f); }
+                    else foreach (var a in friends) { Mend(a, f.Atk * p * .8f, true, f); if (chain >= 3) Shield(a, f.Atk * p * .5f); }
+                    break;
+                case "butler":
+                    ignoreDef = 1f;
+                    if (chain <= 2) { if (low != null && chain == 2) { low.Shield = 0; low.Buffs.RemoveAll(b => b.v > 0 && !b.k.StartsWith("slow")); } Hit(low, p * 1.2f); }
+                    else All(t => Hit(t, p * .6f));
+                    ignoreDef = 0;
+                    break;
+                case "salamander":
+                    f.TauntLeft = 3f; Events.Add(new BattleEvent { Kind = "debuff", Dst = f, Text = "도발" }); Shield(f, f.Atk * p * 1.5f);
+                    if (chain >= 2) foreach (var a in friends.Where(a => a != f && a.Front)) Shield(a, f.Atk * p);
+                    if (chain >= 3) foreach (var t in Around(f)) Ignite(t, f.Atk * p * .2f, 3f);
+                    break;
+                case "snowpriest":
+                    if (chain == 1) { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p * 2f, true, f); }
+                    else { foreach (var a in friends) Mend(a, f.Atk * p * .6f, true, f); All(t => { if (chain == 2) AddBuff(t, "slow:눈꽃", .2f, 3f, "느려짐"); else Chill(t); }); }
+                    break;
+                case "lantern":
+                    if (chain == 1) Hit(low, p * 2.3f);
+                    else if (chain == 2) foreach (var t in Around(tgt)) Hit(t, p * 1.1f);
+                    else All(t => { Hit(t, p); if (t.Alive) AddBuff(t, "atk:등불", -.2f, 4f, "공격↓"); });
+                    break;
+                case "courier":
+                    if (chain == 1) Hit(tgt, p * 1.2f);
+                    else Bounce(f, tgt, p * .8f, chain == 2 ? 3 : 5);
+                    if (chain >= 3) foreach (var a in friends) AddBuff(a, "spd:속달", .2f, 4f, a == f ? "빨라짐" : null);
+                    break;
+                case "cartographer":
+                    {
+                        var far = foes.Where(e => e.Alive).OrderByDescending(e => D(f, e)).FirstOrDefault();
+                        if (chain == 1) Hit(far, p * 2.2f);
+                        else if (chain == 2) foreach (var t in Col(far)) Hit(t, p * 1.1f);
+                        else { ignoreDef = .5f; All(t => Hit(t, p)); ignoreDef = 0; }
+                        break;
+                    }
+                case "dew":
+                    {
+                        var marks = chain == 3 ? foes.Where(e => e.Alive).ToList() : foes.Where(e => e.Alive).OrderBy(e => e.Hp).Take(chain).ToList();
+                        foreach (var t in marks) { Hit(t, chain == 1 ? p * 2f : chain == 2 ? p * 1.1f : p * .8f); if (t.Alive) AddBuff(t, "slow:이슬", .25f, 3f, "느려짐"); }
+                        break;
+                    }
+                case "armor":
+                    if (chain == 1) Hit(tgt, p * 2.3f);
+                    else foreach (var t in Row(tgt)) Hit(t, p * 1.2f);
+                    if (chain >= 3) Shield(f, f.Atk * p * 1.5f);
+                    break;
+                case "mossrock":
+                    f.TauntLeft = 3f; Events.Add(new BattleEvent { Kind = "debuff", Dst = f, Text = "도발" });
+                    Shield(f, f.Atk * p * 1.5f);
+                    if (chain >= 2) foreach (var a in friends.Where(a => a != f && a.Alive && SameCol(a, f))) Shield(a, f.Atk * p);
+                    if (chain >= 3) foreach (var t in foes.Where(e => e.Alive && Near(e, f)).ToList()) if (Stun(t, 1f)) Events.Add(new BattleEvent { Kind = "stun", Dst = t });
+                    break;
+                case "acrobat":
+                    if (chain == 1) { Hit(tgt, p); Hit(tgt, p); }
+                    else if (chain == 2) foreach (var t in Around(tgt)) Hit(t, p * 1.1f);
+                    else All(t => { Hit(t, p * .9f); if (t.Alive) AddBuff(t, "atk:곡예", -.15f, 4f, "공격↓"); });
+                    break;
+                case "hedgehog":
+                    if (chain == 1) { var w = friends.Where(a => a.Alive).OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (w != null) Mend(w, f.Atk * p * 2f, true, f); }
+                    else foreach (var a in friends.Where(a => a.Alive)) { Mend(a, f.Atk * p * .7f, true, f); if (chain >= 3) AddBuff(a, "def:약초", .2f, 4f, a == f ? "방어↑" : null); }
+                    break;
+                case "moonhunter":
+                    if (chain == 1) Hit(tgt, p * 2.3f);
+                    else if (chain == 2) foreach (var t in Col(tgt)) Hit(t, p * 1.1f);
+                    else { All(t => Hit(t, p)); Hit(foes.Where(e => e.Alive).OrderBy(e => e.Hp).FirstOrDefault(), p); }
+                    break;
+                case "librarian":
+                    if (chain == 1) { Hit(tgt, p * 2.2f); if (tgt != null && tgt.Alive && Stun(tgt, 2f)) Events.Add(new BattleEvent { Kind = "stun", Dst = tgt }); }
+                    else if (chain == 2) foreach (var t in Around(tgt)) Hit(t, p * 1.2f);
+                    else All(t => { Hit(t, p); if (t.Alive) AddBuff(t, "def:금서", -.2f, 4f, "방어↓"); });
+                    break;
+                case "candy":
+                    if (chain == 1) Hit(low, p * 2.3f);
+                    else if (chain == 2) foreach (var t in Around(tgt)) { Hit(t, p * 1.1f); if (t.Alive && Stun(t, 1f)) Events.Add(new BattleEvent { Kind = "stun", Dst = t }); }
+                    else { All(t => Hit(t, p)); foreach (var a in friends.Where(a => a.Alive)) AddBuff(a, "atk:사탕", .1f, 4f, a == f ? "공격↑" : null); }
+                    break;
+                case "firework":
+                    if (chain == 1) Hit(tgt, p * 1.8f);
+                    else if (chain == 2) foreach (var t in Around(tgt)) Hit(t, p * 1.1f);
+                    else All(t => { Hit(t, p * .8f); if (t.Alive) Ignite(t, f.Atk * .3f, 3f); });
+                    break;
+                case "badger":
+                    if (chain == 1) { Hit(tgt, p * 2.3f); if (tgt != null && tgt.Alive && Stun(tgt, 1f)) Events.Add(new BattleEvent { Kind = "stun", Dst = tgt }); }
+                    else foreach (var t in Row(tgt)) Hit(t, p * 1.2f);
+                    if (chain >= 3) AddBuff(f, "atk:근성", .3f, 99f, "근성");
+                    break;
+                case "glacier":
+                    f.TauntLeft = 3f; Events.Add(new BattleEvent { Kind = "debuff", Dst = f, Text = "도발" });
+                    Shield(f, f.Atk * p * 1.5f);
+                    if (chain >= 2) foreach (var a in friends.Where(a => a != f && a.Alive && a.FrontRow)) Shield(a, f.Atk * p);
+                    if (chain >= 3) foreach (var t in foes.Where(e => e.Alive && Near(e, f)).ToList()) Chill(t);
+                    break;
+                case "chime":
+                    if (chain == 1) { var w = friends.Where(a => a.Alive).OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (w != null) Mend(w, f.Atk * p * 2f, true, f); }
+                    else foreach (var a in friends.Where(a => a.Alive)) { Mend(a, f.Atk * p * .7f, true, f); if (chain >= 3) AddBuff(a, "spd:종", .2f, 4f, a == f ? "빨라짐" : null); }
+                    break;
+                case "nebula":
+                    if (chain == 1) Hit(foes.Where(e => e.Alive).OrderByDescending(e => e.Hp).FirstOrDefault(), p * 2.3f);
+                    else if (chain == 2) foreach (var t in Around(tgt)) Hit(t, p * 1.1f);
+                    else { ignoreDef = .5f; All(t => Hit(t, p)); ignoreDef = 0; }
+                    break;
+                case "flamedancer":
+                    foreach (var t in chain == 1 ? new List<Fighter> { tgt } : Row(tgt)) if (t != null) { Hit(t, chain == 1 ? p * 2f : p * 1.1f); if (t.Alive) Ignite(t, f.Atk * .3f, 3f); }
+                    if (chain >= 3) AddBuff(f, "spd:검무", .3f, 4f, "빨라짐");
+                    break;
+                case "moonshade":
+                    if (chain == 1) { var w = friends.Where(a => a.Alive).OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (w != null) Mend(w, f.Atk * p * 2f, true, f); }
+                    else { foreach (var a in friends.Where(a => a.Alive)) Mend(a, f.Atk * p * .7f, true, f); if (chain >= 3) All(t => AddBuff(t, "atk:달그림자", -.15f, 4f, "공격↓")); }
                     break;
                 default: Hit(tgt, p); break;
             }

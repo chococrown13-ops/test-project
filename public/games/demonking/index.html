@@ -21,15 +21,15 @@
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="loading"><div class="box"><h1>대타 용사는 마왕</h1><div class="bar"><i id="bar"></i></div><p id="msg">회색 상자 시험판을 불러오는 중이에요…</p></div></div>
-  <script src="Build/e77efe305158101736f0134d48e050ec.loader.js"></script>
+  <script src="Build/7b243f7d79b990bcf247e8f07d848c97.loader.js"></script>
   <script>
     var canvas = document.getElementById('unity-canvas');
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
     createUnityInstance(canvas, {
-      dataUrl: "Build/c3225ab83766028b10885e610117ba7c.data.unityweb",
-      frameworkUrl: "Build/663f3c60fe5ae8fe242140c8961c6391.framework.js.unityweb",
-      codeUrl: "Build/a0420975a1f020fc277e61ca27ae2fef.wasm.unityweb",
+      dataUrl: "Build/24f14b5a581ab887a037aedb7d49e3ca.data.unityweb",
+      frameworkUrl: "Build/34dde6b2834f7dd961365f2475f6ac32.framework.js.unityweb",
+      codeUrl: "Build/434e8d66b5f7f93c9fa0ba11149db058.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "chococrown",
       productName: "대타 용사는 마왕",

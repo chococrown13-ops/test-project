@@ -175,6 +175,31 @@ namespace DemonKing.Logic
             T("petal", "꽃가루", "기본 공격이 옆 칸 적 하나에게도 30% 피해");
             T("nurse", "붕대 매듭", "전투마다 한 번, 쓰러질 동료를 체력 1로 붙잡아요");
             T("porter", "짐 메기", "체력이 절반 아래면 공격 +20%");
+            T("orchard", "첫 화살", "체력이 70% 넘게 남은 적에게 피해 +20%");
+            T("squirrel", "도토리 비축", "적을 쓰러뜨리면 50% 확률로 자기 블록 하나");
+            T("astro", "오늘의 별점", "전투 시작 때 무작위 동료 하나 공격 +15%");
+            T("spring", "맑은 샘", "내가 회복한 동료는 2초간 방어 +15%");
+            T("butler", "열쇠 꾸러미", "네 번째 공격마다 방어를 무시해요");
+            T("salamander", "불씨 방패", "근접 공격을 받으면 그 적에게 2초 화상");
+            T("snowpriest", "서리 장막", "전투 시작 때 앞줄 동료에게 최대 체력 10% 방어막");
+            T("lantern", "등불 그림자", "체력 30% 아래인 적에게 피해 +25%");
+            T("courier", "빠른 배달", "무리마다 처음 3초간 이동·공격 속도 +40%");
+            T("cartographer", "별 지도", "공격이 방어 15% 무시");
+            T("dew", "아침 이슬", "공격하면 20% 확률로 적을 2초간 느리게 해요");
+            T("armor", "녹슨 맹세", "체력이 처음 절반 아래가 되면 5초간 방어 +30%");
+            T("mossrock", "이끼 갑옷", "받는 피해 −10%");
+            T("acrobat", "공중제비", "세 번째 공격마다 한 번 더 찔러요");
+            T("hedgehog", "약초 가시", "근접 공격을 받으면 그 적에게 공격력 40% 피해");
+            T("moonhunter", "달빛 사냥", "같은 적을 계속 쏘면 피해 +5%씩, 최대 +25%");
+            T("librarian", "금서 낭독", "궁극기 피해 +15%");
+            T("candy", "솜사탕 구름", "공격이 12% 확률로 적을 1초 기절시켜요");
+            T("firework", "축포", "적을 쓰러뜨리면 둘레 적에게 공격력 50% 폭발");
+            T("badger", "버티는 근성", "맞을 때마다 공격 +3%, 최대 +30%");
+            T("glacier", "얼음 방패", "근접 공격을 받으면 그 적을 2초간 느리게 해요");
+            T("chime", "바람 종", "내가 회복한 동료는 3초간 공격 속도 +15%");
+            T("nebula", "별먼지", "적이 셋 이상 남아 있으면 공격 +15%");
+            T("flamedancer", "불꽃 검무", "불타는 적을 때리면 한 번 더 베어요 (30%)");
+            T("moonshade", "그림자 달", "회복량의 30%만큼 방어막도 씌워요");
 
             Companions = new[]
             {
@@ -261,6 +286,86 @@ namespace DemonKing.Logic
                 U("porter", "토르벤", Race.Demon, Job.Warrior, Shard.None, 240, 30, 10, 1.3f, false,
                   new[] { (1, "slash"), (1, "t_porter"), (10, "quake"), (20, "sweep"), (30, "rage") },
                   new SkillDef("u_porter", "땅 울리기", Effect.Splash, 3.0f, 0, "짐을 내려놓고 망치로 땅을 쳐요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적 크게 치고 1초 기절", "노린 적 둘레 3×3 1초 기절", "둘레 3×3 밀어내기 + 4초간 동료 모두 방어 +20%" } }),
+                // ---- 3차 묶음: 소환진에서만 만나는 동료 (30명)
+                U("orchard", "하넬", Race.Human, Job.Archer, Shard.None, 155, 33, 5, 1.25f, true,
+                  new[] { (1, "aim"), (1, "t_orchard"), (10, "pierce"), (20, "eagle"), (30, "volley") },
+                  new SkillDef("u_orchard", "새 쫓기 화살", Effect.Column, 2.4f, 0, "과수원을 지키던 화살") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 큰 화살", "노린 적의 열을 꿰뚫고 밀어냄", "적 모두 화살 + 4초간 공격 −15%" } }),
+                U("squirrel", "세릴", Race.Beast, Job.Archer, Shard.None, 145, 30, 4, 1.1f, true,
+                  new[] { (1, "aim"), (1, "t_squirrel"), (10, "volley"), (20, "haste"), (30, "blast") },
+                  new SkillDef("u_squirrel", "도토리 폭격", Effect.Splash, 1.8f, 0, "모아 둔 도토리를 쏟아부어요") { Chain = ChainKind.Big, Stacks = new[] { "한 적에게 큰 도토리", "노린 적 둘레 3×3 도토리 비", "적 모두 도토리 폭격" } }),
+                U("astro", "오브린", Race.Demon, Job.Mage, Shard.None, 150, 36, 5, 1.6f, true,
+                  new[] { (1, "bolt"), (1, "t_astro"), (10, "chainbolt"), (20, "storm"), (30, "focus") },
+                  new SkillDef("u_astro", "유성우 점괘", Effect.Cleave, 1.9f, 0, "점괘대로 별을 떨어뜨려요") { Chain = ChainKind.Big, Stacks = new[] { "한 적에게 큰 별", "무작위 적 셋에게 별", "적 모두 유성우 + 4초간 동료 모두 공격 +15%" } }),
+                U("spring", "이엔", Race.Spirit, Job.Priest, Shard.None, 150, 20, 6, 1.5f, true,
+                  new[] { (1, "mend"), (1, "t_spring"), (10, "ward"), (20, "bless"), (30, "calm") },
+                  new SkillDef("u_spring", "샘물 비", Effect.HealAll, 2.0f, 0, "맑은 샘물을 뿌려요") { Chain = ChainKind.Big, Stacks = new[] { "가장 다친 동료 크게 회복", "동료 모두 회복", "동료 모두 회복 + 방어막" } }),
+                U("butler", "노크트", Race.Undead, Job.Rogue, Shard.None, 175, 31, 7, 0.95f, false,
+                  new[] { (1, "stab"), (1, "t_butler"), (10, "poison"), (20, "execute"), (30, "counter") },
+                  new SkillDef("u_butler", "자물쇠 따기", Effect.Snipe, 3.0f, 0, "어떤 자물쇠든 열어요") { Chain = ChainKind.Quick, Stacks = new[] { "가장 약한 적을 방어 무시로 찌름", "+ 그 적의 방어막·강화를 모두 지움", "적 모두 방어 무시로 찌름" } }),
+                // ---- 4차 묶음: 이야기로 합류하는 동료 (속성마다 셋째)
+                U("salamander", "살반", Race.Beast, Job.Knight, Shard.Fire, 270, 20, 14, 1.5f, false,
+                  new[] { (1, "bash"), (1, "t_salamander"), (10, "guard"), (20, "cover"), (30, "taunt") },
+                  new SkillDef("u_salamander", "화로 방패", Effect.Shield, 2.8f, 0, "불씨를 품은 방패로 막아요") { Chain = ChainKind.Quick, Stacks = new[] { "3초간 도발 + 자기 방어막", "+ 앞줄 동료에게도 방어막", "+ 둘레 적 모두 화상" } }),
+                U("snowpriest", "에이라", Race.Elf, Job.Priest, Shard.Frost, 145, 21, 6, 1.5f, true,
+                  new[] { (1, "mend"), (1, "t_snowpriest"), (10, "frost"), (20, "ward"), (30, "bless") },
+                  new SkillDef("u_snowpriest", "눈꽃 기도", Effect.HealAll, 2.0f, 0, "눈꽃이 내려 상처를 덮어요") { Chain = ChainKind.Pair, Stacks = new[] { "가장 다친 동료 크게 회복", "동료 모두 회복 + 3초간 적 모두 느려짐", "동료 모두 회복 + 적 모두 약화" } }),
+                U("lantern", "벨리스", Race.Undead, Job.Mage, Shard.Shadow, 150, 36, 5, 1.6f, true,
+                  new[] { (1, "bolt"), (1, "t_lantern"), (10, "poison"), (20, "blast"), (30, "drain") },
+                  new SkillDef("u_lantern", "그림자 등불", Effect.Cleave, 1.8f, 0, "등불이 그림자를 키워요") { Chain = ChainKind.Big, Stacks = new[] { "가장 약한 적에게 큰 그림자", "노린 적 둘레 3×3 그림자", "적 모두 그림자 + 4초간 공격 −20%" } }),
+                U("courier", "카이렌", Race.Human, Job.Warrior, Shard.Storm, 220, 31, 9, 1.15f, false,
+                  new[] { (1, "slash"), (1, "t_courier"), (10, "chainbolt"), (20, "lance"), (30, "haste") },
+                  new SkillDef("u_courier", "번개 속달", Effect.Strike, 3.2f, 0, "번개처럼 배달해요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적 번개 찌르기", "번개가 적 셋에게 튕김", "적 다섯에게 튕김 + 4초간 동료 모두 공격 속도 +20%" } }),
+                U("cartographer", "아스텔", Race.Demon, Job.Archer, Shard.Void, 150, 34, 5, 1.2f, true,
+                  new[] { (1, "aim"), (1, "t_cartographer"), (10, "pierce"), (20, "volley"), (30, "eagle") },
+                  new SkillDef("u_cartographer", "별길 화살", Effect.Column, 2.0f, 0, "별 지도를 따라 쏴요") { Chain = ChainKind.Big, Stacks = new[] { "가장 먼 적에게 큰 화살", "가장 먼 적의 열을 꿰뚫음", "적 모두 방어 절반 무시 화살" } }),
+                // ---- 5차 묶음: 소환진 전용 (정령·언데드·도적 보강)
+                U("dew", "아롤", Race.Spirit, Job.Rogue, Shard.None, 170, 31, 6, 0.95f, false,
+                  new[] { (1, "stab"), (1, "t_dew"), (10, "evade"), (20, "smoke"), (30, "execute") },
+                  new SkillDef("u_dew", "이슬 칼날", Effect.Snipe, 3.0f, 0, "아침 이슬처럼 스며들어요") { Chain = ChainKind.Quick, Stacks = new[] { "가장 약한 적을 찌르고 느리게", "가장 약한 적 둘을 찌르고 느리게", "적 모두 찌르고 3초간 느리게" } }),
+                U("armor", "로데른", Race.Undead, Job.Warrior, Shard.None, 240, 30, 10, 1.15f, false,
+                  new[] { (1, "slash"), (1, "t_armor"), (10, "rage"), (20, "sweep"), (30, "counter") },
+                  new SkillDef("u_armor", "맹세의 일격", Effect.Strike, 3.0f, 0, "녹슨 검에 맹세를 담아요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적을 크게 벰", "노린 적의 줄을 모두 벰", "줄을 모두 베고 자기 방어막" } }),
+                U("mossrock", "그론", Race.Spirit, Job.Knight, Shard.None, 280, 18, 15, 1.5f, false,
+                  new[] { (1, "bash"), (1, "t_mossrock"), (10, "guard"), (20, "quake"), (30, "taunt") },
+                  new SkillDef("u_mossrock", "이끼 바위벽", Effect.Shield, 2.8f, 0, "이끼 낀 바위가 솟아요") { Chain = ChainKind.Quick, Stacks = new[] { "3초간 도발 + 자기 방어막", "+ 같은 열 동료에게도 방어막", "+ 둘레 적 1초 기절" } }),
+                U("acrobat", "티엘라", Race.Human, Job.Rogue, Shard.None, 165, 32, 6, 0.9f, false,
+                  new[] { (1, "stab"), (1, "t_acrobat"), (10, "pounce"), (20, "haste"), (30, "whirl") },
+                  new SkillDef("u_acrobat", "줄타기 춤", Effect.Strike, 2.6f, 0, "줄 위에서 빙그르르 돌아요") { Chain = ChainKind.Quick, Stacks = new[] { "한 적을 두 번 찌름", "노린 적 둘레를 돌며 찌름", "적 모두 찌르고 4초간 공격 −15%" } }),
+                U("hedgehog", "밀로", Race.Beast, Job.Priest, Shard.None, 160, 20, 7, 1.5f, true,
+                  new[] { (1, "mend"), (1, "t_hedgehog"), (10, "thorn"), (20, "regen"), (30, "bless") },
+                  new SkillDef("u_hedgehog", "약초 꾸러미", Effect.HealAll, 2.0f, 0, "등에 꽂은 약초를 나눠요") { Chain = ChainKind.Pair, Stacks = new[] { "가장 다친 동료 크게 회복", "동료 모두 회복", "동료 모두 회복 + 4초간 방어 +20%" } }),
+                // ---- 6차 묶음: 이야기 합류 2명 (유엘·델린) + 소환진 3명 (마법사·궁수 보강)
+                U("moonhunter", "유엘", Race.Elf, Job.Archer, Shard.None, 155, 33, 5, 1.2f, true,
+                  new[] { (1, "aim"), (1, "t_moonhunter"), (10, "focus"), (20, "pierce"), (30, "eagle") },
+                  new SkillDef("u_moonhunter", "달빛 화살비", Effect.Column, 2.0f, 0, "달빛을 엮어 쏴요") { Chain = ChainKind.Big, Stacks = new[] { "한 적에게 큰 달빛 화살", "노린 적의 열을 꿰뚫음", "적 모두 + 가장 약한 적에게 한 발 더" } }),
+                U("librarian", "델린", Race.Undead, Job.Mage, Shard.None, 150, 36, 5, 1.6f, true,
+                  new[] { (1, "bolt"), (1, "t_librarian"), (10, "frost"), (20, "chainbolt"), (30, "drain") },
+                  new SkillDef("u_librarian", "잠든 책장", Effect.Cleave, 1.8f, 0, "펼친 책에서 잠이 쏟아져요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 큰 피해 + 2초 기절", "노린 적 둘레 3×3", "적 모두 + 4초간 방어 −20%" } }),
+                U("candy", "니벨", Race.Demon, Job.Mage, Shard.None, 150, 36, 5, 1.6f, true,
+                  new[] { (1, "bolt"), (1, "t_candy"), (10, "blast"), (20, "storm"), (30, "haste") },
+                  new SkillDef("u_candy", "사탕 소나기", Effect.Cleave, 1.8f, 0, "하늘에서 사탕이 쏟아져요") { Chain = ChainKind.Big, Stacks = new[] { "가장 약한 적에게 큰 사탕", "노린 적 둘레 + 1초 기절", "적 모두 + 동료 모두 4초간 공격 +10%" } }),
+                U("firework", "제피", Race.Demon, Job.Archer, Shard.None, 150, 33, 5, 1.2f, true,
+                  new[] { (1, "aim"), (1, "t_firework"), (10, "volley"), (20, "blaze"), (30, "eagle") },
+                  new SkillDef("u_firework", "불꽃놀이", Effect.Splash, 2.6f, 0, "밤하늘에 축포를 쏴요") { Chain = ChainKind.Quick, Stacks = new[] { "노린 적에게 큰 축포", "노린 적 둘레 폭발", "적 모두 폭발 + 화상" } }),
+                U("badger", "도란", Race.Beast, Job.Warrior, Shard.None, 230, 30, 10, 1.15f, false,
+                  new[] { (1, "slash"), (1, "t_badger"), (10, "rage"), (20, "claw"), (30, "counter") },
+                  new SkillDef("u_badger", "오소리 박치기", Effect.Strike, 3.0f, 0, "고개를 숙이고 돌진해요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적에게 박치기 + 1초 기절", "노린 적의 줄에 박치기", "줄에 박치기 + 근성 가득" } }),
+                // ---- 7차 묶음: 속성마다 넷째 (소환진 전용, 빈 조합 엘프 기사·인간 사제·정령 마법사도 채움)
+                U("glacier", "솔베", Race.Elf, Job.Knight, Shard.Frost, 270, 18, 15, 1.5f, false,
+                  new[] { (1, "bash"), (1, "t_glacier"), (10, "guard"), (20, "frost"), (30, "cover") },
+                  new SkillDef("u_glacier", "빙벽", Effect.Shield, 2.8f, 0, "얼음벽을 세워 막아요") { Chain = ChainKind.Quick, Stacks = new[] { "3초간 도발 + 자기 방어막", "+ 앞줄 동료에게도 방어막", "+ 둘레 적 모두 얼림" } }),
+                U("chime", "펠린", Race.Human, Job.Priest, Shard.Storm, 150, 21, 6, 1.5f, true,
+                  new[] { (1, "mend"), (1, "t_chime"), (10, "haste"), (20, "ward"), (30, "bless") },
+                  new SkillDef("u_chime", "바람 종소리", Effect.HealAll, 2.0f, 0, "맑은 종소리가 퍼져요") { Chain = ChainKind.Pair, Stacks = new[] { "가장 다친 동료 크게 회복", "동료 모두 회복", "동료 모두 회복 + 4초간 공격 속도 +20%" } }),
+                U("nebula", "샤이라", Race.Spirit, Job.Mage, Shard.Void, 150, 36, 5, 1.6f, true,
+                  new[] { (1, "bolt"), (1, "t_nebula"), (10, "chainbolt"), (20, "blast"), (30, "focus") },
+                  new SkillDef("u_nebula", "별무리", Effect.Cleave, 1.8f, 0, "별가루가 쏟아져요") { Chain = ChainKind.Big, Stacks = new[] { "가장 튼튼한 적에게 큰 별", "노린 적 둘레 3×3", "적 모두 방어 절반 무시" } }),
+                U("flamedancer", "레아나", Race.Elf, Job.Warrior, Shard.Fire, 220, 31, 9, 1.15f, false,
+                  new[] { (1, "slash"), (1, "t_flamedancer"), (10, "blaze"), (20, "sweep"), (30, "rage") },
+                  new SkillDef("u_flamedancer", "불꽃 검무", Effect.Strike, 3.0f, 0, "불꽃을 두르고 춤춰요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적을 베고 화상", "노린 적의 줄을 베고 화상", "줄을 베고 화상 + 4초간 공격 속도 +30%" } }),
+                U("moonshade", "뮤리", Race.Undead, Job.Priest, Shard.Shadow, 150, 21, 6, 1.5f, true,
+                  new[] { (1, "mend"), (1, "t_moonshade"), (10, "drain"), (20, "regen"), (30, "ward") },
+                  new SkillDef("u_moonshade", "달그림자 품", Effect.HealAll, 2.0f, 0, "달그림자로 감싸요") { Chain = ChainKind.Pair, Stacks = new[] { "가장 다친 동료 크게 회복", "동료 모두 회복", "동료 모두 회복 + 4초간 적 모두 공격 −15%" } }),
             };
 
             foreach (var c in Companions)
@@ -521,6 +626,31 @@ namespace DemonKing.Logic
             ["petal"] = new[] { new GearDef("petal", GearSlot.Weapon, "꽃대 지팡이", "물을 주면 조금 자란다"), new GearDef("petal", GearSlot.Charm, "꽃잎 책갈피", "읽다 만 마법서에 꽂혀 있다", GearEffect.BlockBias) },
             ["nurse"] = new[] { new GearDef("nurse", GearSlot.Weapon, "큰 붕대 두루마리", "끝이 보이지 않는다"), new GearDef("nurse", GearSlot.Charm, "식은 찻잔", "밤샘의 친구", GearEffect.TeamHeal) },
             ["porter"] = new[] { new GearDef("porter", GearSlot.Weapon, "짐꾼의 나무망치", "말뚝도 박고 적도 박는다"), new GearDef("porter", GearSlot.Charm, "닳은 멜빵", "짐이 무거울수록 든든하다", GearEffect.StartShield) },
+            ["orchard"] = new[] { new GearDef("orchard", GearSlot.Weapon, "사과나무 활", "가지 하나를 깎아 만들었다"), new GearDef("orchard", GearSlot.Charm, "밀짚모자", "햇볕도 화살도 조금 막는다", GearEffect.StartShield) },
+            ["squirrel"] = new[] { new GearDef("squirrel", GearSlot.Weapon, "도토리 새총활", "도토리가 화살보다 많다"), new GearDef("squirrel", GearSlot.Charm, "볼주머니 도토리", "배고플 때 하나씩", GearEffect.KillHeal) },
+            ["astro"] = new[] { new GearDef("astro", GearSlot.Weapon, "별자리 지구본", "돌리면 내일이 보인다(가끔)"), new GearDef("astro", GearSlot.Charm, "금테 안경", "별은 잘 보이는데 발밑은 안 보인다", GearEffect.KingCharge) },
+            ["spring"] = new[] { new GearDef("spring", GearSlot.Weapon, "작은 물 항아리", "아무리 따라도 줄지 않는다"), new GearDef("spring", GearSlot.Charm, "조약돌 목걸이", "샘 바닥에서 주웠다", GearEffect.TeamHeal) },
+            ["butler"] = new[] { new GearDef("butler", GearSlot.Weapon, "열쇠 꾸러미", "맞는 열쇠는 늘 마지막에 나온다"), new GearDef("butler", GearSlot.Charm, "외눈 안경", "먼지 한 톨도 놓치지 않는다", GearEffect.Haste) },
+            ["salamander"] = new[] { new GearDef("salamander", GearSlot.Weapon, "화로 방패검", "손잡이가 늘 따뜻하다"), new GearDef("salamander", GearSlot.Charm, "불씨 주머니", "꺼지지 않는 불씨 한 톨", GearEffect.Thorns) },
+            ["snowpriest"] = new[] { new GearDef("snowpriest", GearSlot.Weapon, "눈꽃 지팡이", "녹지 않는 눈꽃이 달렸다"), new GearDef("snowpriest", GearSlot.Charm, "얼음 방울", "흔들면 맑은 소리가 난다", GearEffect.TeamHeal) },
+            ["lantern"] = new[] { new GearDef("lantern", GearSlot.Weapon, "보랏빛 등불", "그림자를 비추는 등"), new GearDef("lantern", GearSlot.Charm, "낡은 등불 심지", "아직 반쯤 남았다", GearEffect.KillHeal) },
+            ["courier"] = new[] { new GearDef("courier", GearSlot.Weapon, "번개 우편창", "편지를 꽂아 던진다"), new GearDef("courier", GearSlot.Charm, "배달 가방", "늘 한 통이 더 들어간다", GearEffect.Haste) },
+            ["cartographer"] = new[] { new GearDef("cartographer", GearSlot.Weapon, "수정 활", "별빛을 모아 쏜다"), new GearDef("cartographer", GearSlot.Charm, "별 지도 두루마리", "어디든 길이 보인다", GearEffect.BlockBias) },
+            ["dew"] = new[] { new GearDef("dew", GearSlot.Weapon, "풀잎 단검", "새벽마다 이슬로 닦는다"), new GearDef("dew", GearSlot.Charm, "물방울 귀걸이", "햇빛에 무지개가 진다", GearEffect.Haste) },
+            ["armor"] = new[] { new GearDef("armor", GearSlot.Weapon, "녹슨 기사검", "녹은 슬어도 맹세는 그대로"), new GearDef("armor", GearSlot.Charm, "빛바랜 문장", "옛 왕국의 문장이다", GearEffect.StartShield) },
+            ["mossrock"] = new[] { new GearDef("mossrock", GearSlot.Weapon, "이끼 주먹돌", "손에 꼭 맞는 돌"), new GearDef("mossrock", GearSlot.Charm, "새 둥지", "머리 위에 새가 산다", GearEffect.Thorns) },
+            ["acrobat"] = new[] { new GearDef("acrobat", GearSlot.Weapon, "리본 단도", "돌릴수록 반짝인다"), new GearDef("acrobat", GearSlot.Charm, "방울 발찌", "걸을 때마다 딸랑", GearEffect.Haste) },
+            ["hedgehog"] = new[] { new GearDef("hedgehog", GearSlot.Weapon, "약초 지팡이", "끝에 민트가 자란다"), new GearDef("hedgehog", GearSlot.Charm, "도토리 약병", "쓴맛은 조금", GearEffect.TeamHeal) },
+            ["moonhunter"] = new[] { new GearDef("moonhunter", GearSlot.Weapon, "초승달 활", "달이 차면 시위도 팽팽해진다"), new GearDef("moonhunter", GearSlot.Charm, "부엉이 깃털", "밤길에도 길을 잃지 않는다", GearEffect.BlockBias) },
+            ["librarian"] = new[] { new GearDef("librarian", GearSlot.Weapon, "두꺼운 금서", "베개로 쓰면 꿈을 꾼다"), new GearDef("librarian", GearSlot.Charm, "서고 열쇠", "가장 깊은 책장을 연다", GearEffect.KingCharge) },
+            ["candy"] = new[] { new GearDef("candy", GearSlot.Weapon, "막대사탕 지팡이", "녹지 않는 마법 사탕"), new GearDef("candy", GearSlot.Charm, "설탕 별 머리핀", "반짝이면 단내가 난다", GearEffect.Haste) },
+            ["firework"] = new[] { new GearDef("firework", GearSlot.Weapon, "축포 석궁", "쏠 때마다 펑 소리"), new GearDef("firework", GearSlot.Charm, "도화선 묶음", "불붙이기 전엔 얌전하다", GearEffect.KillHeal) },
+            ["badger"] = new[] { new GearDef("badger", GearSlot.Weapon, "곡괭이 도끼", "굴도 파고 나무도 벤다"), new GearDef("badger", GearSlot.Charm, "흙 묻은 두건", "빨아도 흙냄새가 난다", GearEffect.Thorns) },
+            ["glacier"] = new[] { new GearDef("glacier", GearSlot.Weapon, "서리 망치", "두드리면 눈꽃이 튄다"), new GearDef("glacier", GearSlot.Charm, "얼음꽃 브로치", "한여름에도 녹지 않는다", GearEffect.StartShield) },
+            ["chime"] = new[] { new GearDef("chime", GearSlot.Weapon, "은 종 지팡이", "흔들면 바람이 분다"), new GearDef("chime", GearSlot.Charm, "깃털 리본", "바람결을 읽는다", GearEffect.TeamHeal) },
+            ["nebula"] = new[] { new GearDef("nebula", GearSlot.Weapon, "별가루 구슬", "안에서 작은 별이 돈다"), new GearDef("nebula", GearSlot.Charm, "유성 귀고리", "소원을 하나 들어준다고", GearEffect.KingCharge) },
+            ["flamedancer"] = new[] { new GearDef("flamedancer", GearSlot.Weapon, "쌍 곡도", "춤출 때 불꽃 꼬리가 남는다"), new GearDef("flamedancer", GearSlot.Charm, "붉은 비단 띠", "타지 않는 비단", GearEffect.Lifesteal) },
+            ["moonshade"] = new[] { new GearDef("moonshade", GearSlot.Weapon, "초승달 방울", "밤에만 소리가 난다"), new GearDef("moonshade", GearSlot.Charm, "검은 면사포", "달빛을 조금 가린다", GearEffect.TeamHeal) },
             ["wolf"] = new[] { new GearDef("wolf", GearSlot.Weapon, "달빛 송곳니 너클", "보름달 밤에 빛난다"), new GearDef("wolf", GearSlot.Charm, "뼈다귀 목걸이", "먹을수록 배고프다", GearEffect.Lifesteal) },
         };
         public const int GearMaxRank = 5, GearMaxPlus = 10;
@@ -548,9 +678,9 @@ namespace DemonKing.Logic
             };
         }
 
-        public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter" };
+        public static readonly string[] Recruitable = { "guard", "mage", "sprite", "dwarf", "imp", "captain", "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler", "dew", "armor", "mossrock", "acrobat", "hedgehog", "candy", "firework", "badger", "glacier", "chime", "nebula", "flamedancer", "moonshade" };
         /// <summary>이야기에서는 만나지 않고 소환진에서만 나오는 동료.</summary>
-        public static readonly string[] SummonOnly = { "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter" };
+        public static readonly string[] SummonOnly = { "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler", "dew", "armor", "mossrock", "acrobat", "hedgehog", "candy", "firework", "badger", "glacier", "chime", "nebula", "flamedancer", "moonshade" };
 
         public static string ChainName(ChainKind k) => k == ChainKind.Quick ? "1연결형" : k == ChainKind.Pair ? "2연결형" : "3연결형";
         public const float ActiveAsUlt = 1.9f;
@@ -586,6 +716,11 @@ namespace DemonKing.Logic
             ["veteran"] = "은퇴한 대검사", ["general"] = "옛 마왕군 장군", ["angel"] = "길 잃은 천사 견습생", ["sword"] = "깨어난 용사의 검", ["bard"] = "떠돌이 음유시인", ["ghost"] = "겁 많은 유령 기사", ["cat"] = "길고양이 도적",
             ["skel"] = "뼈마디 쑤시는 명사수", ["baker"] = "빵 굽는 마족 수녀", ["fox"] = "꼬리 시린 눈여우", ["breeze"] = "장난꾸러기 바람",
             ["pickpocket"] = "별 줍는 소매치기", ["petal"] = "꽃잎 마법사", ["nurse"] = "밤샘 유령 간호사", ["porter"] = "힘센 마족 짐꾼",
+            ["orchard"] = "과수원 새 쫓는 궁수", ["squirrel"] = "도토리 모으는 다람쥐 사수", ["astro"] = "별자리 보는 마족 점성가", ["spring"] = "맑은 샘물 정령", ["butler"] = "열쇠 꾸러미 유령 집사",
+            ["salamander"] = "불씨 지키는 레서판다 기사", ["snowpriest"] = "눈꽃 무녀", ["lantern"] = "그림자 등불지기", ["courier"] = "번개 우편배달부", ["cartographer"] = "별 지도 그리는 사수",
+            ["dew"] = "아침 이슬 정령", ["armor"] = "맹세 지키는 빈 갑옷", ["mossrock"] = "이끼 바위 정령", ["acrobat"] = "줄타기 곡예사", ["hedgehog"] = "약초 고슴도치",
+            ["moonhunter"] = "달빛 사냥꾼", ["librarian"] = "마왕성 서고 사서", ["candy"] = "솜사탕 마녀", ["firework"] = "축포 장인", ["badger"] = "근성 오소리",
+            ["glacier"] = "얼음 방패 엘프 기사", ["chime"] = "바람 종지기", ["nebula"] = "별먼지 정령", ["flamedancer"] = "불꽃 검무가", ["moonshade"] = "달그림자 무녀",
         };
         public static readonly Dictionary<string, string> EvolveTitles = new()   // 진화하면 칭호가 바뀜
         {
@@ -594,6 +729,11 @@ namespace DemonKing.Logic
             ["veteran"] = "다시 든 대검", ["general"] = "그림자 군단장", ["angel"] = "폭풍의 대천사", ["sword"] = "틈을 가르는 성검", ["bard"] = "전설의 음유시인", ["ghost"] = "용감한 유령 기사", ["cat"] = "밤거리의 왕",
             ["skel"] = "달빛 해골 명사수", ["baker"] = "화덕의 성녀", ["fox"] = "눈보라 여우 대마법사", ["breeze"] = "돌개바람 명궁",
             ["pickpocket"] = "은하의 대도", ["petal"] = "꽃비의 현자", ["nurse"] = "새벽빛 간호장", ["porter"] = "산을 나르는 장사",
+            ["orchard"] = "황금 과수원의 명궁", ["squirrel"] = "숲의 도토리 명사수", ["astro"] = "운명을 읽는 대점성가", ["spring"] = "생명의 샘", ["butler"] = "고성의 집사장",
+            ["salamander"] = "용광로의 수호 기사", ["snowpriest"] = "만년설의 무녀장", ["lantern"] = "밤길을 밝히는 등불", ["courier"] = "폭풍의 전령", ["cartographer"] = "별바다 항해사",
+            ["dew"] = "새벽빛 정령", ["armor"] = "불멸의 맹세 기사", ["mossrock"] = "숲을 지키는 큰 바위", ["acrobat"] = "하늘 서커스의 별", ["hedgehog"] = "숲의 약초 선생",
+            ["moonhunter"] = "보름달의 명사수", ["librarian"] = "금서고의 주인", ["candy"] = "구름 과자 대마녀", ["firework"] = "밤하늘의 축제왕", ["badger"] = "꺾이지 않는 오소리 대장",
+            ["glacier"] = "만년빙의 수호자", ["chime"] = "폭풍을 부르는 종", ["nebula"] = "은하의 정령", ["flamedancer"] = "태양의 검무가", ["moonshade"] = "그믐달의 무녀장",
         };
         public const string KingName = "카르녹스", WatcherName = "피오";
         public const int TutorialStages = 6;   // 1-1 ~ 2-3: 튜토리얼, 깨면 자동 전투가 열림
