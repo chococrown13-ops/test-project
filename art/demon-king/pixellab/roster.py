@@ -66,6 +66,11 @@ ROSTER = {
     'lantern': ('quiet undead lantern keeper girl, pale skin, short dark purple hair, black hooded cloak, holding a glowing purple lantern, friendly smile', 80, MG),
     'courier': ('energetic young human courier boy with yellow scarf, blue messenger cap, leather bag full of letters, holding a short spear crackling with small lightning', 80, M),
     'cartographer': ('young demon girl archer with small horns, short teal hair, dark violet coat with star map patterns, rolled map on her back, holding a crystal bow', 80, R),
+    'dew': ('cute small water droplet spirit girl, light aqua translucent skin, short wavy hair like a water drop, leaf green scarf, big bright eyes, holding a small grass blade dagger', 76, M),
+    'armor': ('friendly living suit of armor, chunky round knight helmet with a short blue plume and no horns, open visor showing a dark empty inside with two large clearly visible glowing light blue eyes, sturdy silver plate armor with a faded blue tabard and small rust spots, holding a longsword', 80, M),
+    'mossrock': ('cute round moss covered stone golem spirit, mossy green back with tiny flowers, a little bird nest on its head, two big round gentle eyes, stubby stone arms', 78, M),
+    'acrobat': ('cheerful young human acrobat girl, circus outfit in red and white stripes, ribbons, small bells on ankles, ponytail, holding two ribbon daggers', 80, M),
+    'hedgehog': ('cute hedgehog beastman healer, brown spines with herb sprigs tucked in, round glasses, green apron with pockets of herbs, holding a small wooden staff with a mint leaf', 76, P),
     'watcher': ('small cute guardian angel child with blonde hair, golden halo, big white wings, white robe', 74, P),
     # 적
     'slime': ('round blue-teal jelly slime monster with cute eyes', 50, 'bouncing forward to body slam'),

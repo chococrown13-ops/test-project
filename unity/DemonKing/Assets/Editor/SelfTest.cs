@@ -133,7 +133,8 @@ namespace DemonKing.EditorTools
             var missing = Data.Companions.Where(u => !Data.Titles.ContainsKey(u.Id) || !Data.EvolveTitles.ContainsKey(u.Id) || !Data.Gear.TryGetValue(u.Id, out var gr) || gr.Length != 2
                 || u.Ultimate.Stacks.Length != 3 || Resources.Load<Texture2D>("Art/units/" + u.Id) == null || !Story.Speaker.ContainsKey(u.Id)).Select(u => u.Id).ToList();
             Check(missing.Count == 0, $"every companion has titles, two gear pieces, three chain lines, art and a name (missing: {string.Join(",", missing)})");
-            Check(Data.Companions.Select(u => u.Id).Distinct().Count() == Data.Companions.Length && Data.Companions.Length >= 35, "companion ids are unique; the first four new batches are in (35+)");
+            Check(Data.Companions.Select(u => u.Id).Distinct().Count() == Data.Companions.Length && Data.Companions.Length >= 40, "companion ids are unique; the first five new batches are in (40+)");
+            Check(!Data.Companions.Any(u => Data.Enemies.ContainsKey(u.Id)), $"companion ids never reuse an enemy id (art and big-unit checks go by id): {string.Join(",", Data.Companions.Where(u => Data.Enemies.ContainsKey(u.Id)).Select(u => u.Id))}");
             Check(Data.Companions.Take(17).Select(u => u.Id).SequenceEqual(new[] { "guard", "dwarf", "captain", "mage", "imp", "sprite", "elf", "wolf", "bear", "elder", "bard", "ghost", "cat", "angel", "sword", "veteran", "general" }), "old companions keep their order (saves keep the party by roster index)");
             // 둠바르 수리비: 같은 적을 때릴 때마다 방어 −8%씩, 3번까지 (예전엔 −8%에서 멈췄음)
             {
@@ -164,6 +165,21 @@ namespace DemonKing.EditorTools
                 mend.Invoke(eb, new object[] { o1, 1f, false, sp9 }); mend.Invoke(eb, new object[] { o2, 1f, false, null });
                 Check(o1.Buffs.Any(b => b.k == "def:샘물") && !o2.Buffs.Any(b => b.k == "def:샘물"), "이엔: only her healing gives +15% defence");
             }
+            // 5차: 로데른 녹슨 맹세는 처음 절반 아래일 때 한 번만, 그론은 받는 피해 −10%
+            {
+                var oath5 = new Save(); oath5.Joined.Add("armor"); oath5.Joined.Add("mossrock");
+                oath5.PlaceAt(oath5.Roster.FindIndex(c => c.Def.Id == "armor"), oath5.Cell[0]); oath5.PlaceAt(oath5.Roster.FindIndex(c => c.Def.Id == "mossrock"), oath5.Cell[1]);
+                var ob5 = new Battle(oath5, 1, -1, ("시험", 10, new[] { new[] { "slime" } }, 0)); var hurt5 = typeof(Battle).GetMethod("Hurt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var ar = ob5.Allies.First(a => a.Def.Id == "armor");
+                hurt5.Invoke(ob5, new object[] { null, ar, ar.MaxHp * .6f, "hit", true }); int n1 = ar.Buffs.Count(b => b.k == "def:맹세");
+                ar.Hp = ar.MaxHp; hurt5.Invoke(ob5, new object[] { null, ar, ar.MaxHp * .6f, "hit", true }); int n2 = ar.Buffs.Count(b => b.k == "def:맹세");
+                Check(n1 == 1 && n2 == 1, $"로데른: the oath buff comes once per battle (got {n1},{n2})");
+                var dmg = typeof(Battle).GetMethod("Damage", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var go = ob5.Allies.First(a => a.Def.Id == "mossrock"); var sl = ob5.Enemies.First();
+                float avg() { float s = 0; for (int k = 0; k < 400; k++) s += (float)dmg.Invoke(ob5, new object[] { sl, go, 1f }); return s / 400; }   // 피해는 ±8% 흔들림
+                float withT = avg(); go.Traits.Remove("t_mossrock"); float without = avg(); go.Traits.Add("t_mossrock");
+                Check(Math.Abs(withT / without - .9f) < .02f, $"그론: takes 10% less damage (got {withT / without:0.000})");
+            }
             // 4차: 이야기 합류 동료. 새로 하면 그 스테이지를 깰 때 합류, 이미 지나간 옛 저장은 불러올 때 따라잡음
             {
                 var ns2 = Save.NewStory(); for (int k = 0; k <= 11; k++) ns2.FirstClear(k);
@@ -189,7 +205,7 @@ namespace DemonKing.EditorTools
                 Check(near.Count > 0 && near.All(a => Math.Abs(a.MaxHp - plain[a.RosterIndex] * 1.08f) < .5f) && far.All(a => !plain.ContainsKey(a.RosterIndex) || Math.Abs(a.MaxHp - plain[a.RosterIndex]) < .5f), $"모모: neighbours in 3x3 get +8% max hp, others not ({string.Join(" ", mb.Allies.Select(a => $"{a.Def.Id}@{a.HomeX},{a.HomeY}:{a.MaxHp:0}/{(plain.TryGetValue(a.RosterIndex, out var ph) ? ph : 0):0}"))})");
                 var tb2 = new Battle(new Save(), 1, -1, ("시험", 10, new[] { new[] { "slime", "slime", "slime", "slime" } }, 0));
                 var cast = typeof(Battle).GetMethod("Cast", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                foreach (var id in new[] { "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler", "salamander", "snowpriest", "lantern", "courier", "cartographer" })
+                foreach (var id in new[] { "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler", "salamander", "snowpriest", "lantern", "courier", "cartographer", "dew", "armor", "mossrock", "acrobat", "hedgehog" })
                 {
                     var d2 = Data.Companions.First(u => u.Id == id); var f2 = tb2.Allies[0]; var keep = f2.Def; f2.Def = d2;
                     bool ok = true;
