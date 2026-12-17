@@ -824,3 +824,9 @@
 - `covers/video/decursor.py`: 게임 부분(512×910)만 잘라 내고 마우스 화살표를 찾아 지움(템플릿 맞추기 + 주변 색 메우기). CrazyGames는 커서가 보이면 안 됨
 - `covers/video/make_home.py`: 튜토리얼 안내 창이 뜬 구간은 빼고 6토막 + 표지 1.5초 → 17.9초, 소리 없음
 - 결과: `covers/final/home/` (가로 1920×1080, 세로 1080×1620). 예전 클라우드 영상(`final/`)은 장면이 더 다양하고, 새 영상은 더 부드러움. 어느 쪽을 올릴지는 사용자가 고름
+
+## Cloudflare 주소에서 검은 화면 (2026-12-17)
+- 증상: `test-project-games.pages.dev`에서 유니티 로고 뒤 검은(진회색) 화면. github.io와 localhost는 정상
+- 원인: CrazyGames SDK의 사이트 잠금(SiteLock). 허용 목록(`CrazySDK/Resources/CrazyGamesSettings.asset`)에 없는 주소면 `Code 3`을 찍고 일부러 끝없는 재귀로 게임을 멈춤. 목록에 github.io만 있었음
+- 고침: 목록에 `test-project-games.pages.dev` 추가 (끝부분 일치라 미리 보기 하위 주소도 포함)
+- 시험: `SelfTest.Sites` — 우리 사이트 주소가 모두 목록에 있는지. 새 사이트 주소를 쓰면 여기와 목록에 함께 넣음

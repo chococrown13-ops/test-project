@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   whitelistedDomains:
   - chococrown13-ops.github.io
+  - test-project-games.pages.dev
   pauseGameDuringAd: 1
   accountAvailableResponse: 0
   linkAccountResponse: 0
