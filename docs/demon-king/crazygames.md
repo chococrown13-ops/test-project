@@ -49,3 +49,17 @@
 4. 썸네일, 표지 그림, 설명문 준비
 5. Basic Launch 제출 (광고 없이)
 6. 통과하면 보상형 광고 연결 → Full Launch
+
+## 올리기용 빌드 (2026-12-17)
+- CrazyGames는 압축 풀기 대비(Decompression fallback)를 켠 빌드(.unityweb)를 거부함. 우리 사이트(GitHub Pages)는 압축 정보를 안 보내서 켜 둬야 함 → 빌드를 둘로 나눔
+- 업로드 화면은 Gzip도 거부함("Gzip compressed games aren't supported", 문서에는 Gzip도 된다고 적혀 있음) → **Brotli**로 바꿈 (20MB → 15MB)
+- `BuildWeb.BuildCrazy` → `unity/DemonKing/Builds/CrazyGames` (.br 파일). `index.html`과 `Build` 폴더를 zip으로 묶어 올림
+- 로컬 확인: Content-Encoding을 보내는 작은 서버로 열어 봄 (crazy=1, 휴대폰 화면 흉내) → 대사·지도·편성까지 오류 없음
+- 제출 화면: 엔진 Unity 6, 저장 Data Module, 모바일 지원, 방향 PORTRAIT, SDK 소리 끄기는 아직 안 함 (광고 넣을 때 같이)
+- 미리보기 새로 고침 초기화: Data Module이 꺼져 있을 때 저장이 사라지던 문제를 고침 (dev-plan 참고). 설정 화면에서 저장 위치가 보임
+- 미리보기 초기화 진짜 원인: CrazyGames 주소의 `debug=` → 우리 게임이 시험 모드로 보고 저장을 지움. CrazyGames 주소에서는 `?` 뒤를 무시하게 고침 (dev-plan 참고)
+- 제출 화면 Basic Launch requirements: 'First gameplay start'는 미리보기에서 전투에 들어가야(GameplayStart) 자동으로 Yes. 최종 빌드로 다시 해서 Yes 확인. 나머지는 Yes, 약관·개인정보 안내는 N/A (SDK 말고 개인 정보 안 모음)
+
+## 제출 기록
+- 2026-12-17 Basic Launch 제출 완료 (Game ID 245846, 분류 Adventure, 상태 Awaiting review). 영상은 집 PC 녹화본(`covers/final/home/`)
+- 심사 중에는 새 버전을 올리지 않음 (심사가 다시 시작될 수 있음). 고칠 것은 모아 두었다가 심사 결과를 받은 뒤 한 번에 올림

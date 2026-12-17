@@ -798,3 +798,29 @@
 | 레아나 | 51% |
 | 뮤리 | 85% |
 - 최종 배분: 종족 인간·엘프 9, 마족·수인·언데드·정령 8 / 직업 전사·마법사·사제 9, 궁수·기사 8, 도적 7 (합계 50) / 속성마다 4명, 속성 없음 30.
+
+## 2026-12-17 CrazyGames 표지·설명문
+- 규격: 가로 1920×1080, 세로 800×1200, 정사각 800×800, 글자는 제목만
+- 시안 3개(A 축제 다음 날, B 숲 출정, C 왕의 방) 중 사용자가 C를 고름. 작은 썸네일에서도 제목이 잘 읽히고 동료 모으는 게임이 한눈에 보여서
+- 그림은 새로 그리지 않고 게임 그림(동료 첫 프레임, 성 배경)을 정수배로 키워 HTML로 조합 → Playwright로 PNG (`art/demon-king/covers/`)
+- 영어 글꼴: Titan One (OFL, @fontsource npm에서 받음. GitHub raw는 막힘)
+- 마왕 그림(41×59)은 동료보다 픽셀이 굵게 보임. 필요하면 표지용 고해상도 마왕을 PixelLab으로 새로 그릴 것
+- 설명문·조작법 초안: `docs/demon-king/crazygames-listing.md`
+
+## 2026-12-17 CrazyGames 미리보기에서 새로 고치면 초기화되던 문제
+- 증상: 미리보기에서 1-1을 깨고 F5를 누르면 처음 대사부터 다시 나옴
+- 원인(재현함): 제출 화면의 'Data Module' 선택이 적용되기 전에는 SDK 저장이 꺼져 있고(dataModuleDisabled), SDK의 jslib이 오류를 삼킴 → 게임은 저장된 줄 알고 브라우저 저장까지 지움 → 아무 데도 안 남음
+- 고침(`Portal.cs`): SDK에 쓴 뒤 다시 읽어 확인, 안 남아 있으면 그때부터 브라우저(PlayerPrefs)에 저장. 설정 화면에 '저장 위치: CrazyGames / 이 브라우저'
+- 시험: `unity/DemonKing/Tests/crazy_save.cjs` (SDK 저장을 꺼 둔 경우와 켠 경우 모두 새로 고친 뒤 지도에서 이어서 함). 고치기 전 빌드는 off에서 처음 대사로 돌아가는 것을 확인
+- 참고: SDK 저장은 1초(최대 30초) 모아서 씀. 저장 직후 바로 새로 고치면 마지막 것이 빠질 수 있음
+- 진단 빌드: 설정 화면(CrazyGames에서만)에 `주소 · 환경 · start(켤 때 읽은 저장: sdk/prefs/none) · saves(저장 횟수) · last(마지막 저장 시각)`. 미리보기에서 'Saved to: CrazyGames'인데 F5 뒤 초기화, CrazyGames의 'Conflicting game progress' 창 → Reload progress 해도 초기화. 진단 결과를 받아 원인을 가릴 것
+- 빌드가 서로 지우던 문제: Unity가 새 빌드 때 바로 전 빌드 폴더의 게임 파일을 지움 (사이트 ↔ CrazyGames). `BuildWeb.Make`가 다른 쪽 폴더를 Temp에 옮겨 두었다가 되돌림. BuildCrazy 뒤에도 사이트 빌드 파일이 남는 것 확인
+- **진짜 원인 (진단 줄로 찾음)**: CrazyGames는 게임을 `demon-king-substitute-hero.game-files.crazygames.com/...?...debug=...`로 엶. 우리 게임은 주소에 `debug=`가 있으면 시험용으로 보고 켤 때마다 저장을 지웠음 → F5마다 초기화. 고침: 진짜 CrazyGames 주소(`Portal.OnSite`)에서는 주소의 `?` 뒤를 버림 (저장 지우기·시험 화면·promo·grid 모두 안 켜짐). 사용자가 미리보기에서 F5 뒤 이어서 되는 것을 확인 (start sdk 10336). 진단 줄은 뺌
+- 시험: `Tests/crazy_url.cjs` (그 주소 + debug=map으로 열고 새로 고침 → 지도에서 이어서 함)
+- 튜토리얼 안내(궁극기 블록, 스킬 체인, 마왕 필살기)의 강조 상자가 전투 판을 가리키던 문제: 전투 판을 키울 때(StageGrow) 아래 블록 줄이 내려갔는데 안내 좌표는 그대로였음 → `+ StageGrow`. 웹 빌드에서 블록 줄을 가리키는 것 확인
+
+### 2026-12-17 CrazyGames 미리보기 영상: 집 PC 녹화본으로 다시 만듦
+- 사용자가 집 PC에서 1-1을 30초 녹화(540×932, 30fps). 클라우드 녹화(GPU 없음)보다 부드러움
+- `covers/video/decursor.py`: 게임 부분(512×910)만 잘라 내고 마우스 화살표를 찾아 지움(템플릿 맞추기 + 주변 색 메우기). CrazyGames는 커서가 보이면 안 됨
+- `covers/video/make_home.py`: 튜토리얼 안내 창이 뜬 구간은 빼고 6토막 + 표지 1.5초 → 17.9초, 소리 없음
+- 결과: `covers/final/home/` (가로 1920×1080, 세로 1080×1620). 예전 클라우드 영상(`final/`)은 장면이 더 다양하고, 새 영상은 더 부드러움. 어느 쪽을 올릴지는 사용자가 고름
