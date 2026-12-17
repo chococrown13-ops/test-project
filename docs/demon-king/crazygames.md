@@ -58,3 +58,4 @@
 - 제출 화면: 엔진 Unity 6, 저장 Data Module, 모바일 지원, 방향 PORTRAIT, SDK 소리 끄기는 아직 안 함 (광고 넣을 때 같이)
 - 미리보기 새로 고침 초기화: Data Module이 꺼져 있을 때 저장이 사라지던 문제를 고침 (dev-plan 참고). 설정 화면에서 저장 위치가 보임
 - 미리보기 초기화 진짜 원인: CrazyGames 주소의 `debug=` → 우리 게임이 시험 모드로 보고 저장을 지움. CrazyGames 주소에서는 `?` 뒤를 무시하게 고침 (dev-plan 참고)
+- 제출 화면 Basic Launch requirements: 'First gameplay start'는 미리보기에서 전투에 들어가야(GameplayStart) 자동으로 Yes. 최종 빌드로 다시 해서 Yes 확인. 나머지는 Yes, 약관·개인정보 안내는 N/A (SDK 말고 개인 정보 안 모음)
