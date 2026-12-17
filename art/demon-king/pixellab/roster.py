@@ -61,6 +61,11 @@ ROSTER = {
     'astro': ('young demon boy astrologer with small curved horns, dark blue robe with golden star patterns, round glasses, holding a glowing star globe', 80, MG),
     'spring': ('gentle water spirit girl with flowing light blue water hair, translucent pale blue skin, white dress with water droplets, holding a small water jug', 76, P),
     'butler': ('friendly ghost butler with pale blue translucent body, neat black tailcoat and bow tie, monocle, holding a big ring of old keys', 76, M),
+    'salamander': ('cute red panda beastman knight with fluffy striped tail, steel breastplate, small open helmet, red cape, round shield with a flame emblem, holding a short sword', 76, M),
+    'snowpriest': ('gentle elf shrine maiden with long white hair and pointed ears, white and light blue robe with snowflake patterns, holding a wand with a snowflake crystal', 80, P),
+    'lantern': ('quiet undead lantern keeper girl, pale skin, short dark purple hair, black hooded cloak, holding a glowing purple lantern, friendly smile', 80, MG),
+    'courier': ('energetic young human courier boy with yellow scarf, blue messenger cap, leather bag full of letters, holding a short spear crackling with small lightning', 80, M),
+    'cartographer': ('young demon girl archer with small horns, short teal hair, dark violet coat with star map patterns, rolled map on her back, holding a crystal bow', 80, R),
     'watcher': ('small cute guardian angel child with blonde hair, golden halo, big white wings, white robe', 74, P),
     # 적
     'slime': ('round blue-teal jelly slime monster with cute eyes', 50, 'bouncing forward to body slam'),

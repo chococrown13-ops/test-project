@@ -180,6 +180,11 @@ namespace DemonKing.Logic
             T("astro", "오늘의 별점", "전투 시작 때 무작위 동료 하나 공격 +15%");
             T("spring", "맑은 샘", "내가 회복한 동료는 2초간 방어 +15%");
             T("butler", "열쇠 꾸러미", "네 번째 공격마다 방어를 무시해요");
+            T("salamander", "불씨 방패", "근접 공격을 받으면 그 적에게 2초 화상");
+            T("snowpriest", "서리 장막", "전투 시작 때 앞줄 동료에게 최대 체력 10% 방어막");
+            T("lantern", "등불 그림자", "체력 30% 아래인 적에게 피해 +25%");
+            T("courier", "빠른 배달", "무리마다 처음 3초간 이동·공격 속도 +40%");
+            T("cartographer", "별 지도", "공격이 방어 15% 무시");
 
             Companions = new[]
             {
@@ -282,6 +287,22 @@ namespace DemonKing.Logic
                 U("butler", "노크트", Race.Undead, Job.Rogue, Shard.None, 175, 31, 7, 0.95f, false,
                   new[] { (1, "stab"), (1, "t_butler"), (10, "poison"), (20, "execute"), (30, "counter") },
                   new SkillDef("u_butler", "자물쇠 따기", Effect.Snipe, 3.0f, 0, "어떤 자물쇠든 열어요") { Chain = ChainKind.Quick, Stacks = new[] { "가장 약한 적을 방어 무시로 찌름", "+ 그 적의 방어막·강화를 모두 지움", "적 모두 방어 무시로 찌름" } }),
+                // ---- 4차 묶음: 이야기로 합류하는 동료 (속성마다 셋째)
+                U("salamander", "살반", Race.Beast, Job.Knight, Shard.Fire, 270, 20, 14, 1.5f, false,
+                  new[] { (1, "bash"), (1, "t_salamander"), (10, "guard"), (20, "cover"), (30, "taunt") },
+                  new SkillDef("u_salamander", "화로 방패", Effect.Shield, 2.8f, 0, "불씨를 품은 방패로 막아요") { Chain = ChainKind.Quick, Stacks = new[] { "3초간 도발 + 자기 방어막", "+ 앞줄 동료에게도 방어막", "+ 둘레 적 모두 화상" } }),
+                U("snowpriest", "에이라", Race.Elf, Job.Priest, Shard.Frost, 145, 21, 6, 1.5f, true,
+                  new[] { (1, "mend"), (1, "t_snowpriest"), (10, "frost"), (20, "ward"), (30, "bless") },
+                  new SkillDef("u_snowpriest", "눈꽃 기도", Effect.HealAll, 2.0f, 0, "눈꽃이 내려 상처를 덮어요") { Chain = ChainKind.Pair, Stacks = new[] { "가장 다친 동료 크게 회복", "동료 모두 회복 + 3초간 적 모두 느려짐", "동료 모두 회복 + 적 모두 약화" } }),
+                U("lantern", "벨리스", Race.Undead, Job.Mage, Shard.Shadow, 150, 36, 5, 1.6f, true,
+                  new[] { (1, "bolt"), (1, "t_lantern"), (10, "poison"), (20, "blast"), (30, "drain") },
+                  new SkillDef("u_lantern", "그림자 등불", Effect.Cleave, 1.8f, 0, "등불이 그림자를 키워요") { Chain = ChainKind.Big, Stacks = new[] { "가장 약한 적에게 큰 그림자", "노린 적 둘레 3×3 그림자", "적 모두 그림자 + 4초간 공격 −20%" } }),
+                U("courier", "카이렌", Race.Human, Job.Warrior, Shard.Storm, 220, 31, 9, 1.15f, false,
+                  new[] { (1, "slash"), (1, "t_courier"), (10, "chainbolt"), (20, "lance"), (30, "haste") },
+                  new SkillDef("u_courier", "번개 속달", Effect.Strike, 3.2f, 0, "번개처럼 배달해요") { Chain = ChainKind.Pair, Stacks = new[] { "한 적 번개 찌르기", "번개가 적 셋에게 튕김", "적 다섯에게 튕김 + 4초간 동료 모두 공격 속도 +20%" } }),
+                U("cartographer", "아스텔", Race.Demon, Job.Archer, Shard.Void, 150, 34, 5, 1.2f, true,
+                  new[] { (1, "aim"), (1, "t_cartographer"), (10, "pierce"), (20, "volley"), (30, "eagle") },
+                  new SkillDef("u_cartographer", "별길 화살", Effect.Column, 2.0f, 0, "별 지도를 따라 쏴요") { Chain = ChainKind.Big, Stacks = new[] { "가장 먼 적에게 큰 화살", "가장 먼 적의 열을 꿰뚫음", "적 모두 방어 절반 무시 화살" } }),
             };
 
             foreach (var c in Companions)
@@ -547,6 +568,11 @@ namespace DemonKing.Logic
             ["astro"] = new[] { new GearDef("astro", GearSlot.Weapon, "별자리 지구본", "돌리면 내일이 보인다(가끔)"), new GearDef("astro", GearSlot.Charm, "금테 안경", "별은 잘 보이는데 발밑은 안 보인다", GearEffect.KingCharge) },
             ["spring"] = new[] { new GearDef("spring", GearSlot.Weapon, "작은 물 항아리", "아무리 따라도 줄지 않는다"), new GearDef("spring", GearSlot.Charm, "조약돌 목걸이", "샘 바닥에서 주웠다", GearEffect.TeamHeal) },
             ["butler"] = new[] { new GearDef("butler", GearSlot.Weapon, "열쇠 꾸러미", "맞는 열쇠는 늘 마지막에 나온다"), new GearDef("butler", GearSlot.Charm, "외눈 안경", "먼지 한 톨도 놓치지 않는다", GearEffect.Haste) },
+            ["salamander"] = new[] { new GearDef("salamander", GearSlot.Weapon, "화로 방패검", "손잡이가 늘 따뜻하다"), new GearDef("salamander", GearSlot.Charm, "불씨 주머니", "꺼지지 않는 불씨 한 톨", GearEffect.Thorns) },
+            ["snowpriest"] = new[] { new GearDef("snowpriest", GearSlot.Weapon, "눈꽃 지팡이", "녹지 않는 눈꽃이 달렸다"), new GearDef("snowpriest", GearSlot.Charm, "얼음 방울", "흔들면 맑은 소리가 난다", GearEffect.TeamHeal) },
+            ["lantern"] = new[] { new GearDef("lantern", GearSlot.Weapon, "보랏빛 등불", "그림자를 비추는 등"), new GearDef("lantern", GearSlot.Charm, "낡은 등불 심지", "아직 반쯤 남았다", GearEffect.KillHeal) },
+            ["courier"] = new[] { new GearDef("courier", GearSlot.Weapon, "번개 우편창", "편지를 꽂아 던진다"), new GearDef("courier", GearSlot.Charm, "배달 가방", "늘 한 통이 더 들어간다", GearEffect.Haste) },
+            ["cartographer"] = new[] { new GearDef("cartographer", GearSlot.Weapon, "수정 활", "별빛을 모아 쏜다"), new GearDef("cartographer", GearSlot.Charm, "별 지도 두루마리", "어디든 길이 보인다", GearEffect.BlockBias) },
             ["wolf"] = new[] { new GearDef("wolf", GearSlot.Weapon, "달빛 송곳니 너클", "보름달 밤에 빛난다"), new GearDef("wolf", GearSlot.Charm, "뼈다귀 목걸이", "먹을수록 배고프다", GearEffect.Lifesteal) },
         };
         public const int GearMaxRank = 5, GearMaxPlus = 10;
@@ -613,6 +639,7 @@ namespace DemonKing.Logic
             ["skel"] = "뼈마디 쑤시는 명사수", ["baker"] = "빵 굽는 마족 수녀", ["fox"] = "꼬리 시린 눈여우", ["breeze"] = "장난꾸러기 바람",
             ["pickpocket"] = "별 줍는 소매치기", ["petal"] = "꽃잎 마법사", ["nurse"] = "밤샘 유령 간호사", ["porter"] = "힘센 마족 짐꾼",
             ["orchard"] = "과수원 새 쫓는 궁수", ["squirrel"] = "도토리 모으는 다람쥐 사수", ["astro"] = "별자리 보는 마족 점성가", ["spring"] = "맑은 샘물 정령", ["butler"] = "열쇠 꾸러미 유령 집사",
+            ["salamander"] = "불씨 지키는 레서판다 기사", ["snowpriest"] = "눈꽃 무녀", ["lantern"] = "그림자 등불지기", ["courier"] = "번개 우편배달부", ["cartographer"] = "별 지도 그리는 사수",
         };
         public static readonly Dictionary<string, string> EvolveTitles = new()   // 진화하면 칭호가 바뀜
         {
@@ -622,6 +649,7 @@ namespace DemonKing.Logic
             ["skel"] = "달빛 해골 명사수", ["baker"] = "화덕의 성녀", ["fox"] = "눈보라 여우 대마법사", ["breeze"] = "돌개바람 명궁",
             ["pickpocket"] = "은하의 대도", ["petal"] = "꽃비의 현자", ["nurse"] = "새벽빛 간호장", ["porter"] = "산을 나르는 장사",
             ["orchard"] = "황금 과수원의 명궁", ["squirrel"] = "숲의 도토리 명사수", ["astro"] = "운명을 읽는 대점성가", ["spring"] = "생명의 샘", ["butler"] = "고성의 집사장",
+            ["salamander"] = "용광로의 수호 기사", ["snowpriest"] = "만년설의 무녀장", ["lantern"] = "밤길을 밝히는 등불", ["courier"] = "폭풍의 전령", ["cartographer"] = "별바다 항해사",
         };
         public const string KingName = "카르녹스", WatcherName = "피오";
         public const int TutorialStages = 6;   // 1-1 ~ 2-3: 튜토리얼, 깨면 자동 전투가 열림

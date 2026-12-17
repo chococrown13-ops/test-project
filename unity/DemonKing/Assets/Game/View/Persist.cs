@@ -80,6 +80,7 @@ namespace DemonKing.View
                 s.Tower = Math.Max(0, d.tower);   // 무한 탑 (옛 저장은 0층)
                 s.GearShards.Clear(); for (int k = 0; k < d.shardIds.Count && k < d.shardCounts.Count; k++) s.GearShards[d.shardIds[k]] = d.shardCounts[k];
                 seen.Clear(); foreach (var k in d.seen) seen.Add(k);
+                s.CatchUpJoins();   // 나중에 더한 이야기 동료: 이미 지나간 합류 스테이지면 바로 함께함
                 return true;
             }
             catch (Exception e) { Debug.LogWarning("load failed: " + e.Message); return false; }
