@@ -83,7 +83,8 @@ namespace DemonKing.View
                 L.Set(pick == "" ? Application.systemLanguage != SystemLanguage.Korean : pick == "en");
                 L.LogMissing = url.Contains("debug=");
             }
-            if (url.Contains("debug=")) Persist.Clear();   // 시험용 주소는 저장을 건드리지 않고 새로 시작
+            Debug.Log("[Portal] url " + url);
+            if (url.Contains("debug=") && !Portal.On) Persist.Clear();   // CrazyGames 주소에는 debug=가 붙어도 저장을 지우지 않음   // 시험용 주소는 저장을 건드리지 않고 새로 시작
             else if (Persist.Load(save, seen)) { }
             try { FirstScreen(url); }
             catch (Exception e) { Debug.LogError("first screen failed: " + e); Recover(e); }   // 저장이 이상해도 빈 화면에 멈추지 않게
@@ -2537,6 +2538,7 @@ namespace DemonKing.View
             Text(box, "진행", 30, 230, 400, 60, 40, Ink, title: true);
             Text(box, $"{Data.Chapters[Data.ChapterOf(Math.Min(save.Stage, Data.Stages.Length - 1))]}, {save.Stage}스테이지 깸\n동료 {save.Joined.Count}명, 되찾은 조각 {save.KingShards}/5", 30, 290, 940, 90, 28, Dim);
             Text(s, Portal.SaveWhere == "CrazyGames" ? "저장 위치: CrazyGames" : "저장 위치: 이 브라우저", 60, 605, 960, 44, 26, Dim);
+            if (Portal.On) Text(s, Portal.Diag, 60, 632, 960, 30, 20, Dim);   // 진단: CrazyGames 미리보기 저장 문제 (2026-12-17)
             var danger = Box(s, 40, 660, 1000, 260, Hex("#f6e6e0"));
             Text(danger, "처음부터 시작", 30, 30, 600, 60, 40, Red, title: true);
             Text(danger, "저장한 진행을 모두 지우고 이야기 처음부터 다시 해요. 되돌릴 수 없어요.", 30, 100, 940, 60, 28, Ink);
