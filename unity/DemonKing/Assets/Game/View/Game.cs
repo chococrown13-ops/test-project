@@ -1268,9 +1268,11 @@ namespace DemonKing.View
             bool maxLv = c.Level >= Companion.MaxLevel; float xf = maxLv ? 1 : Mathf.Clamp01(c.Xp / (float)Companion.XpToNext(c.Level));
             if (xf > 0) Round(Box(s, 283, 1371, 584 * xf, 26, Hex("#5bb0ec")));
             Text(s, maxLv ? "최고 레벨" : $"{c.Xp} / {Companion.XpToNext(c.Level)}", 870, 1356, 170, 56, 26, Dim, TextAlignmentOptions.Right);
-            // 궁극기 요약 (바꾸기는 기술 탭)
-            UltCard(s, c, 1432, false);
-            Text(s, "기술 표와 궁극기 바꾸기는 '기술 · 궁극기' 탭에서", 40, 1720, 1000, 40, 24, Dim, TextAlignmentOptions.Center);
+            // 궁극기는 이름만, 설명은 '기술 · 궁극기' 탭에서 (누르면 그 탭으로)
+            var uu = c.UltChoice;
+            var ub = Btn(s, "", 40, 1440, 1000, 120, () => { detailTab = 1; Detail(c); }, Hex("#fff3d6"), 30);
+            Text(ub.GetComponent<RectTransform>(), $"궁극기 · {uu.Name}  <size=26><color=#c98a2a>{Data.ChainName(c.Def.Ultimate.Chain)}</color></size>", 34, 0, 640, 120, 40, Gold, TextAlignmentOptions.Left, true);
+            Text(ub.GetComponent<RectTransform>(), "설명 보기  ›", 660, 0, 300, 120, 30, Hex("#a8681a"), TextAlignmentOptions.Right, true);
             if (c.EvolveReady) Coach("evolve", "진화", $"Lv {Data.EvolveLevel}, 별 {Data.EvolveStar}개가 되면 골드 {Data.EvolveGold:N0}으로 진화할 수 있어요. 이름이 바뀌고 능력 ×{Data.EvolveScale}, 궁극기 ×{Data.EvolveUltMul}.", 40, 820, 620, 104);
             else if (save.GearOpen) Coach("gear", "전용 장비", "무대 양옆이 동료마다 자기만의 무기와 장신구 칸이에요. 무기를 만들면 고유 궁극기가 열려요. 장신구는 체력, 방어와 특수 효과를 올려요.\n조각으로 별을 올리고(★5까지), 골드로 +10까지 강화해요.", 50, 1100, 980, 260);
         }
@@ -1278,25 +1280,27 @@ namespace DemonKing.View
         /// <summary>궁극기 칸: 이름·연결 종류, 1·2·3연결마다 ×배율(한 명 피해) 범위. choose면 고유 궁극기로 바꾸는 단추도.</summary>
         void UltCard(RectTransform s, Companion c, float y, bool choose)
         {
-            var u = Box(s, 40, y, 1000, 270, Hex("#e8c06a")); Round(u); Round(Box(u, 4, 4, 992, 262, Hex("#fff3d6")));
+            var u = Box(s, 40, y, 1000, 340, Hex("#e8c06a")); Round(u); Round(Box(u, 4, 4, 992, 332, Hex("#fff3d6")));
             var ul = c.UltChoice; bool sig = ul == c.Def.Ultimate;
             Text(u, $"궁극기 · {ul.Name}  <size=26><color=#c98a2a>{Data.ChainName(c.Def.Ultimate.Chain)}</color></size>", 34, 18, 700, 60, 44, Gold, TextAlignmentOptions.Left, true);
             if (sig && ul.Stacks.Length == 3)
             {
                 Text(u, ul.Desc, 34, 76, 930, 34, 24, Dim);
-                for (int i = 0; i < 3; i++) Text(u, $"{i + 1}연결  {ul.Stacks[i]}", 34, 116 + i * 46, 930, 44, 28, i == (int)c.Def.Ultimate.Chain ? Hex("#d77a00") : Ink);
+                Text(u, "고유 궁극기 · 연결 수마다 하는 일이 달라요", 34, 112, 930, 34, 24, Hex("#a8681a"));
+                for (int i = 0; i < 3; i++) Text(u, $"{i + 1}연결  {ul.Stacks[i]}", 34, 160 + i * 56, 930, 52, 28, i == (int)c.Def.Ultimate.Chain ? Hex("#d77a00") : Ink);
                 return;
             }
-            Text(u, $"연결 보너스 · {Data.StyleName(Data.StyleOf(c.Def.Id).style)}\n<size=22>괄호: 한 명 피해(방어 전)</size>", 520, 18, 450, 76, 32, Hex("#a8681a"), TextAlignmentOptions.Right);
+            Text(u, $"{ul.Desc}\n<color=#a8681a>{StyleHelp(c)}</color>", 34, 84, 940, 76, 25, Dim);
+            Text(u, $"연결 보너스 · {Data.StyleName(Data.StyleOf(c.Def.Id).style)}\n<size=22>괄호: 한 명 피해(방어 전)</size>", 520, 14, 450, 70, 30, Hex("#a8681a"), TextAlignmentOptions.Right);
             for (int n = 1; n <= 3; n++)
             {
                 bool hi = n == (int)c.Def.Ultimate.Chain + 1;
-                Text(u, $"{n}연결  {UltText(c, ul, n)}", 34, 96 + (n - 1) * 50, choose ? 620 : 930, 48, 30, hi ? Hex("#c76f00") : Ink);
+                Text(u, $"{n}연결  {UltText(c, ul, n)}", 34, 170 + (n - 1) * 52, choose ? 620 : 930, 50, 30, hi ? Hex("#c76f00") : Ink);
             }
             if (choose)
             {
-                if (c.SignatureOpen) Btn(u, $"고유 궁극기로\n<size=20>{c.Def.Ultimate.Name}</size>", 690, 150, 280, 96, () => { c.Choose(c.Def.Ultimate.Id); Persist.Save(save, seen); Sfx("tap", .5f); Detail(c); }, Hex("#f0c070"), 28);
-                else Text(u, $"고유 궁극기 '{c.Def.Ultimate.Name}'은(는)\n전용 무기를 만들면 열려요", 600, 160, 370, 80, 22, Dim, TextAlignmentOptions.Right);
+                if (c.SignatureOpen) Btn(u, $"고유 궁극기로\n<size=20>{c.Def.Ultimate.Name}</size>", 690, 220, 280, 96, () => { c.Choose(c.Def.Ultimate.Id); Persist.Save(save, seen); Sfx("tap", .5f); Detail(c); }, Hex("#f0c070"), 28);
+                else Text(u, $"고유 궁극기 '{c.Def.Ultimate.Name}'은(는)\n전용 무기를 만들면 열려요", 600, 230, 370, 80, 22, Dim, TextAlignmentOptions.Right);
             }
         }
 
@@ -1311,8 +1315,8 @@ namespace DemonKing.View
             var tt = Text(st, $"{c.Title} · Lv {c.Level}", 250, 122, 400, 56, 30, Hex("#7a4300"), TextAlignmentOptions.Center); tt.font = labelFont;
 
             UltCard(s, c, 512, true);
-            Text(s, "액티브 하나를 궁극기로 골라요 · 버린 기술은 골드로 다시 배워요", 44, 800, 1000, 40, 26, Dim);
-            float y = 850;
+            Text(s, "액티브 하나를 궁극기로 골라요 · 버린 기술은 골드로 다시 배워요", 44, 866, 1000, 40, 26, Dim);
+            float y = 916;
             foreach (var (lv, id) in c.Def.Learnset)
             {
                 var k = Data.Skills[id];
@@ -2431,6 +2435,17 @@ namespace DemonKing.View
                 case Effect.Taunt: return "방어막";
                 default: return one + (Data.Hits(k.Effect) ? plus : "");
             }
+        }
+
+        /// <summary>연결 보너스가 무엇을 하는지 한 줄 (궁극기 칸).</summary>
+        static string StyleHelp(Companion c)
+        {
+            var kind = c.Def.Ultimate.Chain; var (st, fx) = Data.StyleOf(c.Def.Id);
+            int n = kind == ChainKind.Pair ? 2 : 3;
+            string when = kind == ChainKind.Quick ? "3연결이면 절반만큼" : $"{n}연결이면";
+            return st == ChainStyle.Power ? $"{when} 맞는 적 수는 그대로, 위력이 크게 올라요"
+                 : st == ChainStyle.Effect ? $"{when} 위력이 조금 오르고 {Data.FxName(fx)} 효과가 붙어요"
+                 : $"{when} 더 많은 적에게 닿고, 넓은 기술은 범위가 커져요";
         }
 
         static string Num(float v) => v.ToString("N0");

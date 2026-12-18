@@ -1678,3 +1678,10 @@ def:약점	def:Weak Spot
 연결 보너스 · {0}\n<size=22>괄호: 한 명 피해(방어 전)</size>	Chain bonus · {0}\n<size=22>( ): damage to one (before DEF)</size>
 세 줄	Three rows
 세 열	Three columns
+설명 보기  ›	Details  ›
+고유 궁극기 · 연결 수마다 하는 일이 달라요	Signature ultimate · each chain count does something different
+3연결이면 절반만큼	At 3 chains, half as much:
+{0}연결이면	At {0} chains,
+{0} 맞는 적 수는 그대로, 위력이 크게 올라요	{0} same targets, much more power
+{0} 위력이 조금 오르고 {1} 효과가 붙어요	{0} a little more power plus {1}
+{0} 더 많은 적에게 닿고, 넓은 기술은 범위가 커져요	{0} reaches more enemies, and wide skills grow larger
