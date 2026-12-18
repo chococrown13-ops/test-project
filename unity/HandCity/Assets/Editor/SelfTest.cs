@@ -15,7 +15,7 @@ namespace HandCity.EditorTools
         public static void Run()
         {
             fails = 0;
-            GeoTests(); WorldTests(); SaveTests(); PlaceTests(); ReviewTests();
+            GeoTests(); WorldTests(); SaveTests(); PlaceTests(); ReviewTests(); JunctionTests();
             Debug.Log(fails == 0 ? "HCTEST PASS" : $"HCTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
         }
@@ -121,6 +121,62 @@ namespace HandCity.EditorTools
             int after = Resources.FindObjectsOfTypeAll<Mesh>().Length;
             Check(after == before && view.Objects == 2, $"review: rebuild does not leak meshes ({before} -> {after})");
             Object.DestroyImmediate(GameObject.Find("City"));
+        }
+
+        static Road Rd(int id, RoadKind k, params float[] xz)
+        {
+            var l = new List<Vector3>(); for (int i = 0; i + 1 < xz.Length; i += 2) l.Add(new Vector3(xz[i], 0, xz[i + 1]));
+            return new Road { id = id, kind = k, pts = Geo.Resample(l, 2) };
+        }
+
+        /// <summary>잘린 조각의 점이 다른 도로의 보도 안으로 들어가지 않는지 (2026-12-18 교차로가 깨져 보임).</summary>
+        static bool Clear(Road r, Road other, List<Junction> js)
+        {
+            foreach (var (a, b) in Junctions.Keep(r, js))
+                foreach (var p in Junctions.Slice(r.pts, a, b))
+                {
+                    Geo.Closest(other.pts, p, out float d, out _);
+                    if (d < Rules.RoadOuter(other.kind) - .05f) return false;
+                }
+            return true;
+        }
+
+        static void JunctionTests()
+        {
+            var a = Rd(1, RoadKind.Street, -60, 0, 60, 0);
+            var t = Rd(2, RoadKind.Avenue, 0, 0, 0, 70);
+            var js = Junctions.Find(new List<Road> { a, t });
+            Check(js.Count == 1 && js[0].Arms.Count == 3, $"junction: T has 3 arms ({js.Count} / {(js.Count > 0 ? js[0].Arms.Count : 0)})");
+            Check(Junctions.Keep(a, js).Count == 2 && Junctions.Keep(t, js).Count == 1, "junction: through road split in two, side road trimmed");
+            Check(Clear(a, t, js) && Clear(t, a, js), "junction: T pieces stay out of each other's sidewalks");
+
+            var x = Rd(3, RoadKind.Street, 0, -60, 10, 60);
+            js = Junctions.Find(new List<Road> { a, x });
+            Check(js.Count == 1 && js[0].Arms.Count == 4, $"junction: crossing has 4 arms ({js.Count})");
+            Check(Clear(a, x, js) && Clear(x, a, js), "junction: crossing pieces stay out of each other's sidewalks");
+
+            // 넓은 대로를 좁은 거리가 직각으로 지나가면 대로는 거리 폭만큼만 잘림 (교차로가 덩어리처럼 커지지 않게)
+            var av = Rd(9, RoadKind.Avenue, -60, 0, 60, 0); var st = Rd(10, RoadKind.Street, 0, -60, 0, 60);
+            js = Junctions.Find(new List<Road> { av, st });
+            Check(js.Count == 1, $"junction: dead-straight axis roads crossing still meet ({js.Count})"); if (js.Count != 1) return;
+            float avCut = 0, stCut = 0; foreach (var arm in js[0].Arms) if (arm.road == av) avCut = arm.cut; else stCut = arm.cut;
+            Check(Mathf.Abs(avCut - (Rules.RoadOuter(RoadKind.Street) + .3f)) < .5f && Mathf.Abs(stCut - (Rules.RoadOuter(RoadKind.Avenue) + .3f)) < .5f,
+                $"junction: right-angle cut = other road's sidewalk edge (avenue {avCut:0.0}, street {stCut:0.0})");
+            Check(Clear(av, st, js) && Clear(st, av, js), "junction: avenue x street pieces clear");
+
+            var sharp = Rd(4, RoadKind.Street, 0, 0, 60, 25);   // 좁은 각(약 23도)으로 갈라짐
+            js = Junctions.Find(new List<Road> { a, sharp });
+            Check(js.Count == 1 && Clear(sharp, a, js), "junction: sharp fork trimmed far enough");
+
+            var l1 = Rd(5, RoadKind.Street, -60, 40, 0, 40); var l2 = Rd(6, RoadKind.Street, 0, 40, 0, 100);
+            js = Junctions.Find(new List<Road> { l1, l2 });
+            Check(js.Count == 1 && js[0].Arms.Count == 2, "junction: corner of two road ends");
+
+            var far = Rd(7, RoadKind.Street, -60, 30, 60, 30);
+            Check(Junctions.Find(new List<Road> { a, far }).Count == 0, "junction: parallel roads 30m apart do not meet");
+            var path = Rd(8, RoadKind.Path, 5, -40, 5, 40);
+            Check(Junctions.Find(new List<Road> { a, path }).Count == 0, "junction: a path crossing a street makes no junction");
+            Check(Junctions.Keep(a, new List<Junction>()).Count == 1, "junction: lone road drawn whole");
         }
 
         static void PlaceTests()

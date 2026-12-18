@@ -45,10 +45,12 @@ namespace HandCity
         }
 
         /// <summary>선을 따라가는 띠: 폭 half×2, 높이 y. u는 폭(0..1), v는 길이/vScale.</summary>
-        public void Ribbon(int s, IList<Vector3> pts, float half, float y, float vScale)
+        /// <param name="v0">길이 무늬 시작 (잘린 도로 조각끼리 점선이 이어지게)</param>
+        /// <param name="u">0 이상이면 폭 방향 무늬를 그 한 줄만 씀 (줄 없는 아스팔트)</param>
+        public void Ribbon(int s, IList<Vector3> pts, float half, float y, float vScale, float v0 = 0, float u = -1)
         {
             if (pts.Count < 2) return;
-            int o = v.Count; float dist = 0;
+            int o = v.Count; float dist = v0;
             for (int i = 0; i < pts.Count; i++)
             {
                 var a = pts[Mathf.Max(0, i - 1)]; var b = pts[Mathf.Min(pts.Count - 1, i + 1)];
@@ -57,7 +59,7 @@ namespace HandCity
                 if (i > 0) dist += Vector3.Distance(pts[i - 1], pts[i]);
                 var c = new Vector3(pts[i].x, y, pts[i].z);
                 v.Add(c - side * half); v.Add(c + side * half); n.Add(Vector3.up); n.Add(Vector3.up);
-                uv.Add(new Vector2(0, dist / vScale)); uv.Add(new Vector2(1, dist / vScale));
+                uv.Add(new Vector2(u >= 0 ? u : 0, dist / vScale)); uv.Add(new Vector2(u >= 0 ? u : 1, dist / vScale));
             }
             var t = subs[s];
             for (int i = 0; i < pts.Count - 1; i++) { int a = o + i * 2; t.Add(a); t.Add(a + 2); t.Add(a + 1); t.Add(a + 1); t.Add(a + 2); t.Add(a + 3); }
@@ -73,6 +75,21 @@ namespace HandCity
                 float a = i * Mathf.PI * 2 / seg; v.Add(new Vector3(c.x + Mathf.Cos(a) * r, y, c.z + Mathf.Sin(a) * r)); n.Add(Vector3.up); uv.Add(new Vector2(u, .5f));
             }
             var t = subs[s]; for (int i = 0; i < seg; i++) { t.Add(o); t.Add(o + 1 + (i + 1) % seg); t.Add(o + 1 + i); }
+        }
+
+        /// <summary>가운데 c에서 둘레 점들로 부채꼴 판 (위를 봄, 무늬는 한 점 uv만: 겹쳐도 깜빡임이 안 보임).</summary>
+        public void Fan(int s, Vector3 c, IList<Vector3> ring, float y, Vector2 uvAt)
+        {
+            if (ring.Count < 3) return;
+            int o = v.Count; v.Add(new Vector3(c.x, y, c.z)); n.Add(Vector3.up); uv.Add(uvAt);
+            foreach (var p in ring) { v.Add(new Vector3(p.x, y, p.z)); n.Add(Vector3.up); uv.Add(uvAt); }
+            var t = subs[s];
+            for (int i = 0; i < ring.Count; i++)
+            {
+                int a = o + 1 + i, b = o + 1 + (i + 1) % ring.Count;
+                var e1 = v[a] - v[o]; var e2 = v[b] - v[o];
+                if (e1.x * e2.z - e1.z * e2.x > 0) { t.Add(o); t.Add(b); t.Add(a); } else { t.Add(o); t.Add(a); t.Add(b); }   // 위를 보게
+            }
         }
 
         public int Count => v.Count;

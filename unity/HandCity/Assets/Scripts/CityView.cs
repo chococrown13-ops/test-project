@@ -42,26 +42,93 @@ namespace HandCity
             else { if (mf != null && mf.sharedMesh != null) Object.DestroyImmediate(mf.sharedMesh); Object.DestroyImmediate(go); }
         }
         public int Objects => roads.Count + blds.Count;
+        public int RoadObjects => roads.Count;
 
         public void RebuildAll()
         {
-            foreach (var g in roads.Values) Kill(g); roads.Clear();
             foreach (var g in blds.Values) Kill(g); blds.Clear();
-            foreach (var r in w.Roads) AddRoad(r);
+            RebuildRoads();
             foreach (var b in w.Blds) AddBld(b);
             treesDirty = true;
         }
 
-        // ---- 도로
-        public void AddRoad(Road r)
+        // ---- 도로: 한 도로를 고치면 만나는 도로의 잘린 모양도 바뀌므로 도로는 늘 한꺼번에 다시 만듦
+        GameObject junctionGo;
+        public List<Junction> Junctions = new();
+        public void AddRoad(Road r) => RebuildRoads();
+        public void RemoveRoad(int id) => RebuildRoads();
+
+        public void RebuildRoads()
         {
-            if (roads.TryGetValue(r.id, out var old)) Kill(old);
-            var go = new GameObject("road" + r.id, typeof(MeshFilter), typeof(MeshRenderer)); go.transform.SetParent(root, false);
-            go.GetComponent<MeshFilter>().sharedMesh = RoadMesh(r, w.Roads.IndexOf(r));
-            var mr = go.GetComponent<MeshRenderer>(); mr.sharedMaterials = new[] { walk, asphalt[(int)r.kind] }; mr.shadowCastingMode = ShadowCastingMode.Off;
-            roads[r.id] = go;
+            foreach (var g in roads.Values) Kill(g); roads.Clear(); Kill(junctionGo);
+            Junctions = HandCity.Junctions.Find(w.Roads);
+            for (int i = 0; i < w.Roads.Count; i++)
+            {
+                var r = w.Roads[i];
+                var go = new GameObject("road" + r.id, typeof(MeshFilter), typeof(MeshRenderer)); go.transform.SetParent(root, false);
+                go.GetComponent<MeshFilter>().sharedMesh = r.kind == RoadKind.Path ? RoadMesh(r, i) : CutRoadMesh(r, i, Junctions);
+                var mr = go.GetComponent<MeshRenderer>(); mr.sharedMaterials = new[] { walk, asphalt[(int)r.kind] }; mr.shadowCastingMode = ShadowCastingMode.Off;
+                roads[r.id] = go;
+            }
+            if (Junctions.Count > 0)
+            {
+                junctionGo = new GameObject("junctions", typeof(MeshFilter), typeof(MeshRenderer)); junctionGo.transform.SetParent(root, false);
+                junctionGo.GetComponent<MeshFilter>().sharedMesh = JunctionMesh(Junctions);
+                var mr = junctionGo.GetComponent<MeshRenderer>(); mr.sharedMaterials = new[] { walk, asphalt[(int)RoadKind.Street] }; mr.shadowCastingMode = ShadowCastingMode.Off;
+            }
         }
 
+        // 높이: 보도 띠 .06~.08 < 교차로 보도 .085 < 아스팔트 띠 .10~.14 < 교차로 아스팔트 .145
+        const float JWalkY = .085f, JRoadY = .145f, PlainU = .38f;
+
+        /// <summary>교차로 안을 뺀 도로 조각들. 막다른 끝에만 둥근 마감.</summary>
+        public static Mesh CutRoadMesh(Road r, int order, List<Junction> js)
+        {
+            var k = new MeshKit(2); float half = Rules.RoadWidth(r.kind) / 2, outer = Rules.RoadOuter(r.kind);
+            float lift = .002f * (order % 20); float len = Geo.Length(r.pts);
+            foreach (var (a, b) in HandCity.Junctions.Keep(r, js))
+            {
+                var piece = HandCity.Junctions.Slice(r.pts, a, b);
+                k.Ribbon(0, piece, outer, .06f + lift * .5f, 4, a);
+                k.Ribbon(1, piece, half, .1f + lift, 12, a);
+                if (a < .01f) { k.Disc(0, piece[0], outer, .06f + lift * .5f); k.Disc(1, piece[0], half, .1f + lift - .001f); }
+                if (b > len - .01f) { k.Disc(0, piece[^1], outer, .06f + lift * .5f); k.Disc(1, piece[^1], half, .1f + lift - .001f); }
+            }
+            return k.Build("road" + r.id);
+        }
+
+        /// <summary>교차로 판: 팔마다 잘린 끝의 양 모서리를 각도 순으로 이은 다각형 (보도 폭 한 장, 차도 폭 한 장).
+        /// 가운데 작은 원은 꺾인 길 바깥 모서리를 둥글게.</summary>
+        public static Mesh JunctionMesh(List<Junction> js)
+        {
+            var k = new MeshKit(2); var flat = new Vector2(PlainU, .5f);
+            foreach (var j in js)
+            {
+                var arms = new List<Arm>(j.Arms);
+                arms.Sort((x, y) => Mathf.Atan2(x.dir.z, x.dir.x).CompareTo(Mathf.Atan2(y.dir.z, y.dir.x)));
+                for (int layer = 0; layer < 2; layer++)
+                {
+                    var ring = new List<Vector3>();
+                    foreach (var a in arms)
+                    {
+                        float w = layer == 0 ? Rules.RoadOuter(a.road.kind) : Rules.RoadWidth(a.road.kind) / 2;
+                        float at = a.s + a.sign * (a.cut + .15f);   // 조금 겹쳐 틈이 안 보이게
+                        var e = HandCity.Junctions.PointAt(a.road.pts, at);
+                        var d = HandCity.Junctions.PointAt(a.road.pts, at + a.sign * .5f) - e; d.y = 0;
+                        d = d.sqrMagnitude < 1e-6f ? a.dir : d.normalized;
+                        if (Vector3.Dot(d, a.dir) < 0) d = -d;
+                        var side = new Vector3(-d.z, 0, d.x);   // 팔 방향에서 왼쪽(반시계)
+                        ring.Add(e - side * w); ring.Add(e + side * w);   // 각도 순으로 돌 때 오른쪽 모서리 → 왼쪽 모서리
+                    }
+                    float y = layer == 0 ? JWalkY : JRoadY;
+                    k.Fan(layer, j.P, ring, y, flat);
+                    k.Disc(layer, j.P, layer == 0 ? j.MinOuter : j.MinHalf, y, 24, PlainU);
+                }
+            }
+            return k.Build("junctions");
+        }
+
+        /// <summary>자르지 않은 도로 (그리는 중 미리보기, 산책로).</summary>
         public static Mesh RoadMesh(Road r, int order)
         {
             var k = new MeshKit(2); float half = Rules.RoadWidth(r.kind) / 2, outer = Rules.RoadOuter(r.kind);
@@ -71,12 +138,11 @@ namespace HandCity
                 k.Ribbon(0, r.pts, outer, .06f + lift * .5f, 4);
                 k.Disc(0, r.pts[0], outer, .06f + lift * .5f); k.Disc(0, r.pts[^1], outer, .06f + lift * .5f);
             }
-            k.Ribbon(1, r.pts, half, .1f + lift, r.kind == RoadKind.Path ? 6 : 12);
-            k.Disc(1, r.pts[0], half, .1f + lift - .001f); k.Disc(1, r.pts[^1], half, .1f + lift - .001f);
+            float y = r.kind == RoadKind.Path ? .09f + lift * .2f : .1f + lift;   // 산책로는 보도 위·차도 아래: 도로를 건너도 차도를 덮지 않음
+            k.Ribbon(1, r.pts, half, y, r.kind == RoadKind.Path ? 6 : 12);
+            k.Disc(1, r.pts[0], half, y - .001f); k.Disc(1, r.pts[^1], half, y - .001f);
             return k.Build("road" + r.id);
         }
-
-        public void RemoveRoad(int id) { if (roads.TryGetValue(id, out var g)) { Kill(g); roads.Remove(id); } }
 
         // ---- 건물
         public void AddBld(Bld b)
