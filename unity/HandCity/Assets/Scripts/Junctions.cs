@@ -38,17 +38,6 @@ namespace HandCity
             return Cum(p)[seg] + Vector2.Distance(Geo.Flat(p[seg]), Geo.Flat(c));
         }
 
-        static bool SegCross(Vector2 a, Vector2 b, Vector2 c, Vector2 d, out Vector2 x)
-        {
-            x = default;
-            var r = b - a; var s = d - c; float den = r.x * s.y - r.y * s.x;
-            if (Mathf.Abs(den) < 1e-6f) return false;
-            var ac = c - a; float t = (ac.x * s.y - ac.y * s.x) / den, u = (ac.x * r.y - ac.y * r.x) / den;
-            const float e = 1e-3f;   // 두 선이 꼭 점(꺾임)에서 엇갈리면 소수점 오차로 양쪽 조각 모두에서 빠질 수 있음
-            if (t < -e || t > 1 + e || u < -e || u > 1 + e) return false;
-            x = a + r * t; return true;
-        }
-
         public static List<Junction> Find(List<Road> all)
         {
             var roads = all.FindAll(r => r.kind != RoadKind.Path && r.pts != null && r.pts.Count >= 2);
@@ -59,8 +48,8 @@ namespace HandCity
                     foreach (var o in roads)
                     {
                         if (o == r) continue;
-                        Geo.Closest(o.pts, e, out float d, out _);
-                        if (d < Touch) { raw.Add(new Vector3(e.x, 0, e.z)); break; }
+                        var q = Geo.Closest(o.pts, e, out float d, out _);
+                        if (d < Touch && Mathf.Abs(q.y - e.y) < 2) { raw.Add(e); break; }   // 높이가 다르면 위·아래로 지나감
                     }
             // 2) 가운데끼리 엇갈림
             var box = new Dictionary<Road, Rect>();
@@ -81,7 +70,11 @@ namespace HandCity
                         var sr = Rect.MinMaxRect(Mathf.Min(a0.x, a1.x) - 1, Mathf.Min(a0.y, a1.y) - 1, Mathf.Max(a0.x, a1.x) + 1, Mathf.Max(a0.y, a1.y) + 1);
                         if (!sr.Overlaps(box[b])) continue;
                         for (int t = 0; t < b.pts.Count - 1; t++)
-                            if (SegCross(a0, a1, Geo.Flat(b.pts[t]), Geo.Flat(b.pts[t + 1]), out var x)) raw.Add(Geo.Up(x));
+                            if (Geo.SegCross(a0, a1, Geo.Flat(b.pts[t]), Geo.Flat(b.pts[t + 1]), out float ta, out float tb))
+                            {
+                                float ya = Mathf.Lerp(a.pts[s].y, a.pts[s + 1].y, ta), yb = Mathf.Lerp(b.pts[t].y, b.pts[t + 1].y, tb);
+                                if (Mathf.Abs(ya - yb) < 2) raw.Add(Geo.Up(Vector2.Lerp(a0, a1, ta), ya));   // 입체 교차는 교차로가 아님
+                            }
                     }
                 }
             // 가까운 점은 하나로 (먼저 찾은 끝 점이 기준)
@@ -96,6 +89,7 @@ namespace HandCity
                 foreach (var r in roads)
                 {
                     float s = ArcAt(r.pts, p, out float d); if (d > Touch + .5f) continue;
+                    if (Mathf.Abs(PointAt(r.pts, s).y - p.y) > 2) continue;   // 이 점 위·아래를 지나가는 도로
                     float len = Geo.Length(r.pts); hit.Add(r);
                     if (s > .5f) j.Arms.Add(new Arm { road = r, dir = -Dir(r.pts, s, -1), s = s, sign = -1 });
                     if (s < len - .5f) j.Arms.Add(new Arm { road = r, dir = Dir(r.pts, s, 1), s = s, sign = 1 });

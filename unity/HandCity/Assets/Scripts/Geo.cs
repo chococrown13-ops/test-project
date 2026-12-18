@@ -140,6 +140,17 @@ namespace HandCity
             return Resample(s, step);
         }
 
+        /// <summary>두 선분이 엇갈리면 true, t·u = 각 선분 위 비율. 꼭 점에서 엇갈려도 놓치지 않게 조금 봐줌.</summary>
+        public static bool SegCross(Vector2 a, Vector2 b, Vector2 c, Vector2 d, out float t, out float u)
+        {
+            t = u = 0;
+            var r = b - a; var s = d - c; float den = r.x * s.y - r.y * s.x;
+            if (Mathf.Abs(den) < 1e-6f) return false;
+            var ac = c - a; t = (ac.x * s.y - ac.y * s.x) / den; u = (ac.x * r.y - ac.y * r.x) / den;
+            const float e = 1e-3f;
+            return t >= -e && t <= 1 + e && u >= -e && u <= 1 + e;
+        }
+
         public static float SegDist(Vector2 q, Vector2 a, Vector2 b) => Vector2.Distance(q, SegClosest(q, a, b, out _));
 
         public static Vector2 SegClosest(Vector2 q, Vector2 a, Vector2 b, out float t)
@@ -156,9 +167,9 @@ namespace HandCity
             if (p.Count == 1) { dist = Vector2.Distance(fq, Flat(p[0])); return p[0]; }
             for (int i = 0; i < p.Count - 1; i++)
             {
-                var c = SegClosest(fq, Flat(p[i]), Flat(p[i + 1]), out _);
+                var c = SegClosest(fq, Flat(p[i]), Flat(p[i + 1]), out float t);
                 float d = Vector2.Distance(fq, c);
-                if (d < dist) { dist = d; seg = i; best = Up(c); }
+                if (d < dist) { dist = d; seg = i; best = Up(c, Mathf.Lerp(p[i].y, p[i + 1].y, t)); }   // y = 그 자리 도로 높이
             }
             return best;
         }

@@ -43,31 +43,60 @@ namespace HandCity
 
         public static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
 
-        /// <summary>도로 무늬: 가로 u(0..1) = 도로 폭, 세로 v = 길이 방향 (12m에 한 번).</summary>
+        /// <summary>도로 무늬: 가로 u(0..1) = 도로 폭, 세로 v = 길이 방향 (12m에 한 번).
+        /// 바탕(색·잡음)은 AsphaltPlain과 같은 식이라 교차로 판과 이음매가 안 보임.</summary>
         public static Texture2D Asphalt(RoadKind k)
         {
-            const int W = 128, H = 256;
+            const int W = 256, H = 256;
             var t = new Texture2D(W, H, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 8 };
-            var px = new Color32[W * H]; var rng = new System.Random((int)k + 3);
+            var px = new Color32[W * H];
+            float width = Rules.RoadWidth(k);
             for (int y = 0; y < H; y++)
                 for (int x = 0; x < W; x++)
                 {
-                    float u = (x + .5f) / W, v = (y + .5f) / H;
-                    float n = (float)rng.NextDouble() * .06f + Mathf.PerlinNoise(x * .15f, y * .15f) * .05f;
-                    Color c;
-                    if (k == RoadKind.Path) c = new Color(.78f + n, .70f + n, .56f + n * .8f);
-                    else
+                    float u = (x + .5f) / W, v = (y + .5f) / H, m = u * width;   // m: 왼쪽 가장자리에서 미터
+                    Color c = k == RoadKind.Path ? PathColor(x, y) : AsphaltColor(x * width / W * 16, y * 12f / H * 16);
+                    if (k != RoadKind.Path)
                     {
-                        c = new Color(.26f + n, .27f + n, .29f + n);
-                        bool edge = u > .035f && u < .055f || u > .945f && u < .965f;
-                        bool dash = v % 1 < .55f;
-                        bool centre = k == RoadKind.Street ? Mathf.Abs(u - .5f) < .012f && dash : Mathf.Abs(u - .485f) < .008f || Mathf.Abs(u - .515f) < .008f;
-                        bool lane = k == RoadKind.Avenue && (Mathf.Abs(u - .27f) < .007f || Mathf.Abs(u - .73f) < .007f) && dash;
-                        if (edge || lane) c = new Color(.9f, .9f, .88f);
-                        if (centre) c = k == RoadKind.Avenue ? new Color(.93f, .74f, .2f) : new Color(.92f, .92f, .9f);
+                        bool dash = v % 1 < .5f; const float lw = .15f;
+                        bool white = false, yellow = false;
+                        if (k == RoadKind.Highway)
+                        {
+                            // 갓길 3m | 차로 3.5 | 차로 3.5 | .75 + 분리대 1 + .75 | 차로 | 차로 | 갓길
+                            white = Near(m, 3, lw) || Near(m, width - 3, lw) || (Near(m, 6.5f, lw) || Near(m, width - 6.5f, lw)) && dash;
+                            yellow = Near(m, 9.85f, lw) || Near(m, width - 9.85f, lw);
+                        }
+                        else
+                        {
+                            white = Near(m, .45f, lw) || Near(m, width - .45f, lw);
+                            if (k == RoadKind.Street) white |= Near(m, width / 2, lw) && dash;
+                            else { yellow = Near(m, width / 2 - .2f, .13f) || Near(m, width / 2 + .2f, .13f); white |= (Near(m, 3.5f, lw) || Near(m, width - 3.5f, lw)) && dash; }
+                        }
+                        if (white) c = new Color(.9f, .9f, .88f);
+                        if (yellow) c = new Color(.93f, .74f, .2f);
                     }
                     px[y * W + x] = c;
                 }
+            t.SetPixels32(px); t.Apply(true); return t;
+        }
+
+        static bool Near(float m, float at, float w) => Mathf.Abs(m - at) < w * .5f;
+
+        /// <summary>아스팔트 바탕 한 점 (cx, cy = 1/16m 단위 세상 좌표). 이어 붙여도 같은 결.</summary>
+        static Color AsphaltColor(float cx, float cy)
+        {
+            float n = Hash((int)cx, (int)cy) * .05f + Mathf.PerlinNoise(cx * .06f, cy * .06f) * .05f;
+            return new Color(.27f + n, .28f + n, .30f + n);
+        }
+        static Color PathColor(int x, int y) { float n = Hash(x, y) * .06f; return new Color(.78f + n, .70f + n, .56f + n * .8f); }
+
+        /// <summary>줄 없는 아스팔트 (교차로 판). 8m 한 장, 세상 좌표로 깔아 늘어나지 않음.</summary>
+        public static Texture2D AsphaltPlain()
+        {
+            const int S = 128;
+            var t = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 8 };
+            var px = new Color32[S * S];
+            for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) px[y * S + x] = AsphaltColor(x, y);
             t.SetPixels32(px); t.Apply(true); return t;
         }
 

@@ -207,7 +207,7 @@ namespace HandCity.EditorTools
             foreach (var (name, rs) in cases)
             {
                 var js = Junctions.Find(new List<Road>(rs));
-                var k = new MeshKit(2); var ring = RoadBuild.Junction(k, js[0]); var jm = k.Build("j");
+                var k = new MeshKit(RoadBuild.Subs); var ring = RoadBuild.Junction(k, js[0]); var jm = k.Build("j");
                 var verts = new List<Vector3>();
                 var meshes = new List<Mesh> { jm };
                 foreach (var r in rs) { var rm = CityView.CutRoadMesh(r, 0, js); meshes.Add(rm); foreach (var q in rm.vertices) if (Mathf.Abs(q.y - RoadBuild.YA) < 1e-4f) verts.Add(q); }
@@ -238,6 +238,75 @@ namespace HandCity.EditorTools
             var shortZig = Geo.Resample(Geo.Fillet(new List<Vector3> { new(0, 0, 100), new(12, 0, 135), new(24, 0, 100), new(36, 0, 135) }, Rules.RoadOuter(RoadKind.Street) + 3), 2);
             Check(w.RoadOverlap(shortZig, RoadKind.Street) == "너무 급하게 꺾여요", "road look: short zigzag too tight to round is refused");
             Check(w.RoadOverlap(f, RoadKind.Street) == null, $"road look: wide zigzag that rounds fine is allowed");
+            HighwayTests();
+        }
+
+        // 1단계: 고속도로 + 높이 (2026-12-18)
+        static void HighwayTests()
+        {
+            // 고속도로가 거리를 가로지르면 다리로 넘어감 (높이 Clear 이상), 교차로가 생기지 않음
+            var w = Flat(); var st = Rd(1, RoadKind.Street, 0, -150, 0, 150); w.Roads.Add(st);
+            var hw = Geo.Resample(new List<Vector3> { new(-300, 0, 0), new(300, 0, 0) }, 2);
+            Check(w.Grade(hw, RoadKind.Highway) == null, "highway: crossing a street can be graded");
+            float top = 0; foreach (var q in hw) top = Mathf.Max(top, q.y);
+            float atX0 = Geo.Closest(hw, Vector3.zero, out _, out _).y;
+            Check(atX0 >= Rules.Clear - .01f && hw[0].y == 0 && hw[^1].y == 0, $"highway: rises over the street ({atX0:0.0}m) and lands at both ends");
+            Check(w.CheckRoad(hw, RoadKind.Highway) == null, $"highway: graded highway passes the road checks ({w.CheckRoad(hw, RoadKind.Highway)})");
+            var hr = new Road { id = 2, kind = RoadKind.Highway, pts = hw }; w.Roads.Add(hr);
+            Check(Junctions.Find(w.Roads).Count == 0, "highway: no junction where it flies over the street");
+            var m = CityView.CutRoadMesh(hr, 0, Junctions.Find(w.Roads));
+            Check(MeshKit.DownFacing(m) == 0 && m.bounds.max.y > Rules.Clear && m.bounds.min.y < .01f, $"highway: bridge mesh reaches the ground (pillars) and has no flipped road faces ({MeshKit.DownFacing(m)})");
+            int under = 0; var vs = m.vertices; var t2 = m.GetTriangles(RoadBuild.Conc);
+            for (int i = 0; i < t2.Length; i += 3) if (Vector3.Cross(vs[t2[i + 1]] - vs[t2[i]], vs[t2[i + 2]] - vs[t2[i]]).y < -1e-4f) under++;
+            Check(under > 0, $"highway: bridge underside faces down ({under} tris)");
+            Object.DestroyImmediate(m);
+
+            // 거리를 땅 위 고속도로에 그으면 거리가 넘어감
+            var w2 = Flat(); w2.Roads.Add(new Road { id = 1, kind = RoadKind.Highway, pts = Geo.Resample(new List<Vector3> { new(-300, 0, 0), new(300, 0, 0) }, 2) });
+            var over = Geo.Resample(new List<Vector3> { new(0, 0, -150), new(0, 0, 150) }, 2);
+            Check(w2.Grade(over, RoadKind.Street) == null && Geo.Closest(over, Vector3.zero, out _, out _).y >= Rules.Clear - .01f, "highway: a street drawn across a ground highway bridges over it");
+            // 너무 짧으면 오르내릴 거리가 모자람
+            var shortOver = Geo.Resample(new List<Vector3> { new(0, 0, -40), new(0, 0, 40) }, 2);
+            Check(w2.Grade(shortOver, RoadKind.Street) == "다리를 오르내릴 거리가 모자라요", "highway: too short to climb over is refused");
+            // 거리끼리는 여전히 땅에서 만남
+            var w3 = Flat(); w3.Roads.Add(Rd(1, RoadKind.Street, -100, 0, 100, 0));
+            var cross = Geo.Resample(new List<Vector3> { new(0, 0, -60), new(0, 0, 60) }, 2);
+            Check(w3.Grade(cross, RoadKind.Street) == null && cross.TrueForAll(q => q.y == 0), "highway: streets still meet at grade");
+            // 물 건너기: 다리가 되면 허용, 땅바닥이면 거절
+            var wet = Flat();
+            for (int z = -20; z <= 20; z++) for (int x = -300; x <= 300; x++) wet.Paint[(z + (int)Rules.Half) * Rules.Size + x + (int)Rules.Half] = (byte)Ground.Water;
+            var river = Geo.Resample(new List<Vector3> { new(0, 0, -150), new(0, 0, 150) }, 2);
+            Check(wet.Grade(river, RoadKind.Street) == null && wet.CheckRoad(river, RoadKind.Street) == null, $"highway: a street can bridge a river ({wet.CheckRoad(river, RoadKind.Street)})");
+            var flatRiver = Geo.Resample(new List<Vector3> { new(0, 0, -150), new(0, 0, 150) }, 2);
+            Check(wet.CheckRoad(flatRiver, RoadKind.Street) != null, "highway: an ungraded road over water is refused");
+            // 건물은 고속도로로 이어지지 않음
+            var w4 = Flat(); w4.Roads.Add(new Road { id = 1, kind = RoadKind.Highway, pts = Geo.Resample(new List<Vector3> { new(-100, 0, 0), new(100, 0, 0) }, 2) });
+            Check(!w4.Connected(new Bld { kind = BldKind.House, c = new Vector2(0, 16), w = 8, d = 8, floors = 2 }), "highway: buildings do not connect to a highway");
+            // 옛 도로 (높이 0)는 그대로, T자 교차로에는 건널목 칠이 있음
+            var rs = new List<Road> { Rd(1, RoadKind.Street, -60, 0, 60, 0), Rd(2, RoadKind.Avenue, 0, 0, 0, 70) };
+            var js = Junctions.Find(rs); var jm = CityView.JunctionMesh(js);
+            Check(jm.GetTriangles(RoadBuild.Paint).Length >= 6 * 8, $"junction: crosswalk and stop-line paint at a T ({jm.GetTriangles(RoadBuild.Paint).Length / 6} rects)");
+            Check(MeshKit.DownFacing(jm) == 0 && jm.bounds.max.y < .3f, "junction: ground junction stays flat");
+            // 건널목·정지선 자리(팔 끝에서 0.6~4.8m)에는 차선 무늬 도로가 없음 (사용자 지적: 건널목과 차선이 겹침)
+            int under2 = 0, plainTris = 0;
+            foreach (var r in rs)
+            {
+                var rm = CityView.CutRoadMesh(r, 0, js); var rv = rm.vertices; plainTris += rm.GetTriangles(RoadBuild.Plain).Length / 3;
+                var ti = rm.GetTriangles(RoadBuild.Asph);
+                foreach (var a in js[0].Arms)
+                {
+                    var (e, d) = RoadBuild.ArmEnd(a);
+                    for (int i = 0; i < ti.Length; i += 3)
+                    {
+                        var c = (rv[ti[i]] + rv[ti[i + 1]] + rv[ti[i + 2]]) / 3; c.y = 0; var off = c - new Vector3(e.x, 0, e.z);
+                        float along = Vector3.Dot(off, d), lat = Mathf.Abs(Vector3.Dot(off, RoadBuild.Right(d)));
+                        if (along > .6f && along < 4.8f && lat < Rules.RoadWidth(a.road.kind) / 2) under2++;
+                    }
+                }
+                Object.DestroyImmediate(rm);
+            }
+            Check(under2 == 0 && plainTris > 0, $"junction: no lane markings under the crosswalk ({under2} lane tris, {plainTris} plain tris)");
+            Object.DestroyImmediate(jm);
         }
 
         static void PlaceTests()

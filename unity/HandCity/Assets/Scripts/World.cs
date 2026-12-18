@@ -6,10 +6,11 @@ using UnityEngine;
 
 namespace HandCity
 {
-    public enum RoadKind { Street, Avenue, Path }
+    public enum RoadKind { Street, Avenue, Path, Highway }   // 저장은 숫자: 뒤에만 덧붙임
     public enum BldKind { House, Shop, Office }
     public enum Ground : byte { Grass, Sand, Rock, Water }
 
+    /// <summary>도로: 중심선 점들. 점의 y = 땅에서 높이 (고가·다리, 2026-12-18부터. 옛 저장은 모두 0).</summary>
     [Serializable] public class Road { public int id; public RoadKind kind; public List<Vector3> pts = new(); }
     [Serializable] public class Bld { public int id; public BldKind kind; public Vector2 c; public float yaw, w = 10, d = 10; public int floors = 2, seed; }
 
@@ -17,10 +18,16 @@ namespace HandCity
     {
         public const int Size = 1024;           // 땅 한 변 (m), 가운데가 (0,0)
         public const float Half = Size / 2f;
-        public static float RoadWidth(RoadKind k) => k switch { RoadKind.Avenue => 14f, RoadKind.Path => 3f, _ => 8f };
-        public static float RoadOuter(RoadKind k) => RoadWidth(k) / 2 + (k == RoadKind.Path ? 0 : 2.2f);   // 보도까지
-        public static int RoadCostPerM(RoadKind k) => k switch { RoadKind.Avenue => 70, RoadKind.Path => 8, _ => 40 };
-        public static string Name(RoadKind k) => k switch { RoadKind.Avenue => "대로", RoadKind.Path => "산책로", _ => "거리" };
+        // 고속도로: 편도 2차로(3.5m) + 갓길 3m + 안쪽 여유 .75m, 가운데 분리대 1m → 차도 21m, 양옆 방호벽
+        public static float RoadWidth(RoadKind k) => k switch { RoadKind.Avenue => 14f, RoadKind.Path => 3f, RoadKind.Highway => 21f, _ => 8f };
+        public static float RoadOuter(RoadKind k) => RoadWidth(k) / 2 + k switch { RoadKind.Path => 0, RoadKind.Highway => .5f, _ => 2.2f };   // 보도·방호벽까지
+        public static int RoadCostPerM(RoadKind k) => k switch { RoadKind.Avenue => 70, RoadKind.Path => 8, RoadKind.Highway => 160, _ => 40 };
+        public static string Name(RoadKind k) => k switch { RoadKind.Avenue => "대로", RoadKind.Path => "산책로", RoadKind.Highway => "고속도로", _ => "거리" };
+        /// <summary>꺾인 곳 원호 반지름. 고속도로는 사진 속 나들목처럼 크게.</summary>
+        public static float CurveRadius(RoadKind k) => k == RoadKind.Highway ? 70f : k == RoadKind.Path ? 4f : RoadOuter(k) + 3;
+        // 높이: 다른 도로 위로 넘을 때 높이와 오르내리는 기울기
+        public const float Clear = 7f;          // 다리 높이 (밑으로 차가 지나감)
+        public static float Slope(RoadKind k) => k == RoadKind.Highway ? .05f : .07f;
         public static string Name(BldKind k) => k switch { BldKind.Shop => "상점", BldKind.Office => "사무실", _ => "주택" };
         public static int MaxFloors(BldKind k) => k switch { BldKind.Office => 14, BldKind.Shop => 5, _ => 6 };
         public static float FloorH(BldKind k) => k == BldKind.Office ? 3.6f : 3.2f;
@@ -70,9 +77,9 @@ namespace HandCity
             var front = Geo.FromLocal(new Vector2(0, -b.d / 2), b.c, b.yaw);
             foreach (var r in Roads)
             {
-                if (r.kind == RoadKind.Path) continue;
-                Geo.Closest(r.pts, Geo.Up(front), out float dist, out _);
-                if (dist < Rules.Access + Rules.RoadWidth(r.kind) / 2) return true;
+                if (r.kind == RoadKind.Path || r.kind == RoadKind.Highway) continue;   // 고속도로엔 집 앞 출입이 없음
+                var q = Geo.Closest(r.pts, Geo.Up(front), out float dist, out _);
+                if (q.y < 1 && dist < Rules.Access + Rules.RoadWidth(r.kind) / 2) return true;   // 다리 위에서는 못 들어감
             }
             return false;
         }
@@ -105,7 +112,7 @@ namespace HandCity
         public string CheckRoad(List<Vector3> pts, RoadKind kind)
         {
             if (pts.Count < 2 || Geo.Length(pts) < 6) return "너무 짧아요";
-            foreach (var p in pts) { if (!Inside(Geo.Flat(p), 8)) return "땅 밖이에요"; if (At(p.x, p.z) == Ground.Water) return "물 위에는 다리가 아직 없어요"; }
+            foreach (var p in pts) { if (!Inside(Geo.Flat(p), 8)) return "땅 밖이에요"; if (At(p.x, p.z) == Ground.Water && p.y < 3) return "물을 건너기엔 다리 놓을 거리가 모자라요"; }
             float half = Rules.RoadOuter(kind);
             foreach (var b in Blds) if (Geo.LineHitsBox(pts, half - .3f, b.c, b.yaw, b.w, b.d)) return "건물과 겹쳐요";
             return RoadOverlap(pts, kind);
@@ -118,7 +125,7 @@ namespace HandCity
             if (kind == RoadKind.Path) return null;
             float o = Rules.RoadOuter(kind);
             // 꺾임이 보도 반폭보다 급하면 안쪽 보도가 서로 부딪혀 깨짐 (둥글릴 자리가 모자란 짧은 지그재그)
-            if (Geo.MinRadius(pts) < o + .5f) return "너무 급하게 꺾여요";
+            if (Geo.MinRadius(pts) < (kind == RoadKind.Highway ? 40 : o + .5f)) return "너무 급하게 꺾여요";
             var cum = new float[pts.Count]; for (int i = 1; i < pts.Count; i++) cum[i] = cum[i - 1] + Vector2.Distance(Geo.Flat(pts[i - 1]), Geo.Flat(pts[i]));
             for (int i = 0; i < pts.Count; i += 2)
                 for (int j = i + 2; j < pts.Count; j += 2)
@@ -129,11 +136,53 @@ namespace HandCity
                 float lim = (o + Rules.RoadOuter(r.kind)) * .9f, run = 0, worst = 0;
                 for (int i = 0; i < pts.Count; i++)
                 {
-                    Geo.Closest(r.pts, pts[i], out float d, out _);
-                    run = d < lim ? run + (i > 0 ? cum[i] - cum[i - 1] : 0) : 0; worst = Mathf.Max(worst, run);
+                    var q = Geo.Closest(r.pts, pts[i], out float d, out _);
+                    bool near = d < lim && Mathf.Abs(q.y - pts[i].y) < 4;   // 위아래로 지나가면 붙어도 됨 (다리 밑 도로)
+                    run = near ? run + (i > 0 ? cum[i] - cum[i - 1] : 0) : 0; worst = Mathf.Max(worst, run);
                 }
                 if (worst > lim * 2 / Mathf.Sin(25 * Mathf.Deg2Rad) + 2) return "다른 도로와 너무 붙어요";
             }
+            return null;
+        }
+
+        /// <summary>새 도로의 높이(점 y)를 정함. 고속도로와 만나는 곳(어느 쪽이 고속도로든), 다리 위 도로 밑, 물 위는
+        /// 교차로 대신 위로 넘어감(다리) 또는 밑으로 지나감. 거리·대로끼리는 땅에서 만나 교차로가 됨.
+        /// 양 끝은 땅이어야 함 (다른 도로에 이어지므로). 못 하면 까닭을 돌려줌.</summary>
+        public string Grade(List<Vector3> pts, RoadKind kind)
+        {
+            for (int i = 0; i < pts.Count; i++) pts[i] = new Vector3(pts[i].x, 0, pts[i].z);
+            if (pts.Count < 2) return null;
+            var cum = new float[pts.Count]; for (int i = 1; i < pts.Count; i++) cum[i] = cum[i - 1] + Vector2.Distance(Geo.Flat(pts[i - 1]), Geo.Flat(pts[i]));
+            float len = cum[^1], g = Rules.Slope(kind);
+            var bumps = new List<(float s0, float s1, float h)>();   // [s0, s1] 구간은 높이 h, 그 밖은 g 기울기로 내려옴
+            foreach (var r in Roads)
+            {
+                if (r.pts.Count < 2) continue;
+                for (int i = 0; i < pts.Count - 1; i++)
+                    for (int j = 0; j < r.pts.Count - 1; j++)
+                    {
+                        if (!Geo.SegCross(Geo.Flat(pts[i]), Geo.Flat(pts[i + 1]), Geo.Flat(r.pts[j]), Geo.Flat(r.pts[j + 1]), out float t, out float u)) continue;
+                        float ho = Mathf.Lerp(r.pts[j].y, r.pts[j + 1].y, u), s = Mathf.Lerp(cum[i], cum[i + 1], t);
+                        bool sep = kind == RoadKind.Highway || r.kind == RoadKind.Highway || ho > 1;
+                        if (!sep) continue;                                  // 땅에서 만나는 교차로
+                        if (ho >= Rules.Clear - .5f) continue;              // 이미 높은 다리 밑으로 지나감
+                        var d1 = pts[i + 1] - pts[i]; var d2 = r.pts[j + 1] - r.pts[j]; d1.y = d2.y = 0;
+                        float sin = Mathf.Max(.3f, Mathf.Abs(Vector3.Cross(d1.normalized, d2.normalized).y));
+                        float w = Rules.RoadOuter(r.kind) / sin + 3;
+                        bumps.Add((s - w, s + w, ho + Rules.Clear));
+                    }
+            }
+            // 물 위: 물이 끝난 뒤 조금 더 평평하게
+            for (int i = 0; i < pts.Count; i++)
+                if (At(pts[i].x, pts[i].z) == Ground.Water) bumps.Add((cum[i] - 6, cum[i] + 6, 5f));
+            if (bumps.Count == 0) return null;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float h = 0;
+                foreach (var (s0, s1, bh) in bumps) { float out_ = Mathf.Max(0, s0 - cum[i], cum[i] - s1); h = Mathf.Max(h, bh - out_ * g); }
+                pts[i] = new Vector3(pts[i].x, h, pts[i].z);
+            }
+            if (pts[0].y > .05f || pts[^1].y > .05f) return "다리를 오르내릴 거리가 모자라요";
             return null;
         }
 
@@ -145,10 +194,11 @@ namespace HandCity
             {
                 if (r == skip) continue;
                 var q = Geo.Closest(r.pts, p, out float d, out _);
+                if (q.y > .5f) d = float.MaxValue;   // 다리 위 가운데에는 못 붙임
                 // 끝점끼리는 더 끌어당김: 이어 그리기가 쉬움
                 float de0 = Vector3.Distance(Flat0(p), Flat0(r.pts[0])), de1 = Vector3.Distance(Flat0(p), Flat0(r.pts[^1]));
-                if (de0 < best * 1.4f && de0 <= d + 3) { q = r.pts[0]; d = de0 / 1.4f; }
-                if (de1 < best * 1.4f && de1 <= d + 3) { q = r.pts[^1]; d = de1 / 1.4f; }
+                if (de0 < best * 1.4f && de0 <= d + 3 && r.pts[0].y < .5f) { q = r.pts[0]; d = de0 / 1.4f; }
+                if (de1 < best * 1.4f && de1 <= d + 3 && r.pts[^1].y < .5f) { q = r.pts[^1]; d = de1 / 1.4f; }
                 if (d < best) { best = d; at = q; hit = true; }
             }
             if (hit) p = new Vector3(at.x, 0, at.z);

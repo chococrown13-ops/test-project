@@ -102,6 +102,14 @@ namespace HandCity
             var t = subs[s]; t.Add(a); t.Add(b); t.Add(c);
         }
 
+        /// <summary>아래를 보는 삼각형 (다리 밑면).</summary>
+        public void TriDown(int s, int a, int b, int c)
+        {
+            var e1 = v[b] - v[a]; var e2 = v[c] - v[a];
+            if (e1.z * e2.x - e1.x * e2.z > 0) (b, c) = (c, b);
+            var t = subs[s]; t.Add(a); t.Add(b); t.Add(c);
+        }
+
         /// <summary>땅에 세운 옆면 a→b, 높이 y0~y1, face 쪽을 봄. u는 길이 무늬.</summary>
         public void Side(int s, Vector3 a, Vector3 b, float y0, float y1, Vector3 face, float u0, float u1)
         {
@@ -114,11 +122,23 @@ namespace HandCity
             var t = subs[s]; t.Add(o); t.Add(o + 1); t.Add(o + 2); t.Add(o); t.Add(o + 2); t.Add(o + 3);
         }
 
-        /// <summary>삼각형 중 아래를 보는 것 수 (시험용: 접힌 띠·뒤집힌 판 찾기).</summary>
-        public static int DownFacing(Mesh m)
+        /// <summary>네 점 옆면 (아래 a, 위 a, 위 b, 아래 b), face 쪽을 봄. 높이가 점마다 달라도 됨 (오르내리는 다리).</summary>
+        public void SideQ(int s, Vector3 aLo, Vector3 aHi, Vector3 bHi, Vector3 bLo, Vector3 face, float u0, float u1)
+        {
+            var along = bLo - aLo; along.y = 0; var nn = new Vector3(along.z, 0, -along.x).normalized;
+            if (Vector3.Dot(nn, face) < 0) { (aLo, bLo) = (bLo, aLo); (aHi, bHi) = (bHi, aHi); (u0, u1) = (u1, u0); nn = -nn; }
+            int o = v.Count;
+            v.Add(aLo); v.Add(aHi); v.Add(bHi); v.Add(bLo);
+            for (int i = 0; i < 4; i++) n.Add(nn);
+            uv.Add(new Vector2(u0, aLo.y)); uv.Add(new Vector2(u0, aHi.y)); uv.Add(new Vector2(u1, bHi.y)); uv.Add(new Vector2(u1, bLo.y));
+            var t = subs[s]; t.Add(o); t.Add(o + 1); t.Add(o + 2); t.Add(o); t.Add(o + 2); t.Add(o + 3);
+        }
+
+        /// <summary>삼각형 중 아래를 보는 것 수 (시험용: 접힌 띠·뒤집힌 판 찾기). 다리 밑면이 있는 콘크리트 칸(2)부터는 뺌.</summary>
+        public static int DownFacing(Mesh m, int subs = 2)
         {
             var vs = m.vertices; int bad = 0;
-            for (int s = 0; s < m.subMeshCount; s++)
+            for (int s = 0; s < Mathf.Min(subs, m.subMeshCount); s++)
             {
                 var t = m.GetTriangles(s);
                 for (int i = 0; i < t.Length; i += 3) { var c = Vector3.Cross(vs[t[i + 1]] - vs[t[i]], vs[t[i + 2]] - vs[t[i]]); if (c.y < -1e-4f) bad++; }

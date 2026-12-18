@@ -16,10 +16,13 @@ namespace HandCity
             AddRoad(w, RoadKind.Street, L(0, 40, 10, -20, 40, -80, 90, -120));
             AddRoad(w, RoadKind.Street, L(-90, 46, -110, 110, -60, 165, -15, 160));
             AddRoad(w, RoadKind.Path, L(90, 28, 130, 90, 120, 150));
+            // 고속도로: 마을 남쪽을 크게 휘어 지나가며 거리 위로 넘어감 (다리·교각)
+            var hw = Geo.Resample(Geo.CatmullRom(L(-420, -20, -200, -70, 0, -95, 200, -80, 420, -150), 1.5f), 2);
+            if (w.Grade(hw, RoadKind.Highway) == null) { var r = new Road { id = w.NextId++, kind = RoadKind.Highway, pts = hw }; w.Roads.Add(r); w.ClearTreesRoad(hw, Rules.RoadOuter(RoadKind.Highway)); }
             var rng = new System.Random(3);
             foreach (var r in w.Roads.ToArray())
             {
-                if (r.kind == RoadKind.Path) continue;
+                if (r.kind is RoadKind.Path or RoadKind.Highway) continue;
                 for (int i = 4; i < r.pts.Count - 4; i += 9)
                     foreach (int side in new[] { -1, 1 })
                     {
@@ -55,6 +58,8 @@ namespace HandCity
                 2 => (new Vector3(-20, 0, 60), 200f, 28f, 90f),
                 3 => (new Vector3(0, 0, -60), 0f, 60f, 520f),
                 4 => (new Vector3(10, 0, 0), 20f, 40f, 60f),
+                5 => (new Vector3(55, 4, -95), 290f, 20f, 85f),
+                6 => (new Vector3(55, 4, -95), 200f, 32f, 140f),
                 _ => (new Vector3(0, 0, 30), 25f, 48f, 170f),
             };
             c.Apply();

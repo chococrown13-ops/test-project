@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace HandCity
 {
-    public enum ToolId { Select, Street, Avenue, Path, House, Shop, Office, Tree, Grass, Sand, Rock, Water, Erase }
+    public enum ToolId { Select, Street, Avenue, Path, House, Shop, Office, Tree, Grass, Sand, Rock, Water, Erase, Highway }
 
     public partial class Game : MonoBehaviour
     {
@@ -83,7 +83,7 @@ namespace HandCity
             Vector3? gp = ms != null ? cam.Ground(ms.position.ReadValue()) : null;
             switch (tool)
             {
-                case ToolId.Street: case ToolId.Avenue: case ToolId.Path: RoadTool(gp, free); break;
+                case ToolId.Street: case ToolId.Avenue: case ToolId.Path: case ToolId.Highway: RoadTool(gp, free); break;
                 case ToolId.House: case ToolId.Shop: case ToolId.Office: case ToolId.Select: BldTool(gp, free); break;
                 case ToolId.Tree: case ToolId.Grass: case ToolId.Sand: case ToolId.Rock: case ToolId.Water: BrushTool(gp, free, dt); break;
                 case ToolId.Erase: EraseTool(gp, free); break;
@@ -107,7 +107,7 @@ namespace HandCity
             if (kb.rightBracketKey.wasPressedThisFrame) brush = Mathf.Min(80, brush * 1.3f);
             if (kb.spaceKey.wasPressedThisFrame) speed = speed == 0 ? 1 : 0;
             if (ctrl) return;
-            var map = new (Key k, ToolId t)[] { (Key.Digit1, ToolId.Street), (Key.Digit2, ToolId.Avenue), (Key.Digit3, ToolId.Path), (Key.Digit4, ToolId.House), (Key.Digit5, ToolId.Shop), (Key.Digit6, ToolId.Office), (Key.Digit7, ToolId.Tree), (Key.Digit8, ToolId.Grass), (Key.Digit9, ToolId.Sand), (Key.Digit0, ToolId.Water), (Key.X, ToolId.Erase), (Key.V, ToolId.Select) };
+            var map = new (Key k, ToolId t)[] { (Key.Digit1, ToolId.Street), (Key.Digit2, ToolId.Avenue), (Key.Digit3, ToolId.Path), (Key.Digit4, ToolId.House), (Key.Digit5, ToolId.Shop), (Key.Digit6, ToolId.Office), (Key.Digit7, ToolId.Tree), (Key.Digit8, ToolId.Grass), (Key.Digit9, ToolId.Sand), (Key.Digit0, ToolId.Water), (Key.H, ToolId.Highway), (Key.X, ToolId.Erase), (Key.V, ToolId.Select) };
             foreach (var (k, t) in map) if (kb[k].wasPressedThisFrame) SetTool(t);
             if (kb.tabKey.wasPressedThisFrame && IsRoad(tool)) { freehand = !freehand; CancelRoad(); RefreshTools(); }
         }
@@ -118,9 +118,9 @@ namespace HandCity
             CancelRoad(); stroking = false; tool = t; ring.SetActive(false); RefreshTools();
         }
 
-        static bool IsRoad(ToolId t) => t is ToolId.Street or ToolId.Avenue or ToolId.Path;
+        static bool IsRoad(ToolId t) => t is ToolId.Street or ToolId.Avenue or ToolId.Path or ToolId.Highway;
         static bool IsBld(ToolId t) => t is ToolId.House or ToolId.Shop or ToolId.Office;
-        static RoadKind RoadOf(ToolId t) => t == ToolId.Avenue ? RoadKind.Avenue : t == ToolId.Path ? RoadKind.Path : RoadKind.Street;
+        static RoadKind RoadOf(ToolId t) => t == ToolId.Avenue ? RoadKind.Avenue : t == ToolId.Path ? RoadKind.Path : t == ToolId.Highway ? RoadKind.Highway : RoadKind.Street;
         static BldKind BldOf(ToolId t) => t == ToolId.Shop ? BldKind.Shop : t == ToolId.Office ? BldKind.Office : BldKind.House;
 
         // ================================================================ 도로
@@ -158,7 +158,7 @@ namespace HandCity
             var a = r[0]; if (W.SnapEnd(ref a, reach)) r[0] = a;
             var b = r[^1]; if (r.Count > 1 && W.SnapEnd(ref b, reach)) r[^1] = b;
             // 꺾인 곳은 원호로 (반지름 = 보도 바깥 + 3m): 띠가 접히지 않고, 시티 빌더 도로처럼 반듯한 직선 + 둥근 모서리
-            float rad = Rules.RoadOuter(kind) + 3;
+            float rad = Rules.CurveRadius(kind);
             var corners = points ? r : Geo.Simplify(r, 2.5f);
             return Geo.Resample(Geo.Fillet(corners, rad), 2f);
         }
@@ -167,14 +167,14 @@ namespace HandCity
         {
             previewPts = MakeRoadLine(raw, kind, !freehand);
             previewCost = Mathf.RoundToInt(Geo.Length(previewPts) * Rules.RoadCostPerM(kind));
-            previewErr = previewPts.Count < 2 ? "더 그어 주세요" : W.CheckRoad(previewPts, kind) ?? (W.Money < previewCost ? "돈이 모자라요" : null);
+            previewErr = previewPts.Count < 2 ? "더 그어 주세요" : W.Grade(previewPts, kind) ?? W.CheckRoad(previewPts, kind) ?? (W.Money < previewCost ? "돈이 모자라요" : null);
             if (preview == null) { preview = new GameObject("preview", typeof(MeshFilter), typeof(MeshRenderer)); }
             if (previewPts.Count >= 2)
             {
                 var mesh = CityView.RoadMesh(new Road { id = -1, kind = kind, pts = previewPts }, 19);
                 var mf = preview.GetComponent<MeshFilter>(); if (mf.sharedMesh != null) Destroy(mf.sharedMesh); mf.sharedMesh = mesh;
                 var mr = preview.GetComponent<MeshRenderer>();
-                mr.sharedMaterials = previewErr == null ? new[] { Look.Solid(new Color(.85f, .85f, .82f)), Look.Solid(Ui.Accent, .2f) } : new[] { previewBad, previewBad };
+                mr.sharedMaterials = previewErr == null ? new[] { Look.Solid(new Color(.85f, .85f, .82f)), Look.Solid(Ui.Accent, .2f), Look.Solid(new Color(.75f, .74f, .7f)), Look.Solid(Color.white), Look.Solid(Ui.Accent, .2f) } : new[] { previewBad, previewBad, previewBad, previewBad, previewBad };
                 preview.transform.position = Vector3.up * .05f;
             }
             Hint(previewPts.Count >= 2 ? $"{Rules.Name(kind)} {Geo.Length(previewPts):0}m · {Ui.Won(previewCost)}" + (previewErr != null ? $" · <color=#c4473a>{previewErr}</color>" : "") : "");
@@ -238,9 +238,9 @@ namespace HandCity
             Road best = null; float bd = 34; Vector3 q = default; int seg = 0;
             foreach (var r in W.Roads)
             {
-                if (r.kind == RoadKind.Path) continue;
+                if (r.kind is RoadKind.Path or RoadKind.Highway) continue;   // 고속도로·산책로 옆에는 줄 맞추지 않음
                 var c = Geo.Closest(r.pts, Geo.Up(p), out float d, out int s);
-                if (d < bd) { bd = d; best = r; q = c; seg = s; }
+                if (d < bd && c.y < 1) { bd = d; best = r; q = c; seg = s; }
             }
             if (best == null) { b.c = p; return; }
             var t = Geo.Tangent(best.pts, seg); var n = new Vector2(-t.z, t.x);   // 도로 옆 방향

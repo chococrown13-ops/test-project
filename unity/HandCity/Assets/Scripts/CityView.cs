@@ -10,8 +10,8 @@ namespace HandCity
         readonly World w;
         readonly Transform root;
         readonly Dictionary<int, GameObject> roads = new(), blds = new();
-        readonly Material[] asphalt = new Material[3];
-        readonly Material walk;
+        readonly Material[] asphalt = new Material[4];
+        readonly Material walk, plain, concrete, paint;
         public Land Land;
 
         // 나무: 줄기·잎 메시 + 잎 색 세 가지
@@ -24,7 +24,10 @@ namespace HandCity
         public CityView(World world, Transform parent)
         {
             w = world; root = new GameObject("City").transform; root.SetParent(parent, false);
-            for (int k = 0; k < 3; k++) asphalt[k] = Look.Textured(Look.Asphalt((RoadKind)k), Color.white, .2f);
+            for (int k = 0; k < 4; k++) asphalt[k] = Look.Textured(Look.Asphalt((RoadKind)k), Color.white, .2f);
+            plain = Look.Textured(Look.AsphaltPlain(), Color.white, .2f);
+            concrete = Look.Solid(Look.Hex("#bab6ad"), .08f);
+            paint = Look.Solid(Look.Hex("#ecebe6"), .15f);
             var pave = Look.Pavement(); walk = Look.Textured(pave, Color.white, .1f); walk.SetTextureScale("_BaseMap", new Vector2(1, 1));
             Land = new Land(w, root);
             (trunk, leaves) = TreeMeshes();
@@ -67,28 +70,48 @@ namespace HandCity
                 var r = w.Roads[i];
                 var go = new GameObject("road" + r.id, typeof(MeshFilter), typeof(MeshRenderer)); go.transform.SetParent(root, false);
                 go.GetComponent<MeshFilter>().sharedMesh = r.kind == RoadKind.Path ? RoadMesh(r, i) : CutRoadMesh(r, i, Junctions);
-                var mr = go.GetComponent<MeshRenderer>(); mr.sharedMaterials = new[] { walk, asphalt[(int)r.kind] }; mr.shadowCastingMode = ShadowCastingMode.Off;
+                var mr = go.GetComponent<MeshRenderer>(); mr.sharedMaterials = new[] { walk, asphalt[(int)r.kind], concrete, paint, plain };
+                mr.shadowCastingMode = r.pts.Exists(q => q.y > 1) ? ShadowCastingMode.On : ShadowCastingMode.Off;   // 다리만 그림자 (땅 위 연석 그림자는 너무 잘아서 끔)
                 roads[r.id] = go;
             }
             if (Junctions.Count > 0)
             {
                 junctionGo = new GameObject("junctions", typeof(MeshFilter), typeof(MeshRenderer)); junctionGo.transform.SetParent(root, false);
                 junctionGo.GetComponent<MeshFilter>().sharedMesh = JunctionMesh(Junctions);
-                var mr = junctionGo.GetComponent<MeshRenderer>(); mr.sharedMaterials = new[] { walk, asphalt[(int)RoadKind.Street] }; mr.shadowCastingMode = ShadowCastingMode.Off;   // 연석 그림자는 너무 잘아서 끔
+                var mr = junctionGo.GetComponent<MeshRenderer>(); mr.sharedMaterials = new[] { walk, plain, concrete, paint, plain }; mr.shadowCastingMode = ShadowCastingMode.Off;   // 연석 그림자는 너무 잘아서 끔
             }
         }
 
         /// <summary>교차로 안을 뺀 도로 조각들 (RoadBuild: 겹치지 않고 맞물림). 막다른 끝만 반원 마감.</summary>
         public static Mesh CutRoadMesh(Road r, int order, List<Junction> js)
         {
-            var k = new MeshKit(2);
-            foreach (var (a, b) in HandCity.Junctions.Keep(r, js)) RoadBuild.Piece(k, r, a, b);
+            var k = new MeshKit(RoadBuild.Subs);
+            foreach (var (a0, b0) in HandCity.Junctions.Keep(r, js))
+            {
+                // 건널목이 있는 교차로 쪽 끝은 차선 없는 아스팔트 (건널목·정지선이 차선과 겹치지 않게)
+                float a = a0, b = b0, room = (b0 - a0) * .45f;
+                float ap = r.kind is RoadKind.Street or RoadKind.Avenue ? Mathf.Min(RoadBuild.Apron, room) : 0;
+                if (ap > .5f && CrossAt(r, js, a0)) { RoadBuild.Piece(k, r, a0, a0 + ap, true); a = a0 + ap; }
+                if (ap > .5f && CrossAt(r, js, b0)) { RoadBuild.Piece(k, r, b0 - ap, b0, true); b = b0 - ap; }
+                RoadBuild.Piece(k, r, a, b);
+            }
             return k.Build("road" + r.id);
+        }
+
+        /// <summary>도로 r의 s 자리가 건널목을 칠하는 교차로(세 갈래 이상)의 잘린 끝인지.</summary>
+        static bool CrossAt(Road r, List<Junction> js, float s)
+        {
+            foreach (var j in js)
+            {
+                if (j.Arms.Count < 3) continue;
+                foreach (var a in j.Arms) if (a.road == r && Mathf.Abs(a.s + a.sign * a.cut - s) < .05f) return true;
+            }
+            return false;
         }
 
         public static Mesh JunctionMesh(List<Junction> js)
         {
-            var k = new MeshKit(2);
+            var k = new MeshKit(RoadBuild.Subs);
             foreach (var j in js) RoadBuild.Junction(k, j);
             return k.Build("junctions");
         }
@@ -96,7 +119,7 @@ namespace HandCity
         /// <summary>자르지 않은 도로 한 줄 (그리는 중 미리보기, 산책로).</summary>
         public static Mesh RoadMesh(Road r, int order)
         {
-            var k = new MeshKit(2);
+            var k = new MeshKit(RoadBuild.Subs);
             RoadBuild.Piece(k, r, 0, Geo.Length(r.pts));
             return k.Build("road" + r.id);
         }

@@ -19,7 +19,7 @@ namespace HandCity
         static readonly (ToolId t, string name, string key)[] Tools =
         {
             (ToolId.Select, "선택", "V"),
-            (ToolId.Street, "거리", "1"), (ToolId.Avenue, "대로", "2"), (ToolId.Path, "산책로", "3"),
+            (ToolId.Street, "거리", "1"), (ToolId.Avenue, "대로", "2"), (ToolId.Path, "산책로", "3"), (ToolId.Highway, "고속도로", "H"),
             (ToolId.House, "주택", "4"), (ToolId.Shop, "상점", "5"), (ToolId.Office, "사무실", "6"),
             (ToolId.Tree, "나무", "7"), (ToolId.Grass, "풀", "8"), (ToolId.Sand, "모래", "9"), (ToolId.Rock, "바위", ""), (ToolId.Water, "물", "0"),
             (ToolId.Erase, "헐기", "X"),
@@ -82,7 +82,7 @@ namespace HandCity
             RefreshTools();
         }
 
-        static int Group(ToolId t) => t switch { ToolId.Select => 0, ToolId.Street or ToolId.Avenue or ToolId.Path => 1, ToolId.House or ToolId.Shop or ToolId.Office => 2, ToolId.Erase => 4, _ => 3 };
+        static int Group(ToolId t) => t switch { ToolId.Select => 0, ToolId.Street or ToolId.Avenue or ToolId.Path or ToolId.Highway => 1, ToolId.House or ToolId.Shop or ToolId.Office => 2, ToolId.Erase => 4, _ => 3 };
 
         TextMeshProUGUI Stat(Transform p, float x, string label)
         {

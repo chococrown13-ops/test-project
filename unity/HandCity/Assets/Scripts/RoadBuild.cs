@@ -3,7 +3,9 @@
 //       → 멀리서 판끼리 깜빡임, 끝 원판과 띠 무늬가 겹쳐 얼룩, 급한 곡선에서 띠가 접힘, 덮을 때마다 새 이음매
 // 지금: 아무것도 겹치지 않고 가장자리 점을 정확히 나눠 맞물림
 //   차도 = 가운데 띠 (높이 YA), 보도 = 양옆 띠 (YW, 15cm 높음) + 연석 옆면, 끝은 바깥 반원 마감,
-//   교차로 = 잘린 끝 모서리들을 잇는 차도판 + 팔 사이 모서리 보도 (바깥 꺾임은 둥글게)
+//   교차로 = 잘린 끝 모서리들을 잇는 차도판 + 팔 사이 모서리 보도 (모서리는 둥근 연석), 건널목·정지선
+//   고속도로 = 넓은 차도 + 양옆 방호벽 + 가운데 분리대. 높이(점 y)가 있으면 다리: 밑면·난간·교각
+// 메시 칸: 0 보도, 1 차도(교차로는 줄 없는 아스팔트), 2 콘크리트, 3 노면 표시(흰색)
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -11,25 +13,26 @@ namespace HandCity
 {
     public static class RoadBuild
     {
-        public const float YA = .06f, YW = .21f, YP = .035f;   // 차도, 보도 윗면, 산책로 (산책로는 차도·보도 밑으로 숨음)
-        public const float PlainU = .38f;                       // 도로 무늬에서 줄 없는 세로줄
-        const float PaveTile = 2f;                              // 보도 무늬 한 장 = 2m (세상 크기 기준이라 늘어나지 않음)
+        public const float YA = .06f, YW = .21f, YP = .035f;   // 차도, 보도 윗면, 산책로 (땅·다리 높이 위로)
+        public const float PlainU = .38f;
+        const float PaveTile = 2f, PlainTile = 8f;              // 보도 2m 한 장, 교차로 아스팔트 8m 한 장 (세상 크기라 늘어나지 않음)
+        const float Deck = 1.2f;                                // 다리 두께
+        public const int Walk = 0, Asph = 1, Conc = 2, Paint = 3, Plain = 4, Subs = 5;
+        public const float Apron = 5.5f;   // 교차로 앞 차선 없는 구간 (건널목·정지선 자리)
 
-        /// <summary>도로 위 길이 위치 s에서 앞쪽 방향 (조각 끝과 교차로가 똑같은 값을 쓰도록 한 곳에서만 계산).</summary>
         public static Vector3 Tangent(IList<Vector3> p, float s)
         {
             var d = Junctions.PointAt(p, s + .5f) - Junctions.PointAt(p, s - .5f); d.y = 0;
             return d.sqrMagnitude < 1e-8f ? Vector3.forward : d.normalized;
         }
 
-        /// <summary>앞쪽 방향의 오른쪽.</summary>
         public static Vector3 Right(Vector3 d) => new Vector3(d.z, 0, -d.x);
 
         // ---------------------------------------------------------------- 도로 조각
 
-        /// <summary>도로 한 조각 [a, b]. 끝이 교차로가 아니면 반원으로 마감.</summary>
-        public static void Piece(MeshKit k, Road r, float a, float b)
+        public static void Piece(MeshKit k, Road r, float a, float b, bool plain = false)
         {
+            int As = plain ? Plain : Asph;
             var pts = Junctions.Slice(r.pts, a, b); if (pts.Count < 2) return;
             float len = Geo.Length(r.pts);
             int n = pts.Count;
@@ -42,36 +45,70 @@ namespace HandCity
             }
             var dist = new float[n]; dist[0] = a;
             for (int i = 1; i < n; i++) dist[i] = dist[i - 1] + Vector2.Distance(Geo.Flat(pts[i - 1]), Geo.Flat(pts[i]));
+            float H(int i) => pts[i].y;
+            float Bottom(int i) => H(i) > Deck ? H(i) - Deck : 0;                       // 다리면 밑면, 땅이면 땅까지
+            float Rail(int i) => Mathf.Clamp01((H(i) - .3f) / 1.2f) * 1.05f;             // 다리 난간 (오르막에서 서서히 생김)
 
             float half = Rules.RoadWidth(r.kind) / 2, outer = Rules.RoadOuter(r.kind);
-            bool capA = a < .01f, capB = b > len - .01f;
+            bool capA = a < .01f && pts[0].y < .1f, capB = b > len - .01f && pts[^1].y < .1f;
+
             if (r.kind == RoadKind.Path)
             {
-                Strip(k, 1, pts, dir, dist, -half, half, YP, 0, 1, 6);
-                if (capA) Cap(k, pts[0], -dir[0], half, half, YP, true);
-                if (capB) Cap(k, pts[^1], dir[^1], half, half, YP, true);
+                Strip(k, Asph, pts, dir, dist, -half, half, YP, 0, 1, 6);
+                Wall(k, Conc, Offset(pts, dir, -half), i => Bottom(i), i => H(i) + YP + Rail(i), i => -Right(dir[i]));
+                Wall(k, Conc, Offset(pts, dir, half), i => Bottom(i), i => H(i) + YP + Rail(i), i => Right(dir[i]));
+                Wall(k, Conc, Offset(pts, dir, -half + .2f), i => H(i) + YP, i => H(i) + YP + Rail(i), i => Right(dir[i]));
+                Wall(k, Conc, Offset(pts, dir, half - .2f), i => H(i) + YP, i => H(i) + YP + Rail(i), i => -Right(dir[i]));
+                Under(k, pts, dir, half, Deck);
+                if (capA) Cap(k, pts[0], -dir[0], half, half, YP, 0, -1, a, 1);
+                if (capB) Cap(k, pts[^1], dir[^1], half, half, YP, 0, -1, b, 1);
+                return;
+            }
+            if (r.kind == RoadKind.Highway)
+            {
+                const float bar = .9f, med = .8f;
+                Strip(k, Asph, pts, dir, dist, -half, half, YA, 0, 1, 12);
+                foreach (int sg in new[] { -1, 1 })
+                {
+                    Vector3 Out(int i) => Right(dir[i]) * sg;
+                    Wall(k, Conc, Offset(pts, dir, sg * half), i => H(i) + YA, i => H(i) + YA + bar, i => -Out(i));     // 방호벽 안쪽
+                    Wall(k, Conc, Offset(pts, dir, sg * outer), i => Bottom(i), i => H(i) + YA + bar, i => Out(i));     // 방호벽 바깥 (다리면 옆면까지)
+                    Top(k, Conc, pts, dir, sg < 0 ? -outer : half, sg < 0 ? -half : outer, i => H(i) + YA + bar);
+                    Wall(k, Conc, Offset(pts, dir, sg * .5f), i => H(i) + YA, i => H(i) + YA + med, i => Out(i));      // 가운데 분리대 옆
+                }
+                Top(k, Conc, pts, dir, -.5f, .5f, i => H(i) + YA + med);
+                Under(k, pts, dir, outer, Deck);
+                Pillars(k, pts, dist, dir, new[] { -half * .5f, half * .5f });
+                if (capA) Cap(k, pts[0], -dir[0], half, outer, YA, YA + bar, Conc, a, Rules.RoadWidth(r.kind));
+                if (capB) Cap(k, pts[^1], dir[^1], half, outer, YA, YA + bar, Conc, b, Rules.RoadWidth(r.kind));
                 return;
             }
             float tu = 1f / PaveTile;
-            Strip(k, 1, pts, dir, dist, -half, half, YA, 0, 1, 12);
-            Strip(k, 0, pts, dir, dist, -outer, -half, YW, -outer * tu, -half * tu, PaveTile);
-            Strip(k, 0, pts, dir, dist, half, outer, YW, half * tu, outer * tu, PaveTile);
-            Wall(k, 0, Offset(pts, dir, -half), YA, YW, i => Right(dir[i]));    // 연석: 차도 쪽을 봄
-            Wall(k, 0, Offset(pts, dir, half), YA, YW, i => -Right(dir[i]));
-            Wall(k, 0, Offset(pts, dir, -outer), 0, YW, i => -Right(dir[i]));  // 보도 바깥 옆면: 땅 쪽을 봄
-            Wall(k, 0, Offset(pts, dir, outer), 0, YW, i => Right(dir[i]));
-            if (capA) Cap(k, pts[0], -dir[0], half, outer, YA, false);
-            if (capB) Cap(k, pts[^1], dir[^1], half, outer, YA, false);
+            Strip(k, As, pts, dir, dist, -half, half, YA, 0, 1, 12);
+            Strip(k, Walk, pts, dir, dist, -outer, -half, YW, -outer * tu, -half * tu, PaveTile);
+            Strip(k, Walk, pts, dir, dist, half, outer, YW, half * tu, outer * tu, PaveTile);
+            Wall(k, Walk, Offset(pts, dir, -half), i => H(i) + YA, i => H(i) + YW, i => Right(dir[i]));     // 연석: 차도 쪽을 봄
+            Wall(k, Walk, Offset(pts, dir, half), i => H(i) + YA, i => H(i) + YW, i => -Right(dir[i]));
+            Wall(k, Conc, Offset(pts, dir, -outer), i => Bottom(i), i => H(i) + YW + Rail(i), i => -Right(dir[i]));   // 바깥 옆면 (+ 다리 난간)
+            Wall(k, Conc, Offset(pts, dir, outer), i => Bottom(i), i => H(i) + YW + Rail(i), i => Right(dir[i]));
+            Wall(k, Conc, Offset(pts, dir, -outer + .25f), i => H(i) + YW, i => H(i) + YW + Rail(i), i => Right(dir[i]));
+            Wall(k, Conc, Offset(pts, dir, outer - .25f), i => H(i) + YW, i => H(i) + YW + Rail(i), i => -Right(dir[i]));
+            Top(k, Conc, pts, dir, -outer, -outer + .25f, i => H(i) + YW + Rail(i));
+            Top(k, Conc, pts, dir, outer - .25f, outer, i => H(i) + YW + Rail(i));
+            Under(k, pts, dir, outer, Deck);
+            Pillars(k, pts, dist, dir, new[] { 0f });
+            if (capA) Cap(k, pts[0], -dir[0], half, outer, YA, YW, Walk, a, Rules.RoadWidth(r.kind));
+            if (capB) Cap(k, pts[^1], dir[^1], half, outer, YA, YW, Walk, b, Rules.RoadWidth(r.kind));
         }
 
-        /// <summary>중심선에서 o만큼 옆으로 민 선. 급한 곡선 안쪽에서 뒤로 가는 점은 앞 점에 붙여 접히지 않게.</summary>
+        /// <summary>중심선에서 o만큼 옆으로 민 선 (높이는 그대로). 급한 곡선 안쪽에서 뒤로 가는 점은 앞 점에 붙여 접히지 않게.</summary>
         public static List<Vector3> Offset(IList<Vector3> pts, Vector3[] dir, float o)
         {
             var q = new List<Vector3>(pts.Count);
             for (int i = 0; i < pts.Count; i++)
             {
-                var p = pts[i] + Right(dir[i]) * o; p.y = 0;
-                if (i > 0 && i < pts.Count - 1 && Vector3.Dot(p - q[i - 1], dir[i]) < 0) p = q[i - 1];
+                var p = pts[i] + Right(dir[i]) * o;
+                if (i > 0 && i < pts.Count - 1 && Vector3.Dot(p - q[i - 1], dir[i]) < 0) p = new Vector3(q[i - 1].x, p.y, q[i - 1].z);
                 q.Add(p);
             }
             return q;
@@ -83,110 +120,208 @@ namespace HandCity
             int[] li = new int[pts.Count], ri = new int[pts.Count];
             for (int i = 0; i < pts.Count; i++)
             {
-                li[i] = k.Vert(Lift(l[i], y), Vector3.up, new Vector2(u0, dist[i] / vScale));
-                ri[i] = k.Vert(Lift(r[i], y), Vector3.up, new Vector2(u1, dist[i] / vScale));
+                bool w = s == Plain;   // 줄 없는 아스팔트: 교차로 판과 같은 세상 좌표 무늬
+                li[i] = k.Vert(l[i] + Vector3.up * y, Vector3.up, w ? WorldUv(l[i], PlainTile) : new Vector2(u0, dist[i] / vScale));
+                ri[i] = k.Vert(r[i] + Vector3.up * y, Vector3.up, w ? WorldUv(r[i], PlainTile) : new Vector2(u1, dist[i] / vScale));
             }
             for (int i = 0; i < pts.Count - 1; i++) { k.TriUp(s, li[i], li[i + 1], ri[i]); k.TriUp(s, ri[i], li[i + 1], ri[i + 1]); }
         }
 
-        /// <summary>선을 따라 세운 옆면 (y0~y1). face(i)는 그 점에서 바라볼 쪽.</summary>
-        static void Wall(MeshKit k, int s, IList<Vector3> q, float y0, float y1, System.Func<int, Vector3> face)
+        /// <summary>윗면 띠: 옆으로 o0~o1, 높이는 점마다 y(i) (방호벽·난간 윗면).</summary>
+        static void Top(MeshKit k, int s, IList<Vector3> pts, Vector3[] dir, float o0, float o1, System.Func<int, float> y)
+        {
+            var l = Offset(pts, dir, o0); var r = Offset(pts, dir, o1);
+            int[] li = new int[pts.Count], ri = new int[pts.Count];
+            for (int i = 0; i < pts.Count; i++)
+            {
+                li[i] = k.Vert(new Vector3(l[i].x, y(i), l[i].z), Vector3.up, new Vector2(0, i));
+                ri[i] = k.Vert(new Vector3(r[i].x, y(i), r[i].z), Vector3.up, new Vector2(1, i));
+            }
+            for (int i = 0; i < pts.Count - 1; i++) { k.TriUp(s, li[i], li[i + 1], ri[i]); k.TriUp(s, ri[i], li[i + 1], ri[i + 1]); }
+        }
+
+        /// <summary>선을 따라 세운 옆면. 점마다 아래 lo(i)·위 hi(i) 높이, face(i) 쪽을 봄. 높이 0인 곳은 그리지 않음.</summary>
+        static void Wall(MeshKit k, int s, IList<Vector3> q, System.Func<int, float> lo, System.Func<int, float> hi, System.Func<int, Vector3> face)
         {
             float d = 0;
             for (int i = 0; i < q.Count - 1; i++)
             {
                 float l = Vector2.Distance(Geo.Flat(q[i]), Geo.Flat(q[i + 1])); if (l < 1e-4f) continue;
-                k.Side(s, q[i], q[i + 1], y0, y1, face(i), d / PaveTile, (d + l) / PaveTile); d += l;
+                if (hi(i) - lo(i) < .005f && hi(i + 1) - lo(i + 1) < .005f) { d += l; continue; }
+                k.SideQ(s, At(q[i], lo(i)), At(q[i], hi(i)), At(q[i + 1], hi(i + 1)), At(q[i + 1], lo(i + 1)), face(i), d / PaveTile, (d + l) / PaveTile);
+                d += l;
             }
         }
 
-        /// <summary>막다른 끝: 바깥쪽 반원 (차도 반원 + 보도 반고리 + 연석). 띠와 겹치지 않음.</summary>
-        static void Cap(MeshKit k, Vector3 c, Vector3 outDir, float half, float outer, float y, bool flat)
+        /// <summary>다리 밑면 (높이가 다리 두께보다 높은 곳만).</summary>
+        static void Under(MeshKit k, IList<Vector3> pts, Vector3[] dir, float w, float deck)
         {
-            const int Seg = 12; var right = Right(outDir);
+            var l = Offset(pts, dir, -w); var r = Offset(pts, dir, w);
+            for (int i = 0; i < pts.Count - 1; i++)
+            {
+                if (pts[i].y <= deck || pts[i + 1].y <= deck) continue;
+                int a = k.Vert(At(l[i], pts[i].y - deck), Vector3.down, Vector2.zero), b = k.Vert(At(r[i], pts[i].y - deck), Vector3.down, Vector2.right);
+                int c = k.Vert(At(l[i + 1], pts[i + 1].y - deck), Vector3.down, Vector2.up), d = k.Vert(At(r[i + 1], pts[i + 1].y - deck), Vector3.down, Vector2.one);
+                k.TriDown(Conc, a, c, b); k.TriDown(Conc, b, c, d);
+            }
+        }
+
+        /// <summary>교각: 30m마다, 다리가 충분히 높은 곳에. lat = 옆 자리들.</summary>
+        static void Pillars(MeshKit k, IList<Vector3> pts, float[] dist, Vector3[] dir, float[] lat)
+        {
+            float next = Mathf.Ceil((dist[0] + 1) / 30f) * 30f;
+            for (int i = 0; i < pts.Count - 1; i++)
+            {
+                while (next <= dist[i + 1])
+                {
+                    float f = (next - dist[i]) / Mathf.Max(1e-4f, dist[i + 1] - dist[i]);
+                    var p = Vector3.Lerp(pts[i], pts[i + 1], f);
+                    if (p.y > 3.5f)
+                        foreach (float o in lat)
+                        {
+                            var c = p + Right(dir[i]) * o;
+                            k.Box(Conc, new Vector3(c.x - .8f, 0, c.z - .8f), new Vector3(c.x + .8f, p.y - Deck + .05f, c.z + .8f), top: false);
+                        }
+                    next += 30;
+                }
+            }
+        }
+
+        /// <summary>막다른 끝: 바깥쪽 반원 (차도 반원 + 바깥 고리 + 연석·바깥 옆면). 띠와 겹치지 않음.
+        /// ringSub &lt; 0 이면 차도 반원만 (산책로). 차도 무늬는 길 방향으로 이어서 (줄이 반원 안까지 자연스럽게).</summary>
+        static void Cap(MeshKit k, Vector3 c, Vector3 outDir, float half, float outer, float yA, float yTop, int ringSub, float sEnd, float width)
+        {
+            const int Seg = 12; var right = Right(outDir); var c0 = new Vector3(c.x, 0, c.z); float h = c.y;
             var inner = new List<Vector3>(); var outerArc = new List<Vector3>();
             for (int i = 0; i <= Seg; i++)
             {
                 float t = Mathf.PI * i / Seg;   // 오른쪽 → 앞 → 왼쪽
                 var dv = right * Mathf.Cos(t) + outDir * Mathf.Sin(t);
-                inner.Add(Flat0(c) + dv * half); outerArc.Add(Flat0(c) + dv * outer);
+                inner.Add(c0 + dv * half); outerArc.Add(c0 + dv * outer);
             }
-            var uvA = new Vector2(PlainU, .5f);
-            int ci = k.Vert(Lift(c, y), Vector3.up, uvA);
+            // 차도 무늬: 옆 = u, 앞 = v (조각 끝의 v에서 이어짐). 끝이 앞(+)이든 뒤(-)든 길 방향 v가 맞게
+            Vector2 Uv(Vector3 p)
+            {
+                var d = p - c0; float lat = Vector3.Dot(d, right), fwd = Vector3.Dot(d, outDir);
+                return width > 0 ? new Vector2(.5f - lat / width, (sEnd + fwd * Mathf.Sign(Vector3.Dot(outDir, outDir))) / 12f) : new Vector2(.5f, .5f);
+            }
+            int ci = k.Vert(At(c0, h + yA), Vector3.up, Uv(c0));
             var ii = new int[Seg + 1];
-            for (int i = 0; i <= Seg; i++) ii[i] = k.Vert(Lift(inner[i], y), Vector3.up, uvA);
-            for (int i = 0; i < Seg; i++) k.TriUp(1, ci, ii[i], ii[i + 1]);
-            if (flat) return;
+            for (int i = 0; i <= Seg; i++) ii[i] = k.Vert(At(inner[i], h + yA), Vector3.up, Uv(inner[i]));
+            for (int i = 0; i < Seg; i++) k.TriUp(Asph, ci, ii[i], ii[i + 1]);
+            if (ringSub < 0) return;
             var oi = new int[Seg + 1]; var wi = new int[Seg + 1];
             for (int i = 0; i <= Seg; i++)
             {
-                wi[i] = k.Vert(Lift(inner[i], YW), Vector3.up, World(inner[i]));
-                oi[i] = k.Vert(Lift(outerArc[i], YW), Vector3.up, World(outerArc[i]));
+                wi[i] = k.Vert(At(inner[i], h + yTop), Vector3.up, WorldUv(inner[i], PaveTile));
+                oi[i] = k.Vert(At(outerArc[i], h + yTop), Vector3.up, WorldUv(outerArc[i], PaveTile));
             }
-            for (int i = 0; i < Seg; i++) { k.TriUp(0, wi[i], oi[i], wi[i + 1]); k.TriUp(0, wi[i + 1], oi[i], oi[i + 1]); }
-            Wall(k, 0, inner, YA, YW, i => -((inner[i] + inner[i + 1]) * .5f - Flat0(c)));
-            Wall(k, 0, outerArc, 0, YW, i => (outerArc[i] + outerArc[i + 1]) * .5f - Flat0(c));
+            for (int i = 0; i < Seg; i++) { k.TriUp(ringSub, wi[i], oi[i], wi[i + 1]); k.TriUp(ringSub, wi[i + 1], oi[i], oi[i + 1]); }
+            Wall(k, ringSub, inner, _ => h + yA, _ => h + yTop, i => c0 - (inner[i] + inner[i + 1]) * .5f);
+            Wall(k, Conc, outerArc, _ => 0, _ => h + yTop, i => (outerArc[i] + outerArc[i + 1]) * .5f - c0);
         }
 
         // ---------------------------------------------------------------- 교차로
 
-        /// <summary>팔 끝(잘린 곳)의 가운데 점과 바깥쪽 방향.</summary>
         public static (Vector3 e, Vector3 outDir) ArmEnd(Arm a)
         {
             float at = a.s + a.sign * a.cut;
-            var e = Junctions.PointAt(a.road.pts, at); e.y = 0;
-            return (e, Tangent(a.road.pts, at) * a.sign);
+            return (Junctions.PointAt(a.road.pts, at), Tangent(a.road.pts, at) * a.sign);
         }
 
-        /// <summary>교차로 한 곳: 차도판 + 팔 사이 모서리 보도. 반환: 차도판 둘레 점들 (시험용).</summary>
+        /// <summary>교차로 한 곳. 반환: 차도판 둘레 점들 (시험용).</summary>
         public static List<Vector3> Junction(MeshKit k, Junction j)
         {
             var arms = new List<Arm>(j.Arms);
             arms.Sort((x, y) => Ang(ArmEnd(x).outDir).CompareTo(Ang(ArmEnd(y).outDir)));
             int n = arms.Count;
-            var E = new Vector3[n]; var L = new Vector3[n]; var H = new float[n]; var O = new float[n];
+            var E = new Vector3[n]; var D = new Vector3[n]; var L = new Vector3[n]; var Hw = new float[n]; var O = new float[n];
+            float hj = 0;
             for (int i = 0; i < n; i++)
             {
-                var (e, d) = ArmEnd(arms[i]); E[i] = e;
+                var (e, d) = ArmEnd(arms[i]); E[i] = e; D[i] = d; hj += e.y / n;
                 L[i] = -Right(d);   // 바깥을 볼 때 왼쪽 = 각도가 커지는 쪽
-                H[i] = Rules.RoadWidth(arms[i].road.kind) / 2; O[i] = Rules.RoadOuter(arms[i].road.kind);
+                Hw[i] = Rules.RoadWidth(arms[i].road.kind) / 2; O[i] = Rules.RoadOuter(arms[i].road.kind);
             }
+            var P = new Vector3(j.P.x, hj, j.P.z);
             var ring = new List<Vector3>();
-            var uvA = new Vector2(PlainU, .5f);
             for (int i = 0; i < n; i++)
             {
                 int jn = (i + 1) % n;
-                ring.Add(E[i] - L[i] * H[i]);   // 이 팔의 오른쪽 모서리 (팔 끝 꼭짓점과 같은 자리)
-                var aIn = E[i] + L[i] * H[i]; var aOut = E[i] + L[i] * O[i];
-                var bIn = E[jn] - L[jn] * H[jn]; var bOut = E[jn] - L[jn] * O[jn];
-                float gap = Gap(ArmEnd(arms[i]).outDir, ArmEnd(arms[jn]).outDir, n);
-                var cin = new List<Vector3> { aIn }; var cout = new List<Vector3> { aOut };
+                ring.Add(E[i] - L[i] * Hw[i]);   // 이 팔의 오른쪽 모서리 (팔 끝 꼭짓점과 같은 자리)
+                var aIn = E[i] + L[i] * Hw[i]; var aOut = E[i] + L[i] * O[i];
+                var bIn = E[jn] - L[jn] * Hw[jn]; var bOut = E[jn] - L[jn] * O[jn];
+                float gap = Gap(D[i], D[jn], n);
+                List<Vector3> cin, cout;
                 if (gap > 200)   // 꺾인 길의 바깥 모서리: 가운데를 중심으로 둥글게
                 {
                     int m = Mathf.CeilToInt((gap - 180) / 12f);
-                    for (int t = 1; t < m; t++) { float f = t / (float)m; cin.Add(Arc(j.P, aIn, bIn, f, gap)); cout.Add(Arc(j.P, aOut, bOut, f, gap)); }
+                    cin = new List<Vector3>(); cout = new List<Vector3>();
+                    for (int t = 0; t <= m; t++) { float f = t / (float)m; cin.Add(Arc(P, aIn, bIn, f, gap)); cout.Add(Arc(P, aOut, bOut, f, gap)); }
                 }
-                cin.Add(bIn); cout.Add(bOut);
+                else
+                {
+                    // 안쪽 모서리: 두 연석 선이 만나는 곳을 향해 휘는 곡선 (둥근 연석). 거의 일직선이면 곧게.
+                    int m = gap < 165 ? 8 : 1;
+                    cin = Bez(aIn, Meet(aIn, D[i], bIn, D[jn]), bIn, m);
+                    cout = Bez(aOut, Meet(aOut, D[i], bOut, D[jn]), bOut, m);
+                }
                 for (int t = 0; t < cin.Count - 1; t++) ring.Add(cin[t]);
+                if (arms[i].road.kind == RoadKind.Highway && arms[jn].road.kind == RoadKind.Highway) continue;
                 // 모서리 보도 (위) + 연석 (차도 쪽) + 바깥 옆면
                 var wi = new int[cin.Count]; var oi = new int[cin.Count];
-                for (int t = 0; t < cin.Count; t++) { wi[t] = k.Vert(Lift(cin[t], YW), Vector3.up, World(cin[t])); oi[t] = k.Vert(Lift(cout[t], YW), Vector3.up, World(cout[t])); }
-                for (int t = 0; t < cin.Count - 1; t++) { k.TriUp(0, wi[t], oi[t], wi[t + 1]); k.TriUp(0, wi[t + 1], oi[t], oi[t + 1]); }
-                var P = Flat0(j.P);
-                Wall(k, 0, cin, YA, YW, t => P - (cin[t] + cin[t + 1]) * .5f);
-                Wall(k, 0, cout, 0, YW, t => (cout[t] + cout[t + 1]) * .5f - P);
+                for (int t = 0; t < cin.Count; t++) { wi[t] = k.Vert(At(cin[t], hj + YW), Vector3.up, WorldUv(cin[t], PaveTile)); oi[t] = k.Vert(At(cout[t], hj + YW), Vector3.up, WorldUv(cout[t], PaveTile)); }
+                for (int t = 0; t < cin.Count - 1; t++) { k.TriUp(Walk, wi[t], oi[t], wi[t + 1]); k.TriUp(Walk, wi[t + 1], oi[t], oi[t + 1]); }
+                Wall(k, Walk, cin, _ => hj + YA, _ => hj + YW, t => Flat(P) - Flat((cin[t] + cin[t + 1]) * .5f));
+                Wall(k, Conc, cout, _ => Mathf.Max(0, hj - Deck), _ => hj + YW, t => Flat((cout[t] + cout[t + 1]) * .5f) - Flat(P));
             }
-            // 차도판: 가운데에서 둘레로 부채꼴, 무늬 한 점 (줄 없음)
-            int c0 = k.Vert(Lift(j.P, YA), Vector3.up, uvA);
+            // 차도판: 가운데에서 둘레로 부채꼴, 줄 없는 아스팔트를 세상 좌표로
+            int c0 = k.Vert(At(P, hj + YA), Vector3.up, WorldUv(P, PlainTile));
             var ri = new int[ring.Count];
-            for (int t = 0; t < ring.Count; t++) ri[t] = k.Vert(Lift(ring[t], YA), Vector3.up, uvA);
-            for (int t = 0; t < ring.Count; t++) k.TriUp(1, c0, ri[t], ri[(t + 1) % ring.Count]);
+            for (int t = 0; t < ring.Count; t++) ri[t] = k.Vert(At(ring[t], hj + YA), Vector3.up, WorldUv(ring[t], PlainTile));
+            for (int t = 0; t < ring.Count; t++) k.TriUp(Asph, c0, ri[t], ri[(t + 1) % ring.Count]);
+            // 건널목 + 정지선 (세 갈래 이상, 거리·대로 팔). 차는 오른쪽으로 다님
+            if (n >= 3)
+                for (int i = 0; i < n; i++)
+                {
+                    var kind = arms[i].road.kind; if (kind == RoadKind.Highway) continue;
+                    var e = E[i]; var d = D[i]; var R = Right(d); float hw = Hw[i], y = e.y + YA + .012f;
+                    for (float x = -hw + .6f; x + .5f <= hw - .4f; x += 1.1f)
+                        Rect(k, e + d * .6f + R * (x + .25f), d, R, 3f, .5f, y);                          // 건널목 줄 (길 방향으로 긴 흰 줄)
+                    Rect(k, e + d * 4.4f - R * (hw * .5f - .1f), d, R, .4f, hw - .4f, y);                 // 정지선: 들어오는 쪽 차로만
+                }
             return ring;
+        }
+
+        /// <summary>흰 칠 직사각형: 가운데 c, 앞 d로 길이 len, 옆 R로 폭 w.</summary>
+        static void Rect(MeshKit k, Vector3 c, Vector3 d, Vector3 R, float len, float w, float y)
+        {
+            var a = c - R * w / 2; var b = c + R * w / 2; var a2 = a + d * len; var b2 = b + d * len;
+            int i0 = k.Vert(At(a, y), Vector3.up, Vector2.zero), i1 = k.Vert(At(b, y), Vector3.up, Vector2.right), i2 = k.Vert(At(a2, y), Vector3.up, Vector2.up), i3 = k.Vert(At(b2, y), Vector3.up, Vector2.one);
+            k.TriUp(Paint, i0, i2, i1); k.TriUp(Paint, i1, i2, i3);
+        }
+
+        /// <summary>두 선 (p + t·d, 각 팔에서 교차로 쪽은 t&lt;0)이 교차로 안쪽에서 만나는 점. 없으면 가운데.</summary>
+        static Vector3 Meet(Vector3 p, Vector3 dp, Vector3 q, Vector3 dq)
+        {
+            float den = dp.x * dq.z - dp.z * dq.x;
+            if (Mathf.Abs(den) > 1e-4f)
+            {
+                var w = q - p; float t = (w.x * dq.z - w.z * dq.x) / den, u = (w.x * dp.z - w.z * dp.x) / den;
+                if (t < 0 && u < 0 && t > -30 && u > -30) return p + dp * t;
+            }
+            return (p + q) * .5f;
+        }
+
+        static List<Vector3> Bez(Vector3 a, Vector3 c, Vector3 b, int m)
+        {
+            var r = new List<Vector3>(m + 1);
+            for (int t = 0; t <= m; t++) { float f = t / (float)m; r.Add((1 - f) * (1 - f) * a + 2 * (1 - f) * f * c + f * f * b); }
+            return r;
         }
 
         static float Ang(Vector3 d) => Mathf.Atan2(d.z, d.x) * Mathf.Rad2Deg;
 
-        /// <summary>팔 a에서 반시계로 팔 b까지 각도 (0~360). 팔이 둘뿐이면 반대쪽도 이 식으로 나옴.</summary>
         static float Gap(Vector3 a, Vector3 b, int n)
         {
             float g = Mathf.Repeat(Ang(b) - Ang(a), 360);
@@ -195,16 +330,16 @@ namespace HandCity
 
         static Vector3 Arc(Vector3 c, Vector3 a, Vector3 b, float f, float gapDeg)
         {
-            var va = Flat0(a) - Flat0(c); var vb = Flat0(b) - Flat0(c);
+            var va = Flat(a) - Flat(c); var vb = Flat(b) - Flat(c);
             float ra = va.magnitude, rb = vb.magnitude;
             float a0 = Mathf.Atan2(va.z, va.x), sweep = Mathf.Repeat(Mathf.Atan2(vb.z, vb.x) - a0, Mathf.PI * 2);
             if (sweep < .01f) sweep = gapDeg * Mathf.Deg2Rad;
             float t = a0 + sweep * f, rr = Mathf.Lerp(ra, rb, f);
-            return Flat0(c) + new Vector3(Mathf.Cos(t), 0, Mathf.Sin(t)) * rr;
+            return Flat(c) + new Vector3(Mathf.Cos(t), 0, Mathf.Sin(t)) * rr + Vector3.up * Mathf.Lerp(a.y, b.y, f);
         }
 
-        static Vector3 Flat0(Vector3 v) => new Vector3(v.x, 0, v.z);
-        static Vector3 Lift(Vector3 v, float y) => new Vector3(v.x, y, v.z);
-        static Vector2 World(Vector3 v) => new Vector2(v.x / PaveTile, v.z / PaveTile);
+        static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
+        static Vector3 At(Vector3 v, float y) => new Vector3(v.x, y, v.z);
+        static Vector2 WorldUv(Vector3 v, float tile) => new Vector2(v.x / tile, v.z / tile);
     }
 }
