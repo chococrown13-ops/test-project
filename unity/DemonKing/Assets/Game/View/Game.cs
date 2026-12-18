@@ -1142,7 +1142,8 @@ namespace DemonKing.View
             Round(Box(s, x - 9, y - 9, w + 18, h + 18, Hex("#d9a93a")));
             var st = Box(s, x, y, w, h, Hex("#bfe3f6"), "stage");
             st.gameObject.AddComponent<RectMask2D>();
-            var bg = BasePic(st, "stage_bg", 0, -bgOffset, w, w * 200f / 248f);
+            float bh = Math.Max(w * 200f / 248f, h), bw = bh * 248f / 200f;   // 무대가 그림보다 높으면 그림을 키우고 양옆을 자름
+            var bg = BasePic(st, "stage_bg", (w - bw) / 2, -bgOffset, bw, bh);
             if (bg == null) Box(st, 0, h * .62f, w, h * .38f, Hex("#8fd06e"));   // 그림이 없으면 하늘·잔디만
             return st;
         }
@@ -1180,23 +1181,23 @@ namespace DemonKing.View
 
         void DetailInfo(RectTransform s, Companion c)
         {
-            var st = Stage(s, 40, 262, 1000, 800);
+            var st = Stage(s, 40, 262, 1000, 1000);   // 2026-12-18: 궁극기 칸을 기술 탭으로 옮긴 만큼 무대를 키움 (800 → 1000)
             // Lv 알약
             Round(Box(st, 22, 22, 170, 58, Hex("#7fb6dc"))); Round(Box(st, 25, 25, 164, 52, new Color(1, 1, 1, .9f)));
             Text(st, $"Lv {c.Level}", 22, 22, 170, 58, 34, Hex("#3f6f99"), TextAlignmentOptions.Center, true);
             NamePlate(st, c, 500, 14, 76);
             // 가운데 큰 그림 (진화하면 금빛)
             var fr = Frames(c.Def.Id);
-            if (c.Evolved) Round(Box(st, 330, 260, 340, 360, new Color(1f, .85f, .35f, .28f), "aura"));
-            if (fr != null) Pic(st, fr[0], 310, 196, 380, 449);
+            if (c.Evolved) Round(Box(st, 290, 396, 420, 446, new Color(1f, .85f, .35f, .28f), "aura"));
+            if (fr != null) Pic(st, fr[0], 262, 316, 476, 562);
             float sw = c.Evolved ? 330 : 250;   // 별: 무대 앞 크림 알약 위에 (잔디·돌 위에서도 잘 보이게)
-            Round(Box(st, 500 - sw / 2, 706, sw, 56, Hex("#d9a93a"))); Round(Box(st, 500 - sw / 2 + 3, 709, sw - 6, 50, Hex("#fff8e4")));
-            Text(st, Stars(c.Star, Companion.MaxStar) + (c.Evolved ? " <size=26><color=#d98a00>진화</color></size>" : ""), 500 - sw / 2, 706, sw, 56, 38, Hex("#f1b51c"), TextAlignmentOptions.Center);
+            Round(Box(st, 500 - sw / 2, 880, sw, 60, Hex("#d9a93a"))); Round(Box(st, 500 - sw / 2 + 3, 883, sw - 6, 54, Hex("#fff8e4")));
+            Text(st, Stars(c.Star, Companion.MaxStar) + (c.Evolved ? " <size=26><color=#d98a00>진화</color></size>" : ""), 500 - sw / 2, 880, sw, 60, 40, Hex("#f1b51c"), TextAlignmentOptions.Center);
             // 양옆 장비 칸: 왼쪽 무기, 오른쪽 장신구 (누르면 장비 화면)
             foreach (GearSlot g in new[] { GearSlot.Weapon, GearSlot.Charm })
             {
                 var gd = c.GearOf(g); int rk = c.GearRank[(int)g], pl = c.GearPlus[(int)g]; var gg = g;
-                var b = Btn(st, "", g == GearSlot.Weapon ? 34 : 746, 236, 220, 290, () => GearView(c, gg), rk > 0 ? GearColor : Panel, 26).transform;
+                var b = Btn(st, "", g == GearSlot.Weapon ? 34 : 746, 290, 220, 290, () => GearView(c, gg), rk > 0 ? GearColor : Panel, 26).transform;
                 Text(b, g == GearSlot.Weapon ? "무기" : "장신구", 0, 14, 220, 36, 26, Dim, TextAlignmentOptions.Center);
                 Round(Box(b, 50, 54, 120, 120, rk > 0 ? Hex("#e3f1fa") : Hex("#efe9da")));
                 Icon(b, g == GearSlot.Weapon ? "gear" : "charm", 60, 64, 100);
@@ -1221,7 +1222,7 @@ namespace DemonKing.View
             if (!c.Evolved)
             {
                 bool can = save.CanEvolve(c);
-                Btn(st, $"진화\n<size=20>Lv {Data.EvolveLevel} · 별 {Data.EvolveStar} · {Data.EvolveGold:N0}G</size>", 34, 556, 220, 100, () =>
+                Btn(st, $"진화\n<size=20>Lv {Data.EvolveLevel} · 별 {Data.EvolveStar} · {Data.EvolveGold:N0}G</size>", 34, 640, 220, 100, () =>
                 {
                     if (!save.Evolve(c))
                     {
@@ -1234,11 +1235,11 @@ namespace DemonKing.View
             }
             else
             {
-                Round(Box(st, 34, 556, 220, 100, new Color(1, 1, 1, .85f)));
-                Text(st, $"{c.Def.Title}에서 진화\n능력 ×{Data.EvolveScale} · 궁극기 ×{Data.EvolveUltMul}", 34, 556, 220, 100, 20, Hex("#d98a00"), TextAlignmentOptions.Center);
+                Round(Box(st, 34, 640, 220, 100, new Color(1, 1, 1, .85f)));
+                Text(st, $"{c.Def.Title}에서 진화\n능력 ×{Data.EvolveScale} · 궁극기 ×{Data.EvolveUltMul}", 34, 640, 220, 100, 20, Hex("#d98a00"), TextAlignmentOptions.Center);
             }
             bool maxStar = c.Star >= Companion.MaxStar;
-            Btn(st, maxStar ? "최고 별" : $"별 올리기\n<size=20>기억 조각 {c.Memory}/{Companion.MemoryToNext(c.Star)}</size>", 746, 556, 220, 100, () =>
+            Btn(st, maxStar ? "최고 별" : $"별 올리기\n<size=20>기억 조각 {c.Memory}/{Companion.MemoryToNext(c.Star)}</size>", 746, 640, 220, 100, () =>
             {
                 if (c.StarUp()) { Persist.Save(save, seen); Sfx("win", .6f); Detail(c); Banner($"{c.Name} ★{c.Star}! 능력치 +15%", 1.4f, true); }
                 else Banner(maxStar ? "이미 최고 별이에요" : "기억 조각이 모자라요. 소환진에서 같은 동료가 나오면 10개씩 모여요", 1.6f, false);
@@ -1246,7 +1247,7 @@ namespace DemonKing.View
 
             // 전투력 하나 크게 + 체력·공격·방어는 아이콘과 숫자
             var (hp, atk, def, ag) = GearedStats(c);
-            var pw = Box(s, 40, 1086, 1000, 250, Panel);
+            var pw = Box(s, 40, 1290, 1000, 250, Panel);
             Round(Box(pw, 0, 0, 1000, 250, Hex("#d9a93a"))); Round(Box(pw, 5, 5, 990, 240, Hex("#fffaf0")));
             Icon(pw, "power", 46, 26, 52);
             Text(pw, "전투력", 108, 30, 300, 48, 34, Hex("#9a7a3a"), TextAlignmentOptions.Left, true);
@@ -1263,17 +1264,17 @@ namespace DemonKing.View
                 Text(ch, rows[i].Item3, 230, 0, 260, 54, 24, Hex("#8094a6"), TextAlignmentOptions.Right);
             }
             // 레벨·경험치 막대
-            Text(s, $"Lv {c.Level}<size=24><color=#8aa>/{Companion.MaxLevel}</color></size>", 40, 1356, 240, 56, 36, Hex("#3f6f99"), TextAlignmentOptions.Left, true);
-            Round(Box(s, 280, 1368, 590, 32, Hex("#9fc9e6"))); Round(Box(s, 283, 1371, 584, 26, Hex("#dfe9f0")));
+            Text(s, $"Lv {c.Level}<size=24><color=#8aa>/{Companion.MaxLevel}</color></size>", 40, 1556, 240, 56, 36, Hex("#3f6f99"), TextAlignmentOptions.Left, true);
+            Round(Box(s, 280, 1568, 590, 32, Hex("#9fc9e6"))); Round(Box(s, 283, 1571, 584, 26, Hex("#dfe9f0")));
             bool maxLv = c.Level >= Companion.MaxLevel; float xf = maxLv ? 1 : Mathf.Clamp01(c.Xp / (float)Companion.XpToNext(c.Level));
-            if (xf > 0) Round(Box(s, 283, 1371, 584 * xf, 26, Hex("#5bb0ec")));
-            Text(s, maxLv ? "최고 레벨" : $"{c.Xp} / {Companion.XpToNext(c.Level)}", 870, 1356, 170, 56, 26, Dim, TextAlignmentOptions.Right);
+            if (xf > 0) Round(Box(s, 283, 1571, 584 * xf, 26, Hex("#5bb0ec")));
+            Text(s, maxLv ? "최고 레벨" : $"{c.Xp} / {Companion.XpToNext(c.Level)}", 870, 1556, 170, 56, 26, Dim, TextAlignmentOptions.Right);
             // 궁극기는 이름만, 설명은 '기술 · 궁극기' 탭에서 (누르면 그 탭으로)
             var uu = c.UltChoice;
-            var ub = Btn(s, "", 40, 1440, 1000, 120, () => { detailTab = 1; Detail(c); }, Hex("#fff3d6"), 30);
+            var ub = Btn(s, "", 40, 1636, 1000, 120, () => { detailTab = 1; Detail(c); }, Hex("#fff3d6"), 30);
             Text(ub.GetComponent<RectTransform>(), $"궁극기 · {uu.Name}  <size=26><color=#c98a2a>{Data.ChainName(c.Def.Ultimate.Chain)}</color></size>", 34, 0, 640, 120, 40, Gold, TextAlignmentOptions.Left, true);
             Text(ub.GetComponent<RectTransform>(), "설명 보기  ›", 660, 0, 300, 120, 30, Hex("#a8681a"), TextAlignmentOptions.Right, true);
-            if (c.EvolveReady) Coach("evolve", "진화", $"Lv {Data.EvolveLevel}, 별 {Data.EvolveStar}개가 되면 골드 {Data.EvolveGold:N0}으로 진화할 수 있어요. 이름이 바뀌고 능력 ×{Data.EvolveScale}, 궁극기 ×{Data.EvolveUltMul}.", 40, 820, 620, 104);
+            if (c.EvolveReady) Coach("evolve", "진화", $"Lv {Data.EvolveLevel}, 별 {Data.EvolveStar}개가 되면 골드 {Data.EvolveGold:N0}으로 진화할 수 있어요. 이름이 바뀌고 능력 ×{Data.EvolveScale}, 궁극기 ×{Data.EvolveUltMul}.", 40, 1290, 620, 104);
             else if (save.GearOpen) Coach("gear", "전용 장비", "무대 양옆이 동료마다 자기만의 무기와 장신구 칸이에요. 무기를 만들면 고유 궁극기가 열려요. 장신구는 체력, 방어와 특수 효과를 올려요.\n조각으로 별을 올리고(★5까지), 골드로 +10까지 강화해요.", 50, 1100, 980, 260);
         }
 

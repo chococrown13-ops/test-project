@@ -74,6 +74,8 @@ namespace DemonKing.View
                         else if (c.Skills.Count < Companion.Slots) c.Skills.Add(trait);
                         else c.Forgotten.Add(trait);   // 칸이 꽉 찼으면 서고에서 다시 배움
                     }
+                    // Lv 1 광역기로 바뀐 동료(2026-12-18, 10명): 옛 저장에 없으면 빈 칸에 넣음 (가득 차면 상세에서 골드로 다시 배움)
+                    if (Data.WideStart.TryGetValue(c.Def.Id, out var wide) && !c.Skills.Contains(wide) && !c.Forgotten.Contains(wide) && !c.Pending.Contains(wide) && c.Skills.Count < Companion.Slots) c.Skills.Add(wide);
                 }
                 s.DungeonDay = d.dungeonDay; for (int k = 0; k < 3; k++) s.DungeonRuns[k] = d.caveRuns != null && k < d.caveRuns.Length ? d.caveRuns[k] : 0;
                 s.ShopDay = d.ver >= 3 ? d.shopDay : -1; s.ShopBought = d.shopBought; s.XpPotions = d.potions; for (int k = 0; k < 4; k++) s.Facility[k] = d.facility != null && k < d.facility.Length ? Math.Clamp(d.facility[k], 0, Data.FacilityMax) : 0;

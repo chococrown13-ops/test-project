@@ -310,6 +310,14 @@ namespace DemonKing.EditorTools
             Check(cl.total >= bo.total * .75f, $"spread: the all-enemy skill is no longer far behind the one-target skill at 3 chains ({cl.total:0} vs {bo.total:0})");
             var cb = Try("mage", "chainbolt", 3);
             Check(cb.total >= bo.total * .7f, $"spread: chain lightning keeps its power while bouncing ({cb.total:0} vs {bo.total:0})");
+            var wide = new[] { "porter", "veteran", "mossrock", "acrobat", "squirrel", "firework", "skel", "candy", "nebula", "bard" };
+            Check(wide.All(id => new Companion(Data.Companions.First(u => u.Id == id)).Skills.Any(k => Data.Skills[k].Effect is Effect.Cleave or Effect.Row or Effect.Column or Effect.Splash or Effect.Chain)), "ten heroes (every job) start with an area skill at Lv 1");
+            const string key = "demonking.save.v1"; string keep = PlayerPrefs.GetString(key, null);
+            PlayerPrefs.SetString(key, "{\"ver\":3,\"stage\":40,\"joined\":[\"guard\",\"mage\",\"sprite\",\"dwarf\",\"imp\",\"squirrel\"],\"party\":[0,3,5,1,4],\"mates\":[{\"id\":\"squirrel\",\"level\":5,\"skills\":[\"aim\",\"t_squirrel\"]}]}");
+            var os = new Save(); DemonKing.View.Persist.Load(os, new HashSet<string>());
+            var sq = os.Roster.First(c => c.Def.Id == "squirrel");
+            Check(sq.Skills.Contains("volley") && sq.Skills.Contains("aim"), $"an old save gets the moved Lv 1 area skill and keeps the old one ({string.Join(",", sq.Skills)})");
+            if (keep != null) PlayerPrefs.SetString(key, keep); else PlayerPrefs.DeleteKey(key);
             var bl = Try("mage", "blast", 3); var bl1 = Try("mage", "blast", 2);
             Check(bl.hit >= bl1.hit, $"spread: the 3x3 grows at 3 chains ({bl1.hit} -> {bl.hit})");
             var fx = Try("bear", "smash", 3); var fx1 = Try("bear", "smash", 2);
