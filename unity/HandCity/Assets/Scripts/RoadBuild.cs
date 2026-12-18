@@ -16,7 +16,7 @@ namespace HandCity
         public const float YA = .06f, YW = .21f, YP = .035f;   // 차도, 보도 윗면, 산책로 (땅·다리 높이 위로)
         public const float PlainU = .38f;
         const float PaveTile = 2f, PlainTile = 8f;              // 보도 2m 한 장, 교차로 아스팔트 8m 한 장 (세상 크기라 늘어나지 않음)
-        const float Deck = 1.2f;                                // 다리 두께
+        public const float Deck = 1.2f;                              // 다리 두께
         public const int Walk = 0, Asph = 1, Conc = 2, Paint = 3, Plain = 4, Subs = 5;
         public const float Apron = 5.5f;   // 교차로 앞 차선 없는 구간 (건널목·정지선 자리)
 

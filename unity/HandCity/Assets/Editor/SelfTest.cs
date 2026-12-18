@@ -271,6 +271,45 @@ namespace HandCity.EditorTools
             Check(under > 0, $"highway: bridge underside faces down ({under} tris)");
             Object.DestroyImmediate(m);
 
+            // 차가 지나갈 높이: 아래 도로 폭 전체(보도 포함)에서 다리 밑면 - 아래 도로 면 >= 4.5m (한국 도로 기준 높이)
+            {
+                float worst = 99; string at = "";
+                var kinds = new[] { (RoadKind.Highway, RoadKind.Street), (RoadKind.Street, RoadKind.Highway), (RoadKind.Highway, RoadKind.Avenue), (RoadKind.Avenue, RoadKind.Highway), (RoadKind.Highway, RoadKind.Highway) };
+                foreach (var (upK, lowK) in kinds)
+                    foreach (float ang in new[] { 90f, 60f, 45f, 30f })
+                    {
+                        var wc = Flat(); var low = new Road { id = 1, kind = lowK, pts = Geo.Resample(new List<Vector3> { new(-400, 0, 0), new(400, 0, 0) }, 2) }; wc.Roads.Add(low);
+                        var dv = new Vector3(Mathf.Cos(ang * Mathf.Deg2Rad), 0, Mathf.Sin(ang * Mathf.Deg2Rad));
+                        var up = Geo.Resample(new List<Vector3> { -dv * 380, dv * 380 }, 2);
+                        if (wc.Grade(up, upK) != null) { worst = -1; at = $"{upK} over {lowK} {ang}° not graded"; continue; }
+                        foreach (var q in up)
+                        {
+                            var c = Geo.Closest(low.pts, q, out float d, out _);
+                            if (d > Rules.RoadOuter(lowK) + .5f) continue;
+                            float clear = q.y - RoadBuild.Deck - c.y;
+                            if (clear < worst) { worst = clear; at = $"{upK} over {lowK} {ang}°"; }
+                        }
+                    }
+                // 이미 있는 다리 밑으로 새 거리를 그어도
+                var wu = Flat(); var br = Geo.Resample(new List<Vector3> { new(-300, 0, 0), new(300, 0, 0) }, 2);
+                wu.Roads.Add(Rd(1, RoadKind.Street, 0, -150, 0, 150)); wu.Grade(br, RoadKind.Highway); wu.Roads.Add(new Road { id = 2, kind = RoadKind.Highway, pts = br });
+                // x=5: 다리 한가운데 밑으로 지나감, x=40: 아직 오르는 중인 다리(5.6m)라 위로 넘어감. 어느 쪽이든 위·아래 사이가 4.5m 이상
+                foreach (float x in new[] { 5f, 40f })
+                {
+                    var line = Geo.Resample(new List<Vector3> { new(x, 0, -300), new(x, 0, 300) }, 2);
+                    if (wu.Grade(line, RoadKind.Street) != null) { worst = -1; at = $"street at x={x} not graded"; continue; }
+                    foreach (var q in line)
+                    {
+                        var c = Geo.Closest(br, q, out float d, out _);
+                        bool streetOnTop = q.y > c.y;
+                        if (d > Rules.RoadOuter(RoadKind.Highway) + .5f) continue;
+                        float clear = Mathf.Abs(q.y - c.y) - RoadBuild.Deck;
+                        if (clear < worst) { worst = clear; at = $"street {(streetOnTop ? "over" : "under")} an existing highway bridge (x={x})"; }
+                    }
+                }
+                Check(worst >= 4.5f, $"highway: vehicle clearance under every bridge >= 4.5m (lowest {worst:0.00}m, {at})");
+            }
+
             // 거리를 땅 위 고속도로에 그으면 거리가 넘어감
             var w2 = Flat(); w2.Roads.Add(new Road { id = 1, kind = RoadKind.Highway, pts = Geo.Resample(new List<Vector3> { new(-300, 0, 0), new(300, 0, 0) }, 2) });
             var over = Geo.Resample(new List<Vector3> { new(0, 0, -150), new(0, 0, 150) }, 2);
