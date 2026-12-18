@@ -41,6 +41,55 @@ namespace HandCity
             for (int k = 0; k < 120; k++) { var q = new Vector2(-40 + (float)rng.NextDouble() * 80, 60 + (float)rng.NextDouble() * 60); if (w.Blds.Exists(b => Geo.BoxDist(q, b.c, b.yaw, b.w, b.d) < 2)) continue; if (w.Roads.Exists(r => { Geo.Closest(r.pts, Geo.Up(q), out float d, out _); return d < Rules.RoadOuter(r.kind) + 1; })) continue; w.Trees.Add(new Vector4(q.x, q.y, .8f + (float)rng.NextDouble() * .5f, k * 37)); }
         }
 
+        /// <summary>10만 명 시험 도시 (?stress): 격자 거리(블록마다 한 조각, 사람이 그린 것처럼 짧게) + 대로 + 빽빽한 건물.
+        /// 측정용이라 모양보다 개수가 중요. 같은 seed면 늘 같은 도시.</summary>
+        public static readonly Dictionary<string, int> Fails = new();
+        public static void Stress(World w, int seed = 7, int target = 100000)
+        {
+            w.Money = 50000000; var rng = new System.Random(seed);
+            System.Array.Clear(w.Paint, 0, w.Paint.Length); w.Trees.Clear();   // 바다 없는 평지 (땅 전체를 씀)
+            const float step = 56, lo = -476;
+            int n = 18;                       // 18 x 18 줄 → 블록 17 x 17
+            float Coord(int i) => lo + i * step;
+            RoadKind KindOf(int i) => i % 4 == 2 ? RoadKind.Avenue : RoadKind.Street;
+            for (int i = 0; i < n; i++)
+                for (int j = 0; j < n - 1; j++)
+                {
+                    // 가로줄 i의 j번째 조각, 세로줄 i의 j번째 조각 (조금씩 흔들어 손으로 그린 느낌)
+                    float wob = (float)(rng.NextDouble() - .5) * 3;
+                    AddSeg(w, KindOf(i), new Vector3(Coord(j), 0, Coord(i)), new Vector3(Coord(j + 1), 0, Coord(i)), wob);
+                    AddSeg(w, KindOf(i), new Vector3(Coord(i), 0, Coord(j)), new Vector3(Coord(i), 0, Coord(j + 1)), -wob);
+                }
+            // 블록 둘레를 따라 건물을 채움 (인구가 target에 닿으면 멈춤)
+            int people = 0;
+            foreach (var r in w.Roads.ToArray())
+            {
+                for (int i = 3; i < r.pts.Count - 3; i++)
+                    foreach (int side in new[] { -1, 1 })
+                    {
+                        if (people >= target) return;
+                        var t = Geo.Tangent(r.pts, i); var nn = new Vector2(-t.z, t.x) * side;
+                        double u = rng.NextDouble();
+                        var kind = u < .8 ? BldKind.House : u < .9 ? BldKind.Shop : BldKind.Office;
+                        var b = new Bld { kind = kind, seed = rng.Next(1, 1 << 30) };
+                        b.w = kind == BldKind.House ? 12 + rng.Next(0, 9) : 14 + rng.Next(0, 10);
+                        b.d = kind == BldKind.Office ? 18 + rng.Next(0, 4) : 16 + rng.Next(0, 6);
+                        b.floors = kind == BldKind.Office ? 6 + rng.Next(0, 9) : kind == BldKind.Shop ? 3 + rng.Next(0, 3) : 6;
+                        w.Place(b, Geo.Flat(r.pts[i]) + nn * 16);
+                        var why = w.CheckBld(b); if (why != null) { Fails[why] = Fails.TryGetValue(why, out int f) ? f + 1 : 1; continue; }
+                        b.id = w.NextId++; w.Blds.Add(b); people += Rules.Residents(b);
+                    }
+            }
+        }
+
+        static void AddSeg(World w, RoadKind k, Vector3 a, Vector3 b, float wob)
+        {
+            var mid = (a + b) / 2 + Vector3.Cross(b - a, Vector3.up).normalized * wob;
+            var pts = Geo.Resample(Geo.CatmullRom(new List<Vector3> { a, mid, b }, 1.5f), 2);
+            pts[0] = a; pts[^1] = b;
+            w.Roads.Add(new Road { id = w.NextId++, kind = k, pts = pts });
+        }
+
         static void AddRoad(World w, RoadKind k, List<Vector3> ctrl)
         {
             var pts = Geo.Resample(Geo.CatmullRom(ctrl, 1.5f), 2);

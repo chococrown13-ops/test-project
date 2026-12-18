@@ -10,6 +10,8 @@ namespace HandCity
         static readonly Dictionary<Color, Material> cache = new();
 
         public static Material Lit => lit ??= Load("Mats/Lit");
+        static Material litEmit;
+        public static Material LitEmit => litEmit ??= Load("Mats/LitEmit");
         public static Material WaterMat => water ??= Load("Mats/Water");
         public static Material ClayBase => clay ??= Load("Mats/Clay");
 
@@ -40,6 +42,11 @@ namespace HandCity
             if (bad ? clayBad != null : clayOk != null) return bad ? clayBad : clayOk;
             var m = new Material(ClayBase); if (bad) clayBad = m; else clayOk = m; m.SetColor("_BaseColor", bad ? new Color(1f, .62f, .58f, .92f) : new Color(.97f, .97f, .95f, .92f)); return m;
         }
+
+        /// <summary>밤 정도 (0 낮 ~ 1 밤): 창문·가로등 불빛 세기. 셰이더 전역 값으로도 넘김.</summary>
+        public static float Night { get; private set; }
+        public static event System.Action<float> NightChanged;
+        public static void SetNight(float t) { if (Mathf.Abs(t - Night) < .002f) return; Night = t; Shader.SetGlobalFloat("_HCNight", t); NightChanged?.Invoke(t); }
 
         public static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
 

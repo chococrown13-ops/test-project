@@ -17,6 +17,8 @@ namespace HandCity.EditorTools
             Directory.CreateDirectory(Dir);
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             Make("Lit", lit, m => { m.SetColor("_BaseColor", Color.white); m.SetFloat("_Smoothness", .15f); m.enableInstancing = true; });
+            // 불빛 재질 (_EMISSION 변형이 빌드에 들어가게): 밤 창문·가로등
+            Make("LitEmit", lit, m => { m.SetColor("_BaseColor", Color.white); m.SetFloat("_Smoothness", .7f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.black); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; m.enableInstancing = true; });
             Make("Water", lit, m => { Transparent(m); m.SetColor("_BaseColor", new Color(.22f, .45f, .58f, .82f)); m.SetFloat("_Smoothness", .93f); m.SetFloat("_Metallic", 0); });
             Make("Clay", lit, m => { Transparent(m); m.SetColor("_BaseColor", new Color(.97f, .97f, .95f, .92f)); m.SetFloat("_Smoothness", .3f); });
             AssetDatabase.SaveAssets();

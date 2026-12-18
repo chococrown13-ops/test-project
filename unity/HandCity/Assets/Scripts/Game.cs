@@ -49,24 +49,28 @@ namespace HandCity
             url = Application.absoluteURL ?? "";
             var cmd = string.Join(" ", System.Environment.GetCommandLineArgs()); if (cmd.Contains("-demo")) url += "?demo";
             Ui.Init();
-            W = url.Contains("demo") || url.Contains("fresh") ? World.Fresh() : Persist.Load() ?? World.Fresh();
+            W = url.Contains("demo") || url.Contains("stress") || url.Contains("fresh") ? World.Fresh() : Persist.Load() ?? World.Fresh();
             { int ti = url.IndexOf("theme="); if (ti >= 0 && ti + 6 < url.Length) BuildingMesh.Theme = url[ti + 6] - '0'; }   // 건물 테마 시안
             if (url.Contains("demo")) Demo.Build(this);
+            else if (url.Contains("stress")) Demo.Stress(W);
             SetupScene();
             view = new CityView(W, transform);
             var c = Camera.main; if (c == null) c = new GameObject("Main Camera", typeof(Camera)).GetComponent<Camera>();
             cam = new CamCtl(c) { Pivot = new Vector3(0, 0, 30) };
+            Sky = new Sky(sunLight, c);
+            { int ti = url.IndexOf("tod="); if (ti >= 0 && ti + 4 < url.Length) Sky.Set((Sky.Mode)Mathf.Clamp(url[ti + 4] - '0', 0, 3)); }   // 시간 고정: 0 낮 1 노을 2 밤 3 자동
             Demo.Camera(this, cam, url);
             previewBad = Look.Solid(new Color(.9f, .35f, .3f), .1f);
             ring = new GameObject("ring", typeof(MeshFilter), typeof(MeshRenderer)); ring.GetComponent<MeshFilter>().sharedMesh = RingMesh(); ring.GetComponent<MeshRenderer>().sharedMaterial = Look.Solid(Ui.Accent, .2f); ring.SetActive(false);
             BuildUi();
             if (url.Contains("sketch")) Demo.Sketch(this);
+            if (url.Contains("prof")) prof = new Prof(Ui.Root) { Extra = () => view.Stats() };
             Toast("WASD 이동 · 휠 확대 · 오른쪽 끌기로 돌리기 · Ctrl+Z 되돌리기", 6);
         }
 
         void SetupScene()
         {
-            var sun = FindObjectsByType<Light>().FirstOrDefault(l => l.type == LightType.Directional);
+            var sun = sunLight = FindObjectsByType<Light>().FirstOrDefault(l => l.type == LightType.Directional);
             if (sun == null) { sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; }
             sun.transform.rotation = Quaternion.Euler(48, -35, 0); sun.intensity = 1.25f; sun.color = new Color(1f, .96f, .9f); sun.shadows = LightShadows.Soft; sun.shadowStrength = .75f;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
@@ -89,10 +93,15 @@ namespace HandCity
                 case ToolId.Tree: case ToolId.Grass: case ToolId.Sand: case ToolId.Rock: case ToolId.Water: BrushTool(gp, free, dt); break;
                 case ToolId.Erase: EraseTool(gp, free); break;
             }
-            view.DrawTrees();
+            view.DrawTrees(); view.Tick(dt);
             Clock(dt);
+            Sky.Tick(dt, speed);
             RefreshUi();
+            prof?.Tick(Time.unscaledDeltaTime);
         }
+        Prof prof;
+        Light sunLight;
+        public Sky Sky;
 
         void Keys()
         {
@@ -234,22 +243,7 @@ namespace HandCity
         static Bld Clone(Bld b) => new Bld { id = b.id, kind = b.kind, c = b.c, yaw = b.yaw, w = b.w, d = b.d, floors = b.floors, seed = b.seed };
 
         /// <summary>상자를 p 가까이 놓음. 도로가 가까우면 앞면이 도로를 보게 줄을 맞춤.</summary>
-        public void Place(Bld b, Vector2 p)
-        {
-            Road best = null; float bd = 34; Vector3 q = default; int seg = 0;
-            foreach (var r in W.Roads)
-            {
-                if (r.kind is RoadKind.Path or RoadKind.Highway) continue;   // 고속도로·산책로 옆에는 줄 맞추지 않음
-                var c = Geo.Closest(r.pts, Geo.Up(p), out float d, out int s);
-                if (d < bd && c.y < 1) { bd = d; best = r; q = c; seg = s; }
-            }
-            if (best == null) { b.c = p; return; }
-            var t = Geo.Tangent(best.pts, seg); var n = new Vector2(-t.z, t.x);   // 도로 옆 방향
-            var toP = p - Geo.Flat(q); if (Vector2.Dot(toP, n) < 0) n = -n;          // 건물이 놓일 쪽
-            // 앞(-z)이 도로를 봄: 로컬 +z(뒤) = n
-            b.yaw = Mathf.Atan2(n.x, n.y) * Mathf.Rad2Deg;
-            b.c = Geo.Flat(q) + n * (Rules.RoadOuter(best.kind) + .6f + b.d / 2);
-        }
+        public void Place(Bld b, Vector2 p) => W.Place(b, p);
 
         Vector3 HandlePos(int i)
         {
@@ -337,7 +331,7 @@ namespace HandCity
             if (editingId >= 0) { b = W.Blds.First(x => x.id == editingId); b.c = sk.c; b.yaw = sk.yaw; b.w = sk.w; b.d = sk.d; b.floors = sk.floors; b.kind = sk.kind; }
             else { b = Clone(sk); b.id = W.NextId++; W.Blds.Add(b); }
             if (W.ClearTreesBox(b) > 0) view.TreesChanged();
-            view.AddBld(b);
+            view.AddBld(b); if (editingId < 0) view.Rise(b);
             Toast($"{Rules.Name(b.kind)} {b.w:0.#}×{b.d:0.#}m · {b.floors}층 · {Ui.Won(skCost)}" + (W.Connected(b) ? "" : " · 도로가 멀어서 아직 비어 있어요"), 3);
             editingId = -1; EndSketch(true);
         }

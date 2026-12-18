@@ -15,7 +15,7 @@ namespace HandCity.EditorTools
         public static void Run()
         {
             fails = 0;
-            GeoTests(); WorldTests(); SaveTests(); PlaceTests(); ReviewTests(); JunctionTests(); RoadLookTests();
+            GeoTests(); WorldTests(); SaveTests(); PlaceTests(); ReviewTests(); JunctionTests(); RoadLookTests(); ScaleTests();
             Debug.Log(fails == 0 ? "HCTEST PASS" : $"HCTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
         }
@@ -356,6 +356,81 @@ namespace HandCity.EditorTools
             }
             Check(under2 == 0 && plainTris > 0, $"junction: no lane markings under the crosswalk ({under2} lane tris, {plainTris} plain tris)");
             Object.DestroyImmediate(jm);
+        }
+
+        /// <summary>10만 명 대비 (2026-12-18): 칸으로 찾기 = 전부 돌기, 덩어리는 바뀐 곳만 다시, 대지·가로등·밤.</summary>
+        static void ScaleTests()
+        {
+            var w = World.Fresh(); Demo.Stress(w, 3, 9000);
+            // 칸 찾기 결과가 예전 방식(전부 돌기)과 같음
+            bool Brute(Bld b)
+            {
+                var front = Geo.FromLocal(new Vector2(0, -b.d / 2), b.c, b.yaw);
+                foreach (var r in w.Roads) { if (r.kind is RoadKind.Path or RoadKind.Highway) continue; var q = Geo.Closest(r.pts, Geo.Up(front), out float d, out _); if (q.y < 1 && d < Rules.Access + Rules.RoadWidth(r.kind) / 2) return true; }
+                return false;
+            }
+            int res = 0, jobs = 0; foreach (var b in w.Blds) if (Brute(b)) { res += Rules.Residents(b); jobs += Rules.Jobs(b); }
+            Check(w.Blds.Count > 100 && w.Residents == res && w.Jobs == jobs, $"scale: grid population = brute force ({w.Residents} = {res}, jobs {w.Jobs} = {jobs}, {w.Blds.Count} buildings)");
+            var rng = new System.Random(4); int diff = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                var b = new Bld { kind = (BldKind)rng.Next(3), w = 8 + rng.Next(20), d = 8 + rng.Next(16), floors = 2, yaw = rng.Next(360), c = new Vector2(rng.Next(-480, 480), rng.Next(-480, 480)) };
+                string bruteWhy = null;
+                foreach (var r in w.Roads) if (Geo.LineHitsBox(r.pts, Rules.RoadOuter(r.kind) - .3f, b.c, b.yaw, b.w, b.d)) { bruteWhy = "도로와 겹쳐요"; break; }
+                if (bruteWhy == null) foreach (var o in w.Blds) if (Geo.BoxesOverlap(b.c, b.yaw, b.w, b.d, o.c, o.yaw, o.w, o.d)) { bruteWhy = "다른 건물과 겹쳐요"; break; }
+                var why = w.CheckBld(b); if (why == "도로와 겹쳐요" || why == "다른 건물과 겹쳐요" || why == null) { if (why != bruteWhy) diff++; }
+            }
+            Check(diff == 0, $"scale: grid overlap check = brute force on 300 random boxes ({diff} differ)");
+            // 목록을 직접 고쳐도 지문이 바뀌어 다시 셈 (되돌리기·시험이 목록을 바꿈)
+            int before = w.Residents; var extra = w.Blds[0]; w.Blds.RemoveAt(0);
+            Check(w.Residents == before - (Brute(extra) ? Rules.Residents(extra) : 0), "scale: population updates when the list changes");
+            w.Blds.Insert(0, extra); extra.floors = Mathf.Max(1, extra.floors - 1);
+            Check(w.Residents == res - (Brute(extra) ? Rules.Residents(new Bld { kind = extra.kind, w = extra.w, d = extra.d, floors = extra.floors + 1 }) - Rules.Residents(extra) : 0), "scale: population updates when a building is edited in place");
+            extra.floors++;
+
+            // 덩어리: 그대로 다시 그리면 아무것도 안 만듦, 건물 하나는 덩어리 하나만
+            var view = new CityView(w, null);
+            int bb = view.BuiltBld, br = view.BuiltRoad;
+            var copy = World.FromJson(w.ToJson());
+            w.Roads = copy.Roads; w.Blds = copy.Blds;   // 되돌리기처럼 같은 내용의 새 목록
+            view.RebuildAll();
+            Check(view.BuiltBld == bb && view.BuiltRoad == br, $"scale: undo with nothing changed rebuilds no chunk ({view.BuiltBld - bb} bld, {view.BuiltRoad - br} road)");
+            var nb = new Bld { id = w.NextId++, kind = BldKind.Shop, w = 10, d = 10, floors = 2, seed = 3, c = new Vector2(1000, 1000) };
+            w.Place(nb, Geo.Flat(w.Roads[5].pts[8]) + Vector2.one * 12); bb = view.BuiltBld;
+            w.Blds.Add(nb); view.AddBld(nb);
+            Check(view.BuiltBld - bb == 1, $"scale: adding a building rebuilds one chunk ({view.BuiltBld - bb})");
+            int ci = CityView.ChunkOf(nb.c); int v1 = view.ChunkMesh(ci, "bld0").vertexCount;
+            view.HideBld(nb.id, true); int v2 = view.ChunkMesh(ci, "bld0")?.vertexCount ?? 0; view.HideBld(nb.id, false);
+            w.Blds.Remove(nb); view.RemoveBld(nb.id); int v3 = view.ChunkMesh(ci, "bld0")?.vertexCount ?? 0;
+            Check(v2 < v1 && v3 == v2, $"scale: hide/remove takes the building out of its chunk ({v1} -> {v2} -> {v3})");
+            var r0 = new Road { id = w.NextId++, kind = RoadKind.Street, pts = Geo.Resample(new List<Vector3> { new(-500, 0, 505), new(-420, 0, 505) }, 2) }; br = view.BuiltRoad;
+            w.Roads.Add(r0); view.AddRoad(r0);
+            Check(view.BuiltRoad - br <= 2, $"scale: a new road far from others rebuilds at most 2 chunks ({view.BuiltRoad - br})");
+            Object.DestroyImmediate(GameObject.Find("City"));
+
+            // 가로등: 곧은 거리에 있고, 교차로 안에는 없음, 기둥이 차도 밖
+            var lw = Flat(); var main = new Road { id = 1, kind = RoadKind.Street, pts = Geo.Resample(new List<Vector3> { new(-100, 0, 0), new(100, 0, 0) }, 2) };
+            var cross = new Road { id = 2, kind = RoadKind.Street, pts = Geo.Resample(new List<Vector3> { new(0, 0, -60), new(0, 0, 60) }, 2) };
+            lw.Roads.Add(main); lw.Roads.Add(cross); var js = Junctions.Find(lw.Roads);
+            var lk = new MeshKit(2); CityView.Lamps(lk, main, js); var lm = lk.Build("lamps"); var lv = lm.vertices;
+            int inJ = 0, onRoad = 0; foreach (var q in lv) { if (Mathf.Abs(q.x) < 7) inJ++; if (q.y < 5 && Mathf.Abs(q.z) < Rules.RoadWidth(RoadKind.Street) / 2) onRoad++; }
+            Check(lv.Length > 0 && inJ == 0 && onRoad == 0, $"lamps: on the street, none in the junction ({inJ}), poles off the carriageway ({onRoad})");
+            int inward = 0; var ln = lm.normals; var lt = lm.triangles;
+            for (int i = 0; i < lt.Length; i += 3) { var c = Vector3.Cross(lv[lt[i + 1]] - lv[lt[i]], lv[lt[i + 2]] - lv[lt[i]]); if (Vector3.Dot(c, ln[lt[i]]) < 0) inward++; }
+            Check(inward == 0, $"lamps: box faces wind with their normals ({inward} flipped)");
+
+            // 앞마당: 집은 보도에서 3.5m 물러나도 도로에 닿음
+            var yw = Flat(); yw.Roads.Add(main); var house = new Bld { kind = BldKind.House, w = 10, d = 10, floors = 2 }; yw.Place(house, new Vector2(10, 20));
+            float gap = Mathf.Abs(house.c.y) - house.d / 2 - Rules.RoadOuter(RoadKind.Street);
+            Check(Mathf.Abs(gap - 3.5f) < .05f && yw.Connected(house), $"lot: house sits 3.5m back from the sidewalk ({gap:0.00}) and still connects");
+            var lot = new MeshKit(BuildingMesh.LotSubs); BuildingMesh.FillLot(lot, house); var lotM = lot.Build("lot");
+            Check(lotM.bounds.min.z > -house.d / 2 - 3.5f - .01f, $"lot: yard stays off the sidewalk (front {lotM.bounds.min.z:0.00})");
+
+            // 밤: 창 불빛·가로등이 밤에만
+            var nv = new CityView(Flat(), null); var glass = Resources.FindObjectsOfTypeAll<Material>().FirstOrDefault(m => m.name == "bld-glass");
+            Look.SetNight(1); var on = glass.GetColor("_EmissionColor"); Look.SetNight(0); var off = glass.GetColor("_EmissionColor");
+            Check(on.maxColorComponent > .5f && off.maxColorComponent < .01f, $"night: windows glow only at night ({on.maxColorComponent:0.00} / {off.maxColorComponent:0.00})");
+            Object.DestroyImmediate(GameObject.Find("City"));
         }
 
         static void PlaceTests()

@@ -63,9 +63,90 @@ namespace HandCity
             };
         }
 
-        public static Mesh Make(Bld b)
+        public static Mesh Make(Bld b) { var k = new MeshKit(Subs); Fill(k, b); return k.Build("bld" + b.id); }
+
+        /// <summary>멀리서 보는 간단한 모양 (덩어리 LOD1): 몸통·지붕 + 층마다 유리 띠 하나. 꼭짓점이 1/10쯤.</summary>
+        public static void FillSimple(MeshKit k, Bld b)
         {
-            var k = new MeshKit(Subs);
+            float W = b.w, D = b.d, gH = Rules.GroundH(b.kind), fH = Rules.FloorH(b.kind), top = Rules.Height(b);
+            float x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2; bool house = b.kind == BldKind.House;
+            bool gable = house && D <= 16 && Gable;
+            k.Box(Wall, new Vector3(x0, 0, z0), new Vector3(x1, top, z1), top: !gable);
+            if (gable)
+            {
+                float rh = Mathf.Min(D * .42f, 5.5f), ov = .4f;
+                var a0 = new Vector3(x0 - ov, top, z0 - ov); var a1 = new Vector3(x1 + ov, top, z0 - ov);
+                var b0 = new Vector3(x0 - ov, top, z1 + ov); var b1 = new Vector3(x1 + ov, top, z1 + ov);
+                var r0 = new Vector3(x0 - ov, top + rh, 0); var r1 = new Vector3(x1 + ov, top + rh, 0);
+                k.Quad(Roof, a0, r0, r1, a1); k.Quad(Roof, b1, r1, r0, b0);
+                k.Tri(Wall, new Vector3(x0, top, z0), new Vector3(x0, top, z1), new Vector3(x0, top + rh - .3f, 0));
+                k.Tri(Wall, new Vector3(x1, top, z1), new Vector3(x1, top, z0), new Vector3(x1, top + rh - .3f, 0));
+            }
+            else k.Quad(Roof, new Vector3(x0, top + .03f, z0), new Vector3(x0, top + .03f, z1), new Vector3(x1, top + .03f, z1), new Vector3(x1, top + .03f, z0));
+            const float e = .04f;
+            var sides = new[] { (new Vector3(x0, 0, z0), Vector3.right, W), (new Vector3(x1, 0, z1), Vector3.left, W), (new Vector3(x1, 0, z0), Vector3.forward, D), (new Vector3(x0, 0, z1), Vector3.back, D) };
+            foreach (var (o, dir, len) in sides)
+            {
+                var outN = new Vector3(dir.z, 0, -dir.x);
+                for (int f = 0; f < b.floors; f++)
+                {
+                    float y0 = f == 0 ? .9f : gH + fH * (f - 1) + .6f, y1 = f == 0 ? gH - .6f : gH + fH * f - .6f;
+                    Pane(k, Glass, o, dir, outN, .7f, len - .7f, y0, y1, e);
+                }
+            }
+        }
+
+        // ---- 대지 (덩어리에만 그림, 건물 크기 시험에는 안 들어감): 0 포장 길, 1 생울타리·담, 2 꽃·관목, 3 태양광판
+        public const int LotPave = 0, LotHedge = 1, LotShrub = 2, LotSolar = 3, LotSubs = 4;
+        public static Color[] LotColors(Bld b)
+        {
+            var r = new System.Random(b.seed ^ 0x5a5a);
+            string hedge = Theme == 1 ? (r.NextDouble() < .5 ? "#cfc3ad" : "#b9ad99") : r.NextDouble() < .5 ? "#4f7d3b" : "#5d8a40";   // 한국 동네는 담장
+            string shrub = new[] { "#6f9a4a", "#d98a9a", "#e8c35a", "#8fb3d9" }[r.Next(4)];
+            return new[] { Look.Hex("#d6cfc1"), Look.Hex(hedge), Look.Hex(shrub), Look.Hex("#2c3a52") };
+        }
+
+        /// <summary>앞마당: 문에서 보도까지 길, 앞 경계 울타리(한국 동네는 담), 마당 구석 관목, 박공지붕 태양광판. 로컬 좌표.</summary>
+        public static void FillLot(MeshKit k, Bld b)
+        {
+            var r = new System.Random(b.seed ^ 0x3c3c);
+            float W = b.w, D = b.d, x0 = -W / 2, x1 = W / 2, z0 = -D / 2, top = Rules.Height(b);
+            if (b.kind != BldKind.House) return;
+            float sb = Rules.Setback(b.kind), fz = z0 - sb + .25f;   // 앞 경계 (보도에서 조금 안)
+            int units = Mathf.Max(1, Mathf.RoundToInt(W / 7.5f));
+            float bay = Mathf.Max(1, Mathf.RoundToInt(W / 3.6f)); float door = x0 + W * (Mathf.Floor(bay / 2) + .5f) / bay;   // Side()의 가운데 문 칸
+            // 길
+            k.Quad(LotPave, new Vector3(door - .7f, .04f, fz - .2f), new Vector3(door - .7f, .04f, z0), new Vector3(door + .7f, .04f, z0), new Vector3(door + .7f, .04f, fz - .2f));
+            // 울타리·담: 문 길만 비움
+            bool wall = Theme == 1; float h = wall ? 1.3f : .85f, t = wall ? .22f : .55f;
+            if (door - 1.1f > x0 + .2f) k.Box(LotHedge, new Vector3(x0 + .1f, 0, fz), new Vector3(door - 1.1f, h, fz + t));
+            if (door + 1.1f < x1 - .2f) k.Box(LotHedge, new Vector3(door + 1.1f, 0, fz), new Vector3(x1 - .1f, h, fz + t));
+            // 관목: 마당 양 구석
+            for (int i = 0; i < 2; i++)
+            {
+                float cx = i == 0 ? Mathf.Lerp(x0 + 1, door - 1.6f, (float)r.NextDouble()) : Mathf.Lerp(door + 1.6f, x1 - 1, (float)r.NextDouble());
+                if (cx < x0 + .8f || cx > x1 - .8f) continue;
+                float s = .45f + (float)r.NextDouble() * .3f, cz = z0 - sb * .45f;
+                k.Box(LotShrub, new Vector3(cx - s, 0, cz - s), new Vector3(cx + s, s * 1.4f, cz + s));
+            }
+            // 태양광판: 박공지붕 앞 경사면에 (집 열 채 중 넷쯤)
+            if (Gable && D <= 16 && r.NextDouble() < .4)
+            {
+                float rh = Mathf.Min(D * .42f, 5.5f), ov = .4f;
+                var a = new Vector3(0, top, z0 - ov); var ridge = new Vector3(0, top + rh, 0);
+                var up = ridge - a; var nrm = Vector3.Cross(Vector3.right, up).normalized; if (nrm.y < 0) nrm = -nrm;
+                for (int u = 0; u < units; u++)
+                {
+                    float c = x0 + W * (u + .5f) / units, half = Mathf.Min(2.2f, W / units * .32f);
+                    var p0 = a + up * .18f + nrm * .07f; var p1 = a + up * .7f + nrm * .07f;
+                    k.Quad(LotSolar, new Vector3(c - half, p0.y, p0.z), new Vector3(c - half, p1.y, p1.z), new Vector3(c + half, p1.y, p1.z), new Vector3(c + half, p0.y, p0.z));
+                }
+            }
+        }
+
+        [System.ThreadStatic] static bool shutters;
+        public static void Fill(MeshKit k, Bld b)
+        {
             var r = new System.Random(b.seed);
             float W = b.w, D = b.d, gH = Rules.GroundH(b.kind), fH = Rules.FloorH(b.kind), top = Rules.Height(b);
             float x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2;
@@ -74,6 +155,9 @@ namespace HandCity
 
             // 벽 몸통: 땅~지붕
             k.Box(Wall, new Vector3(x0, 0, z0), new Vector3(x1, top, z1), top: !house || D > 16 || !Gable);
+            // 참고 그림(작은 섬 마을)처럼: 집은 돌 받침 위에, 창 옆 덧창 (유럽·파스텔 테마)
+            shutters = house && Gable;
+            if (house) k.Box(Trim, new Vector3(x0 - .18f, 0, z0 - .18f), new Vector3(x1 + .18f, .45f, z1 + .18f));
             // 층 사이 띠 (돌출)
             for (int f = 1; f < b.floors; f++)
             {
@@ -94,6 +178,9 @@ namespace HandCity
                 var b0 = new Vector3(x0 - ov, top, z1 + ov); var b1 = new Vector3(x1 + ov, top, z1 + ov);
                 var r0 = new Vector3(x0 - ov, top + rh, 0); var r1 = new Vector3(x1 + ov, top + rh, 0);
                 k.Quad(Roof, a0, r0, r1, a1); k.Quad(Roof, b1, r1, r0, b0);
+                // 처마 끝 흰 띠 (지붕 가장자리가 또렷하게)
+                k.Box(Trim, a0 + new Vector3(0, -.18f, -.05f), a1 + new Vector3(0, .02f, .12f));
+                k.Box(Trim, b0 + new Vector3(0, -.18f, -.12f), b1 + new Vector3(0, .02f, .05f));
                 k.Tri(Wall, new Vector3(x0, top, z0), new Vector3(x0, top, z1), new Vector3(x0, top + rh - .3f, 0));
                 k.Tri(Wall, new Vector3(x1, top, z1), new Vector3(x1, top, z0), new Vector3(x1, top + rh - .3f, 0));
                 // 굴뚝: 이어진 집마다 하나씩
@@ -139,7 +226,6 @@ namespace HandCity
                     }
                 if (office && b.floors >= 6) k.Box(Trim, new Vector3(x0 + W * .3f, top, z0 + D * .3f), new Vector3(x1 - W * .3f, top + 3.2f, z1 - D * .3f));
             }
-            return k.Build("bld" + b.id);
         }
 
         /// <summary>한 면: 시작점 o에서 방향 dir로 길이 len. 바깥 = dir을 시계 방향으로 돌린 쪽.</summary>
@@ -168,6 +254,12 @@ namespace HandCity
                     Pane(k, Dark, a, dir, outN, bw * .3f, bw * .7f, 0, gH * .72f, e);
                     Pane(k, Trim, a, dir, outN, bw * .24f, bw * .76f, gH * .72f, gH * .8f, e * 2);
                     Pane(k, Trim, a, dir, outN, bw * .2f, bw * .8f, 0, .25f, e * 3);   // 계단
+                    if (b.kind == BldKind.House)
+                    {   // 문 위 작은 차양
+                        var c0 = a + dir * (bw * .2f) + Vector3.up * (gH * .86f); var c1 = a + dir * (bw * .8f) + Vector3.up * (gH * .86f);
+                        var ov2 = outN * 1.0f + Vector3.down * .3f;
+                        k.Quad(Roof, c1, c1 + ov2, c0 + ov2, c0); k.Quad(Roof, c0, c0 + ov2, c1 + ov2, c1);
+                    }
                 }
                 else Window(k, a, dir, outN, bw, office ? .3f : .95f, office ? gH - .4f : gH - .7f, office || Theme == 2, e);
                 // 위층
@@ -186,6 +278,11 @@ namespace HandCity
             Pane(k, Trim, a, dir, outN, m - .12f, bw - m + .12f, y0 - .14f, y1 + .1f, e);
             Pane(k, Glass, a, dir, outN, m, bw - m, y0, y1, e * 2);
             if (!office) Pane(k, Trim, a, dir, outN, m - .2f, bw - m + .2f, y0 - .22f, y0 - .08f, e * 3);   // 창턱
+            if (!office && shutters)
+            {   // 덧창: 창 양옆 (악센트 색)
+                float sw = Mathf.Min((y1 - y0) * .38f, m - .2f);
+                if (sw > .25f) { Pane(k, Accent, a, dir, outN, m - .14f - sw, m - .14f, y0 - .05f, y1 + .02f, e * 2); Pane(k, Accent, a, dir, outN, bw - m + .14f, bw - m + .14f + sw, y0 - .05f, y1 + .02f, e * 2); }
+            }
         }
 
         /// <summary>벽 위 사각 조각: 면 시작 a에서 dir 방향 u0~u1, 높이 y0~y1, 바깥으로 off만큼.</summary>

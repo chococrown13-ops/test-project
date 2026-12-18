@@ -42,16 +42,7 @@ namespace HandCity
         {
             var roads = all.FindAll(r => r.kind != RoadKind.Path && r.pts != null && r.pts.Count >= 2);
             var raw = new List<Vector3>();
-            // 1) 끝이 다른 도로에 닿음 (끝 붙이기로 정확히 놓임)
-            foreach (var r in roads)
-                foreach (var e in new[] { r.pts[0], r.pts[^1] })
-                    foreach (var o in roads)
-                    {
-                        if (o == r) continue;
-                        var q = Geo.Closest(o.pts, e, out float d, out _);
-                        if (d < Touch && Mathf.Abs(q.y - e.y) < 2) { raw.Add(e); break; }   // 높이가 다르면 위·아래로 지나감
-                    }
-            // 2) 가운데끼리 엇갈림
+            // 도로마다 둘레 상자 (먼 도로는 점 거리 계산을 건너뜀: 도로 600개에서 1.7초 → 수 ms, 2026-12-18 10만 명 시험)
             var box = new Dictionary<Road, Rect>();
             foreach (var r in roads)
             {
@@ -59,6 +50,17 @@ namespace HandCity
                 foreach (var p in r.pts) { x0 = Mathf.Min(x0, p.x); z0 = Mathf.Min(z0, p.z); x1 = Mathf.Max(x1, p.x); z1 = Mathf.Max(z1, p.z); }
                 box[r] = Rect.MinMaxRect(x0 - 1, z0 - 1, x1 + 1, z1 + 1);   // 1 m 넉넉히: 똑바른 가로·세로 길은 상자 높이가 0이라 Overlaps가 늘 거짓
             }
+            static bool Near(Rect b, Vector3 p, float pad) => p.x >= b.xMin - pad && p.x <= b.xMax + pad && p.z >= b.yMin - pad && p.z <= b.yMax + pad;
+            // 1) 끝이 다른 도로에 닿음 (끝 붙이기로 정확히 놓임)
+            foreach (var r in roads)
+                foreach (var e in new[] { r.pts[0], r.pts[^1] })
+                    foreach (var o in roads)
+                    {
+                        if (o == r || !Near(box[o], e, Touch)) continue;
+                        var q = Geo.Closest(o.pts, e, out float d, out _);
+                        if (d < Touch && Mathf.Abs(q.y - e.y) < 2) { raw.Add(e); break; }   // 높이가 다르면 위·아래로 지나감
+                    }
+            // 2) 가운데끼리 엇갈림
             for (int i = 0; i < roads.Count; i++)
                 for (int j = i + 1; j < roads.Count; j++)
                 {
@@ -79,7 +81,16 @@ namespace HandCity
                 }
             // 가까운 점은 하나로 (먼저 찾은 끝 점이 기준)
             var pts = new List<Vector3>();
-            foreach (var p in raw) if (!pts.Exists(q => (q - p).sqrMagnitude < Merge * Merge)) pts.Add(p);
+            var cells = new Dictionary<long, List<Vector3>>();   // Merge 크기 칸: 이웃 칸만 봄 (점 수천 개에서 전부 비교하면 느림)
+            static long Key(int x, int z) => ((long)x << 32) ^ (uint)z;
+            foreach (var p in raw)
+            {
+                int cx = Mathf.FloorToInt(p.x / Merge), cz = Mathf.FloorToInt(p.z / Merge); bool dup = false;
+                for (int dz = -1; dz <= 1 && !dup; dz++) for (int dx = -1; dx <= 1 && !dup; dx++)
+                        if (cells.TryGetValue(Key(cx + dx, cz + dz), out var l)) foreach (var q in l) if ((q - p).sqrMagnitude < Merge * Merge) { dup = true; break; }
+                if (dup) continue;
+                pts.Add(p); if (!cells.TryGetValue(Key(cx, cz), out var own)) cells[Key(cx, cz)] = own = new List<Vector3>(); own.Add(p);
+            }
 
             var list = new List<Junction>();
             foreach (var p in pts)
@@ -88,6 +99,7 @@ namespace HandCity
                 var hit = new HashSet<Road>();
                 foreach (var r in roads)
                 {
+                    if (!Near(box[r], p, Touch + 1)) continue;
                     float s = ArcAt(r.pts, p, out float d); if (d > Touch + .5f) continue;
                     if (Mathf.Abs(PointAt(r.pts, s).y - p.y) > 2) continue;   // 이 점 위·아래를 지나가는 도로
                     float len = Geo.Length(r.pts); hit.Add(r);

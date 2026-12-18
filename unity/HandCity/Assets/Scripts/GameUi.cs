@@ -39,6 +39,11 @@ namespace HandCity
             for (int i = 0; i < 3; i++) { int k = i == 2 ? 3 : i; var b = Ui.Btn(top, sp[i], 1000 + i * 62, 14, 56, 48, () => speed = k, Ui.Line, 22); speedBtn[i] = b.GetComponent<Image>(); }
             var save = Ui.Btn(R, "저장", 0, 0, 96, 48, () => { Persist.Save(W); Toast("저장했어요"); }, Ui.Accent, 22);
             Pin((RectTransform)save.transform, new Vector2(1, 1), new Vector2(-20, -28));
+            // 시간: 낮 → 노을 → 밤 → 자동(흐름) 차례로
+            var tod = Ui.Btn(R, Sky.ModeNames[(int)Sky.Current], 0, 0, 96, 48, () => { }, Ui.Line, 22);
+            var todText = tod.GetComponentInChildren<TextMeshProUGUI>();
+            tod.onClick.AddListener(() => { Sky.Set((Sky.Mode)(((int)Sky.Current + 1) % 4)); todText.text = Sky.ModeNames[(int)Sky.Current]; Toast(Sky.Current == Sky.Mode.Auto ? "시간이 흘러요 · 1배속 6분에 하루" : $"{Sky.ModeNames[(int)Sky.Current]}으로 고정"); });
+            Pin((RectTransform)tod.transform, new Vector2(1, 1), new Vector2(-126, -28));
 
             // ---- 아래 도구 막대
             float bw = 104, gap = 8, sepW = 22; int groups = 5;

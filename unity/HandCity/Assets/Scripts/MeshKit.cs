@@ -44,6 +44,23 @@ namespace HandCity
             if (bottom) Quad(s, p[0], p[1], p[2], p[3]);
         }
 
+        /// <summary>돌린 상자: 바닥 가운데 c, 가로축 ax(반폭 hx), 깊이축 az(반폭 hz), 높이 h. 밑면 포함 여부 bottom.</summary>
+        public void OBox(int s, Vector3 c, Vector3 ax, Vector3 az, float hx, float hz, float h, bool bottom = false)
+        {
+            ax.y = 0; az.y = 0; ax = ax.normalized * hx; az = az.normalized * hz; var up = Vector3.up * h;
+            var p = new[] { c - ax - az, c + ax - az, c + ax + az, c - ax + az };
+            // 옆면 넷: 바깥을 보게 (가운데에서 먼 쪽이 앞)
+            for (int i = 0; i < 4; i++)
+            {
+                var a = p[i]; var b = p[(i + 1) % 4];
+                var mid = (a + b) / 2 - c; var nn = Vector3.Cross(Vector3.up, b - a);   // Quad(a, a+up, b+up, b)의 법선
+                if (Vector3.Dot(nn, mid) > 0) Quad(s, a, a + up, b + up, b); else Quad(s, b, b + up, a + up, a);
+            }
+            var t0 = p[0] + up; var t1 = p[1] + up; var t2 = p[2] + up; var t3 = p[3] + up;
+            if (Vector3.Cross(t1 - t0, t3 - t0).y > 0) Quad(s, t0, t1, t2, t3); else Quad(s, t0, t3, t2, t1);
+            if (bottom) { if (Vector3.Cross(p[1] - p[0], p[3] - p[0]).y < 0) Quad(s, p[0], p[1], p[2], p[3]); else Quad(s, p[0], p[3], p[2], p[1]); }
+        }
+
         /// <summary>선을 따라가는 띠: 폭 half×2, 높이 y. u는 폭(0..1), v는 길이/vScale.</summary>
         /// <param name="v0">길이 무늬 시작 (잘린 도로 조각끼리 점선이 이어지게)</param>
         /// <param name="u">0 이상이면 폭 방향 무늬를 그 한 줄만 씀 (줄 없는 아스팔트)</param>
@@ -147,6 +164,41 @@ namespace HandCity
         }
 
         public int Count => v.Count;
+        public int SubCount => subs.Count;
+        public bool Empty(int s) => subs[s].Count == 0;
+        public void Clear() { v.Clear(); n.Clear(); uv.Clear(); foreach (var t in subs) t.Clear(); }
+
+        [System.ThreadStatic] static int[] remap;
+        /// <summary>다른 메시 조각을 옮겨 붙임 (덩어리 합치기): 위치는 m으로, 재질 칸은 subMap[src칸]으로, uv는 uvOf(src칸, src점)가 있으면 그 값.</summary>
+        public void Append(MeshKit src, Matrix4x4 m, int[] subMap, System.Func<int, int, Vector2> uvOf = null)
+        {
+            if (remap == null || remap.Length < src.v.Count) remap = new int[Mathf.Max(src.v.Count, 4096) * 2];
+            for (int i = 0; i < src.v.Count; i++) remap[i] = -1;
+            for (int s = 0; s < src.subs.Count; s++)
+            {
+                var from = src.subs[s]; if (from.Count == 0) continue;
+                var to = subs[subMap[s]];
+                foreach (int i in from)
+                {
+                    if (remap[i] < 0)
+                    {
+                        remap[i] = v.Count; v.Add(m.MultiplyPoint3x4(src.v[i])); n.Add(m.MultiplyVector(src.n[i]));
+                        uv.Add(uvOf != null ? uvOf(s, i) : src.uv[i]);
+                    }
+                    to.Add(remap[i]);
+                }
+            }
+        }
+
+        /// <summary>빈 재질 칸은 빼고 만듦 (빈 칸도 그리기 한 번이 됨). used[i] = 원래 칸 번호.</summary>
+        public Mesh BuildCompact(string name, List<int> used, Mesh into = null)
+        {
+            used.Clear(); for (int i = 0; i < subs.Count; i++) if (subs[i].Count > 0) used.Add(i);
+            var m = into ?? new Mesh(); m.Clear(); m.name = name; m.indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.subMeshCount = used.Count;
+            for (int i = 0; i < used.Count; i++) m.SetTriangles(subs[used[i]], i, false);
+            m.RecalculateBounds(); return m;
+        }
 
         public Mesh Build(string name)
         {

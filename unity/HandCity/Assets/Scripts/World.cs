@@ -38,6 +38,8 @@ namespace HandCity
         public const float Access = 14f;        // 건물 앞이 도로에서 이만큼 안이면 도로에 닿음
 
         public static float Area(Bld b) => b.w * b.d * b.floors;
+        /// <summary>도로 보도에서 건물 앞면까지 (집은 앞마당, 2026-12-18 대지 꾸미기).</summary>
+        public static float Setback(BldKind k) => k == BldKind.House ? 3.5f : .6f;
         public static int Residents(Bld b) => b.kind == BldKind.House ? Mathf.Max(1, Mathf.RoundToInt(Area(b) / 32f)) : b.kind == BldKind.Shop && b.floors > 1 ? Mathf.RoundToInt(b.w * b.d * (b.floors - 1) / 40f) : 0;
         public static int Jobs(Bld b) => b.kind switch { BldKind.Office => Mathf.RoundToInt(Area(b) / 22f), BldKind.Shop => Mathf.Max(1, Mathf.RoundToInt(b.w * b.d / 25f)), _ => 0 };
         public static int Cost(Bld b) => Mathf.RoundToInt(Area(b) * CostPerM2(b.kind) / 10f) * 10;
@@ -66,16 +68,17 @@ namespace HandCity
         public static bool Inside(Vector2 p, float pad = 4) => Mathf.Abs(p.x) < Rules.Half - pad && Mathf.Abs(p.y) < Rules.Half - pad;
 
         // ---- 통계
-        public int Residents { get { int s = 0; foreach (var b in Blds) if (Connected(b)) s += Rules.Residents(b); return s; } }
-        public int Jobs { get { int s = 0; foreach (var b in Blds) if (Connected(b)) s += Rules.Jobs(b); return s; } }
+        public int Residents { get { Stats(); return residents; } }
+        public int Jobs { get { Stats(); return jobs; } }
         public float RoadLength { get { float s = 0; foreach (var r in Roads) if (r.kind != RoadKind.Path) s += Geo.Length(r.pts); return s; } }
         public string Date => $"{Day / 360 + 1}년 {Day / 30 % 12 + 1}월 {Day % 30 + 1}일";
 
         /// <summary>건물 앞면 가운데가 차 다니는 도로 가까이 있는지.</summary>
-        public bool Connected(Bld b)
+        public bool Connected(Bld b) { Index(); return Reaches(b); }
+        bool Reaches(Bld b)
         {
             var front = Geo.FromLocal(new Vector2(0, -b.d / 2), b.c, b.yaw);
-            foreach (var r in Roads)
+            foreach (var r in roadGrid.Query(Grid<Road>.Around(front, 1), roadHits))
             {
                 if (r.kind == RoadKind.Path || r.kind == RoadKind.Highway) continue;   // 고속도로엔 집 앞 출입이 없음
                 var q = Geo.Closest(r.pts, Geo.Up(front), out float dist, out _);
@@ -84,12 +87,69 @@ namespace HandCity
             return false;
         }
 
+        // ---- 빠른 찾기 (2026-12-18, 10만 명 시험): 도로·건물을 32m 칸에 넣어 둠. 목록을 직접 고쳐도 지문이 바뀌면 다시 만듦.
+        // 도로 칸은 가장자리에서 Pad(30m)까지 넣음: 건물 연결(14m+차도 반폭)·줄 맞춤(34m 안, 칸 셋을 봄)·겹침 검사가 모두 이 안.
+        const float Pad = 30;
+        [NonSerialized] readonly Grid<Road> roadGrid = new();
+        [NonSerialized] readonly Grid<Bld> bldGrid = new();
+        [NonSerialized] readonly List<Road> roadHits = new();
+        [NonSerialized] readonly List<Bld> bldHits = new();
+        [NonSerialized] long roadFp = -1, bldFp = -1, statFp = -1;
+        [NonSerialized] object roadList, bldList;
+        [NonSerialized] int residents, jobs;
+
+        /// <summary>도로 지문: 목록·개수·점 수·끝점이 바뀌면 달라짐.</summary>
+        long RoadPrint()
+        {
+            long h = Roads.Count * 1000003L + (roadList == Roads ? 0 : 7);
+            foreach (var r in Roads) { h = h * 31 + r.id * 17 + r.pts.Count + (int)r.kind * 5; if (r.pts.Count > 0) h += (long)(r.pts[0].x * 10) * 3 + (long)(r.pts[^1].z * 10) * 7; }
+            return h;
+        }
+        long BldPrint()
+        {
+            long h = Blds.Count * 1000003L + (bldList == Blds ? 0 : 7);
+            foreach (var b in Blds) h = h * 31 + b.id * 13 + b.floors * 7 + (long)(b.w * 10) + (long)(b.d * 10) * 3 + (long)(b.c.x * 10) * 5 + (long)(b.c.y * 10) * 11 + (int)b.kind + (long)(b.yaw * 10);
+            return h;
+        }
+        void Index()
+        {
+            long rp = RoadPrint(); if (rp != roadFp || roadList != Roads) { roadGrid.Clear(); foreach (var r in Roads) if (r.pts.Count > 0) roadGrid.Insert(r, Grid<Road>.Bounds(r.pts, Pad)); roadFp = rp; roadList = Roads; }
+            long bp = BldPrint(); if (bp != bldFp || bldList != Blds) { bldGrid.Clear(); foreach (var b in Blds) bldGrid.Insert(b, Grid<Bld>.Bounds(b)); bldFp = bp; bldList = Blds; }
+        }
+        /// <summary>사각형 근처(Pad 안)를 지나는 도로. 다음 호출 전까지만 씀.</summary>
+        public List<Road> RoadsNear(Rect r) { Index(); return roadGrid.Query(r, roadHits); }
+        public List<Bld> BldsNear(Rect r) { Index(); return bldGrid.Query(r, bldHits); }
+        void Stats()
+        {
+            Index(); long fp = roadFp * 7919 + bldFp; if (fp == statFp) return;
+            residents = jobs = 0;
+            foreach (var b in Blds) if (Reaches(b)) { residents += Rules.Residents(b); jobs += Rules.Jobs(b); }
+            statFp = fp;
+        }
+
         /// <summary>한 달 결산: 세금 - 유지비. 돌려준 값은 이번 달 수지.</summary>
         /// <summary>Day가 막 30의 배수가 됐을 때 결산하는 달 (1~12).</summary>
         public static int SettledMonth(int day) => (day - 1) / 30 % 12 + 1;
         public int MonthTax() => Residents * 14 + Jobs * 18;
         public int MonthUpkeep() => Mathf.RoundToInt(RoadLength * 0.6f) + Blds.Count * 6 + Trees.Count / 50;
         public int EndMonth() { int n = MonthTax() - MonthUpkeep(); Money += n; return n; }
+
+        /// <summary>건물을 가장 가까운 땅 위 도로에 줄 맞춤: 앞(-z)이 도로를 봄.</summary>
+        public void Place(Bld b, Vector2 p)
+        {
+            Road best = null; float bd = 34; Vector3 q = default; int seg = 0;
+            foreach (var r in RoadsNear(Grid<Road>.Around(p, 34 - Pad + 1)))
+            {
+                if (r.kind is RoadKind.Path or RoadKind.Highway) continue;   // 고속도로·산책로 옆에는 줄 맞추지 않음
+                var c = Geo.Closest(r.pts, Geo.Up(p), out float d, out int s);
+                if (d < bd && c.y < 1) { bd = d; best = r; q = c; seg = s; }
+            }
+            if (best == null) { b.c = p; return; }
+            var t = Geo.Tangent(best.pts, seg); var n = new Vector2(-t.z, t.x);   // 도로 옆 방향
+            var toP = p - Geo.Flat(q); if (Vector2.Dot(toP, n) < 0) n = -n;          // 건물이 놓일 쪽
+            b.yaw = Mathf.Atan2(n.x, n.y) * Mathf.Rad2Deg;
+            b.c = Geo.Flat(q) + n * (Rules.RoadOuter(best.kind) + Rules.Setback(b.kind) + b.d / 2);
+        }
 
         // ---- 놓기 검사
         public string CheckBld(Bld b, int ignoreId = -1)
@@ -104,8 +164,8 @@ namespace HandCity
                     var q = Geo.FromLocal(new Vector2(-b.w / 2 + b.w * i / nx, -b.d / 2 + b.d * j / nz), b.c, b.yaw);
                     if (At(q.x, q.y) == Ground.Water) return "물 위에는 못 지어요";
                 }
-            foreach (var r in Roads) if (Geo.LineHitsBox(r.pts, Rules.RoadOuter(r.kind) - .3f, b.c, b.yaw, b.w, b.d)) return "도로와 겹쳐요";
-            foreach (var o in Blds) if (o.id != ignoreId && Geo.BoxesOverlap(b.c, b.yaw, b.w, b.d, o.c, o.yaw, o.w, o.d)) return "다른 건물과 겹쳐요";
+            foreach (var r in RoadsNear(Grid<Bld>.Bounds(b))) if (Geo.LineHitsBox(r.pts, Rules.RoadOuter(r.kind) - .3f, b.c, b.yaw, b.w, b.d)) return "도로와 겹쳐요";
+            foreach (var o in BldsNear(Grid<Bld>.Bounds(b))) if (o.id != ignoreId && Geo.BoxesOverlap(b.c, b.yaw, b.w, b.d, o.c, o.yaw, o.w, o.d)) return "다른 건물과 겹쳐요";
             return null;
         }
 
