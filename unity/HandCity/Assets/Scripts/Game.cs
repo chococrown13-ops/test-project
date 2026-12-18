@@ -51,6 +51,13 @@ namespace HandCity
             Ui.Init();
             W = url.Contains("demo") || url.Contains("stress") || url.Contains("fresh") ? World.Fresh() : Persist.Load() ?? World.Fresh();
             { int ti = url.IndexOf("theme="); if (ti >= 0 && ti + 6 < url.Length) BuildingMesh.Theme = url[ti + 6] - '0'; }   // 건물 테마 시안
+            {   // 잉크 외곽선 시안 (&ink, &ink=0.6, &inkw=2 굵기). 기본은 끔
+                var im = System.Text.RegularExpressions.Regex.Match(url, @"[?&]ink(=([0-9.]+))?");
+                float ink = !im.Success ? 0 : im.Groups[2].Success && float.TryParse(im.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var iv) ? iv : 1;
+                var wm = System.Text.RegularExpressions.Regex.Match(url, @"[?&]inkw=([0-9.]+)");
+                Shader.SetGlobalFloat("_HCInk", ink);
+                Shader.SetGlobalFloat("_HCInkWidth", wm.Success ? float.Parse(wm.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : 1);
+            }
             if (url.Contains("demo")) Demo.Build(this);
             else if (url.Contains("stress")) Demo.Stress(W);
             SetupScene();
