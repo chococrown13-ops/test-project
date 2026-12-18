@@ -61,7 +61,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave(); Tower(); Lang(); Sites();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave(); Tower(); Lang(); Sites(); ChainStyles();
             Bots();
             TowerBots("36,96,156", 6);
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
@@ -288,6 +288,42 @@ namespace DemonKing.EditorTools
             Check(w.Allies.Where(a => a.Def.Ranged && a.Alive && a.Aim != null && a.Aim.Alive).All(a => Battle.Dist(a, a.Aim) <= a.Range + 2), "ranged companions stay near their range");
         }
 
+        /// <summary>연결 보너스(2026-12-18): 배운 기술을 3연결 궁극기로 쓰면 퍼짐은 적 모두, 위력은 한 명을 더 세게, 특수 효과는 효과가 붙음. 광역기도 손해가 아님.</summary>
+        static void ChainStyles()
+        {
+            var cast = typeof(Battle).GetMethod("Cast", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            (int hit, float total, bool stunned) Try(string hero, string skill, int chain)
+            {
+                var b = new Battle(new Save(), 1, -1, ("시험", 30, new[] { new[] { "slime", "slime", "slime", "slime", "slime" } }, 0));
+                var f = b.Allies[0]; f.Def = Data.Companions.First(u => u.Id == hero);
+                foreach (var e in b.Enemies) { e.MaxHp = e.Hp = 1e7f; e.Def_ = 0; }
+                cast.Invoke(b, new object[] { f, Data.Skills[skill], Data.ChainMul(f.Def.Ultimate.Chain)[chain] * Data.ActiveAsUlt, "ult", chain });
+                var hurt = b.Enemies.Where(e => e.Hp < e.MaxHp).ToList();
+                return (hurt.Count, hurt.Sum(e => e.MaxHp - e.Hp), b.Enemies.Any(e => e.StunLeft > 0));
+            }
+            Check(Data.StyleOf("mage").style == ChainStyle.Spread && Data.StyleOf("imp").style == ChainStyle.Power && Data.StyleOf("elder").style == ChainStyle.Effect, "chain styles: Lumi spreads, Pim hits harder, Elesia adds an effect");
+            Check(Data.Companions.All(c => Data.StyleOf(c.Id).style != ChainStyle.Effect || Data.StyleOf(c.Id).fx != StyleFx.None), "every effect-style hero has an effect");
+            var sp = Try("mage", "bolt", 3); var pw = Try("imp", "stab", 3); var pw1 = Try("imp", "stab", 1);
+            Check(sp.hit == 5, $"spread: a one-target skill at 3 chains hits every enemy ({sp.hit})");
+            Check(pw.hit == 1 && pw.total > pw1.total * Data.ChainMul(ChainKind.Big)[3] * 1.5f, $"power: still one target, much harder ({pw.total:0} vs 1 chain {pw1.total:0})");
+            var cl = Try("mage", "storm", 3); var bo = Try("mage", "bolt", 3);
+            Check(cl.total >= bo.total * .75f, $"spread: the all-enemy skill is no longer far behind the one-target skill at 3 chains ({cl.total:0} vs {bo.total:0})");
+            var cb = Try("mage", "chainbolt", 3);
+            Check(cb.total >= bo.total * .7f, $"spread: chain lightning keeps its power while bouncing ({cb.total:0} vs {bo.total:0})");
+            var wide = new[] { "porter", "veteran", "mossrock", "acrobat", "squirrel", "firework", "skel", "candy", "nebula", "bard" };
+            Check(wide.All(id => new Companion(Data.Companions.First(u => u.Id == id)).Skills.Any(k => Data.Skills[k].Effect is Effect.Cleave or Effect.Row or Effect.Column or Effect.Splash or Effect.Chain)), "ten heroes (every job) start with an area skill at Lv 1");
+            const string key = "demonking.save.v1"; string keep = PlayerPrefs.GetString(key, null);
+            PlayerPrefs.SetString(key, "{\"ver\":3,\"stage\":40,\"joined\":[\"guard\",\"mage\",\"sprite\",\"dwarf\",\"imp\",\"squirrel\"],\"party\":[0,3,5,1,4],\"mates\":[{\"id\":\"squirrel\",\"level\":5,\"skills\":[\"aim\",\"t_squirrel\"]}]}");
+            var os = new Save(); DemonKing.View.Persist.Load(os, new HashSet<string>());
+            var sq = os.Roster.First(c => c.Def.Id == "squirrel");
+            Check(sq.Skills.Contains("volley") && sq.Skills.Contains("aim"), $"an old save gets the moved Lv 1 area skill and keeps the old one ({string.Join(",", sq.Skills)})");
+            if (keep != null) PlayerPrefs.SetString(key, keep); else PlayerPrefs.DeleteKey(key);
+            var bl = Try("mage", "blast", 3); var bl1 = Try("mage", "blast", 2);
+            Check(bl.hit >= bl1.hit, $"spread: the 3x3 grows at 3 chains ({bl1.hit} -> {bl.hit})");
+            var fx = Try("bear", "smash", 3); var fx1 = Try("bear", "smash", 2);
+            Check(fx.stunned && !fx1.stunned, "effect: Ur's 3rd chain stuns even with a plain hit (Quick hero: at 3 chains only)");
+        }
+
         static void Economy()
         {
             var s = Save.NewStory(); s.Stage = 3; s.IdleSince = 0;
@@ -505,7 +541,7 @@ namespace DemonKing.EditorTools
             Battle.FreeMove = System.Environment.GetEnvironmentVariable("GRID") == null;   // 자유 이동이 기본, GRID=1이면 예전 칸 규칙
             Battle.FreeEnemyHp = F("FREE_HP", Battle.FreeEnemyHp); Battle.FreeEnemyAtk = F("FREE_ATK", Battle.FreeEnemyAtk);
             float[] L(string k, float[] d) { var v = System.Environment.GetEnvironmentVariable(k); return v == null ? d : v.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); }
-            Battle.FreeChHp = L("FREE_CH_HP", Battle.FreeChHp); Battle.FreeChAtk = L("FREE_CH_ATK", Battle.FreeChAtk); Battle.FreeBossHp = L("FREE_BOSS", Battle.FreeBossHp);
+            Battle.FreeChHp = L("FREE_CH_HP", Battle.FreeChHp); Battle.FreeChAtk = L("FREE_CH_ATK", Battle.FreeChAtk); Battle.FreeBossHp = L("FREE_BOSS", Battle.FreeBossHp); Battle.FreeBossAtk = L("FREE_BOSS_ATK", Battle.FreeBossAtk); Data.Big3 = F("BIG3", Data.Big3); Data.StylePowerBig = F("POW_BIG", Data.StylePowerBig);
             var stages = (System.Environment.GetEnvironmentVariable("STAGES") ?? "0,1,2,3,4,5,6,10,15,20").Split(',').Select(int.Parse).ToArray();
             int seeds = (int)F("SEEDS", 30);
             foreach (var grind in System.Environment.GetEnvironmentVariable("SPEC_ONLY") != null ? new[] { F("GRIND", 2) } : new[] { 0f, F("GRIND", 2) })
