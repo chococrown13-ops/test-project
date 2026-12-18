@@ -17,9 +17,17 @@ namespace DemonKing.EditorTools
         [MenuItem("DemonKing/Self Test")]
         public static void LangOnly()   // 영어 문구표만 빠르게
         {
-            fails = 0; Lang();
+            fails = 0; Lang(); Sites();
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
+        }
+
+        /// <summary>CrazyGames SDK의 사이트 잠금은 허용 목록에 없는 주소에서 게임을 일부러 멈춤 (검은 화면). 우리 사이트 주소가 모두 목록에 있는지.</summary>
+        static void Sites()
+        {
+            var list = System.IO.File.ReadAllText("Assets/CrazySDK/Resources/CrazyGamesSettings.asset");
+            foreach (var host in new[] { "chococrown13-ops.github.io", "test-project-games.pages.dev" })   // GitHub Pages, Cloudflare Pages (2026-12-17 pages.dev 검은 화면)
+                Check(list.Contains("  - " + host + "\n"), "sites: CrazyGames site lock allows " + host);
         }
 
         static void Lang()
@@ -53,7 +61,7 @@ namespace DemonKing.EditorTools
         public static void Run()
         {
             fails = 0;
-            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave(); Tower(); Lang();
+            Blocks(); Synergy(); Learning(); King(); StoryFlow(); Placement(); Economy(); Gear(); Evolve(); OneActive(); Frost(); Tiers(); Castle(); OldSave(); Tower(); Lang(); Sites();
             Bots();
             TowerBots("36,96,156", 6);
             Debug.Log(fails == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL {fails}");
