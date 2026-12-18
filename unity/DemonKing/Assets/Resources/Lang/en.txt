@@ -1667,3 +1667,14 @@ spd:종소리	spd:Chime
 흔들면 바람이 분다	Shake it and the wind blows
 저장 위치: CrazyGames	Saved to: CrazyGames
 저장 위치: 이 브라우저	Saved to: this browser
+def:약점	def:Weak Spot
+위력	Power
+특수 효과	Effect
+퍼짐	Spread
+느리게	Slow
+동료 회복	Heal ally
+마왕 충전	King charge
+밀치기	Push
+연결 보너스 · {0}\n<size=22>괄호: 한 명 피해(방어 전)</size>	Chain bonus · {0}\n<size=22>( ): damage to one (before DEF)</size>
+세 줄	Three rows
+세 열	Three columns

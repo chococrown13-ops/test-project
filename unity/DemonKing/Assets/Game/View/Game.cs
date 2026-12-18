@@ -1287,7 +1287,7 @@ namespace DemonKing.View
                 for (int i = 0; i < 3; i++) Text(u, $"{i + 1}연결  {ul.Stacks[i]}", 34, 116 + i * 46, 930, 44, 28, i == (int)c.Def.Ultimate.Chain ? Hex("#d77a00") : Ink);
                 return;
             }
-            Text(u, "괄호: 한 명에게 들어가는 피해\n(적 방어 전)", 620, 26, 350, 64, 22, Dim, TextAlignmentOptions.Right);
+            Text(u, $"연결 보너스 · {Data.StyleName(Data.StyleOf(c.Def.Id).style)}\n<size=22>괄호: 한 명 피해(방어 전)</size>", 520, 18, 450, 76, 32, Hex("#a8681a"), TextAlignmentOptions.Right);
             for (int n = 1; n <= 3; n++)
             {
                 bool hi = n == (int)c.Def.Ultimate.Chain + 1;
@@ -2404,7 +2404,7 @@ namespace DemonKing.View
         static float UltAmount(Companion c, SkillDef k, int n)
         {
             var kind = c.Def.Ultimate.Chain;
-            float p = k.Power * Data.ChainMul(kind)[n] * Data.ActiveAsUlt * (c.Evolved ? Data.EvolveUltMul : 1f);
+            float p = k.Power * Data.ChainMul(kind)[n] * Data.ActiveAsUlt * (c.Evolved ? Data.EvolveUltMul : 1f) * Data.StyleMul(Data.StyleOf(c.Def.Id).style, kind, k.Effect, n);
             if (n == (int)kind + 1 && c.GearRank[0] > 0) p *= 1 + Data.GearUltBonus(c.GearRank[0]);
             float a = BattleAtk(c) * p;
             return k.Effect == Effect.Burn ? a * 0.6f : k.Effect == Effect.Shield ? a * 1.5f : a;
@@ -2414,25 +2414,28 @@ namespace DemonKing.View
         static string UltReach(Companion c, SkillDef k, int n)
         {
             var kind = c.Def.Ultimate.Chain;
-            string one = kind == ChainKind.Pair && n >= 2 ? "두 명" : kind == ChainKind.Big && n >= 3 ? "적 모두" : "한 명";
+            var (style, fx) = Data.StyleOf(c.Def.Id);
+            bool on = Data.StyleTier(kind, n) > 0, wide = on && style == ChainStyle.Spread;
+            string plus = on && style == ChainStyle.Effect && Data.Hits(k.Effect) ? $" + {Data.FxName(fx)}" : "";
+            string one = !wide ? "한 명" : kind == ChainKind.Big ? "적 모두" : "두 명";
             switch (k.Effect)
             {
-                case Effect.Cleave: return "적 모두";
-                case Effect.Row: return "한 줄";
-                case Effect.Column: return "한 열";
-                case Effect.Splash: return "3×3";
-                case Effect.Chain: return $"{2 + n}명 튕김";
+                case Effect.Cleave: return "적 모두" + plus;
+                case Effect.Row: return (wide ? "세 줄" : "한 줄") + plus;
+                case Effect.Column: return (wide ? "세 열" : "한 열") + plus;
+                case Effect.Splash: return (wide ? "5×5" : "3×3") + plus;
+                case Effect.Chain: return $"{2 + n + (wide ? (kind == ChainKind.Big ? 2 : 1) : 0)}명 튕김" + plus;
                 case Effect.Heal: return "회복";
                 case Effect.HealAll: return "모두 회복";
                 case Effect.Shield: return n >= 3 ? "모두 방어막" : "방어막";
                 case Effect.Taunt: return "방어막";
-                default: return one;
+                default: return one + (Data.Hits(k.Effect) ? plus : "");
             }
         }
 
         static string Num(float v) => v.ToString("N0");
         /// <summary>"×1.9(295) 한 명": 위력 배율(×1.9 × 연결형 배율)과 그 피해.</summary>
-        static string UltText(Companion c, SkillDef k, int n) => $"×{Data.ActiveAsUlt * Data.ChainMul(c.Def.Ultimate.Chain)[n]:0.#}({Num(UltAmount(c, k, n))}) {UltReach(c, k, n)}";
+        static string UltText(Companion c, SkillDef k, int n) => $"×{Data.ActiveAsUlt * Data.ChainMul(c.Def.Ultimate.Chain)[n] * Data.StyleMul(Data.StyleOf(c.Def.Id).style, c.Def.Ultimate.Chain, k.Effect, n):0.#}({Num(UltAmount(c, k, n))}) {UltReach(c, k, n)}";
 
         // ================================================================== 서고: 버렸거나 배우지 않은 기술을 골드로
         void LibraryLearn(Companion c, string id, long cost)

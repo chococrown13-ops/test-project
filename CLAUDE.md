@@ -80,7 +80,7 @@ $U -batchmode -nographics -projectPath . -executeMethod DemonKing.EditorTools.Bu
 - 화면 확인: `public/`에서 `python3 -m http.server 4190`을 띄우고 Playwright로 `?debug=...` 주소 스크린샷 (뷰포트 432×768, 화면 좌표 = 페이지 좌표 ÷ 2.5)
   - 주소 예: `debug=tut`, `map`, `map4`~`map9`, `scene0`~`scene10`, `frost`, `gear`, `bag`, `library`, `mates`, `codex`, `settings`, `cave`, `castle`, `joinfull`, `evolve`, `cutin`, 녹화용 `&promo`
 - 영어: 화면에 그릴 때 `L.T`가 `Assets/Resources/Lang/en.txt`(한국어<TAB>영어)로 바꿈. 문구를 바꾸면 `python3 Lang/extract.py`로 표 갱신 후 빈 영어 칸 채우기. 화면 확인은 주소에 `&lang=en` (못 바꾼 문구는 콘솔에 `LANGMISS|`)
-- CrazyGames SDK: `View/Portal.cs`. CrazyGames 주소에서만 켜짐. 로컬 시험은 주소에 `crazy=1` (저장은 localStorage `SDK_DATA_local`). SDK를 다시 넣으면 `CrazySDK/Resources/CrazyGamesSettings`의 허용 주소(`chococrown13-ops.github.io`)를 다시 넣어야 우리 사이트가 안 멈춤
+- CrazyGames SDK: `View/Portal.cs`. CrazyGames 주소에서만 켜짐. 로컬 시험은 주소에 `crazy=1` (저장은 localStorage `SDK_DATA_local`). SDK를 다시 넣으면 `CrazySDK/Resources/CrazyGamesSettings`의 허용 주소(`chococrown13-ops.github.io`, `test-project-games.pages.dev`)를 다시 넣어야 우리 사이트가 안 멈춤 (`SelfTest.Sites`가 검사)
 - 그림: `art/demon-king/units/units.py <출력 폴더>` (PIL 필요, `.claude/skills/sprite-gen/.venv/bin/python`) → `Assets/Resources/Art/units/`에 복사
 
 ## 대타 용사는 마왕: "끝났다"의 기준

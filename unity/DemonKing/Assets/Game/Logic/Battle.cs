@@ -49,7 +49,8 @@ namespace DemonKing.Logic
         public static bool FreeMove = true;   // 칸 대신 실제 위치로 걸어감 (사거리는 거리로). 2026-12-17 정식 채택. 끄면 예전 칸 규칙 (주소 grid, 봇 GRID=1)
         public const float FreeSpace = 1f;
         /// <summary>자유 이동일 때 장마다 적 배율 (1장부터 9장, 위의 1.2·1.1에 더 곱함). 보스는 체력만 한 번 더.</summary>
-        public static float[] FreeChHp = { 1, 1.5f, 1, 1, 1, 1, 1, 1, 1 }, FreeChAtk = { 1, 1.2f, 1, 1, 1, 1, 1, 1, 1 }, FreeBossHp = { 1, 1.4f, 1, 1.07f, 1.1f, 1.05f, .9f, .8f, .75f };   // 2장(동굴이 열린 뒤)부터 키워야 깸, 보스는 스펙 올린 자동 60~90%로 (봇으로 맞춤 2026-12-17)
+        public static float[] FreeChHp = { 1, 1.5f, 1, 1, 1, 1, 1, 1, 1 }, FreeChAtk = { 1, 1.2f, 1, 1, 1, 1, 1, 1, 1 }, FreeBossHp = { 1, 1.4f, 1, 1.07f, 1.1f, 1.05f, .9f, .8f, .75f };
+        public static float[] FreeBossAtk = { 1, 1.1f, 1.25f, 1.3f, 1.4f, 1.6f, 1.9f, 1.3f, 1.25f };   // 보스 공격: 직접 하기(손으로 연결을 모음)가 너무 쉬운 것을 맞춤 (2026-12-18)   // 2장(동굴이 열린 뒤)부터 키워야 깸, 보스는 스펙 올린 자동 60~90%로 (봇으로 맞춤 2026-12-17)
         public static float FreeEnemyHp = 1.2f, FreeEnemyAtk = 1.1f;   // 봇으로 맞춤 (2026-12-17): 1.2·1.1에서 스펙 올린 봇 95~100%, 안 올린 봇은 3장부터 대부분 낮음   // 자유 이동: 서로 이만큼(칸)보다 가까우면 비켜 섬
         public static float SameOwnerBias = 0.5f;   // 방금 떨어진 블록과 같은 동료가 또 떨어질 확률 (연결이 생기게)
 
@@ -175,7 +176,7 @@ namespace DemonKing.Logic
                 if (StageIndex >= Data.WallFrom || tower) { e.MaxHp *= Data.WallHp; e.Hp = e.MaxHp; e.Atk *= Data.WallAtk; }   // 3장부터: 처음 깬 그대로면 버겁고, 스펙을 올리면 깨짐
                 if (Wave == Stage.waves.Length - 1 && Stage.name.Contains("(보스)")) { bool tut = Stage.level <= Data.TutorialStages; e.Atk *= tut ? Data.BossAtk * .9f : Data.BossAtk; e.MaxHp *= tut ? Data.BossHp * .9f : StageIndex >= 0 && StageIndex < Data.WallFrom ? Data.BossHp * Data.EarlyBossHp : StageIndex >= Data.LateFrom ? Data.BossHp * Data.LateBossHp : Data.BossHp; e.Hp = e.MaxHp; }   // 장 보스 무리: 고유 궁극기 없이도 깰 수 있게
                 if (Wave == Stage.waves.Length - 1 && Stage.name.Contains("(강적)") && (StageIndex >= Data.EliteFrom || tower)) { e.MaxHp *= Data.EliteHp; e.Hp = e.MaxHp; }
-                if (FreeMove && StageIndex >= 0) { int ch = Math.Min(Data.ChapterOf(StageIndex), FreeChHp.Length - 1); e.MaxHp *= FreeChHp[ch]; e.Atk *= FreeChAtk[ch]; if (Wave == Stage.waves.Length - 1 && Stage.name.Contains("(보스)")) e.MaxHp *= FreeBossHp[ch]; e.Hp = e.MaxHp; }   // 자유 이동: 장마다 더 맞춤 (2장부터 동굴로 키워야 깸)
+                if (FreeMove && StageIndex >= 0) { int ch = Math.Min(Data.ChapterOf(StageIndex), FreeChHp.Length - 1); e.MaxHp *= FreeChHp[ch]; e.Atk *= FreeChAtk[ch]; if (Wave == Stage.waves.Length - 1 && Stage.name.Contains("(보스)")) { e.MaxHp *= FreeBossHp[ch]; e.Atk *= FreeBossAtk[ch]; } e.Hp = e.MaxHp; }   // 자유 이동: 장마다 더 맞춤 (2장부터 동굴로 키워야 깸)
                 if (Syn.Val(12) > 0) e.Haste *= 1 - Syn.Val(12);   // 서리: 적 공격 속도
                 Enemies.Add(e);
             }
@@ -343,6 +344,10 @@ namespace DemonKing.Logic
         public static bool SameRow(Fighter a, Fighter b) => FreeMove ? Math.Abs(a.PY - b.PY) < .5f : a.Y == b.Y;
         public static bool SameCol(Fighter a, Fighter b) => FreeMove ? Math.Abs(a.PX - b.PX) < .5f : a.X == b.X;
         public static bool Near(Fighter a, Fighter b) => FreeMove ? FreeDist(a, b) <= 1.5f : Dist(a, b) <= 1;   // 둘레 한 칸 (대각선 포함)
+        // 연결 보너스 '퍼짐'으로 넓어진 범위: 줄·열은 양옆 한 줄씩 더, 3×3은 5×5
+        public static bool RowNear(Fighter a, Fighter b) => FreeMove ? Math.Abs(a.PY - b.PY) < 1.5f : Math.Abs(a.Y - b.Y) <= 1;
+        public static bool ColNear(Fighter a, Fighter b) => FreeMove ? Math.Abs(a.PX - b.PX) < 1.5f : Math.Abs(a.X - b.X) <= 1;
+        public static bool Near2(Fighter a, Fighter b) => FreeMove ? FreeDist(a, b) <= 2.5f : Dist(a, b) <= 2;
         public static float FreeDist(Fighter a, Fighter b) { float dx = a.PX - b.PX, dy = a.PY - b.PY; return (float)Math.Sqrt(dx * dx + dy * dy); }
         /// <summary>자유 이동: 가까운 다른 캐릭터에게서 비켜 서고 판 밖으로 안 나가게, 그리고 가장 가까운 칸을 X·Y로</summary>
         void Settle(Fighter f)
@@ -566,8 +571,26 @@ namespace DemonKing.Logic
             var kindOf = ult ? f.Def.Ultimate.Chain : s.Chain;   // 연결형은 동료의 것
             bool signature = ult && s == f.Def.Ultimate;          // 연결 보너스(덤 효과)는 고유 궁극기만
             // 한 명 노리는 궁극기가 몇 명을 맞히나: 2연결형은 2연결부터 한 명 더, 3연결형은 3연결이면 적 모두
-            int spread = !ult ? 1 : kindOf == ChainKind.Pair && chain >= 2 ? 2 : kindOf == ChainKind.Big && chain >= 3 ? 99 : 1;
+            // 연결 보너스 (배운 기술을 궁극기로 쓸 때, 영웅마다): 퍼짐 = 한 명 기술은 더 많이·넓은 기술은 더 넓게, 위력 = 더 세게, 특수 효과 = 조금 세게 + 효과
+            var (style, fx) = Data.StyleOf(f.Def.Id);
+            float tier = ult && !signature ? Data.StyleTier(kindOf, chain) : 0;
+            bool spreadOn = tier > 0 && style == ChainStyle.Spread, fxOn = tier > 0 && style == ChainStyle.Effect && Data.Hits(s.Effect);
+            if (tier > 0) p *= Data.StyleMul(style, kindOf, s.Effect, chain);
+            int spread = !spreadOn ? 1 : kindOf == ChainKind.Big ? 99 : 2;
             bool big3 = ult && kindOf == ChainKind.Big && chain >= 3;
+            void Fx(Fighter t)
+            {
+                if (!fxOn || t == null || !t.Alive) return;
+                switch (fx)
+                {
+                    case StyleFx.Stun: if (Stun(t, 1f)) Events.Add(new BattleEvent { Kind = "stun", Dst = t }); break;
+                    case StyleFx.Burn: Ignite(t, f.Atk * p * .15f, 3f); break;
+                    case StyleFx.DefDown: AddBuff(t, "def:약점", -.25f, 4f, "방어↓"); break;
+                    case StyleFx.Slow: Chill(t); break;
+                    case StyleFx.Push: Shove(f, t); break;
+                }
+            }
+            void HitFx(Fighter t, float pp) { Hurt(f, t, Damage(f, t, pp), "hit"); Fx(t); }
             List<Fighter> Single(Fighter first)
             {
                 var list = new List<Fighter>(); if (first == null) return list;
@@ -579,25 +602,25 @@ namespace DemonKing.Logic
             if (signature) Signature(f, chain, p, foes, friends);
             else switch (s.Effect)
             {
-                case Effect.Chain: Bounce(f, PickTarget(f), p, ult ? 2 + chain : 3); break;
-                case Effect.Execute: foreach (var t in Single(PickTarget(f))) Hurt(f, t, Damage(f, t, t.Hp < t.MaxHp * .3f ? p * 2 : p), "hit"); break;
+                case Effect.Chain: { var c0 = PickTarget(f); Bounce(f, c0, p, (ult ? 2 + chain : 3) + (spreadOn ? (kindOf == ChainKind.Big ? 2 : 1) : 0), spreadOn ? 1f : .8f); Fx(c0); break; }
+                case Effect.Execute: foreach (var t in Single(PickTarget(f))) HitFx(t, t.Hp < t.MaxHp * .3f ? p * 2 : p); break;
                 case Effect.Taunt: f.TauntLeft = ult ? 2 + chain : 3; f.Shield += f.Atk * p; Events.Add(new BattleEvent { Kind = "shield", Dst = f, Amount = f.Atk * p }); Events.Add(new BattleEvent { Kind = "debuff", Dst = f, Text = "도발" }); break;
-                case Effect.Push: foreach (var t in Single(PickTarget(f))) { Hurt(f, t, Damage(f, t, p), "hit"); Shove(f, t); } break;
-                case Effect.Strike: foreach (var t in Single(PickTarget(f))) Hurt(f, t, Damage(f, t, p), "hit"); break;
+                case Effect.Push: foreach (var t in Single(PickTarget(f))) { HitFx(t, p); Shove(f, t); } break;
+                case Effect.Strike: foreach (var t in Single(PickTarget(f))) HitFx(t, p); break;
                 case Effect.Cleave:
-                    foreach (var t in foes) { Hurt(f, t, Damage(f, t, p), "hit"); if (big3 && t.Alive) Ignite(t, f.Atk * 0.4f, 3f); }
+                    foreach (var t in foes) { HitFx(t, p); if (big3 && t.Alive) Ignite(t, f.Atk * 0.4f, 3f); }
                     break;
-                case Effect.Snipe: foreach (var t in Single(foes.OrderBy(e => e.Hp).FirstOrDefault())) Hurt(f, t, Damage(f, t, p), "hit"); break;
-                case Effect.Burn: foreach (var t in Single(PickTarget(f))) { Hurt(f, t, Damage(f, t, p * 0.6f), "hit"); Ignite(t, f.Atk * p * 0.15f, 3f); } break;
+                case Effect.Snipe: foreach (var t in Single(foes.OrderBy(e => e.Hp).FirstOrDefault())) HitFx(t, p); break;
+                case Effect.Burn: foreach (var t in Single(PickTarget(f))) { HitFx(t, p * 0.6f); Ignite(t, f.Atk * p * 0.15f, 3f); } break;
                 case Effect.Stun:
                     foreach (var t in Single(PickTarget(f)))
-                    { Hurt(f, t, Damage(f, t, p), "hit"); if (Stun(t, ult ? 0.8f + 0.7f * chain : 1.0f)) Events.Add(new BattleEvent { Kind = "stun", Dst = t }); }
+                    { HitFx(t, p); if (Stun(t, ult ? 0.8f + 0.7f * chain : 1.0f)) Events.Add(new BattleEvent { Kind = "stun", Dst = t }); }
                     break;
-                case Effect.Chill: foreach (var t in Single(PickTarget(f))) { Hurt(f, t, Damage(f, t, p), "hit"); for (int c = 0; c < (ult ? chain : 1); c++) Chill(t); } break;   // 연결 수만큼 약화가 쌓임 (3번이면 동상)
+                case Effect.Chill: foreach (var t in Single(PickTarget(f))) { HitFx(t, p); for (int c = 0; c < (ult ? chain : 1); c++) Chill(t); } break;   // 연결 수만큼 약화가 쌓임 (3번이면 동상)
                 case Effect.Row: case Effect.Column: case Effect.Splash:
                     {
                         var c = PickTarget(f); if (c == null) break;
-                        foreach (var t in foes.Where(e => s.Effect == Effect.Row ? SameRow(e, c) : s.Effect == Effect.Column ? SameCol(e, c) : Near(e, c)).ToList()) Hurt(f, t, Damage(f, t, p), "hit");
+                        foreach (var t in foes.Where(e => s.Effect == Effect.Row ? (spreadOn ? RowNear(e, c) : SameRow(e, c)) : s.Effect == Effect.Column ? (spreadOn ? ColNear(e, c) : SameCol(e, c)) : spreadOn ? Near2(e, c) : Near(e, c)).ToList()) HitFx(t, p);
                         break;
                     }
                 case Effect.Heal: { var t = friends.OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (t != null) Mend(t, f.Atk * p, true, f); break; }
@@ -618,6 +641,8 @@ namespace DemonKing.Logic
                         break;
                     }
             }
+            if (fxOn && fx == StyleFx.Heal) { var w = friends.Where(a => a.Alive).OrderBy(a => a.Hp / a.MaxHp).FirstOrDefault(); if (w != null) Mend(w, f.Atk * p * .6f, true, f); }
+            if (fxOn && fx == StyleFx.King) KingGauge = Math.Min(Data.KingCharge, KingGauge + 3f);
             if (!ult) return;
             // 마왕 지휘: 3연결이면 동료 모두 공격 +35%
             if (chain >= 3) foreach (var a in friends) AddBuff(a, "atk:지휘", 0.35f, 3f, a == f ? "마왕의 지휘" : null);
@@ -633,12 +658,12 @@ namespace DemonKing.Logic
         }
 
         /// <summary>튕기는 공격: 첫 적부터 맞지 않은 가장 가까운 적으로 n명, 갈수록 0.8배.</summary>
-        void Bounce(Fighter f, Fighter first, float p, int n)
+        void Bounce(Fighter f, Fighter first, float p, int n, float decay = .8f)
         {
             var hit = new HashSet<Fighter>(); var cur = first;
             for (int i = 0; i < n && cur != null; i++)
             {
-                Hurt(f, cur, Damage(f, cur, p), "hit"); hit.Add(cur); p *= .8f;
+                Hurt(f, cur, Damage(f, cur, p), "hit"); hit.Add(cur); p *= decay;
                 var from = cur; cur = Foes(f).Where(e => e.Alive && !hit.Contains(e)).OrderBy(e => D(e, from)).FirstOrDefault();
             }
         }

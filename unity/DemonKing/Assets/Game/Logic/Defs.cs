@@ -45,6 +45,9 @@ namespace DemonKing.Logic
 
     /// <summary>Which chain an ultimate likes: Quick 1연결형 (use as they come), Pair 2연결형, Big 3연결형.</summary>
     public enum ChainKind { Quick, Pair, Big }
+    /// <summary>배운 기술을 궁극기로 쓸 때의 연결 보너스: 퍼짐(더 많이·넓게), 위력(맞는 수 그대로 더 세게), 특수 효과(조금 세게 + 영웅마다 효과).</summary>
+    public enum ChainStyle { Spread, Power, Effect }
+    public enum StyleFx { None, Stun, Burn, DefDown, Slow, Heal, King, Push }
 
     /// <summary>장비 칸: 무기(공격 + 맞는 연결 궁극기 강화)와 장신구(체력·방어 + 특수 효과).</summary>
     public enum GearSlot { Weapon, Charm }
@@ -529,7 +532,7 @@ namespace DemonKing.Logic
         /// <summary>탑이 열리는 스테이지 (3장을 깨면 = 4장 첫 스테이지).</summary>
         public static int TowerStage => ChapterLength(0) + ChapterLength(1) + ChapterLength(2);
         /// <summary>층마다 적 레벨: 1층 TowerLv0, 한 층에 TowerPer. 봇으로 맞춤 (하루 30분~1시간에 몇 층씩).</summary>
-        public static float TowerLv0 = 40, TowerPer = .8f;
+        public static float TowerLv0 = 36, TowerPer = .8f;   // 2026-12-18: 40 → 36 (탑이 열리는 3장 끝에서 1층 승률 80% → 100%)
         /// <summary>층의 적 배치 모양: 그대로 · 왼쪽 · 오른쪽 · 양 끝 · 가운데 (적이 몰린 쪽에 맞춰 놓게).</summary>
         static readonly int[][] TowerShapes = { null, new[] { 0, 1 }, new[] { 4, 3 }, new[] { 0, 4 }, new[] { 2, 1, 3 } };
         public static readonly string[] TowerShapeNames = { "", "왼쪽에 몰림", "오른쪽에 몰림", "양 끝", "가운데" };
@@ -683,6 +686,41 @@ namespace DemonKing.Logic
         public static readonly string[] SummonOnly = { "elf", "wolf", "bard", "ghost", "cat", "skel", "baker", "fox", "breeze", "pickpocket", "petal", "nurse", "porter", "orchard", "squirrel", "astro", "spring", "butler", "dew", "armor", "mossrock", "acrobat", "hedgehog", "candy", "firework", "badger", "glacier", "chime", "nebula", "flamedancer", "moonshade" };
 
         public static string ChainName(ChainKind k) => k == ChainKind.Quick ? "1연결형" : k == ChainKind.Pair ? "2연결형" : "3연결형";
+        // ---- 연결 보너스 (2026-12-18): 영웅마다 퍼짐·위력·특수 효과. 고유 궁극기는 Stacks대로라 해당 없음
+        static readonly Dictionary<string, (ChainStyle, StyleFx)> styles = new()
+        {
+            ["imp"] = (ChainStyle.Power, StyleFx.None), ["wolf"] = (ChainStyle.Power, StyleFx.None), ["cat"] = (ChainStyle.Power, StyleFx.None), ["pickpocket"] = (ChainStyle.Power, StyleFx.None),
+            ["butler"] = (ChainStyle.Power, StyleFx.None), ["dew"] = (ChainStyle.Power, StyleFx.None), ["moonhunter"] = (ChainStyle.Power, StyleFx.None), ["cartographer"] = (ChainStyle.Power, StyleFx.None),
+            ["badger"] = (ChainStyle.Power, StyleFx.None), ["armor"] = (ChainStyle.Power, StyleFx.None), ["veteran"] = (ChainStyle.Power, StyleFx.None), ["sword"] = (ChainStyle.Power, StyleFx.None),
+            ["captain"] = (ChainStyle.Power, StyleFx.None), ["flamedancer"] = (ChainStyle.Power, StyleFx.None),
+            ["guard"] = (ChainStyle.Effect, StyleFx.Stun), ["bear"] = (ChainStyle.Effect, StyleFx.Stun), ["ghost"] = (ChainStyle.Effect, StyleFx.Stun), ["librarian"] = (ChainStyle.Effect, StyleFx.Stun),
+            ["dwarf"] = (ChainStyle.Effect, StyleFx.DefDown),
+            ["elder"] = (ChainStyle.Effect, StyleFx.Slow), ["fox"] = (ChainStyle.Effect, StyleFx.Slow), ["glacier"] = (ChainStyle.Effect, StyleFx.Slow),
+            ["salamander"] = (ChainStyle.Effect, StyleFx.Burn), ["lantern"] = (ChainStyle.Effect, StyleFx.Burn),
+            ["general"] = (ChainStyle.Effect, StyleFx.King),
+            ["mossrock"] = (ChainStyle.Effect, StyleFx.Push), ["porter"] = (ChainStyle.Effect, StyleFx.Push),
+            ["sprite"] = (ChainStyle.Effect, StyleFx.Heal), ["bard"] = (ChainStyle.Effect, StyleFx.Heal), ["baker"] = (ChainStyle.Effect, StyleFx.Heal), ["nurse"] = (ChainStyle.Effect, StyleFx.Heal),
+            ["spring"] = (ChainStyle.Effect, StyleFx.Heal), ["snowpriest"] = (ChainStyle.Effect, StyleFx.Heal), ["hedgehog"] = (ChainStyle.Effect, StyleFx.Heal), ["chime"] = (ChainStyle.Effect, StyleFx.Heal),
+            ["moonshade"] = (ChainStyle.Effect, StyleFx.Heal),
+        };
+        /// <summary>영웅의 연결 보너스 종류 (목록에 없으면 퍼짐).</summary>
+        public static (ChainStyle style, StyleFx fx) StyleOf(string id) => styles.TryGetValue(id, out var v) ? v : (ChainStyle.Spread, StyleFx.None);
+        /// <summary>연결 보너스가 켜지는 세기: 3연결형은 3연결, 2연결형은 2연결부터 1, 1연결형은 3연결이면 절반.</summary>
+        public static float StyleTier(ChainKind k, int chain) => k == ChainKind.Big ? (chain >= 3 ? 1 : 0) : k == ChainKind.Pair ? (chain >= 2 ? 1 : 0) : (chain >= 3 ? .5f : 0);
+        public static float StylePowerBig = 2.2f, StylePowerPair = 1.4f, StylePowerQuick = 1.3f, StyleFxBig = 1.3f, StyleFxPair = 1.15f, StyleFxQuick = 1.1f, StyleCleaveBig = 1.4f, StyleCleavePair = 1.2f, StyleCleaveQuick = 1.15f;
+        /// <summary>연결 보너스로 더 붙는 위력 배율.</summary>
+        public static float StyleMul(ChainStyle st, ChainKind k, Effect e, int chain)
+        {
+            if (StyleTier(k, chain) <= 0 || !Hits(e)) return 1;
+            float Pick(float big, float pair, float quick) => k == ChainKind.Big ? big : k == ChainKind.Pair ? pair : quick;
+            return st == ChainStyle.Power ? Pick(StylePowerBig, StylePowerPair, StylePowerQuick)
+                 : st == ChainStyle.Effect ? Pick(StyleFxBig, StyleFxPair, StyleFxQuick)
+                 : e == Effect.Cleave ? Pick(StyleCleaveBig, StyleCleavePair, StyleCleaveQuick) : 1;
+        }
+        /// <summary>적을 때리는 기술인가 (연결 보너스는 때리는 기술만).</summary>
+        public static bool Hits(Effect e) => e is Effect.Strike or Effect.Snipe or Effect.Execute or Effect.Push or Effect.Burn or Effect.Stun or Effect.Chill or Effect.Cleave or Effect.Row or Effect.Column or Effect.Splash or Effect.Chain;
+        public static string StyleName(ChainStyle st) => st == ChainStyle.Power ? "위력" : st == ChainStyle.Effect ? "특수 효과" : "퍼짐";
+        public static string FxName(StyleFx fx) => fx switch { StyleFx.Stun => "기절", StyleFx.Burn => "화상", StyleFx.DefDown => "방어↓", StyleFx.Slow => "느리게", StyleFx.Heal => "동료 회복", StyleFx.King => "마왕 충전", StyleFx.Push => "밀치기", _ => "" };
         public const float ActiveAsUlt = 1.9f;
         public static float AllyAtk = 1.45f, AllyHp = 1.4f;   // 액티브가 스스로 안 나가는 만큼 동료 기본 힘을 올림 (봇으로 맞춤)   // 배운 액티브를 궁극기로 쓰면 위력 ×1.5 (연결 배율은 동료의 연결형대로)
         public static float Big3 = 6f;
