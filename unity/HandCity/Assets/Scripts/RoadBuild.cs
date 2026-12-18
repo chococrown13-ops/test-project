@@ -30,7 +30,7 @@ namespace HandCity
 
         // ---------------------------------------------------------------- 도로 조각
 
-        public static void Piece(MeshKit k, Road r, float a, float b, bool plain = false)
+        public static void Piece(MeshKit k, Road r, float a, float b, bool plain = false, IList<Road> others = null)
         {
             int As = plain ? Plain : Asph;
             var pts = Junctions.Slice(r.pts, a, b); if (pts.Count < 2) return;
@@ -78,7 +78,7 @@ namespace HandCity
                 }
                 Top(k, Conc, pts, dir, -.5f, .5f, i => H(i) + YA + med);
                 Under(k, pts, dir, outer, Deck);
-                Pillars(k, pts, dist, dir, new[] { -half * .5f, half * .5f });
+                Pillars(k, pts, dist, dir, new[] { -half * .5f, half * .5f }, r, others);
                 if (capA) Cap(k, pts[0], -dir[0], half, outer, YA, YA + bar, Conc, a, Rules.RoadWidth(r.kind));
                 if (capB) Cap(k, pts[^1], dir[^1], half, outer, YA, YA + bar, Conc, b, Rules.RoadWidth(r.kind));
                 return;
@@ -96,7 +96,7 @@ namespace HandCity
             Top(k, Conc, pts, dir, -outer, -outer + .25f, i => H(i) + YW + Rail(i));
             Top(k, Conc, pts, dir, outer - .25f, outer, i => H(i) + YW + Rail(i));
             Under(k, pts, dir, outer, Deck);
-            Pillars(k, pts, dist, dir, new[] { 0f });
+            Pillars(k, pts, dist, dir, new[] { 0f }, r, others);
             if (capA) Cap(k, pts[0], -dir[0], half, outer, YA, YW, Walk, a, Rules.RoadWidth(r.kind));
             if (capB) Cap(k, pts[^1], dir[^1], half, outer, YA, YW, Walk, b, Rules.RoadWidth(r.kind));
         }
@@ -166,25 +166,40 @@ namespace HandCity
             }
         }
 
-        /// <summary>교각: 30m마다, 다리가 충분히 높은 곳에. lat = 옆 자리들.</summary>
-        static void Pillars(MeshKit k, IList<Vector3> pts, float[] dist, Vector3[] dir, float[] lat)
+        /// <summary>교각: 30m마다, 다리가 충분히 높은 곳에. lat = 옆 자리들.
+        /// 밑을 지나는 다른 도로(보도 포함 + 1.5m)에 걸리면 앞뒤로 2m씩 최대 14m 옮기고, 그래도 걸리면 그 교각은 뺌.</summary>
+        static void Pillars(MeshKit k, IList<Vector3> pts, float[] dist, Vector3[] dir, float[] lat, Road self, IList<Road> others)
         {
-            float next = Mathf.Ceil((dist[0] + 1) / 30f) * 30f;
-            for (int i = 0; i < pts.Count - 1; i++)
-            {
-                while (next <= dist[i + 1])
+            const float Span = 30, R = .8f;
+            for (float next = Mathf.Ceil((dist[0] + 1) / Span) * Span; next < dist[^1]; next += Span)
+                for (int t = 0; t <= 14; t++)
                 {
-                    float f = (next - dist[i]) / Mathf.Max(1e-4f, dist[i + 1] - dist[i]);
+                    float at = next + (t % 2 == 1 ? 1 : -1) * 2 * ((t + 1) / 2);   // 0, +2, -2, +4, -4 ...
+                    if (at <= dist[0] || at >= dist[^1]) continue;
+                    int i = 0; while (i < pts.Count - 2 && dist[i + 1] < at) i++;
+                    float f = (at - dist[i]) / Mathf.Max(1e-4f, dist[i + 1] - dist[i]);
                     var p = Vector3.Lerp(pts[i], pts[i + 1], f);
-                    if (p.y > 3.5f)
-                        foreach (float o in lat)
-                        {
-                            var c = p + Right(dir[i]) * o;
-                            k.Box(Conc, new Vector3(c.x - .8f, 0, c.z - .8f), new Vector3(c.x + .8f, p.y - Deck + .05f, c.z + .8f), top: false);
-                        }
-                    next += 30;
+                    if (p.y <= 3.5f) break;
+                    var cs = new Vector3[lat.Length];
+                    bool ok = true;
+                    for (int l = 0; l < lat.Length && ok; l++) { cs[l] = p + Right(dir[i]) * lat[l]; ok = PillarFree(cs[l], p.y, R, self, others); }
+                    if (!ok) continue;
+                    foreach (var c in cs) k.Box(Conc, new Vector3(c.x - R, 0, c.z - R), new Vector3(c.x + R, p.y - Deck + .05f, c.z + R), top: false);
+                    break;
                 }
+        }
+
+        /// <summary>교각 자리 c(굵기 반지름 rad)가 그 밑의 다른 도로와 겹치지 않는지.</summary>
+        public static bool PillarFree(Vector3 c, float deckY, float rad, Road self, IList<Road> others)
+        {
+            if (others == null) return true;
+            foreach (var o in others)
+            {
+                if (o == self || o.pts.Count < 2) continue;
+                var q = Geo.Closest(o.pts, new Vector3(c.x, 0, c.z), out float d, out _);
+                if (q.y < deckY - 1 && d < Rules.RoadOuter(o.kind) + rad + 1.5f) return false;
             }
+            return true;
         }
 
         /// <summary>막다른 끝: 바깥쪽 반원 (차도 반원 + 바깥 고리 + 연석·바깥 옆면). 띠와 겹치지 않음.

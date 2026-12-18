@@ -69,7 +69,7 @@ namespace HandCity
             {
                 var r = w.Roads[i];
                 var go = new GameObject("road" + r.id, typeof(MeshFilter), typeof(MeshRenderer)); go.transform.SetParent(root, false);
-                go.GetComponent<MeshFilter>().sharedMesh = r.kind == RoadKind.Path ? RoadMesh(r, i) : CutRoadMesh(r, i, Junctions);
+                go.GetComponent<MeshFilter>().sharedMesh = r.kind == RoadKind.Path ? RoadMesh(r, i, w.Roads) : CutRoadMesh(r, i, Junctions, w.Roads);
                 var mr = go.GetComponent<MeshRenderer>(); mr.sharedMaterials = new[] { walk, asphalt[(int)r.kind], concrete, paint, plain };
                 mr.shadowCastingMode = r.pts.Exists(q => q.y > 1) ? ShadowCastingMode.On : ShadowCastingMode.Off;   // 다리만 그림자 (땅 위 연석 그림자는 너무 잘아서 끔)
                 roads[r.id] = go;
@@ -83,7 +83,7 @@ namespace HandCity
         }
 
         /// <summary>교차로 안을 뺀 도로 조각들 (RoadBuild: 겹치지 않고 맞물림). 막다른 끝만 반원 마감.</summary>
-        public static Mesh CutRoadMesh(Road r, int order, List<Junction> js)
+        public static Mesh CutRoadMesh(Road r, int order, List<Junction> js, IList<Road> all = null)
         {
             var k = new MeshKit(RoadBuild.Subs);
             foreach (var (a0, b0) in HandCity.Junctions.Keep(r, js))
@@ -91,9 +91,9 @@ namespace HandCity
                 // 건널목이 있는 교차로 쪽 끝은 차선 없는 아스팔트 (건널목·정지선이 차선과 겹치지 않게)
                 float a = a0, b = b0, room = (b0 - a0) * .45f;
                 float ap = r.kind is RoadKind.Street or RoadKind.Avenue ? Mathf.Min(RoadBuild.Apron, room) : 0;
-                if (ap > .5f && CrossAt(r, js, a0)) { RoadBuild.Piece(k, r, a0, a0 + ap, true); a = a0 + ap; }
-                if (ap > .5f && CrossAt(r, js, b0)) { RoadBuild.Piece(k, r, b0 - ap, b0, true); b = b0 - ap; }
-                RoadBuild.Piece(k, r, a, b);
+                if (ap > .5f && CrossAt(r, js, a0)) { RoadBuild.Piece(k, r, a0, a0 + ap, true, all); a = a0 + ap; }
+                if (ap > .5f && CrossAt(r, js, b0)) { RoadBuild.Piece(k, r, b0 - ap, b0, true, all); b = b0 - ap; }
+                RoadBuild.Piece(k, r, a, b, false, all);
             }
             return k.Build("road" + r.id);
         }
@@ -117,10 +117,10 @@ namespace HandCity
         }
 
         /// <summary>자르지 않은 도로 한 줄 (그리는 중 미리보기, 산책로).</summary>
-        public static Mesh RoadMesh(Road r, int order)
+        public static Mesh RoadMesh(Road r, int order, IList<Road> all = null)
         {
             var k = new MeshKit(RoadBuild.Subs);
-            RoadBuild.Piece(k, r, 0, Geo.Length(r.pts));
+            RoadBuild.Piece(k, r, 0, Geo.Length(r.pts), false, all);
             return k.Build("road" + r.id);
         }
 

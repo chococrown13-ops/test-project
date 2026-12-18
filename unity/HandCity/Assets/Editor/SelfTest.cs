@@ -254,7 +254,17 @@ namespace HandCity.EditorTools
             Check(w.CheckRoad(hw, RoadKind.Highway) == null, $"highway: graded highway passes the road checks ({w.CheckRoad(hw, RoadKind.Highway)})");
             var hr = new Road { id = 2, kind = RoadKind.Highway, pts = hw }; w.Roads.Add(hr);
             Check(Junctions.Find(w.Roads).Count == 0, "highway: no junction where it flies over the street");
-            var m = CityView.CutRoadMesh(hr, 0, Junctions.Find(w.Roads));
+            var m = CityView.CutRoadMesh(hr, 0, Junctions.Find(w.Roads), w.Roads);
+            {
+                // 교각이 밑의 거리와 겹치지 않음 (사용자 지적). 시작에서 300m = 거리 한가운데라 옮기지 않으면 거리 위에 섬
+                var pv = m.vertices; var pt = m.GetTriangles(RoadBuild.Conc); int onStreet = 0, near = 0;
+                foreach (int ix in pt) { var q = pv[ix]; if (q.y > .01f) continue; if (Mathf.Abs(q.x) < Rules.RoadOuter(RoadKind.Street) + .5f) onStreet++; else if (Mathf.Abs(q.x) < 60) near++; }
+                Check(onStreet == 0 && near > 0, $"highway: pillars stand clear of the street below ({onStreet} on it, {near} beside)");
+                var bare = CityView.CutRoadMesh(hr, 0, Junctions.Find(w.Roads)); int bareOn = 0; var bv = bare.vertices;
+                foreach (int ix in bare.GetTriangles(RoadBuild.Conc)) if (bv[ix].y < .01f && Mathf.Abs(bv[ix].x) < Rules.RoadOuter(RoadKind.Street)) bareOn++;
+                Check(bareOn > 0, "highway: (control) without the road list a pillar would land on the street");
+                Object.DestroyImmediate(bare);
+            }
             Check(MeshKit.DownFacing(m) == 0 && m.bounds.max.y > Rules.Clear && m.bounds.min.y < .01f, $"highway: bridge mesh reaches the ground (pillars) and has no flipped road faces ({MeshKit.DownFacing(m)})");
             int under = 0; var vs = m.vertices; var t2 = m.GetTriangles(RoadBuild.Conc);
             for (int i = 0; i < t2.Length; i += 3) if (Vector3.Cross(vs[t2[i + 1]] - vs[t2[i]], vs[t2[i + 2]] - vs[t2[i]]).y < -1e-4f) under++;
@@ -311,6 +321,20 @@ namespace HandCity.EditorTools
 
         static void PlaceTests()
         {
+            // 건물 테마 시안 4개: 모두 만들어지고 높이·바닥이 맞음
+            for (int th = 0; th < 4; th++)
+            {
+                BuildingMesh.Theme = th; int bad = 0;
+                foreach (BldKind k in System.Enum.GetValues(typeof(BldKind)))
+                {
+                    var b = new Bld { kind = k, w = 14, d = 12, floors = Mathf.Min(4, Rules.MaxFloors(k)), seed = 5 };
+                    var m = BuildingMesh.Make(b); var pal = BuildingMesh.Colors(b);
+                    if (m.vertexCount == 0 || m.bounds.max.y < Rules.Height(b) - .01f || m.bounds.max.y > Rules.Height(b) + 9 || Mathf.Abs(m.bounds.size.x - 14) > 3 || Mathf.Abs(m.bounds.size.z - 12) > 5 || pal.wall.a < .99f) bad++;
+                    Object.DestroyImmediate(m);
+                }
+                Check(bad == 0, $"theme {th} ({BuildingMesh.ThemeNames[th]}): every kind builds with the right size");
+            }
+            BuildingMesh.Theme = 0;
             // 건물 모양 만들기가 모든 종류·크기에서 터지지 않고, 높이가 층수와 맞음
             foreach (BldKind k in System.Enum.GetValues(typeof(BldKind)))
                 foreach (var (wd, dd, f) in new[] { (6f, 6f, 1), (12f, 10f, 3), (40f, 16f, 6), (80f, 36f, Rules.MaxFloors(k)) })

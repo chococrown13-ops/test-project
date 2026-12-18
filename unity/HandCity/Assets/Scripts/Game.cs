@@ -50,6 +50,7 @@ namespace HandCity
             var cmd = string.Join(" ", System.Environment.GetCommandLineArgs()); if (cmd.Contains("-demo")) url += "?demo";
             Ui.Init();
             W = url.Contains("demo") || url.Contains("fresh") ? World.Fresh() : Persist.Load() ?? World.Fresh();
+            { int ti = url.IndexOf("theme="); if (ti >= 0 && ti + 6 < url.Length) BuildingMesh.Theme = url[ti + 6] - '0'; }   // 건물 테마 시안
             if (url.Contains("demo")) Demo.Build(this);
             SetupScene();
             view = new CityView(W, transform);
@@ -171,7 +172,7 @@ namespace HandCity
             if (preview == null) { preview = new GameObject("preview", typeof(MeshFilter), typeof(MeshRenderer)); }
             if (previewPts.Count >= 2)
             {
-                var mesh = CityView.RoadMesh(new Road { id = -1, kind = kind, pts = previewPts }, 19);
+                var mesh = CityView.RoadMesh(new Road { id = -1, kind = kind, pts = previewPts }, 19, W.Roads);
                 var mf = preview.GetComponent<MeshFilter>(); if (mf.sharedMesh != null) Destroy(mf.sharedMesh); mf.sharedMesh = mesh;
                 var mr = preview.GetComponent<MeshRenderer>();
                 mr.sharedMaterials = previewErr == null ? new[] { Look.Solid(new Color(.85f, .85f, .82f)), Look.Solid(Ui.Accent, .2f), Look.Solid(new Color(.75f, .74f, .7f)), Look.Solid(Color.white), Look.Solid(Ui.Accent, .2f) } : new[] { previewBad, previewBad, previewBad, previewBad, previewBad };
