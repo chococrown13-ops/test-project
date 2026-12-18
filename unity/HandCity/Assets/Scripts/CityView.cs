@@ -19,6 +19,7 @@ namespace HandCity
         readonly Material trunkMat; readonly Material[] leafMat;
         readonly List<Matrix4x4>[] treeBatches = { new(), new(), new() };
         bool treesDirty = true;
+        readonly Matrix4x4[] arr = new Matrix4x4[1023];   // 매 프레임 새로 만들지 않음
 
         public CityView(World world, Transform parent)
         {
@@ -32,10 +33,20 @@ namespace HandCity
             RebuildAll();
         }
 
+        /// <summary>오브젝트와 그 메시를 함께 지움 (메시는 오브젝트를 지워도 남음: 2026-12-18 검토).</summary>
+        public static void Kill(GameObject go)
+        {
+            if (go == null) return;
+            var mf = go.GetComponent<MeshFilter>();
+            if (Application.isPlaying) { if (mf != null && mf.sharedMesh != null) Object.Destroy(mf.sharedMesh); Object.Destroy(go); }
+            else { if (mf != null && mf.sharedMesh != null) Object.DestroyImmediate(mf.sharedMesh); Object.DestroyImmediate(go); }
+        }
+        public int Objects => roads.Count + blds.Count;
+
         public void RebuildAll()
         {
-            foreach (var g in roads.Values) Object.Destroy(g); roads.Clear();
-            foreach (var g in blds.Values) Object.Destroy(g); blds.Clear();
+            foreach (var g in roads.Values) Kill(g); roads.Clear();
+            foreach (var g in blds.Values) Kill(g); blds.Clear();
             foreach (var r in w.Roads) AddRoad(r);
             foreach (var b in w.Blds) AddBld(b);
             treesDirty = true;
@@ -44,7 +55,7 @@ namespace HandCity
         // ---- 도로
         public void AddRoad(Road r)
         {
-            if (roads.TryGetValue(r.id, out var old)) Object.Destroy(old);
+            if (roads.TryGetValue(r.id, out var old)) Kill(old);
             var go = new GameObject("road" + r.id, typeof(MeshFilter), typeof(MeshRenderer)); go.transform.SetParent(root, false);
             go.GetComponent<MeshFilter>().sharedMesh = RoadMesh(r, w.Roads.IndexOf(r));
             var mr = go.GetComponent<MeshRenderer>(); mr.sharedMaterials = new[] { walk, asphalt[(int)r.kind] }; mr.shadowCastingMode = ShadowCastingMode.Off;
@@ -65,12 +76,12 @@ namespace HandCity
             return k.Build("road" + r.id);
         }
 
-        public void RemoveRoad(int id) { if (roads.TryGetValue(id, out var g)) { Object.Destroy(g); roads.Remove(id); } }
+        public void RemoveRoad(int id) { if (roads.TryGetValue(id, out var g)) { Kill(g); roads.Remove(id); } }
 
         // ---- 건물
         public void AddBld(Bld b)
         {
-            if (blds.TryGetValue(b.id, out var old)) Object.Destroy(old);
+            if (blds.TryGetValue(b.id, out var old)) Kill(old);
             blds[b.id] = MakeBld(b, root, null);
         }
 
@@ -90,7 +101,7 @@ namespace HandCity
             return go;
         }
 
-        public void RemoveBld(int id) { if (blds.TryGetValue(id, out var g)) { Object.Destroy(g); blds.Remove(id); } }
+        public void RemoveBld(int id) { if (blds.TryGetValue(id, out var g)) { Kill(g); blds.Remove(id); } }
         public void HideBld(int id, bool hide) { if (blds.TryGetValue(id, out var g)) g.SetActive(!hide); }
 
         // ---- 나무
@@ -108,7 +119,6 @@ namespace HandCity
                 }
                 treesDirty = false;
             }
-            var arr = new Matrix4x4[1023];
             for (int g = 0; g < 3; g++)
             {
                 var list = treeBatches[g];

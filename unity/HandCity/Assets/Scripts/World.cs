@@ -78,6 +78,8 @@ namespace HandCity
         }
 
         /// <summary>한 달 결산: 세금 - 유지비. 돌려준 값은 이번 달 수지.</summary>
+        /// <summary>Day가 막 30의 배수가 됐을 때 결산하는 달 (1~12).</summary>
+        public static int SettledMonth(int day) => (day - 1) / 30 % 12 + 1;
         public int MonthTax() => Residents * 14 + Jobs * 18;
         public int MonthUpkeep() => Mathf.RoundToInt(RoadLength * 0.6f) + Blds.Count * 6 + Trees.Count / 50;
         public int EndMonth() { int n = MonthTax() - MonthUpkeep(); Money += n; return n; }
@@ -88,8 +90,13 @@ namespace HandCity
             if (b.w < Rules.MinSide - .01f || b.d < Rules.MinSide - .01f) return "너무 작아요";
             if (b.w > Rules.MaxW + .01f || b.d > Rules.MaxD + .01f) return "너무 커요";
             foreach (var corner in Geo.Corners(b.c, b.yaw, b.w, b.d)) if (!Inside(corner)) return "땅 밖이에요";
-            foreach (var corner in Geo.Corners(b.c, b.yaw, b.w, b.d)) if (At(corner.x, corner.y) == Ground.Water) return "물 위에는 못 지어요";
-            if (At(b.c.x, b.c.y) == Ground.Water) return "물 위에는 못 지어요";
+            // 바닥 전체를 2m 간격으로 봄 (모서리만 보면 작은 연못·강 위에 지어졌음: 2026-12-18 검토)
+            int nx = Mathf.CeilToInt(b.w / 2), nz = Mathf.CeilToInt(b.d / 2);
+            for (int i = 0; i <= nx; i++) for (int j = 0; j <= nz; j++)
+                {
+                    var q = Geo.FromLocal(new Vector2(-b.w / 2 + b.w * i / nx, -b.d / 2 + b.d * j / nz), b.c, b.yaw);
+                    if (At(q.x, q.y) == Ground.Water) return "물 위에는 못 지어요";
+                }
             foreach (var r in Roads) if (Geo.LineHitsBox(r.pts, Rules.RoadOuter(r.kind) - .3f, b.c, b.yaw, b.w, b.d)) return "도로와 겹쳐요";
             foreach (var o in Blds) if (o.id != ignoreId && Geo.BoxesOverlap(b.c, b.yaw, b.w, b.d, o.c, o.yaw, o.w, o.d)) return "다른 건물과 겹쳐요";
             return null;

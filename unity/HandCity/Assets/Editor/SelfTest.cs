@@ -15,7 +15,7 @@ namespace HandCity.EditorTools
         public static void Run()
         {
             fails = 0;
-            GeoTests(); WorldTests(); SaveTests(); PlaceTests();
+            GeoTests(); WorldTests(); SaveTests(); PlaceTests(); ReviewTests();
             Debug.Log(fails == 0 ? "HCTEST PASS" : $"HCTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
         }
@@ -95,6 +95,32 @@ namespace HandCity.EditorTools
             Check(json.Length < 400000, $"save: compact ({json.Length / 1024} KB)");
             Check(w.Trees.Count > 3000, $"fresh: forest planted ({w.Trees.Count})");
             Check(w.At(0, -400) == Ground.Water && w.At(0, 100) != Ground.Water, "fresh: sea in the south, land in the middle");
+        }
+
+        // 2026-12-18 새 검토자가 찾은 버그마다 시험 하나
+        static void ReviewTests()
+        {
+            // 연못이 상자 모서리 사이에 있으면 물 위에 지어졌음
+            var w = Flat();
+            for (int z = -3; z <= 3; z++) for (int x = -3; x <= 3; x++) w.Paint[(z + (int)Rules.Half) * Rules.Size + x + (int)Rules.Half] = (byte)Ground.Water;
+            Check(w.CheckBld(new Bld { c = Vector2.zero, yaw = 15, w = 40, d = 30, floors = 1 }) == "물 위에는 못 지어요", "review: pond inside a big footprint is refused");
+            // 결산하는 달 이름: 30일째 결산은 1월
+            Check(World.SettledMonth(30) == 1 && World.SettledMonth(60) == 2 && World.SettledMonth(360) == 12 && World.SettledMonth(390) == 1, "review: month-end names the month just finished");
+            // 결산 뒤 되돌려도 유지비가 사라지지 않음
+            var u = new UndoStack(); var c = Flat(); c.Money = 1000;
+            u.Push(c); c.Money -= 300; c.Blds.Add(new Bld { id = c.NextId++, c = new Vector2(0, 50), w = 10, d = 10 });
+            u.Settled += -120; c.Money -= 120;     // 결산에서 120 나감
+            u.Pop(c);
+            Check(c.Blds.Count == 0 && c.Money == 880, $"review: undo keeps the month settlement (money {c.Money})");
+            // 다시 그려도 메시가 쌓이지 않음
+            var v = Flat(); v.Roads.Add(new Road { id = 1, kind = RoadKind.Street, pts = Geo.Resample(new List<Vector3> { new(-40, 0, 0), new(40, 0, 0) }, 2) });
+            v.Blds.Add(new Bld { id = 2, c = new Vector2(0, 14), w = 12, d = 10, floors = 3 });
+            var view = new CityView(v, null);
+            int before = Resources.FindObjectsOfTypeAll<Mesh>().Length;
+            for (int i = 0; i < 4; i++) view.RebuildAll();
+            int after = Resources.FindObjectsOfTypeAll<Mesh>().Length;
+            Check(after == before && view.Objects == 2, $"review: rebuild does not leak meshes ({before} -> {after})");
+            Object.DestroyImmediate(GameObject.Find("City"));
         }
 
         static void PlaceTests()

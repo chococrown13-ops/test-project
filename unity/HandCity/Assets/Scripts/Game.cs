@@ -40,7 +40,7 @@ namespace HandCity
 
         // 시간
         float dayT; int speed = 1;
-        readonly List<string> undo = new();
+        readonly UndoStack undo = new();
         float saveT;
 
         void Awake()
@@ -109,13 +109,13 @@ namespace HandCity
             if (ctrl) return;
             var map = new (Key k, ToolId t)[] { (Key.Digit1, ToolId.Street), (Key.Digit2, ToolId.Avenue), (Key.Digit3, ToolId.Path), (Key.Digit4, ToolId.House), (Key.Digit5, ToolId.Shop), (Key.Digit6, ToolId.Office), (Key.Digit7, ToolId.Tree), (Key.Digit8, ToolId.Grass), (Key.Digit9, ToolId.Sand), (Key.Digit0, ToolId.Water), (Key.X, ToolId.Erase), (Key.V, ToolId.Select) };
             foreach (var (k, t) in map) if (kb[k].wasPressedThisFrame) SetTool(t);
-            if (kb.tabKey.wasPressedThisFrame && IsRoad(tool)) { freehand = !freehand; CancelRoad(); }
+            if (kb.tabKey.wasPressedThisFrame && IsRoad(tool)) { freehand = !freehand; CancelRoad(); RefreshTools(); }
         }
 
         public void SetTool(ToolId t)
         {
             if (sk != null) EndSketch(false);
-            CancelRoad(); tool = t; ring.SetActive(false); RefreshTools();
+            CancelRoad(); stroking = false; tool = t; ring.SetActive(false); RefreshTools();
         }
 
         static bool IsRoad(ToolId t) => t is ToolId.Street or ToolId.Avenue or ToolId.Path;
@@ -126,14 +126,16 @@ namespace HandCity
         // ================================================================ 도로
         void RoadTool(Vector3? gp, bool free)
         {
-            var ms = Mouse.current; if (ms == null || !gp.HasValue) return;
+            var ms = Mouse.current; if (ms == null) return;
+            // 땅 밖(하늘)에서 놓아도 긋기를 끝냄 (검토 2026-12-18: 긋기가 멈춘 채 남았음)
+            if (freehand && drawing && !ms.leftButton.isPressed) { FinishRoad(); return; }
+            if (!gp.HasValue) return;
             var p = gp.Value; var kind = RoadOf(tool);
             if (freehand)
             {
                 if (ms.leftButton.wasPressedThisFrame && free) { drawing = true; stroke.Clear(); stroke.Add(p); }
                 if (drawing && ms.leftButton.isPressed && Vector3.Distance(stroke[^1], p) > 1f) stroke.Add(p);
                 if (drawing) ShowRoadPreview(stroke, kind);
-                if (drawing && ms.leftButton.wasReleasedThisFrame) FinishRoad();
             }
             else
             {
@@ -178,6 +180,7 @@ namespace HandCity
         void FinishRoad()
         {
             var kind = RoadOf(tool);
+            if (drawing && !freehand) ShowRoadPreview(stroke, kind);   // 점 찍기: 찍은 점만으로 (커서 자리는 빼고)
             if (drawing && previewPts != null && previewPts.Count >= 2 && previewErr == null)
             {
                 Snapshot();
@@ -191,7 +194,7 @@ namespace HandCity
             CancelRoad();
         }
 
-        void CancelRoad() { drawing = false; stroke.Clear(); previewPts = null; if (preview != null) { Destroy(preview); preview = null; } Hint(""); }
+        void CancelRoad() { drawing = false; stroke.Clear(); previewPts = null; if (preview != null) { CityView.Kill(preview); preview = null; } Hint(""); }
 
         // ================================================================ 건물 (스케치 → 확정)
         void BldTool(Vector3? gp, bool free)
@@ -303,12 +306,12 @@ namespace HandCity
             skCost = old == null ? Rules.Cost(sk) : Mathf.Max(0, Rules.Cost(sk) - Rules.Cost(old)) + 200;
             if (skErr == null && W.Money < skCost) skErr = "돈이 모자라요";
             if (skErr == null && !Connects(sk)) skErr = null;   // 도로가 없어도 지을 수는 있음 (사람은 안 들어옴): 창에서 알려 줌
-            if (skGo != null) { Destroy(skGo.GetComponent<MeshFilter>().sharedMesh); Destroy(skGo); }
+            if (skGo != null) CityView.Kill(skGo);
             skGo = CityView.MakeBld(sk, transform, Look.Clay(skErr != null));
             skGo.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             for (int i = 0; i < 5; i++)
             {
-                if (handles[i] == null) { handles[i] = new GameObject("handle" + i, typeof(MeshFilter), typeof(MeshRenderer)); handles[i].GetComponent<MeshFilter>().sharedMesh = i == 4 ? UpArrow() : FlatArrow(); handles[i].GetComponent<MeshRenderer>().sharedMaterial = Look.Solid(Ui.Accent, .3f); }
+                if (handles[i] == null) { handles[i] = new GameObject("handle" + i, typeof(MeshFilter), typeof(MeshRenderer)); handles[i].GetComponent<MeshFilter>().sharedMesh = i == 4 ? (upArrow ??= UpArrow()) : (flatArrow ??= FlatArrow()); handles[i].GetComponent<MeshRenderer>().sharedMaterial = Look.Solid(Ui.Accent, .3f); }
                 handles[i].transform.position = HandlePos(i);
                 var rot = Quaternion.Euler(0, sk.yaw, 0);
                 handles[i].transform.rotation = i switch { 0 => rot * Quaternion.Euler(0, 180, 0), 1 => rot, 2 => rot * Quaternion.Euler(0, 90, 0), 3 => rot * Quaternion.Euler(0, -90, 0), _ => Quaternion.Euler(0, cam.Yaw, 0) };
@@ -322,6 +325,7 @@ namespace HandCity
         public void ConfirmSketch()
         {
             if (sk == null) return;
+            SketchChanged();   // 그사이 결산으로 돈이 바뀌었을 수 있음
             if (skErr != null) { Toast(skErr, 2, true); return; }
             Snapshot();
             W.Money -= skCost;
@@ -337,8 +341,7 @@ namespace HandCity
         public void EndSketch(bool done)
         {
             if (!done && editingId >= 0) view.HideBld(editingId, false);
-            if (skGo != null) { Destroy(skGo.GetComponent<MeshFilter>().sharedMesh); Destroy(skGo); }
-            foreach (var h in handles) if (h != null) h.SetActive(false);
+            if (skGo != null) CityView.Kill(skGo);
             for (int i = 0; i < 5; i++) if (handles[i] != null) { Destroy(handles[i]); handles[i] = null; }
             sk = null; editingId = -1; grab = -1; HideSketchPanel();
         }
@@ -353,7 +356,9 @@ namespace HandCity
         // ================================================================ 붓 (나무·땅)
         void BrushTool(Vector3? gp, bool free, float dt)
         {
-            var ms = Mouse.current; if (ms == null || !gp.HasValue) { ring.SetActive(false); return; }
+            var ms = Mouse.current; if (ms == null) return;
+            if (stroking && !ms.leftButton.isPressed) { if (strokeNote != null) Toast(strokeNote, 2, true); stroking = false; }
+            if (!gp.HasValue) { ring.SetActive(false); return; }
             var p = gp.Value; ring.SetActive(true); ring.transform.position = new Vector3(p.x, .3f, p.z); ring.transform.localScale = new Vector3(brush, 1, brush);
             bool remove = Keyboard.current != null && Keyboard.current.shiftKey.isPressed;
             Hint(tool == ToolId.Tree ? $"나무 심기 · 붓 {brush:0}m ([ ] 크기) · Shift를 누르고 끌면 베기 · 한 그루 {Ui.Won(Rules.TreeCost)}" : $"{GroundName(GroundOf(tool))} 칠하기 · 붓 {brush:0}m ([ ] 크기)");
@@ -415,7 +420,7 @@ namespace HandCity
                 while (dayT >= 1.2f)
                 {
                     dayT -= 1.2f; W.Day++;
-                    if (W.Day % 30 == 0) { int n = W.EndMonth(); Toast($"{W.Day / 30 % 12 + 1}월 결산 · 세금 {Ui.Won(W.MonthTax())} · 유지비 {Ui.Won(W.MonthUpkeep())} · {(n >= 0 ? "+" : "")}{Ui.Won(n)}", 4, n < 0); }
+                    if (W.Day % 30 == 0) { int n = W.EndMonth(); undo.Settled += n; Toast($"{World.SettledMonth(W.Day)}월 결산 · 세금 {Ui.Won(W.MonthTax())} · 유지비 {Ui.Won(W.MonthUpkeep())} · {(n >= 0 ? "+" : "")}{Ui.Won(n)}", 4, n < 0); }
                 }
             }
             saveT += dt; if (saveT > 60 && !url.Contains("demo")) { saveT = 0; Persist.Save(W); }
@@ -423,18 +428,18 @@ namespace HandCity
 
         void OnApplicationQuit() { if (!url.Contains("demo")) Persist.Save(W); }
 
-        public void Snapshot() { undo.Add(W.ToJson()); if (undo.Count > 25) undo.RemoveAt(0); }
+        public void Snapshot() { undo.Push(W); saveT = Mathf.Max(saveT, 55); }   // 5초 뒤 저장: 웹은 탭을 닫을 때 저장할 틈이 없음
 
         void Undo()
         {
             if (sk != null) { EndSketch(false); return; }
             if (undo.Count == 0) { Toast("되돌릴 게 없어요"); return; }
-            var o = World.FromJson(undo[^1]); undo.RemoveAt(undo.Count - 1);
-            W.Roads = o.Roads; W.Blds = o.Blds; W.Trees = o.Trees; System.Array.Copy(o.Paint, W.Paint, W.Paint.Length); W.Money = o.Money; W.NextId = o.NextId;
+            undo.Pop(W); saveT = Mathf.Max(saveT, 55);
             view.RebuildAll(); view.Land.RefreshAll(); Toast("되돌렸어요");
         }
 
         // ================================================================ 작은 메시
+        static Mesh flatArrow, upArrow;
         static Mesh FlatArrow()
         {
             var k = new MeshKit(1);
