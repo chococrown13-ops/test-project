@@ -18,6 +18,8 @@ namespace HandCity
     public class Arm
     {
         public Road road; public Vector3 dir; public float s; public int sign; public float cut;
+        /// <summary>건널목을 그림: 옆 팔과 55도 넘게 벌어지고, 같은 길 앞쪽 다른 교차로와 떨어져 있을 때만.</summary>
+        public bool Walk = true;
     }
 
     public static class Junctions
@@ -125,6 +127,18 @@ namespace HandCity
                 }
                 list.Add(j);
             }
+            // 건널목 자리 (2026-12-18 도로 긋기 규칙): 좁은 각의 팔, 가까운 교차로 사이 짧은 팔에는 안 그림 (겹쳐 깨져 보였음)
+            var byRoad = new Dictionary<Road, List<Arm>>();
+            foreach (var j in list)
+                foreach (var a in j.Arms)
+                {
+                    foreach (var b in j.Arms) if (b != a && Vector3.Angle(a.dir, b.dir) < 55) a.Walk = false;
+                    if (!byRoad.TryGetValue(a.road, out var l)) byRoad[a.road] = l = new List<Arm>(); l.Add(a);
+                }
+            foreach (var l in byRoad.Values)
+                foreach (var a in l)
+                    foreach (var b in l)
+                        if ((b.s - a.s) * a.sign > .5f && Mathf.Abs(b.s - a.s) < a.cut + b.cut + 14) a.Walk = false;
             return list;
         }
 

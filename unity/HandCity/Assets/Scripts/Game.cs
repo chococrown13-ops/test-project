@@ -49,7 +49,7 @@ namespace HandCity
             url = Application.absoluteURL ?? "";
             var cmd = string.Join(" ", System.Environment.GetCommandLineArgs()); if (cmd.Contains("-demo")) url += "?demo";
             Ui.Init();
-            W = url.Contains("demo") || url.Contains("stress") || url.Contains("fresh") ? World.Fresh() : Persist.Load() ?? World.Fresh();
+            W = url.Contains("demo") || url.Contains("stress") || url.Contains("fresh") || url.Contains("roadlab") ? World.Fresh() : Persist.Load() ?? World.Fresh();
             { int ti = url.IndexOf("theme="); if (ti >= 0 && ti + 6 < url.Length) BuildingMesh.Theme = url[ti + 6] - '0'; }   // 건물 테마 시안
             {   // 잉크 외곽선 시안 (&ink, &ink=0.6 진하기). 기본은 끔
                 var im = System.Text.RegularExpressions.Regex.Match(url, @"[?&]ink(=([0-9.]+))?");
@@ -58,6 +58,7 @@ namespace HandCity
             }
             if (url.Contains("demo")) Demo.Build(this);
             else if (url.Contains("stress")) Demo.Stress(W);
+            else if (url.Contains("roadlab")) labRes = RoadLab.Run(W, url.Contains("old"));
             SetupScene();
             view = new CityView(W, transform);
             var c = Camera.main; if (c == null) c = new GameObject("Main Camera", typeof(Camera)).GetComponent<Camera>();
@@ -69,6 +70,7 @@ namespace HandCity
             ring = new GameObject("ring", typeof(MeshFilter), typeof(MeshRenderer)); ring.GetComponent<MeshFilter>().sharedMesh = RingMesh(); ring.GetComponent<MeshRenderer>().sharedMaterial = Look.Solid(Ui.Accent, .2f); ring.SetActive(false);
             BuildUi();
             if (url.Contains("sketch")) Demo.Sketch(this);
+            if (labRes != null) ShowLab();
             if (url.Contains("prof")) prof = new Prof(Ui.Root) { Extra = () => view.Stats() };
             Toast("WASD 이동 · 휠 확대 · 오른쪽 끌기로 돌리기 · Ctrl+Z 되돌리기", 6);
         }
@@ -164,25 +166,74 @@ namespace HandCity
             }
         }
 
-        /// <summary>그은 선 → 도로 중심선: 양 끝을 가까운 도로에 붙이고 다듬음.</summary>
+        /// <summary>그은 선 → 도로 중심선. 거리·대로는 도로 긋기 규칙(RoadPlan)으로 끝 끌어당기기·각도·꼬리·간격을 정리.</summary>
         public List<Vector3> MakeRoadLine(List<Vector3> raw, RoadKind kind, bool points)
         {
+            plan = null;
             if (raw.Count == 0) return new List<Vector3>();
             var r = raw.Select(v => new Vector3(v.x, 0, v.z)).ToList();
+            float rad = Rules.CurveRadius(kind);
+            if (Planner.Joins(kind))
+            {
+                var c = points ? r : Geo.Simplify(r, 2.5f);
+                plan = Planner.Make(W, view.Junctions, c, kind);
+                return Geo.Resample(Geo.Fillet(plan.Corners, rad), 2f);
+            }
             float reach = Rules.RoadOuter(kind) + 5;
             var a = r[0]; if (W.SnapEnd(ref a, reach)) r[0] = a;
             var b = r[^1]; if (r.Count > 1 && W.SnapEnd(ref b, reach)) r[^1] = b;
             // 꺾인 곳은 원호로 (반지름 = 보도 바깥 + 3m): 띠가 접히지 않고, 시티 빌더 도로처럼 반듯한 직선 + 둥근 모서리
-            float rad = Rules.CurveRadius(kind);
             var corners = points ? r : Geo.Simplify(r, 2.5f);
             return Geo.Resample(Geo.Fillet(corners, rad), 2f);
+        }
+
+        RoadPlan plan; readonly List<GameObject> marks = new();
+        List<RoadLab.Result> labRes;
+        /// <summary>?roadlab: 막힌 선은 빨갛게, 표시 동그라미, &lab=N 그 상황 위에서.</summary>
+        void ShowLab()
+        {
+            plan = new RoadPlan();
+            foreach (var r in labRes)
+            {
+                plan.Marks.AddRange(r.Marks);
+                if (r.Built.id >= 0 || r.Built.pts.Count < 2) continue;
+                var go = new GameObject("lab-bad", typeof(MeshFilter), typeof(MeshRenderer));
+                go.GetComponent<MeshFilter>().sharedMesh = CityView.RoadMesh(r.Built, 19, W.Roads);
+                go.GetComponent<MeshRenderer>().sharedMaterials = new[] { previewBad, previewBad, previewBad, previewBad, previewBad };
+                go.transform.position = Vector3.up * .08f;
+            }
+            ShowMarks(); plan = null;
+            int li = url.IndexOf("lab="); 
+            if (li >= 0 && int.TryParse(url.Substring(li + 4, 1), out int n) && n < labRes.Count) { cam.Pivot = labRes[n].O; cam.Dist = 120; cam.Pitch = 72; cam.Yaw = 0; }
+            else { cam.Pivot = new Vector3(0, 0, 20); cam.Dist = 560; cam.Pitch = 70; cam.Yaw = 0; }
+            cam.Apply();
+            foreach (var r in labRes) Debug.Log($"LAB|{r.C.Name}|{r.C.Want}|{(r.Err ?? "built")}");
+        }
+        static readonly Color[] MarkCol = { new(.25f, .75f, .45f), new(.95f, .95f, .92f), new(.35f, .6f, .95f), new(.9f, .3f, .25f) };
+        /// <summary>미리 보기 표시: 붙을 교차로·끝(초록), 도로 위(흰), 각도 맞춤(파랑), 막힌 자리(빨강).</summary>
+        void ShowMarks()
+        {
+            int n = plan?.Marks.Count ?? 0;
+            while (marks.Count < n)
+            {
+                var g = new GameObject("mark", typeof(MeshFilter), typeof(MeshRenderer)); g.GetComponent<MeshFilter>().sharedMesh = ring.GetComponent<MeshFilter>().sharedMesh;
+                g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; marks.Add(g);
+            }
+            for (int i = 0; i < marks.Count; i++)
+            {
+                if (i >= n) { marks[i].SetActive(false); continue; }
+                var (p, k) = plan.Marks[i]; float sz = k == 3 ? 9 : 5;
+                marks[i].SetActive(true); marks[i].transform.position = new Vector3(p.x, .45f, p.z); marks[i].transform.localScale = new Vector3(sz, 1, sz);
+                marks[i].GetComponent<MeshRenderer>().sharedMaterial = Look.Solid(MarkCol[k], .2f);
+            }
         }
 
         void ShowRoadPreview(List<Vector3> raw, RoadKind kind)
         {
             previewPts = MakeRoadLine(raw, kind, !freehand);
             previewCost = Mathf.RoundToInt(Geo.Length(previewPts) * Rules.RoadCostPerM(kind));
-            previewErr = previewPts.Count < 2 ? "더 그어 주세요" : W.Grade(previewPts, kind) ?? W.CheckRoad(previewPts, kind) ?? (W.Money < previewCost ? "돈이 모자라요" : null);
+            previewErr = previewPts.Count < 2 ? "더 그어 주세요" : plan?.Err ?? W.Grade(previewPts, kind) ?? W.CheckRoad(previewPts, kind) ?? (W.Money < previewCost ? "돈이 모자라요" : null);
+            ShowMarks();
             if (preview == null) { preview = new GameObject("preview", typeof(MeshFilter), typeof(MeshRenderer)); }
             if (previewPts.Count >= 2)
             {
@@ -213,7 +264,7 @@ namespace HandCity
             CancelRoad();
         }
 
-        void CancelRoad() { drawing = false; stroke.Clear(); previewPts = null; if (preview != null) { CityView.Kill(preview); preview = null; } Hint(""); }
+        void CancelRoad() { plan = null; ShowMarks(); drawing = false; stroke.Clear(); previewPts = null; if (preview != null) { CityView.Kill(preview); preview = null; } Hint(""); }
 
         // ================================================================ 건물 (스케치 → 확정)
         void BldTool(Vector3? gp, bool free)

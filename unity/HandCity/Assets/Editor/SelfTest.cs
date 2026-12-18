@@ -15,7 +15,7 @@ namespace HandCity.EditorTools
         public static void Run()
         {
             fails = 0;
-            GeoTests(); WorldTests(); SaveTests(); PlaceTests(); ReviewTests(); JunctionTests(); RoadLookTests(); ScaleTests(); TuckTests();
+            GeoTests(); WorldTests(); SaveTests(); PlaceTests(); ReviewTests(); JunctionTests(); RoadLookTests(); ScaleTests(); TuckTests(); RoadLabTests();
             Debug.Log(fails == 0 ? "HCTEST PASS" : $"HCTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
         }
@@ -359,6 +359,64 @@ namespace HandCity.EditorTools
         }
 
         /// <summary>10만 명 대비 (2026-12-18): 칸으로 찾기 = 전부 돌기, 덩어리는 바뀐 곳만 다시, 대지·가로등·밤.</summary>
+        /// <summary>한 상황 둘레(120m)의 깔끔함: 교차로 간격, 팔 사이 각, 교차로 너머 짧은 꼬리. 문제 없으면 "".</summary>
+        public static string Mess(World w, Vector3 o)
+        {
+            var js = Junctions.Find(w.Roads).FindAll(j => Vector2.Distance(Geo.Flat(j.P), Geo.Flat(o)) < 120);
+            var bad = new List<string>();
+            for (int a = 0; a < js.Count; a++)
+                for (int b = a + 1; b < js.Count; b++)
+                {
+                    float d = Vector2.Distance(Geo.Flat(js[a].P), Geo.Flat(js[b].P));
+                    if (d < 24) bad.Add($"교차로 간격 {d:0}m");
+                }
+            foreach (var j in js)
+                foreach (var x in j.Arms) foreach (var y in j.Arms)
+                        if (x != y && Vector3.Angle(x.dir, y.dir) < 29) { bad.Add($"좁은 각 {Vector3.Angle(x.dir, y.dir):0}도"); goto nextJ; }
+                nextJ:;
+            foreach (var r in w.Roads)
+            {
+                if (r.pts.Count < 2 || Vector2.Distance(Geo.Flat(r.pts[0]), Geo.Flat(o)) > 150) continue;
+                float len = Geo.Length(r.pts);
+                foreach (var j in js)
+                {
+                    float s = Junctions.ArcAt(r.pts, j.P, out float dd); if (dd > 2) continue;
+                    if (s > 2 && s < 16) bad.Add($"꼬리 {s:0}m");
+                    if (len - s > 2 && len - s < 16) bad.Add($"꼬리 {len - s:0}m");
+                }
+            }
+            return string.Join(", ", bad);
+        }
+
+        // 도로 긋기 규칙 (2026-12-18, "누가봐도 깔끔하게 만들어지지 않았는데?"): 실험실 8개 상황, 예전 방식과 비교
+        static void RoadLabTests()
+        {
+            var wOld = World.Fresh(); var old = RoadLab.Run(wOld, true);
+            var wNew = World.Fresh(); var neu = RoadLab.Run(wNew, false);
+            int messOld = 0, messNew = 0;
+            for (int i = 0; i < neu.Count; i++)
+            {
+                string mo = Mess(wOld, old[i].O), mn = Mess(wNew, neu[i].O);
+                if (mo != "") messOld++; if (mn != "") messNew++;
+                Debug.Log($"LABCMP|{i}|{neu[i].C.Name}|old: {(old[i].Err ?? "지음")} {(mo == "" ? "깔끔" : mo)}|new: {(neu[i].Err ?? "지음")} {(mn == "" ? "깔끔" : mn)}");
+                var r = neu[i]; string want = r.C.Want;
+                Check(mn == "", $"lab {i} {r.C.Name}: clean after new rules ({mn})");
+                if (want == "refuse") Check(r.Err != null, $"lab {i}: refused with a reason ({r.Err})");
+                else Check(r.Err == null, $"lab {i}: built ({r.Err})");
+                if (r.Err != null) continue;
+                var p = r.Built.pts; var dir = (p[^1] - p[0]); dir.y = 0; dir.Normalize();
+                if (want == "square") Check(Mathf.Abs(dir.x) < .02f, $"lab {i}: squared to the road (dir x {dir.x:0.000})");
+                if (want == "straight") Check(Mathf.Abs(dir.z) < .02f && Vector3.Distance(p[0], r.O) < .1f, $"lab {i}: continues straight from the road end (dir z {dir.z:0.000})");
+                if (want == "T" || want == "merge")
+                {
+                    var js = Junctions.Find(wNew.Roads).FindAll(j => Vector2.Distance(Geo.Flat(j.P), Geo.Flat(r.O)) < 120);
+                    Check(js.Count == 1, $"lab {i}: one junction ({js.Count}, arms {(js.Count > 0 ? js[0].Arms.Count : 0)})");
+                }
+            }
+            Debug.Log($"LABSUM|messy old {messOld}/{neu.Count}|messy new {messNew}/{neu.Count}");
+            Check(messNew == 0, "lab: no messy case with new rules");
+        }
+
         // 사용자 직접 해 보기에서 찾음 (2026-12-18): 기존 도로 끝 바로 너머로 새 도로를 그으면 끝이 짧은 꼬리로 남아 눈물방울 교차로
         static void TuckTests()
         {

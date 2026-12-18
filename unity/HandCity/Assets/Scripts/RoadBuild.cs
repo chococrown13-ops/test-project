@@ -299,7 +299,7 @@ namespace HandCity
             if (n >= 3)
                 for (int i = 0; i < n; i++)
                 {
-                    var kind = arms[i].road.kind; if (kind == RoadKind.Highway) continue;
+                    var kind = arms[i].road.kind; if (kind == RoadKind.Highway || !arms[i].Walk) continue;
                     var e = E[i]; var d = D[i]; var R = Right(d); float hw = Hw[i], y = e.y + YA + .012f;
                     for (float x = -hw + .6f; x + .5f <= hw - .4f; x += 1.1f)
                         Rect(k, e + d * .6f + R * (x + .25f), d, R, 3f, .5f, y);                          // 건널목 줄 (길 방향으로 긴 흰 줄)
