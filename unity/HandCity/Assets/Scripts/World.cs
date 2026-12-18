@@ -1,0 +1,225 @@
+// 도시 데이터: 도로(중심선), 건물(돌린 상자 + 층), 나무, 땅 칠(종류 지도), 돈·날짜. 화면과 따로라 시험에서 그대로 씀.
+using System;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+
+namespace HandCity
+{
+    public enum RoadKind { Street, Avenue, Path }
+    public enum BldKind { House, Shop, Office }
+    public enum Ground : byte { Grass, Sand, Rock, Water }
+
+    [Serializable] public class Road { public int id; public RoadKind kind; public List<Vector3> pts = new(); }
+    [Serializable] public class Bld { public int id; public BldKind kind; public Vector2 c; public float yaw, w = 10, d = 10; public int floors = 2, seed; }
+
+    public static class Rules
+    {
+        public const int Size = 1024;           // 땅 한 변 (m), 가운데가 (0,0)
+        public const float Half = Size / 2f;
+        public static float RoadWidth(RoadKind k) => k switch { RoadKind.Avenue => 14f, RoadKind.Path => 3f, _ => 8f };
+        public static float RoadOuter(RoadKind k) => RoadWidth(k) / 2 + (k == RoadKind.Path ? 0 : 2.2f);   // 보도까지
+        public static int RoadCostPerM(RoadKind k) => k switch { RoadKind.Avenue => 70, RoadKind.Path => 8, _ => 40 };
+        public static string Name(RoadKind k) => k switch { RoadKind.Avenue => "대로", RoadKind.Path => "산책로", _ => "거리" };
+        public static string Name(BldKind k) => k switch { BldKind.Shop => "상점", BldKind.Office => "사무실", _ => "주택" };
+        public static int MaxFloors(BldKind k) => k switch { BldKind.Office => 14, BldKind.Shop => 5, _ => 6 };
+        public static float FloorH(BldKind k) => k == BldKind.Office ? 3.6f : 3.2f;
+        public static float GroundH(BldKind k) => k == BldKind.House ? 3.4f : 4.2f;
+        public const float MinSide = 6, MaxW = 80, MaxD = 36;
+        public static int CostPerM2(BldKind k) => k switch { BldKind.Office => 9, BldKind.Shop => 7, _ => 5 };
+        public const int TreeCost = 15;
+        public const float Access = 14f;        // 건물 앞이 도로에서 이만큼 안이면 도로에 닿음
+
+        public static float Area(Bld b) => b.w * b.d * b.floors;
+        public static int Residents(Bld b) => b.kind == BldKind.House ? Mathf.Max(1, Mathf.RoundToInt(Area(b) / 32f)) : b.kind == BldKind.Shop && b.floors > 1 ? Mathf.RoundToInt(b.w * b.d * (b.floors - 1) / 40f) : 0;
+        public static int Jobs(Bld b) => b.kind switch { BldKind.Office => Mathf.RoundToInt(Area(b) / 22f), BldKind.Shop => Mathf.Max(1, Mathf.RoundToInt(b.w * b.d / 25f)), _ => 0 };
+        public static int Cost(Bld b) => Mathf.RoundToInt(Area(b) * CostPerM2(b.kind) / 10f) * 10;
+        public static float Height(Bld b) => GroundH(b.kind) + FloorH(b.kind) * (b.floors - 1);
+    }
+
+    public class World
+    {
+        public List<Road> Roads = new();
+        public List<Bld> Blds = new();
+        public List<Vector4> Trees = new();    // x, z, 크기, 돌림
+        public byte[] Paint = new byte[Rules.Size * Rules.Size];
+        public long Money = 150000;
+        public int Day;                        // 0부터, 한 달 30일
+        public int NextId = 1;
+        public string Name = "내 손안의 도시";
+
+        // ---- 땅
+        public static int Px(float x) => Mathf.Clamp(Mathf.FloorToInt(x + Rules.Half), 0, Rules.Size - 1);
+        public Ground At(float x, float z) => (Ground)Paint[Px(z) * Rules.Size + Px(x)];
+        public bool WetNear(Vector2 p, float r)
+        {
+            for (float dx = -r; dx <= r; dx += Mathf.Max(1, r / 3)) for (float dz = -r; dz <= r; dz += Mathf.Max(1, r / 3)) if (At(p.x + dx, p.y + dz) == Ground.Water) return true;
+            return false;
+        }
+        public static bool Inside(Vector2 p, float pad = 4) => Mathf.Abs(p.x) < Rules.Half - pad && Mathf.Abs(p.y) < Rules.Half - pad;
+
+        // ---- 통계
+        public int Residents { get { int s = 0; foreach (var b in Blds) if (Connected(b)) s += Rules.Residents(b); return s; } }
+        public int Jobs { get { int s = 0; foreach (var b in Blds) if (Connected(b)) s += Rules.Jobs(b); return s; } }
+        public float RoadLength { get { float s = 0; foreach (var r in Roads) if (r.kind != RoadKind.Path) s += Geo.Length(r.pts); return s; } }
+        public string Date => $"{Day / 360 + 1}년 {Day / 30 % 12 + 1}월 {Day % 30 + 1}일";
+
+        /// <summary>건물 앞면 가운데가 차 다니는 도로 가까이 있는지.</summary>
+        public bool Connected(Bld b)
+        {
+            var front = Geo.FromLocal(new Vector2(0, -b.d / 2), b.c, b.yaw);
+            foreach (var r in Roads)
+            {
+                if (r.kind == RoadKind.Path) continue;
+                Geo.Closest(r.pts, Geo.Up(front), out float dist, out _);
+                if (dist < Rules.Access + Rules.RoadWidth(r.kind) / 2) return true;
+            }
+            return false;
+        }
+
+        /// <summary>한 달 결산: 세금 - 유지비. 돌려준 값은 이번 달 수지.</summary>
+        public int MonthTax() => Residents * 14 + Jobs * 18;
+        public int MonthUpkeep() => Mathf.RoundToInt(RoadLength * 0.6f) + Blds.Count * 6 + Trees.Count / 50;
+        public int EndMonth() { int n = MonthTax() - MonthUpkeep(); Money += n; return n; }
+
+        // ---- 놓기 검사
+        public string CheckBld(Bld b, int ignoreId = -1)
+        {
+            if (b.w < Rules.MinSide - .01f || b.d < Rules.MinSide - .01f) return "너무 작아요";
+            if (b.w > Rules.MaxW + .01f || b.d > Rules.MaxD + .01f) return "너무 커요";
+            foreach (var corner in Geo.Corners(b.c, b.yaw, b.w, b.d)) if (!Inside(corner)) return "땅 밖이에요";
+            foreach (var corner in Geo.Corners(b.c, b.yaw, b.w, b.d)) if (At(corner.x, corner.y) == Ground.Water) return "물 위에는 못 지어요";
+            if (At(b.c.x, b.c.y) == Ground.Water) return "물 위에는 못 지어요";
+            foreach (var r in Roads) if (Geo.LineHitsBox(r.pts, Rules.RoadOuter(r.kind) - .3f, b.c, b.yaw, b.w, b.d)) return "도로와 겹쳐요";
+            foreach (var o in Blds) if (o.id != ignoreId && Geo.BoxesOverlap(b.c, b.yaw, b.w, b.d, o.c, o.yaw, o.w, o.d)) return "다른 건물과 겹쳐요";
+            return null;
+        }
+
+        public string CheckRoad(List<Vector3> pts, RoadKind kind)
+        {
+            if (pts.Count < 2 || Geo.Length(pts) < 6) return "너무 짧아요";
+            foreach (var p in pts) { if (!Inside(Geo.Flat(p), 8)) return "땅 밖이에요"; if (At(p.x, p.z) == Ground.Water) return "물 위에는 다리가 아직 없어요"; }
+            float half = Rules.RoadOuter(kind);
+            foreach (var b in Blds) if (Geo.LineHitsBox(pts, half - .3f, b.c, b.yaw, b.w, b.d)) return "건물과 겹쳐요";
+            return null;
+        }
+
+        /// <summary>도로 끝을 가까운 도로에 붙임 (교차로·T자). 붙였으면 true.</summary>
+        public bool SnapEnd(ref Vector3 p, float reach, Road skip = null)
+        {
+            float best = reach; Vector3 at = p; bool hit = false;
+            foreach (var r in Roads)
+            {
+                if (r == skip) continue;
+                var q = Geo.Closest(r.pts, p, out float d, out _);
+                // 끝점끼리는 더 끌어당김: 이어 그리기가 쉬움
+                float de0 = Vector3.Distance(Flat0(p), Flat0(r.pts[0])), de1 = Vector3.Distance(Flat0(p), Flat0(r.pts[^1]));
+                if (de0 < best * 1.4f && de0 <= d + 3) { q = r.pts[0]; d = de0 / 1.4f; }
+                if (de1 < best * 1.4f && de1 <= d + 3) { q = r.pts[^1]; d = de1 / 1.4f; }
+                if (d < best) { best = d; at = q; hit = true; }
+            }
+            if (hit) p = new Vector3(at.x, 0, at.z);
+            return hit;
+        }
+        static Vector3 Flat0(Vector3 v) => new Vector3(v.x, 0, v.z);
+
+        /// <summary>도로·건물 자리의 나무를 치움. 치운 그루 수.</summary>
+        public int ClearTreesRoad(IList<Vector3> pts, float half)
+        {
+            return Trees.RemoveAll(t => { var q = new Vector3(t.x, 0, t.y); Geo.Closest(pts, q, out float d, out _); return d < half + 1.5f; });
+        }
+        public int ClearTreesBox(Bld b) => Trees.RemoveAll(t => Geo.BoxDist(new Vector2(t.x, t.y), b.c, b.yaw, b.w, b.d) < 1.5f);
+
+        // ---- 저장 (JSON). 땅 칠은 같은 값이 이어지는 길이로 줄여 씀
+        [Serializable] class Dto
+        {
+            public int ver = 1; public string name; public long money; public int day, nextId;
+            public List<Road> roads; public List<Bld> blds; public string trees, paint;   // 나무: "x,z,크기,돌림;" (숫자 JSON보다 1/3)
+        }
+
+        public string ToJson() => JsonUtility.ToJson(new Dto { name = Name, money = Money, day = Day, nextId = NextId, roads = Roads, blds = Blds, trees = PackTrees(Trees), paint = Rle(Paint) });
+
+        public static World FromJson(string json)
+        {
+            var d = JsonUtility.FromJson<Dto>(json);
+            var w = new World { Name = string.IsNullOrEmpty(d.name) ? "내 손안의 도시" : d.name, Money = d.money, Day = d.day, NextId = Math.Max(1, d.nextId), Roads = d.roads ?? new(), Blds = d.blds ?? new(), Trees = UnpackTrees(d.trees) };
+            var p = Unrle(d.paint); if (p != null && p.Length == w.Paint.Length) w.Paint = p;
+            foreach (var r in w.Roads) w.NextId = Math.Max(w.NextId, r.id + 1);
+            foreach (var b in w.Blds) w.NextId = Math.Max(w.NextId, b.id + 1);
+            return w;
+        }
+
+        static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+        public static string PackTrees(List<Vector4> t)
+        {
+            var sb = new System.Text.StringBuilder(t.Count * 20);
+            foreach (var v in t) sb.Append(v.x.ToString("0.#", Inv)).Append(',').Append(v.y.ToString("0.#", Inv)).Append(',').Append(v.z.ToString("0.##", Inv)).Append(',').Append(Mathf.RoundToInt(v.w)).Append(';');
+            return sb.ToString();
+        }
+        public static List<Vector4> UnpackTrees(string s)
+        {
+            var r = new List<Vector4>(); if (string.IsNullOrEmpty(s)) return r;
+            foreach (var part in s.Split(';'))
+            {
+                var f = part.Split(','); if (f.Length < 4) continue;
+                r.Add(new Vector4(float.Parse(f[0], Inv), float.Parse(f[1], Inv), float.Parse(f[2], Inv), float.Parse(f[3], Inv)));
+            }
+            return r;
+        }
+
+        public static string Rle(byte[] a)
+        {
+            var sb = new StringBuilder();
+            for (int i = 0; i < a.Length;)
+            {
+                int j = i; while (j < a.Length && a[j] == a[i]) j++;
+                sb.Append(a[i]).Append('x').Append(j - i).Append(','); i = j;
+            }
+            return sb.ToString();
+        }
+
+        public static byte[] Unrle(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return null;
+            var r = new List<byte>(Rules.Size * Rules.Size);
+            foreach (var part in s.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                int x = part.IndexOf('x'); if (x < 0) return null;
+                byte v = byte.Parse(part.Substring(0, x)); int n = int.Parse(part.Substring(x + 1));
+                for (int k = 0; k < n; k++) r.Add(v);
+            }
+            return r.ToArray();
+        }
+
+        // ---- 처음 땅: 남쪽 바다, 모래사장, 풀밭과 숲, 북쪽에서 들어오는 대로 하나
+        public static World Fresh(int seed = 7)
+        {
+            var w = new World();
+            var rng = new System.Random(seed);
+            float ox = (float)rng.NextDouble() * 100, oz = (float)rng.NextDouble() * 100;
+            for (int j = 0; j < Rules.Size; j++)
+                for (int i = 0; i < Rules.Size; i++)
+                {
+                    float x = i - Rules.Half, z = j - Rules.Half;
+                    float coast = -250 + 70 * (Mathf.PerlinNoise(ox + x * .004f, oz) - .5f) * 2 + 25 * (Mathf.PerlinNoise(ox + x * .02f, oz + 5) - .5f);
+                    Ground g = z < coast ? Ground.Water : z < coast + 22 + 10 * Mathf.PerlinNoise(ox + x * .03f, oz + 9) ? Ground.Sand : Ground.Grass;
+                    if (g == Ground.Grass && Mathf.PerlinNoise(ox + x * .05f + 30, oz + z * .05f) > .82f) g = Ground.Rock;
+                    w.Paint[j * Rules.Size + i] = (byte)g;
+                }
+            // 숲: 덩어리 잡음이 높은 곳에 나무
+            for (int k = 0; k < 60000 && w.Trees.Count < 5200; k++)
+            {
+                float x = (float)rng.NextDouble() * (Rules.Size - 40) - Rules.Half + 20, z = (float)rng.NextDouble() * (Rules.Size - 40) - Rules.Half + 20;
+                float f = Mathf.PerlinNoise(ox + x * .008f + 50, oz + z * .008f + 50);
+                if (f < .55f || rng.NextDouble() > (f - .5f) * 2.2f) continue;
+                if (w.At(x, z) != Ground.Grass) continue;
+                if (Mathf.Abs(x) < 60 && z > -40) continue;   // 처음 보이는 곳은 비워 둠
+                w.Trees.Add(new Vector4(x, z, .75f + (float)rng.NextDouble() * .6f, (float)rng.NextDouble() * 360));
+            }
+            var entry = new Road { id = w.NextId++, kind = RoadKind.Avenue };
+            entry.pts = Geo.Resample(Geo.CatmullRom(new List<Vector3> { new(30, 0, Rules.Half - 6), new(10, 0, 300), new(-15, 0, 160), new(0, 0, 40) }, 4), 2);
+            w.Roads.Add(entry); w.ClearTreesRoad(entry.pts, Rules.RoadOuter(entry.kind));
+            return w;
+        }
+    }
+}

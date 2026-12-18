@@ -1,0 +1,114 @@
+#if UNITY_EDITOR
+// 규칙 시험: 모양 계산, 겹침, 도로 붙이기, 저장 왕복. 로그에 HCTEST PASS/FAIL.
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace HandCity.EditorTools
+{
+    public static class SelfTest
+    {
+        static int fails;
+        static void Check(bool ok, string what) { if (!ok) fails++; Debug.Log((ok ? "ok   " : "FAIL ") + what); }
+
+        public static void Run()
+        {
+            fails = 0;
+            GeoTests(); WorldTests(); SaveTests(); PlaceTests();
+            Debug.Log(fails == 0 ? "HCTEST PASS" : $"HCTEST FAIL {fails}");
+            if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
+        }
+
+        static void GeoTests()
+        {
+            var l = new Vector2(3, -2); var c = new Vector2(10, 5);
+            foreach (float yaw in new[] { 0f, 37f, -120f })
+            {
+                var back = Geo.ToLocal(Geo.FromLocal(l, c, yaw), c, yaw);
+                Check((back - l).magnitude < 1e-3f, $"geo: local round trip yaw {yaw}");
+            }
+            // 앞(-z)이 yaw 방향의 반대: yaw 0이면 앞면 가운데가 (cx, cz - d/2)
+            Check((Geo.FromLocal(new Vector2(0, -5), Vector2.zero, 0) - new Vector2(0, -5)).magnitude < 1e-3f, "geo: yaw 0 front is -z");
+            Check((Geo.FromLocal(new Vector2(0, 1), Vector2.zero, 90) - new Vector2(1, 0)).magnitude < 1e-3f, "geo: yaw 90 turns +z to +x");
+            var raw = new List<Vector3>(); for (int i = 0; i <= 50; i++) raw.Add(new Vector3(i * 2, 0, Mathf.Sin(i * .3f) * 3 + (i % 2) * .4f));
+            var sm = Geo.SmoothStroke(raw);
+            Check((sm[0] - raw[0]).magnitude < .01f && (sm[^1] - raw[^1]).magnitude < .01f, "geo: smoothing keeps ends");
+            bool even = true; for (int i = 1; i < sm.Count - 1; i++) if (Mathf.Abs(Vector3.Distance(sm[i - 1], sm[i]) - 2) > .05f) even = false;
+            Check(even, "geo: resampled every 2m");
+            Check(Geo.BoxesOverlap(Vector2.zero, 0, 10, 10, new Vector2(9, 0), 45, 10, 10), "geo: rotated boxes overlap");
+            Check(!Geo.BoxesOverlap(Vector2.zero, 0, 10, 10, new Vector2(12, 0), 45, 6, 6), "geo: apart boxes do not overlap");
+            Check(Geo.BoxDist(new Vector2(0, 0), Vector2.zero, 30, 10, 10) == 0 && Mathf.Abs(Geo.BoxDist(new Vector2(8, 0), Vector2.zero, 0, 10, 10) - 3) < 1e-3f, "geo: box distance");
+            var line = new List<Vector3> { new(-50, 0, 0), new(50, 0, 0) };
+            Check(Geo.LineHitsBox(line, 4, new Vector2(0, 6), 0, 10, 6), "geo: road edge touches box");
+            Check(!Geo.LineHitsBox(line, 4, new Vector2(0, 10), 0, 10, 6), "geo: road misses box");
+        }
+
+        static World Flat()
+        {
+            var w = new World(); // 모두 풀밭
+            return w;
+        }
+
+        static void WorldTests()
+        {
+            var w = Flat();
+            var road = new Road { id = w.NextId++, kind = RoadKind.Street, pts = Geo.Resample(new List<Vector3> { new(-100, 0, 0), new(100, 0, 0) }, 2) };
+            w.Roads.Add(road);
+            var near = new Bld { id = 50, kind = BldKind.House, c = new Vector2(0, Rules.RoadOuter(RoadKind.Street) + 6), yaw = 0, w = 10, d = 10, floors = 2 };
+            Check(w.CheckBld(near) == null, "world: house beside road is allowed");
+            Check(w.Connected(near), "world: house facing road is connected");
+            var onRoad = new Bld { kind = BldKind.House, c = new Vector2(0, 2), w = 10, d = 10, floors = 2 };
+            Check(w.CheckBld(onRoad) == "도로와 겹쳐요", "world: house on road is refused");
+            var far = new Bld { kind = BldKind.House, c = new Vector2(0, 80), w = 10, d = 10, floors = 2 };
+            Check(!w.Connected(far), "world: far house is not connected");
+            w.Blds.Add(near);
+            var overlap = new Bld { kind = BldKind.Shop, c = near.c + new Vector2(6, 4), yaw = 20, w = 10, d = 10, floors = 1 };
+            Check(w.CheckBld(overlap) == "다른 건물과 겹쳐요", "world: overlapping building refused");
+            Check(w.CheckBld(near, near.id) == null, "world: editing a building ignores itself");
+            Check(w.Residents == Rules.Residents(near) && w.Residents > 0, "world: residents only from connected");
+            w.Blds.Add(far); Check(w.Residents == Rules.Residents(near), "world: unconnected adds nobody");
+            var wet = Flat(); for (int i = 0; i < wet.Paint.Length; i++) wet.Paint[i] = (byte)Ground.Water;
+            Check(wet.CheckBld(new Bld { c = Vector2.zero, w = 10, d = 10 }) != null, "world: no building on water");
+            Check(wet.CheckRoad(Geo.Resample(new List<Vector3> { new(-20, 0, 0), new(20, 0, 0) }, 2), RoadKind.Street) != null, "world: no road on water");
+            // 끝 붙이기
+            var p = new Vector3(3, 0, 7); Check(w.SnapEnd(ref p, 10) && Mathf.Abs(p.z) < .01f, "world: road end snaps onto road");
+            var e = new Vector3(103, 0, 4); Check(w.SnapEnd(ref e, 10) && (e - new Vector3(100, 0, 0)).magnitude < .01f, "world: road end snaps to road end");
+            var q = new Vector3(0, 0, 40); Check(!w.SnapEnd(ref q, 10), "world: far point does not snap");
+            // 한 달: 세금 - 유지비
+            long m0 = w.Money; int net = w.EndMonth(); Check(w.Money == m0 + net && net == w.MonthTax() - w.MonthUpkeep(), "world: month settles");
+        }
+
+        static void SaveTests()
+        {
+            var a = new byte[] { 0, 0, 0, 3, 3, 1, 0 };
+            Check(World.Unrle(World.Rle(a)).SequenceEqual(a), "save: rle round trip");
+            var w = World.Fresh(11);
+            w.Blds.Add(new Bld { id = w.NextId++, kind = BldKind.Office, c = new Vector2(5, 60), yaw = 33, w = 14, d = 18, floors = 9, seed = 42 });
+            w.Money = 1234; w.Day = 77;
+            var json = w.ToJson(); var b = World.FromJson(json);
+            Check(b.Money == 1234 && b.Day == 77 && b.NextId == w.NextId, "save: numbers survive");
+            Check(b.Roads.Count == w.Roads.Count && b.Roads[0].pts.Count == w.Roads[0].pts.Count, "save: roads survive");
+            Check(b.Blds.Count == 1 && b.Blds[0].floors == 9 && Mathf.Abs(b.Blds[0].yaw - 33) < 1e-4f && b.Blds[0].seed == 42, "save: buildings survive");
+            Check(b.Trees.Count == w.Trees.Count && b.Paint.SequenceEqual(w.Paint), "save: trees and paint survive");
+            Check(Enumerable.Range(0, w.Trees.Count).All(i => Mathf.Abs(b.Trees[i].x - w.Trees[i].x) < .06f && Mathf.Abs(b.Trees[i].z - w.Trees[i].z) < .006f), "save: tree positions within 6cm");
+            Check(json.Length < 400000, $"save: compact ({json.Length / 1024} KB)");
+            Check(w.Trees.Count > 3000, $"fresh: forest planted ({w.Trees.Count})");
+            Check(w.At(0, -400) == Ground.Water && w.At(0, 100) != Ground.Water, "fresh: sea in the south, land in the middle");
+        }
+
+        static void PlaceTests()
+        {
+            // 건물 모양 만들기가 모든 종류·크기에서 터지지 않고, 높이가 층수와 맞음
+            foreach (BldKind k in System.Enum.GetValues(typeof(BldKind)))
+                foreach (var (wd, dd, f) in new[] { (6f, 6f, 1), (12f, 10f, 3), (40f, 16f, 6), (80f, 36f, Rules.MaxFloors(k)) })
+                {
+                    var b = new Bld { kind = k, w = wd, d = dd, floors = Mathf.Min(f, Rules.MaxFloors(k)), seed = 9 };
+                    var m = BuildingMesh.Make(b);
+                    Check(m.vertexCount > 0 && m.bounds.max.y >= Rules.Height(b) - .01f && m.bounds.max.y < Rules.Height(b) + 9, $"mesh: {k} {wd}x{dd} {b.floors}F height {m.bounds.max.y:0.0}");
+                    Check(Mathf.Abs(m.bounds.size.x - wd) < 3 && Mathf.Abs(m.bounds.size.z - dd) < 5, $"mesh: {k} footprint {m.bounds.size.x:0.0}x{m.bounds.size.z:0.0}");
+                }
+        }
+    }
+}
+#endif

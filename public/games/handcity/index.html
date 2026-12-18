@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>내 손안의 도시</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #dfe8ee; }
+    #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #dfe8ee; outline: none; }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; font: 600 16px/1.5 "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #2b2722; background: #fbf7ef; }
+    #loading .box { width: min(360px, 80vw); text-align: center; }
+    #loading h1 { font-size: 32px; margin: 0 0 18px; color: #e98a3a; }
+    #loading .bar { height: 8px; border-radius: 4px; background: #e2d8c6; overflow: hidden; }
+    #loading .bar i { display: block; height: 100%; width: 0; background: #e98a3a; transition: width .2s; }
+    #loading p { margin: 12px 0 0; color: #7a7066; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading"><div class="box"><h1>내 손안의 도시</h1><div class="bar"><i id="bar"></i></div><p id="msg">PC용 시험판 · 마우스와 키보드로 즐겨요</p></div></div>
+  <script src="Build/afb9f94fb6a370aa3e77709927d61046.loader.js"></script>
+  <script>
+    var canvas = document.getElementById('unity-canvas');
+    canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    canvas.addEventListener('wheel', function (e) { e.preventDefault(); }, { passive: false });
+    createUnityInstance(canvas, {
+      dataUrl: "Build/6664017fccbe33a2720f96d0d6ab6f64.data.unityweb",
+      frameworkUrl: "Build/972f76fcebb006bbfb4167aef11ee9c2.framework.js.unityweb",
+      codeUrl: "Build/7a5ca9f80f1c3bc84a9edf78cf4e2d6b.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "chococrown",
+      productName: "내 손안의 도시",
+      productVersion: "1.2",
+      matchWebGLToCanvasSize: true,
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    }, function (p) { document.getElementById('bar').style.width = Math.round(p * 100) + '%'; })
+      .then(function (u) { window.unityInstance = u; document.getElementById('loading').remove(); canvas.focus(); })
+      .catch(function (e) {
+        document.getElementById('msg').innerHTML = '불러오지 못했어요.<br><small>' + e + '</small><br><button id="retry" style="margin-top:14px;padding:10px 22px;font-size:16px;border-radius:10px;border:0;background:#e98a3a;color:#fff">다시 불러오기</button>';
+        document.getElementById('retry').onclick = function () { try { indexedDB.deleteDatabase('UnityCache'); } catch (x) {} location.reload(); };
+      });
+  </script>
+</body>
+</html>
