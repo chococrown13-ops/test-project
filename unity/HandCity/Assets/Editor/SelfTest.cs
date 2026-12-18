@@ -15,7 +15,7 @@ namespace HandCity.EditorTools
         public static void Run()
         {
             fails = 0;
-            GeoTests(); WorldTests(); SaveTests(); PlaceTests(); ReviewTests(); JunctionTests();
+            GeoTests(); WorldTests(); SaveTests(); PlaceTests(); ReviewTests(); JunctionTests(); RoadLookTests();
             Debug.Log(fails == 0 ? "HCTEST PASS" : $"HCTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
         }
@@ -177,6 +177,67 @@ namespace HandCity.EditorTools
             var path = Rd(8, RoadKind.Path, 5, -40, 5, 40);
             Check(Junctions.Find(new List<Road> { a, path }).Count == 0, "junction: a path crossing a street makes no junction");
             Check(Junctions.Keep(a, new List<Junction>()).Count == 1, "junction: lone road drawn whole");
+        }
+
+        /// <summary>2026-12-18 "도로 그래픽이 계속 깨짐": 접힘·뒤집힘·틈·겹침을 숫자로 잡음.</summary>
+        static void RoadLookTests()
+        {
+            // 1) 지그재그로 꺾어 그려도 가장 급한 곳이 보도 바깥 반폭보다 완만
+            var zig = new List<Vector3> { new(0, 0, 0), new(30, 0, 60), new(60, 0, 0), new(90, 0, 60), new(120, 0, 0) };
+            float want = Rules.RoadOuter(RoadKind.Avenue) + 3;
+            var f = Geo.Resample(Geo.Fillet(zig, want), 2);
+            float minR = Geo.MinRadius(f);
+            Check(minR > Rules.RoadOuter(RoadKind.Avenue), $"road look: zigzag filleted, tightest radius {minR:0.0}m > avenue half {Rules.RoadOuter(RoadKind.Avenue):0.0}m");
+
+            // 2) 예전 방식으로 만든 급한 U턴(옛 저장·데모)도 아래를 보는 삼각형(접힘)이 없음
+            var u = new List<Vector3>(); for (int i = 0; i <= 20; i++) { float a = Mathf.PI * i / 20; u.Add(new Vector3(Mathf.Cos(a) * 6, 0, Mathf.Sin(a) * 6)); }
+            u.Insert(0, new Vector3(6, 0, -30)); u.Add(new Vector3(-6, 0, -30));
+            var tight = new Road { id = 1, kind = RoadKind.Avenue, pts = Geo.Resample(u, 2) };
+            var m = CityView.RoadMesh(tight, 0);
+            Check(MeshKit.DownFacing(m) == 0, $"road look: tight U-turn has no flipped triangles ({MeshKit.DownFacing(m)})");
+            Object.DestroyImmediate(m);
+
+            // 3) T·十·꺾임: 교차로 판 둘레 점이 도로 조각 끝 꼭짓점과 정확히 맞물림 (틈·겹침 없음), 뒤집힌 삼각형 없음
+            var cases = new (string, Road[])[] {
+                ("T", new[] { Rd(1, RoadKind.Street, -60, 0, 60, 0), Rd(2, RoadKind.Avenue, 0, 0, 0, 70) }),
+                ("X", new[] { Rd(1, RoadKind.Avenue, -60, 0, 60, 0), Rd(2, RoadKind.Street, 0, -60, 10, 60) }),
+                ("bend", new[] { Rd(1, RoadKind.Street, -60, 40, 0, 40), Rd(2, RoadKind.Street, 0, 40, 0, 100) }),
+                ("fork", new[] { Rd(1, RoadKind.Street, -60, 0, 60, 0), Rd(2, RoadKind.Street, 0, 0, 60, 30) }),
+            };
+            foreach (var (name, rs) in cases)
+            {
+                var js = Junctions.Find(new List<Road>(rs));
+                var k = new MeshKit(2); var ring = RoadBuild.Junction(k, js[0]); var jm = k.Build("j");
+                var verts = new List<Vector3>();
+                var meshes = new List<Mesh> { jm };
+                foreach (var r in rs) { var rm = CityView.CutRoadMesh(r, 0, js); meshes.Add(rm); foreach (var q in rm.vertices) if (Mathf.Abs(q.y - RoadBuild.YA) < 1e-4f) verts.Add(q); }
+                int miss = 0;
+                // 팔 끝 모서리 = 둘레 점 중 도로 조각 꼭짓점과 같아야 하는 것 (팔마다 오른쪽 모서리 하나씩은 꼭 있음)
+                foreach (var a in js[0].Arms)
+                {
+                    var (e, d) = RoadBuild.ArmEnd(a); float h = Rules.RoadWidth(a.road.kind) / 2;
+                    foreach (var corner in new[] { e + RoadBuild.Right(d) * h, e - RoadBuild.Right(d) * h })
+                    {
+                        bool inRing = ring.Exists(q => (q - corner).sqrMagnitude < 1e-4f);
+                        bool inRoad = verts.Exists(q => (new Vector3(q.x, 0, q.z) - corner).sqrMagnitude < 1e-4f);
+                        if (!inRing || !inRoad) miss++;
+                    }
+                }
+                int down = 0; foreach (var mm in meshes) down += MeshKit.DownFacing(mm);
+                Check(miss == 0 && down == 0, $"road look: {name} junction edges meet road ends exactly (missing {miss}, flipped {down})");
+                foreach (var mm in meshes) Object.DestroyImmediate(mm);
+            }
+
+            // 4) 도로끼리 겹침 규칙
+            var w = Flat(); w.Roads.Add(Rd(1, RoadKind.Street, -100, 0, 100, 0));
+            Check(w.RoadOverlap(Rd(2, RoadKind.Street, 0, -60, 0, 60).pts, RoadKind.Street) == null, "road look: right-angle crossing allowed");
+            Check(w.RoadOverlap(Rd(2, RoadKind.Street, 0, 0, 0, 60).pts, RoadKind.Street) == null, "road look: T onto a road allowed");
+            Check(w.RoadOverlap(Rd(2, RoadKind.Street, -80, 6, 80, 6).pts, RoadKind.Street) != null, "road look: road running along another refused");
+            Check(w.RoadOverlap(Rd(2, RoadKind.Street, -80, 30, 0, 32, -80, 34).pts, RoadKind.Street) != null, "road look: road folding back on itself refused");
+            Check(w.RoadOverlap(Rd(2, RoadKind.Path, -80, 2, 80, 2).pts, RoadKind.Path) == null, "road look: paths may run beside roads");
+            var shortZig = Geo.Resample(Geo.Fillet(new List<Vector3> { new(0, 0, 100), new(12, 0, 135), new(24, 0, 100), new(36, 0, 135) }, Rules.RoadOuter(RoadKind.Street) + 3), 2);
+            Check(w.RoadOverlap(shortZig, RoadKind.Street) == "너무 급하게 꺾여요", "road look: short zigzag too tight to round is refused");
+            Check(w.RoadOverlap(f, RoadKind.Street) == null, $"road look: wide zigzag that rounds fine is allowed");
         }
 
         static void PlaceTests()

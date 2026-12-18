@@ -108,6 +108,32 @@ namespace HandCity
             foreach (var p in pts) { if (!Inside(Geo.Flat(p), 8)) return "땅 밖이에요"; if (At(p.x, p.z) == Ground.Water) return "물 위에는 다리가 아직 없어요"; }
             float half = Rules.RoadOuter(kind);
             foreach (var b in Blds) if (Geo.LineHitsBox(pts, half - .3f, b.c, b.yaw, b.w, b.d)) return "건물과 겹쳐요";
+            return RoadOverlap(pts, kind);
+        }
+
+        /// <summary>도로가 스스로 겹치거나, 다른 도로와 비스듬히 너무 길게 붙어 가면 안 됨 (교차로로 나눌 수 없어 깨져 보임).
+        /// 25도보다 크게 엇갈리거나 끝이 붙는 건 괜찮음.</summary>
+        public string RoadOverlap(List<Vector3> pts, RoadKind kind)
+        {
+            if (kind == RoadKind.Path) return null;
+            float o = Rules.RoadOuter(kind);
+            // 꺾임이 보도 반폭보다 급하면 안쪽 보도가 서로 부딪혀 깨짐 (둥글릴 자리가 모자란 짧은 지그재그)
+            if (Geo.MinRadius(pts) < o + .5f) return "너무 급하게 꺾여요";
+            var cum = new float[pts.Count]; for (int i = 1; i < pts.Count; i++) cum[i] = cum[i - 1] + Vector2.Distance(Geo.Flat(pts[i - 1]), Geo.Flat(pts[i]));
+            for (int i = 0; i < pts.Count; i += 2)
+                for (int j = i + 2; j < pts.Count; j += 2)
+                    if (cum[j] - cum[i] > o * 4.5f && Vector2.Distance(Geo.Flat(pts[i]), Geo.Flat(pts[j])) < o * 1.8f) return "도로가 스스로 겹쳐요";
+            foreach (var r in Roads)
+            {
+                if (r.kind == RoadKind.Path) continue;
+                float lim = (o + Rules.RoadOuter(r.kind)) * .9f, run = 0, worst = 0;
+                for (int i = 0; i < pts.Count; i++)
+                {
+                    Geo.Closest(r.pts, pts[i], out float d, out _);
+                    run = d < lim ? run + (i > 0 ? cum[i] - cum[i - 1] : 0) : 0; worst = Mathf.Max(worst, run);
+                }
+                if (worst > lim * 2 / Mathf.Sin(25 * Mathf.Deg2Rad) + 2) return "다른 도로와 너무 붙어요";
+            }
             return null;
         }
 

@@ -157,7 +157,10 @@ namespace HandCity
             float reach = Rules.RoadOuter(kind) + 5;
             var a = r[0]; if (W.SnapEnd(ref a, reach)) r[0] = a;
             var b = r[^1]; if (r.Count > 1 && W.SnapEnd(ref b, reach)) r[^1] = b;
-            return points ? Geo.Resample(Geo.CatmullRom(r, 1.5f), 2f) : Geo.SmoothStroke(r);
+            // 꺾인 곳은 원호로 (반지름 = 보도 바깥 + 3m): 띠가 접히지 않고, 시티 빌더 도로처럼 반듯한 직선 + 둥근 모서리
+            float rad = Rules.RoadOuter(kind) + 3;
+            var corners = points ? r : Geo.Simplify(r, 2.5f);
+            return Geo.Resample(Geo.Fillet(corners, rad), 2f);
         }
 
         void ShowRoadPreview(List<Vector3> raw, RoadKind kind)

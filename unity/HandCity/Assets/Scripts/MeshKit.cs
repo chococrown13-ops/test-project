@@ -92,6 +92,40 @@ namespace HandCity
             }
         }
 
+        public int Vert(Vector3 p, Vector3 nn, Vector2 t) { v.Add(p); n.Add(nn); uv.Add(t); return v.Count - 1; }
+
+        /// <summary>위를 보는 삼각형 (점 순서와 상관없이 위가 앞면).</summary>
+        public void TriUp(int s, int a, int b, int c)
+        {
+            var e1 = v[b] - v[a]; var e2 = v[c] - v[a];
+            if (e1.z * e2.x - e1.x * e2.z < 0) (b, c) = (c, b);   // Cross(e1,e2).y < 0 이면 뒤집음
+            var t = subs[s]; t.Add(a); t.Add(b); t.Add(c);
+        }
+
+        /// <summary>땅에 세운 옆면 a→b, 높이 y0~y1, face 쪽을 봄. u는 길이 무늬.</summary>
+        public void Side(int s, Vector3 a, Vector3 b, float y0, float y1, Vector3 face, float u0, float u1)
+        {
+            var along = b - a; along.y = 0; var nn = new Vector3(along.z, 0, -along.x).normalized;
+            if (Vector3.Dot(nn, face) < 0) { (a, b) = (b, a); (u0, u1) = (u1, u0); nn = -nn; }
+            int o = v.Count;
+            v.Add(new Vector3(a.x, y0, a.z)); v.Add(new Vector3(a.x, y1, a.z)); v.Add(new Vector3(b.x, y1, b.z)); v.Add(new Vector3(b.x, y0, b.z));
+            for (int i = 0; i < 4; i++) n.Add(nn);
+            uv.Add(new Vector2(u0, y0)); uv.Add(new Vector2(u0, y1)); uv.Add(new Vector2(u1, y1)); uv.Add(new Vector2(u1, y0));
+            var t = subs[s]; t.Add(o); t.Add(o + 1); t.Add(o + 2); t.Add(o); t.Add(o + 2); t.Add(o + 3);
+        }
+
+        /// <summary>삼각형 중 아래를 보는 것 수 (시험용: 접힌 띠·뒤집힌 판 찾기).</summary>
+        public static int DownFacing(Mesh m)
+        {
+            var vs = m.vertices; int bad = 0;
+            for (int s = 0; s < m.subMeshCount; s++)
+            {
+                var t = m.GetTriangles(s);
+                for (int i = 0; i < t.Length; i += 3) { var c = Vector3.Cross(vs[t[i + 1]] - vs[t[i]], vs[t[i + 2]] - vs[t[i]]); if (c.y < -1e-4f) bad++; }
+            }
+            return bad;
+        }
+
         public int Count => v.Count;
 
         public Mesh Build(string name)

@@ -89,6 +89,49 @@ namespace HandCity
             return r;
         }
 
+        /// <summary>꺾인 선의 모서리마다 반지름 radius 원호를 넣음 (이웃 변 길이가 모자라면 그만큼 작게).
+        /// 도로가 반폭보다 급하게 꺾이면 띠 안쪽이 접혀 깨져 보이므로 (2026-12-18), 도로 선은 모두 이걸 거침.</summary>
+        public static List<Vector3> Fillet(IList<Vector3> c, float radius, float step = 1.5f)
+        {
+            if (c.Count < 3) return new List<Vector3>(c);
+            var r = new List<Vector3> { c[0] };
+            for (int i = 1; i < c.Count - 1; i++)
+            {
+                var B = c[i]; var u1 = c[i - 1] - B; var u2 = c[i + 1] - B; u1.y = u2.y = 0;
+                float l1 = u1.magnitude, l2 = u2.magnitude; if (l1 < 1e-3f || l2 < 1e-3f) continue;
+                u1 /= l1; u2 /= l2;
+                float th = Vector3.Angle(u1, u2) * Mathf.Deg2Rad;   // 안쪽 각 (π = 일직선)
+                if (th > Mathf.PI - .02f) { r.Add(B); continue; }
+                float tanH = Mathf.Tan(th / 2);
+                float t = radius / tanH;
+                t = Mathf.Min(t, l1 * (i == 1 ? .95f : .5f), l2 * (i == c.Count - 2 ? .95f : .5f));
+                float rr = t * tanH;
+                var T1 = B + u1 * t; var T2 = B + u2 * t; var bis = (u1 + u2).normalized;
+                var O = B + bis * (rr / Mathf.Sin(th / 2));
+                var a0 = T1 - O; var a1 = T2 - O;
+                float sweep = Vector3.SignedAngle(a0, a1, Vector3.up);
+                int n = Mathf.Max(2, Mathf.CeilToInt(Mathf.Abs(sweep) * Mathf.Deg2Rad * rr / step));
+                for (int k = 0; k <= n; k++) r.Add(O + Quaternion.AngleAxis(sweep * k / n, Vector3.up) * a0);
+            }
+            r.Add(c[^1]);
+            return r;
+        }
+
+        /// <summary>선에서 가장 급한 곳의 곡률 반지름 (세 점 원). 시험용.</summary>
+        public static float MinRadius(IList<Vector3> p)
+        {
+            float best = float.MaxValue;
+            for (int i = 1; i < p.Count - 1; i++)
+            {
+                Vector2 a = Flat(p[i - 1]), b = Flat(p[i]), c = Flat(p[i + 1]);
+                float ab = (b - a).magnitude, bc = (c - b).magnitude, ca = (a - c).magnitude;
+                float area2 = Mathf.Abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+                if (area2 < 1e-6f) continue;
+                best = Mathf.Min(best, ab * bc * ca / (2 * area2));
+            }
+            return best;
+        }
+
         /// <summary>손 선 → 도로 중심선: 줄이고, 둥글리고, 2m 간격으로.</summary>
         public static List<Vector3> SmoothStroke(IList<Vector3> raw, float step = 2f)
         {
