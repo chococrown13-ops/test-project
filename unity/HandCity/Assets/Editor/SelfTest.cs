@@ -15,7 +15,7 @@ namespace HandCity.EditorTools
         public static void Run()
         {
             fails = 0;
-            GeoTests(); WorldTests(); SaveTests(); PlaceTests(); ReviewTests(); JunctionTests(); RoadLookTests(); ScaleTests();
+            GeoTests(); WorldTests(); SaveTests(); PlaceTests(); ReviewTests(); JunctionTests(); RoadLookTests(); ScaleTests(); TuckTests();
             Debug.Log(fails == 0 ? "HCTEST PASS" : $"HCTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
         }
@@ -359,6 +359,34 @@ namespace HandCity.EditorTools
         }
 
         /// <summary>10만 명 대비 (2026-12-18): 칸으로 찾기 = 전부 돌기, 덩어리는 바뀐 곳만 다시, 대지·가로등·밤.</summary>
+        // 사용자 직접 해 보기에서 찾음 (2026-12-18): 기존 도로 끝 바로 너머로 새 도로를 그으면 끝이 짧은 꼬리로 남아 눈물방울 교차로
+        static void TuckTests()
+        {
+            static List<Vector3> Line(Vector3 a, Vector3 b) => Geo.Resample(new List<Vector3> { a, b }, 2f);
+            foreach (var (name, endZ) in new[] { ("overshoot 4m", 4f), ("undershoot 5m", -5f) })
+            {
+                var w = World.Fresh(); w.Roads.Clear();
+                var a = new Road { id = 1, kind = RoadKind.Street, pts = Line(new Vector3(0, 0, -80), new Vector3(0, 0, endZ)) };
+                var b = new Road { id = 2, kind = RoadKind.Street, pts = Line(new Vector3(-60, 0, 0), new Vector3(60, 0, 0)) };
+                w.Roads.Add(a); w.Roads.Add(b);
+                int n = w.TuckEnds(b);
+                var js = Junctions.Find(w.Roads);
+                var e = a.pts[^1];
+                Check(n == 1 && Mathf.Abs(e.z) < .3f && Mathf.Abs(e.x) < .3f && a.pts.TrueForAll(p => p.z <= .3f), $"tuck {name}: old road end moved onto the new road ({e.x:0.0},{e.z:0.0}), n={n}");
+                Check(js.Count == 1 && js[0].Arms.Count == 3, $"tuck {name}: one T junction (junctions {js.Count}, arms {(js.Count > 0 ? js[0].Arms.Count : 0)})");
+            }
+            {   // 나란히 가는 도로 끝, 멀리 있는 끝, 이미 다른 도로와 만나는 끝은 그대로
+                var w = World.Fresh(); w.Roads.Clear();
+                var par = new Road { id = 1, kind = RoadKind.Street, pts = Line(new Vector3(-60, 0, 9), new Vector3(0, 0, 9)) };
+                var far = new Road { id = 3, kind = RoadKind.Street, pts = Line(new Vector3(20, 0, -80), new Vector3(20, 0, -30)) };
+                var b = new Road { id = 2, kind = RoadKind.Street, pts = Line(new Vector3(-60, 0, 0), new Vector3(60, 0, 0)) };
+                w.Roads.Add(par); w.Roads.Add(far); w.Roads.Add(b);
+                var p0 = par.pts[^1]; var f0 = far.pts[^1];
+                int n = w.TuckEnds(b);
+                Check(n == 0 && par.pts[^1] == p0 && far.pts[^1] == f0, $"tuck: parallel and far road ends stay (n={n})");
+            }
+        }
+
         static void ScaleTests()
         {
             var w = World.Fresh(); Demo.Stress(w, 3, 9000);

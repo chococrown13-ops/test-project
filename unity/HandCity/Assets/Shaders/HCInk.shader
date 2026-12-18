@@ -18,7 +18,6 @@ Shader "HandCity/Ink"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
 
             float _HCInk;        // 0 끔 ~ 1 진하게
-            float _HCInkWidth;   // 화소 단위 굵기 (기본 1)
 
             float Inv(float2 uv) { return 1.0 / LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams); }
 
@@ -35,7 +34,7 @@ Shader "HandCity/Ink"
                 if (raw >= 0.99999) return c;
                 #endif
                 float d0 = LinearEyeDepth(raw, _ZBufferParams);
-                float2 o = _BlitTexture_TexelSize.xy * max(_HCInkWidth, 1);
+                float2 o = _BlitTexture_TexelSize.xy;   // 1화소 얇은 선 (굵은 선은 안 쓰기로 함)
                 float c0 = 1.0 / d0;
                 float l = Inv(uv - float2(o.x, 0)), r = Inv(uv + float2(o.x, 0));
                 float b = Inv(uv - float2(0, o.y)), t = Inv(uv + float2(0, o.y));

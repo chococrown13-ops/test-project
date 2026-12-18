@@ -102,7 +102,7 @@ namespace HandCity
         long RoadPrint()
         {
             long h = Roads.Count * 1000003L + (roadList == Roads ? 0 : 7);
-            foreach (var r in Roads) { h = h * 31 + r.id * 17 + r.pts.Count + (int)r.kind * 5; if (r.pts.Count > 0) h += (long)(r.pts[0].x * 10) * 3 + (long)(r.pts[^1].z * 10) * 7; }
+            foreach (var r in Roads) { h = h * 31 + r.id * 17 + r.pts.Count + (int)r.kind * 5; if (r.pts.Count > 0) h += (long)(r.pts[0].x * 10) * 3 + (long)(r.pts[0].z * 10) * 11 + (long)(r.pts[^1].x * 10) * 13 + (long)(r.pts[^1].z * 10) * 7; }
             return h;
         }
         long BldPrint()
@@ -265,6 +265,49 @@ namespace HandCity
             return hit;
         }
         static Vector3 Flat0(Vector3 v) => new Vector3(v.x, 0, v.z);
+
+        /// <summary>
+        /// 새 도로 nr 바로 너머·바로 앞에서 끝나는 기존 도로 끝을 nr 위로 붙임 (T자).
+        /// 안 하면 끝이 새 도로를 몇 m 넘어 짧은 꼬리(눈물방울 교차로)로 남음. 붙인 도로 수.
+        /// </summary>
+        public int TuckEnds(Road nr)
+        {
+            if (nr.pts.Count < 2) return 0;
+            int n = 0;
+            foreach (var r in Roads)
+            {
+                if (r == nr || r.pts.Count < 2) continue;
+                for (int end = 0; end < 2; end++)
+                {
+                    var pts = r.pts; int ei = end == 0 ? 0 : pts.Count - 1;
+                    var e = pts[ei]; if (e.y > .5f) continue;                       // 다리 끝은 그대로
+                    var q = Geo.Closest(nr.pts, e, out float d, out int seg);
+                    if (q.y > .5f || d < .3f) continue;                              // 이미 붙어 있음
+                    if (d > Rules.RoadOuter(nr.kind) + Rules.RoadOuter(r.kind) + 2) continue;
+                    // 다른 도로 끝과 이미 만나는 끝(교차로)은 건드리지 않음
+                    bool joined = false;
+                    foreach (var o in Roads)
+                        if (o != r && o != nr && o.pts.Count > 0 && (Vector3.Distance(Flat0(o.pts[0]), Flat0(e)) < 1 || Vector3.Distance(Flat0(o.pts[^1]), Flat0(e)) < 1)) { joined = true; break; }
+                    if (joined) continue;
+                    // 나란히 달리는 도로 끝은 붙이지 않음 (만나는 각도 30도 이상만)
+                    var tan = Geo.Tangent(nr.pts, seg);
+                    var dir = Geo.Tangent(pts, end == 0 ? 0 : pts.Count - 2);
+                    if (Mathf.Abs(Vector3.Dot(tan, dir)) > .87f) continue;
+                    float Side(Vector3 v) => tan.x * (v.z - q.z) - tan.z * (v.x - q.x);
+                    // 도로 안쪽(끝에서 25m쯤)이 새 도로의 어느 쪽에 있나
+                    int step = end == 0 ? 1 : -1, k = ei; float run = 0;
+                    while (k + step >= 0 && k + step < pts.Count && run < 25) { run += Vector3.Distance(Flat0(pts[k]), Flat0(pts[k + step])); k += step; }
+                    float inner = Side(pts[k]); if (Mathf.Abs(inner) < 1) continue;
+                    var keep = new List<Vector3>(pts); if (end == 0) keep.Reverse();     // 끝이 뒤로 오게
+                    while (keep.Count > 2 && (Side(keep[^1]) * inner <= 0 || Vector3.Distance(Flat0(keep[^1]), Flat0(q)) < 1.5f)) keep.RemoveAt(keep.Count - 1);
+                    keep.Add(new Vector3(q.x, 0, q.z));
+                    if (Geo.Length(keep) < 6) continue;
+                    if (end == 0) keep.Reverse();
+                    r.pts = keep; n++;
+                }
+            }
+            return n;
+        }
 
         /// <summary>도로·건물 자리의 나무를 치움. 치운 그루 수.</summary>
         public int ClearTreesRoad(IList<Vector3> pts, float half)

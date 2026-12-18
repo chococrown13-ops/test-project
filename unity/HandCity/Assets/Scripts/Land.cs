@@ -37,8 +37,8 @@ namespace HandCity
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.GetComponent<MeshRenderer>(); mr.sharedMaterial = Look.Textured(tex, Color.white, .05f); mr.shadowCastingMode = ShadowCastingMode.Off;
 
-            var sea = GameObject.CreatePrimitive(PrimitiveType.Quad); sea.name = "Water";
-            Object.Destroy(sea.GetComponent<Collider>());
+            var sea = new GameObject("Water", typeof(MeshFilter), typeof(MeshRenderer));   // CreatePrimitive는 웹 빌드에 없는 MeshCollider를 붙이려 해 경고
+            sea.GetComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             sea.transform.SetParent(parent, false); sea.transform.position = new Vector3(0, WaterY, 0); sea.transform.rotation = Quaternion.Euler(90, 0, 0);
             sea.transform.localScale = new Vector3(Rules.Size * 3, Rules.Size * 3, 1);
             var sm = sea.GetComponent<MeshRenderer>(); sm.sharedMaterial = Look.WaterMat; sm.shadowCastingMode = ShadowCastingMode.Off;
