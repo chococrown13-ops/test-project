@@ -435,7 +435,7 @@ namespace HandCity
             float acc = 0; outp.Add(a[0]);
             for (int i = 1; i < a.Count; i++) { acc += Vector3.Distance(Flat0(a[i - 1]), Flat0(a[i])); if (acc >= la - t - .01f) break; outp.Add(a[i]); }
             var A0 = Junctions.PointAt(a, la - t); var B0 = Junctions.PointAt(b, t);
-            var mid = t < .5f ? new List<Vector3> { J } : Geo.Fillet(new List<Vector3> { A0, J, B0 }, rad, 1.5f);
+            var mid = t < .5f ? new List<Vector3> { J } : Geo.Fillet(new List<Vector3> { A0, J, B0 }, rad, .7f);
             foreach (var q in mid) if ((Flat0(q) - Flat0(outp[^1])).sqrMagnitude > .04f) outp.Add(q);
             acc = 0;
             for (int i = 1; i < b.Count; i++) { acc += Vector3.Distance(Flat0(b[i - 1]), Flat0(b[i])); if (acc <= t + .01f) continue; if ((Flat0(b[i]) - Flat0(outp[^1])).sqrMagnitude > .04f) outp.Add(b[i]); }

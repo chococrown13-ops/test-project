@@ -16,10 +16,19 @@ namespace HandCity.EditorTools
         public static void Dump()
         {
             var roads = new List<Road>();
+            if (System.Environment.GetEnvironmentVariable("DUMP") == "bend")
+            {   // 이어 그려 합친 굽은 거리 (2026-12-19 사용자 사진: 곡선이 깨짐)
+                var w = new World(); var o = Rd(1, RoadKind.Street, 0, 80, 0, 0); w.Roads.Add(o);
+                var nr = Rd(2, RoadKind.Street, 0, 0, 80, 0); w.Roads.Add(nr); w.JoinEnds(nr, null); roads.AddRange(w.Roads);
+                var sbp = new System.Text.StringBuilder(); foreach (var q in roads[0].pts) sbp.AppendLine($"{q.x:0.00} {q.z:0.00}"); System.IO.File.WriteAllText("hc_pts.txt", sbp.ToString());
+            }
+            else
+            {
             // 사용자 사진 (2026-12-19): 대로 끝(왼쪽 위로) + 거리 둘 (왼쪽 아래, 오른쪽)
             roads.Add(Rd(1, RoadKind.Avenue, -45, 78, 0, 0));
             roads.Add(Rd(2, RoadKind.Street, -40, -80, 0, 0));
             roads.Add(Rd(3, RoadKind.Street, 0, 0, 90, 10));
+            }
             var js = Junctions.Find(roads);
             var sb = new System.Text.StringBuilder();
             void Add(Mesh m)
@@ -193,7 +202,7 @@ namespace HandCity.EditorTools
                     var jj = Junctions.Find(new List<Road> { r1, r2 });
                     RoadBuild.FilletMiss = 0; RoadBuild.MaxTurn = 0;
                     foreach (var j in jj) RoadBuild.Junction(new MeshKit(RoadBuild.Subs), j);
-                    Check(jj.Count == 1 && RoadBuild.FilletMiss == 0 && RoadBuild.MaxTurn < 14, $"junction {name}: every corner is a round curb (misses {RoadBuild.FilletMiss}, max turn {RoadBuild.MaxTurn:0.0}°)");
+                    Check(jj.Count == 1 && RoadBuild.FilletMiss == 0 && RoadBuild.MaxTurn < 4.5f, $"junction {name}: every corner is a round curb (misses {RoadBuild.FilletMiss}, max turn {RoadBuild.MaxTurn:0.0}°)");
                     Check(ClearKept(r1, r2, jj) && ClearKept(r2, r1, jj), $"junction {name}: trimmed pieces clear");
                 }
             }
@@ -229,6 +238,26 @@ namespace HandCity.EditorTools
                     var before = tav.pts[^1]; w.TuckEnds(nr);
                     Check((tav.pts[^1] - before).magnitude < .01f, $"tuck: a road end already on another road stays put (moved {(tav.pts[^1] - before).magnitude:0.0}m)");
                 }
+                {   // 그릴 때 굽은 곳을 촘촘히: 한 조각에서 2.5도 남짓만 꺾이고, 원래 선에서 벗어나지 않음 (2026-12-19 사용자: 곡선이 깨짐)
+                    var w = new World(); var o = Rd(78, RoadKind.Street, 0, 80, 0, 0); w.Roads.Add(o);
+                    var nr = Rd(79, RoadKind.Street, 0, 0, 80, 0); w.Roads.Add(nr); var jr = w.JoinEnds(nr, null);
+                    var dp = Geo.Densify(jr.pts); float mt = 0, off = 0;
+                    for (int i = 1; i < dp.Count - 1; i++) { var a1 = dp[i] - dp[i - 1]; var b1 = dp[i + 1] - dp[i]; if (a1.sqrMagnitude > 1e-6f && b1.sqrMagnitude > 1e-6f) mt = Mathf.Max(mt, Vector3.Angle(a1, b1)); }
+                    foreach (var q in dp) { Geo.Closest(jr.pts, q, out float dd, out _); off = Mathf.Max(off, dd); }
+                    Check(mt < 3.2f && off < .3f && dp.Count < jr.pts.Count * 3, $"densify: bend drawn in small steps (max turn {mt:0.0}°, off line {off:0.00}m, {jr.pts.Count}->{dp.Count} pts)");
+                }
+                {   // 거리에 붙은 산책로: 보도 바깥선에서 끝나고 끝은 보도 높이 (2026-12-19 사용자 사진: 보도 밑으로 파고든 어두운 틈)
+                    var pst = Rd(80, RoadKind.Street, -60, 0, 60, 0); var pa = Rd(81, RoadKind.Path, 0, 40, 0, 0);
+                    var m = CityView.RoadMesh(pa, 0, new List<Road> { pst, pa });
+                    float inside = 0, topAtEnd = 0;
+                    foreach (var v in m.vertices)
+                    {
+                        Geo.Closest(pst.pts, v, out float d, out _);
+                        inside = Mathf.Max(inside, Rules.RoadOuter(pst.kind) - .3f - d);
+                        if (d < Rules.RoadOuter(pst.kind) + .2f) topAtEnd = Mathf.Max(topAtEnd, v.y);
+                    }
+                    Check(inside <= 0 && Mathf.Abs(topAtEnd - RoadBuild.YW) < .02f, $"path: ends at the street's sidewalk edge, flush with it (goes in {inside:0.00}m, end top {topAtEnd:0.000} vs {RoadBuild.YW})");
+                }
                 {   // 다른 도로가 닿는 자리(교차로)에서는 잇지 않음
                     var w = new World();
                     w.Roads.Add(Rd(63, RoadKind.Street, -80, 0, 0, 0)); w.Roads.Add(Rd(64, RoadKind.Street, 0, -60, 0, 60));
@@ -256,7 +285,7 @@ namespace HandCity.EditorTools
                                 var v = new Vector3(q.x, 0, q.z);
                                 stick = Mathf.Max(stick, Vector3.Dot(v, nA) - Rules.RoadWidth(r1.kind) / 2, Vector3.Dot(v, nB) - Rules.RoadWidth(r2.kind) / 2);
                             }
-                        Check(jj.Count == 1 && RoadBuild.FilletMiss == 0 && RoadBuild.MaxTurn < 14 && stick < .3f,
+                        Check(jj.Count == 1 && RoadBuild.FilletMiss == 0 && RoadBuild.MaxTurn < 4.5f && stick < .3f,
                             $"bend {name}: both corners round, road edge stays on the road (sticks out {stick:0.00}m, max turn {RoadBuild.MaxTurn:0.0}°)");
                     }
                 }

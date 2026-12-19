@@ -117,6 +117,45 @@ namespace HandCity
             return r;
         }
 
+        /// <summary>
+        /// 그리기용: 꺾이는 점 사이를 구심 Catmull-Rom으로 잘게 나눔 (한 조각에서 방향이 maxTurn도 넘게 안 바뀌게).
+        /// 도로 점은 2m 간격이라 반지름 9m 굽이에서 바깥 보도(반지름 15m) 조각이 3m 넘게 길어져 깨져 보였음.
+        /// 곧은 곳은 그대로 (점 수 늘지 않음). 점은 모두 원래 선 위를 지남.
+        /// </summary>
+        public static List<Vector3> Densify(IList<Vector3> p, float maxTurn = 2.5f)
+        {
+            int n = p.Count; var r = new List<Vector3>(n);
+            if (n < 3) { r.AddRange(p); return r; }
+            float Turn(int i)
+            {
+                if (i <= 0 || i >= n - 1) return 0;
+                var a = p[i] - p[i - 1]; var b = p[i + 1] - p[i]; a.y = b.y = 0;
+                return a.sqrMagnitude < 1e-6f || b.sqrMagnitude < 1e-6f ? 0 : Vector3.Angle(a, b);
+            }
+            for (int i = 0; i < n - 1; i++)
+            {
+                r.Add(p[i]);
+                float t = Mathf.Max(Turn(i), Turn(i + 1));
+                int m = Mathf.Min(8, Mathf.CeilToInt(t / maxTurn));
+                if (m < 2) continue;
+                Vector3 p0 = i > 0 ? p[i - 1] : 2 * p[i] - p[i + 1], p1 = p[i], p2 = p[i + 1], p3 = i + 2 < n ? p[i + 2] : 2 * p[i + 1] - p[i];
+                float K(Vector3 x, Vector3 y) => Mathf.Max(1e-4f, Mathf.Sqrt(Vector3.Distance(x, y)));
+                float t0 = 0, t1 = t0 + K(p0, p1), t2 = t1 + K(p1, p2), t3 = t2 + K(p2, p3);
+                for (int k = 1; k < m; k++)
+                {
+                    float u = Mathf.Lerp(t1, t2, k / (float)m);
+                    var A1 = (t1 - u) / (t1 - t0) * p0 + (u - t0) / (t1 - t0) * p1;
+                    var A2 = (t2 - u) / (t2 - t1) * p1 + (u - t1) / (t2 - t1) * p2;
+                    var A3 = (t3 - u) / (t3 - t2) * p2 + (u - t2) / (t3 - t2) * p3;
+                    var B1 = (t2 - u) / (t2 - t0) * A1 + (u - t0) / (t2 - t0) * A2;
+                    var B2 = (t3 - u) / (t3 - t1) * A2 + (u - t1) / (t3 - t1) * A3;
+                    r.Add((t2 - u) / (t2 - t1) * B1 + (u - t1) / (t2 - t1) * B2);
+                }
+            }
+            r.Add(p[n - 1]);
+            return r;
+        }
+
         /// <summary>선에서 가장 급한 곳의 곡률 반지름 (세 점 원). 시험용.</summary>
         public static float MinRadius(IList<Vector3> p)
         {

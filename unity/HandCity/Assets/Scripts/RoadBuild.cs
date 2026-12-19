@@ -33,8 +33,29 @@ namespace HandCity
         public static void Piece(MeshKit k, Road r, float a, float b, bool plain = false, IList<Road> others = null)
         {
             int As = plain ? Plain : Asph;
-            var pts = Junctions.Slice(r.pts, a, b); if (pts.Count < 2) return;
             float len = Geo.Length(r.pts);
+            // 산책로 끝이 다른 도로에 붙었으면: 보도 바깥선에서 끝내고 (반원 마감 없음) 보도 높이로 살짝 올림 (2026-12-19 사용자 사진: 보도 밑으로 파고들어 어두운 틈)
+            bool tieA = false, tieB = false;
+            if (r.kind == RoadKind.Path && others != null)
+            {
+                float At(float s0, int sg) => PathTie(r, s0, sg, others, len);
+                if (a < .01f) { float t = At(0, 1); if (t > 0) { a = t; tieA = true; } }
+                if (b > len - .01f) { float t = At(len, -1); if (t > 0) { b = len - t; tieB = true; } }
+                if (b - a < .5f) return;
+            }
+            var pts = Geo.Densify(Junctions.Slice(r.pts, a, b)); if (pts.Count < 2) return;   // 굽은 곳은 촘촘히 (바깥 보도가 큰 다각형으로 보였음, 2026-12-19)
+            if (tieA || tieB)
+            {
+                const float Ramp = 2.5f, Lift = YW - YP; var cum = new float[pts.Count];
+                for (int i = 1; i < pts.Count; i++) cum[i] = cum[i - 1] + Vector2.Distance(Geo.Flat(pts[i - 1]), Geo.Flat(pts[i]));
+                for (int i = 0; i < pts.Count; i++)
+                {
+                    float up = 0;
+                    if (tieA) up = Mathf.Max(up, Lift * Mathf.Clamp01(1 - cum[i] / Ramp));
+                    if (tieB) up = Mathf.Max(up, Lift * Mathf.Clamp01(1 - (cum[^1] - cum[i]) / Ramp));
+                    if (pts[i].y < .1f) pts[i] = new Vector3(pts[i].x, pts[i].y + up, pts[i].z);
+                }
+            }
             int n = pts.Count;
             var dir = new Vector3[n];
             for (int i = 0; i < n; i++)
@@ -50,7 +71,7 @@ namespace HandCity
             float Rail(int i) => Mathf.Clamp01((H(i) - .3f) / 1.2f) * 1.05f;             // 다리 난간 (오르막에서 서서히 생김)
 
             float half = Rules.RoadWidth(r.kind) / 2, outer = Rules.RoadOuter(r.kind);
-            bool capA = a < .01f && pts[0].y < .1f, capB = b > len - .01f && pts[^1].y < .1f;
+            bool capA = !tieA && a < .01f && pts[0].y < .1f, capB = !tieB && b > len - .01f && pts[^1].y < .1f;
 
             if (r.kind == RoadKind.Path)
             {
@@ -200,6 +221,25 @@ namespace HandCity
                 if (q.y < deckY - 1 && d < Rules.RoadOuter(o.kind) + rad + 1.5f) return false;
             }
             return true;
+        }
+
+        /// <summary>산책로 끝(s0에서 안쪽 sg 방향)이 다른 도로(산책로 빼고) 보도 안에 있으면, 보도 바깥선까지 잘라 낼 길이. 아니면 0.</summary>
+        public static float PathTie(Road r, float s0, int sg, IList<Road> others, float len)
+        {
+            var e = Junctions.PointAt(r.pts, s0); if (e.y > .1f) return 0;
+            foreach (var o in others)
+            {
+                if (o == r || o.kind == RoadKind.Path || o.pts == null || o.pts.Count < 2) continue;
+                float edge = Rules.RoadOuter(o.kind) - .15f;   // 보도 바깥선보다 살짝 안 (틈 없게)
+                Geo.Closest(o.pts, e, out float d, out _); if (d > edge) continue;
+                for (float t = .25f; t < len * .5f; t += .25f)
+                {
+                    Geo.Closest(o.pts, Junctions.PointAt(r.pts, s0 + sg * t), out float dt, out _);
+                    if (dt >= edge) return t;
+                }
+                return 0;
+            }
+            return 0;
         }
 
         /// <summary>막다른 끝: 바깥쪽 반원 (차도 반원 + 바깥 고리 + 연석·바깥 옆면). 띠와 겹치지 않음.
@@ -384,7 +424,7 @@ namespace HandCity
             var va = Ta - C; var vb = Tb - C;
             bool outer = Vector3.Dot(sa, va) > 0;   // 보도가 원 바깥쪽 = 꺾인 길의 바깥 모서리 (보도도 같은 중심의 큰 원호)
             float a0 = Mathf.Atan2(va.z, va.x), sweep = Mathf.DeltaAngle(a0 * Mathf.Rad2Deg, Mathf.Atan2(vb.z, vb.x) * Mathf.Rad2Deg) * Mathf.Deg2Rad;
-            int m = Mathf.Max(3, Mathf.CeilToInt(Mathf.Abs(sweep) * Mathf.Rad2Deg / 9f));
+            int m = Mathf.Max(3, Mathf.CeilToInt(Mathf.Abs(sweep) * Mathf.Rad2Deg / 3f));   // 3도마다 (9도면 모서리가 각져 보였음, 2026-12-19)
             cin = new List<Vector3>(m + 3); cout = new List<Vector3>(m + 3);
             bool headA = (Flat(aIn) - Ta).sqrMagnitude > .01f, tailB = (Flat(bIn) - Tb).sqrMagnitude > .01f;
             int total = m + 1 + (headA ? 1 : 0) + (tailB ? 1 : 0), idx = 0;
