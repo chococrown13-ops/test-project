@@ -35,18 +35,17 @@ namespace HandCity
             int As = plain ? Plain : Asph;
             float len = Geo.Length(r.pts);
             // 산책로 끝이 다른 도로에 붙었으면: 보도 바깥선에서 끝내고 (반원 마감 없음) 보도 높이로 살짝 올림 (2026-12-19 사용자 사진: 보도 밑으로 파고들어 어두운 틈)
-            bool tieA = false, tieB = false;
+            bool tieA = false, tieB = false; Vector3 alA = default, alB = default;
             if (r.kind == RoadKind.Path && others != null)
             {
-                float At(float s0, int sg) => PathTie(r, s0, sg, others, len);
-                if (a < .01f) { float t = At(0, 1); if (t > 0) { a = t; tieA = true; } }
-                if (b > len - .01f) { float t = At(len, -1); if (t > 0) { b = len - t; tieB = true; } }
+                if (a < .01f) { float t = PathTie(r, 0, 1, others, len, out alA); if (t > 0) { a = t; tieA = true; } }
+                if (b > len - .01f) { float t = PathTie(r, len, -1, others, len, out alB); if (t > 0) { b = len - t; tieB = true; } }
                 if (b - a < .5f) return;
             }
             var pts = Geo.Densify(Junctions.Slice(r.pts, a, b)); if (pts.Count < 2) return;   // 굽은 곳은 촘촘히 (바깥 보도가 큰 다각형으로 보였음, 2026-12-19)
             if (tieA || tieB)
             {
-                const float Ramp = 2.5f, Lift = YW - YP; var cum = new float[pts.Count];
+                const float Ramp = 2.5f, Lift = YW - YP - .005f; var cum = new float[pts.Count];
                 for (int i = 1; i < pts.Count; i++) cum[i] = cum[i - 1] + Vector2.Distance(Geo.Flat(pts[i - 1]), Geo.Flat(pts[i]));
                 for (int i = 0; i < pts.Count; i++)
                 {
@@ -75,14 +74,8 @@ namespace HandCity
 
             if (r.kind == RoadKind.Path)
             {
-                Strip(k, Asph, pts, dir, dist, -half, half, YP, 0, 1, 6);
-                Wall(k, Conc, Offset(pts, dir, -half), i => Bottom(i), i => H(i) + YP + Rail(i), i => -Right(dir[i]));
-                Wall(k, Conc, Offset(pts, dir, half), i => Bottom(i), i => H(i) + YP + Rail(i), i => Right(dir[i]));
-                Wall(k, Conc, Offset(pts, dir, -half + .2f), i => H(i) + YP, i => H(i) + YP + Rail(i), i => Right(dir[i]));
-                Wall(k, Conc, Offset(pts, dir, half - .2f), i => H(i) + YP, i => H(i) + YP + Rail(i), i => -Right(dir[i]));
-                Under(k, pts, dir, half, Deck);
-                if (capA) Cap(k, pts[0], -dir[0], half, half, YP, 0, -1, a, 1);
-                if (capB) Cap(k, pts[^1], dir[^1], half, half, YP, 0, -1, b, 1);
+                skA = alA; skB = alB;   // 붙은 끝은 직각이 아니라 보도와 나란히 자름: 비스듬히 만나도 양 모서리가 보도 띠 안 (한쪽 모서리 풀밭 틈, 2026-12-19)
+                try { PathBody(k, pts, dir, dist, half, a, b, capA, capB); } finally { skA = skB = Vector3.zero; }
                 return;
             }
             if (r.kind == RoadKind.Highway)
@@ -122,6 +115,23 @@ namespace HandCity
             if (capB) Cap(k, pts[^1], dir[^1], half, outer, YA, YW, Walk, b, Rules.RoadWidth(r.kind));
         }
 
+        static Vector3 skA, skB;   // Offset이 첫·끝 점을 이 방향으로 밀어 냄 (산책로 붙은 끝)
+
+        static void PathBody(MeshKit k, List<Vector3> pts, Vector3[] dir, float[] dist, float half, float a, float b, bool capA, bool capB)
+        {
+            float H(int i) => pts[i].y;
+            float Bottom(int i) => H(i) > Deck ? H(i) - Deck : 0;
+            float Rail(int i) => Mathf.Clamp01((H(i) - .3f) / 1.2f) * 1.05f;
+            Strip(k, Asph, pts, dir, dist, -half, half, YP, 0, 1, 6);
+            Wall(k, Conc, Offset(pts, dir, -half), i => Bottom(i), i => H(i) + YP + Rail(i), i => -Right(dir[i]));
+            Wall(k, Conc, Offset(pts, dir, half), i => Bottom(i), i => H(i) + YP + Rail(i), i => Right(dir[i]));
+            Wall(k, Conc, Offset(pts, dir, -half + .2f), i => H(i) + YP, i => H(i) + YP + Rail(i), i => Right(dir[i]));
+            Wall(k, Conc, Offset(pts, dir, half - .2f), i => H(i) + YP, i => H(i) + YP + Rail(i), i => -Right(dir[i]));
+            Under(k, pts, dir, half, Deck);
+            if (capA) Cap(k, pts[0], -dir[0], half, half, YP, 0, -1, a, 1);
+            if (capB) Cap(k, pts[^1], dir[^1], half, half, YP, 0, -1, b, 1);
+        }
+
         /// <summary>중심선에서 o만큼 옆으로 민 선 (높이는 그대로). 급한 곡선 안쪽에서 뒤로 가는 점은 앞 점에 붙여 접히지 않게.</summary>
         public static List<Vector3> Offset(IList<Vector3> pts, Vector3[] dir, float o)
         {
@@ -129,6 +139,8 @@ namespace HandCity
             for (int i = 0; i < pts.Count; i++)
             {
                 var p = pts[i] + Right(dir[i]) * o;
+                var sk = i == 0 ? skA : i == pts.Count - 1 ? skB : Vector3.zero;
+                if (sk != Vector3.zero) { float c = Vector3.Dot(sk, Right(dir[i])); if (Mathf.Abs(c) > .35f) p = pts[i] + sk * (o / c); }
                 if (i > 0 && i < pts.Count - 1 && Vector3.Dot(p - q[i - 1], dir[i]) < 0) p = new Vector3(q[i - 1].x, p.y, q[i - 1].z);
                 q.Add(p);
             }
@@ -224,18 +236,23 @@ namespace HandCity
         }
 
         /// <summary>산책로 끝(s0에서 안쪽 sg 방향)이 다른 도로(산책로 빼고) 보도 안에 있으면, 보도 바깥선까지 잘라 낼 길이. 아니면 0.</summary>
-        public static float PathTie(Road r, float s0, int sg, IList<Road> others, float len)
+        public static float PathTie(Road r, float s0, int sg, IList<Road> others, float len) => PathTie(r, s0, sg, others, len, out _);
+
+        /// <summary>산책로 끝이 다른 도로 보도 안에 있으면, 가운데가 보도 안쪽 1.3m에 오는 거리 t. along = 그 자리 도로 방향 (끝을 보도와 나란히 자름).</summary>
+        public static float PathTie(Road r, float s0, int sg, IList<Road> others, float len, out Vector3 along)
         {
+            along = Vector3.zero;
             var e = Junctions.PointAt(r.pts, s0); if (e.y > .1f) return 0;
             foreach (var o in others)
             {
                 if (o == r || o.kind == RoadKind.Path || o.pts == null || o.pts.Count < 2) continue;
-                float edge = Rules.RoadOuter(o.kind) - .15f;   // 보도 바깥선보다 살짝 안 (틈 없게)
+                float edge = Rules.RoadOuter(o.kind) - 1.3f;   // 보도 안쪽 1.3m까지 넣고 보도보다 5mm 낮게 (2026-12-19)
                 Geo.Closest(o.pts, e, out float d, out _); if (d > edge) continue;
                 for (float t = .25f; t < len * .5f; t += .25f)
                 {
-                    Geo.Closest(o.pts, Junctions.PointAt(r.pts, s0 + sg * t), out float dt, out _);
-                    if (dt >= edge) return t;
+                    var q = Junctions.PointAt(r.pts, s0 + sg * t);
+                    Geo.Closest(o.pts, q, out float dt, out int seg);
+                    if (dt >= edge) { along = Geo.Tangent(o.pts, seg); along.y = 0; along.Normalize(); return t; }
                 }
                 return 0;
             }

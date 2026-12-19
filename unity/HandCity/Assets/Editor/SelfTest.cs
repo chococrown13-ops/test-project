@@ -246,17 +246,31 @@ namespace HandCity.EditorTools
                     foreach (var q in dp) { Geo.Closest(jr.pts, q, out float dd, out _); off = Mathf.Max(off, dd); }
                     Check(mt < 3.2f && off < .3f && dp.Count < jr.pts.Count * 3, $"densify: bend drawn in small steps (max turn {mt:0.0}°, off line {off:0.00}m, {jr.pts.Count}->{dp.Count} pts)");
                 }
-                {   // 거리에 붙은 산책로: 보도 바깥선에서 끝나고 끝은 보도 높이 (2026-12-19 사용자 사진: 보도 밑으로 파고든 어두운 틈)
-                    var pst = Rd(80, RoadKind.Street, -60, 0, 60, 0); var pa = Rd(81, RoadKind.Path, 0, 40, 0, 0);
-                    var m = CityView.RoadMesh(pa, 0, new List<Road> { pst, pa });
-                    float inside = 0, topAtEnd = 0;
-                    foreach (var v in m.vertices)
+                {   // 거리에 붙은 산책로: 끝은 보도 밑으로 살짝 들어가 틈이 없고, 차도에는 안 들어가며, 보도보다 아주 조금 낮음
+                    // (2026-12-19: 보도 밑으로 파고든 어두운 틈 → 바깥선에 딱 맞췄더니 비스듬할 때 한쪽 모서리에 풀밭 틈)
+                    foreach (var ang in new[] { 90f, 70f, 55f, 35f })
                     {
-                        Geo.Closest(pst.pts, v, out float d, out _);
-                        inside = Mathf.Max(inside, Rules.RoadOuter(pst.kind) - .3f - d);
-                        if (d < Rules.RoadOuter(pst.kind) + .2f) topAtEnd = Mathf.Max(topAtEnd, v.y);
+                        float ar = ang * Mathf.Deg2Rad;
+                        var pst = Rd(80, RoadKind.Street, -60, 0, 60, 0); var pa = Rd(81, RoadKind.Path, 40 * Mathf.Cos(ar), 40 * Mathf.Sin(ar), 0, 0);
+                        var m = CityView.RoadMesh(pa, 0, new List<Road> { pst, pa });
+                        float curb = 9, topAtEnd = 0, farCorner = 0; var vs = m.vertices;
+                        foreach (var v in vs)
+                        {
+                            Geo.Closest(pst.pts, v, out float d, out _);
+                            curb = Mathf.Min(curb, d);
+                            if (d < Rules.RoadOuter(pst.kind)) topAtEnd = Mathf.Max(topAtEnd, v.y);
+                        }
+                        // 산책로 양쪽 가장자리가 모두 보도 바깥선 안까지 닿는지
+                        var dir = new Vector3(Mathf.Cos(ar), 0, Mathf.Sin(ar)); var side = new Vector3(-dir.z, 0, dir.x) * (Rules.RoadWidth(RoadKind.Path) / 2);
+                        foreach (int sg in new[] { -1, 1 })
+                        {
+                            float best = 99;
+                            foreach (var v in vs) { var q = new Vector3(v.x, 0, v.z); if (Mathf.Abs(Vector3.Dot(q, side.normalized) - sg * side.magnitude) < .3f) { Geo.Closest(pst.pts, q, out float d, out _); best = Mathf.Min(best, d); } }
+                            farCorner = Mathf.Max(farCorner, best);
+                        }
+                        Check(curb > Rules.RoadWidth(pst.kind) / 2 + .3f && farCorner < Rules.RoadOuter(pst.kind) - .2f && topAtEnd < RoadBuild.YW && topAtEnd > RoadBuild.YW - .02f,
+                            $"path {ang}°: both edges reach under the sidewalk, not onto the street (nearest {curb:0.0}m, far edge {farCorner:0.0}m, end top {topAtEnd:0.000})");
                     }
-                    Check(inside <= 0 && Mathf.Abs(topAtEnd - RoadBuild.YW) < .02f, $"path: ends at the street's sidewalk edge, flush with it (goes in {inside:0.00}m, end top {topAtEnd:0.000} vs {RoadBuild.YW})");
                 }
                 {   // 다른 도로가 닿는 자리(교차로)에서는 잇지 않음
                     var w = new World();
