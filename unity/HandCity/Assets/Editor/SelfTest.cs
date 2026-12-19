@@ -875,6 +875,34 @@ namespace HandCity.EditorTools
             // 예전 모양 스위치: 끄면 부품이 하나도 없음
             BuildingMesh.Parts = false; var s0 = BuildingMesh.StyleOf(new Bld { kind = BldKind.Office, w = 24, d = 16, floors = 9, seed = 3 }); BuildingMesh.Parts = true;
             Check(s0.setFloors == 0 && !s0.tower && !s0.balcony && s0.roof == BuildingMesh.RoofKind.Flat, "parts: &parts=0 gives the old plain look");
+            // 넓은 줄집·가게에는 모임지붕·경사지붕이 안 씌워짐 (창고처럼 보임)
+            int wideBad = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                if (BuildingMesh.StyleOf(new Bld { kind = BldKind.House, w = 30, d = 10, floors = 2, seed = i }).roof == BuildingMesh.RoofKind.Hip) wideBad++;
+                if (BuildingMesh.StyleOf(new Bld { kind = BldKind.Shop, w = 24, d = 12, floors = 2, seed = i }).roof != BuildingMesh.RoofKind.Flat) wideBad++;
+            }
+            Check(wideBad == 0, $"parts: long row houses and wide shops keep plain roofs ({wideBad})");
+            // 동네 기운: 이웃집(15m)끼리 지붕 색이 같은 비율이 동네 기운을 켜면 확 오름, 색 종류는 그대로
+            for (int th = 0; th < 4; th += 3)
+            {
+                BuildingMesh.Theme = th; float[] same = new float[2];
+                for (int on = 0; on < 2; on++)
+                {
+                    BuildingMesh.Districts = on == 1; int pairs = 0, eq = 0;
+                    for (int gx = 0; gx < 40; gx++) for (int gz = 0; gz < 40; gz++)
+                        {
+                            var a = new Bld { kind = BldKind.House, c = new Vector2(gx * 15 - 300, gz * 15 - 300), seed = (int)((gx * 73856093u ^ gz * 19349663u) & 0x7fffffff) };
+                            var b = new Bld { kind = BldKind.House, c = a.c + new Vector2(15, 0), seed = (int)(((uint)a.seed * 2654435761u) & 0x7fffffff) };
+                            pairs++; if (BuildingMesh.Colors(a).roof == BuildingMesh.Colors(b).roof) eq++;
+                        }
+                    same[on] = (float)eq / pairs;
+                }
+                BuildingMesh.Districts = true;
+                Debug.Log($"HCDISTRICT theme {th} neighbour same roof {same[0]:P0} -> {same[1]:P0}");
+                Check(same[1] > same[0] + .15f, $"district: neighbours share roof colour more (theme {th}: {same[0]:P0} -> {same[1]:P0})");
+            }
+            BuildingMesh.Theme = 0;
         }
     }
 }

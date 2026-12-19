@@ -55,7 +55,8 @@ namespace HandCity
             Ui.Init();
             W = url.Contains("demo") || url.Contains("stress") || url.Contains("fresh") || url.Contains("roadlab") ? World.Fresh() : Persist.Load() ?? World.Fresh();
             { int ti = url.IndexOf("theme="); if (ti >= 0 && ti + 6 < url.Length) BuildingMesh.Theme = url[ti + 6] - '0'; }   // 건물 테마 시안
-            if (url.Contains("parts=0")) BuildingMesh.Parts = false;   // 부품 조합 끄기 (전후 비교)
+            if (url.Contains("parts=0")) BuildingMesh.Parts = false;
+            if (url.Contains("district=0")) BuildingMesh.Districts = false;   // 동네 기운 끄기 (전후 비교)   // 부품 조합 끄기 (전후 비교)
             {   // 잉크 외곽선 시안 (&ink, &ink=0.6 진하기). 기본은 끔
                 var im = System.Text.RegularExpressions.Regex.Match(url, @"[?&]ink(=([0-9.]+))?");
                 float ink = !im.Success ? 0 : im.Groups[2].Success && float.TryParse(im.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var iv) ? iv : 1;
@@ -380,6 +381,44 @@ namespace HandCity
             SketchChanged();
         }
 
+        /// <summary>서비스 건물이 닿는 집 수와, 같은 종류 다른 건물이 아직 안 닿던 집 수 (범위 원 표시와 창 글, 2026-12-19).</summary>
+        public (int all, int fresh) ReachCount(Bld s)
+        {
+            float r = Rules.Reach(s.kind), r2 = r * r; int all = 0, fresh = 0;
+            var others = W.Blds.Where(o => o.kind == s.kind && o.id != s.id && o.id != editingId && !mergeIds.Contains(o.id)).ToList();
+            foreach (var h in W.Blds)
+            {
+                if (h.kind != BldKind.House || (h.c - s.c).sqrMagnitude >= r2) continue;
+                all++; if (!others.Any(o => (o.c - h.c).sqrMagnitude < r2)) fresh++;
+            }
+            return (all, fresh);
+        }
+
+        // 공원·학교를 놓거나 고칠 때: 이 건물 범위는 굵은 원, 같은 종류 다른 건물 범위는 옅은 원
+        readonly List<GameObject> reachRings = new();
+        static Mesh thinRing;
+        void ShowReach()
+        {
+            int used = 0;
+            if (sk != null && Rules.Service(sk.kind))
+            {
+                var col = sk.kind == BldKind.Park ? Look.Hex("#3f8f5a") : Look.Hex("#4f86c6");
+                GameObject Ring(bool main)
+                {
+                    if (used == reachRings.Count) { var g = new GameObject("reach", typeof(MeshFilter), typeof(MeshRenderer)); g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; reachRings.Add(g); }
+                    var o = reachRings[used++]; o.SetActive(true);
+                    o.GetComponent<MeshFilter>().sharedMesh = main ? ring.GetComponent<MeshFilter>().sharedMesh : (thinRing ??= RingMesh(.985f));
+                    o.GetComponent<MeshRenderer>().sharedMaterial = Look.Solid(main ? col : Color.Lerp(col, Color.white, .45f), .1f);
+                    return o;
+                }
+                float r = Rules.Reach(sk.kind);
+                var m = Ring(true); m.transform.position = new Vector3(sk.c.x, .35f, sk.c.y); m.transform.localScale = new Vector3(r, 1, r);
+                foreach (var o in W.Blds) if (o.kind == sk.kind && o.id != editingId && !mergeIds.Contains(o.id))
+                    { var g = Ring(false); g.transform.position = new Vector3(o.c.x, .33f, o.c.y); g.transform.localScale = new Vector3(r, 1, r); }
+            }
+            for (int i = used; i < reachRings.Count; i++) reachRings[i].SetActive(false);
+        }
+
         public void SketchChanged()
         {
             if (sk == null) return;
@@ -403,7 +442,7 @@ namespace HandCity
                 handles[i].transform.rotation = i switch { 0 => rot * Quaternion.Euler(0, 180, 0), 1 => rot, 2 => rot * Quaternion.Euler(0, 90, 0), 3 => rot * Quaternion.Euler(0, -90, 0), _ => Quaternion.Euler(0, cam.Yaw, 0) };
                 float s = Mathf.Clamp(cam.Dist / 60f, .8f, 4f); handles[i].transform.localScale = Vector3.one * s;
             }
-            ShowSketchPanel();
+            ShowSketchPanel(); ShowReach();
         }
 
         bool Connects(Bld b) => W.Connected(b);
@@ -449,7 +488,7 @@ namespace HandCity
             if (skGo != null) CityView.Kill(skGo);
             if (skScaf != null) { CityView.Kill(skScaf); skScaf = null; }
             for (int i = 0; i < 5; i++) if (handles[i] != null) { Destroy(handles[i]); handles[i] = null; }
-            sk = null; editingId = -1; grab = -1; HideSketchPanel();
+            sk = null; editingId = -1; grab = -1; HideSketchPanel(); ShowReach();
         }
 
         void Demolish(int id)
@@ -569,14 +608,15 @@ namespace HandCity
             return k.Build("up");
         }
 
-        static Mesh RingMesh()
+        static Mesh RingMesh() => RingMesh(.94f);
+        static Mesh RingMesh(float inner)
         {
-            var k = new MeshKit(1); int n = 48;
+            var k = new MeshKit(1); int n = 64;
             for (int i = 0; i < n; i++)
             {
                 float a0 = i * Mathf.PI * 2 / n, a1 = (i + 1) * Mathf.PI * 2 / n;
                 Vector3 P(float a, float r) => new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
-                k.Quad(0, P(a0, .94f), P(a1, .94f), P(a1, 1), P(a0, 1));
+                k.Quad(0, P(a0, inner), P(a1, inner), P(a1, 1), P(a0, 1));
             }
             return k.Build("ring");
         }

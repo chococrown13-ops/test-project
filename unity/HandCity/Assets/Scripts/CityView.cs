@@ -118,7 +118,7 @@ namespace HandCity
             {
                 // 1cm·0.01도로 반올림 (잘라 버리면 저장 글을 거친 89.99999가 8999가 되어 모두 다시 만듦: 2026-12-18 시험)
                 long h = b.id * 1000003L + b.seed * 31L + b.floors * 7 + (int)b.kind * 3 + Q(b.c.x) * 13 + Q(b.c.y) * 17 + Q(b.yaw) * 19 + Q(b.w) * 23 + Q(b.d) * 29 + (hidden.Contains(b.id) ? 5 : 0);
-                sig[ChunkOf(b.c)] += h * 2654435761L + BuildingMesh.Theme + (BuildingMesh.Parts ? 0 : 7);
+                sig[ChunkOf(b.c)] += h * 2654435761L + BuildingMesh.Theme + (BuildingMesh.Parts ? 0 : 7) + (BuildingMesh.Districts ? 0 : 13);
             }
             for (int i = 0; i < chunks.Length; i++) if (chunks[i] != null || sig[i] != 0) { var c = Get(i); if (c.bldSig != sig[i]) { c.bldSig = sig[i]; c.bldDirty = true; } }
             RebuildRoads();

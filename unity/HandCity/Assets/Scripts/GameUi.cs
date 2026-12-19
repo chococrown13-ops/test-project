@@ -146,8 +146,12 @@ namespace HandCity
         {
             var d = W.D; bool live = editingId >= 0 && W.Connected(b);
             int res = Rules.Residents(b), jobs = Rules.Jobs(b);
-            if (b.kind == BldKind.Park) return $"집 {Rules.Reach(b.kind):0}m 안 · 주민 세금 +{Rules.ServiceBonus} · 유지비 {Ui.Won(Rules.Upkeep(b))}/달";
-            if (b.kind == BldKind.School) return $"선생님 {jobs}명 · 집 {Rules.Reach(b.kind):0}m 안 · 주민 세금 +{Rules.ServiceBonus} · 유지비 {Ui.Won(Rules.Upkeep(b))}/달";
+            if (Rules.Service(b.kind))
+            {
+                var (all, fresh) = ReachCount(b);
+                string head = b.kind == BldKind.School ? $"선생님 {jobs}명 · " : "";
+                return $"{head}{Rules.Reach(b.kind):0}m 안 집 {all}채 (새로 {fresh}채) · 유지비 {Ui.Won(Rules.Upkeep(b))}/달";
+            }
             if (b.kind == BldKind.House)
             {
                 if (!live) return $"주민 {res}명";

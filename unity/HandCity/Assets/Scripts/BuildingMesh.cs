@@ -52,6 +52,7 @@ namespace HandCity
                 return new Palette { wall = Look.Hex(sw[r.Next(sw.Length)]), glass = Look.Hex("#4c5a63"), trim = Look.Hex("#f4f1ea"), roof = Look.Hex("#8c8a86"), accent = Look.Hex(r.NextDouble() < .5 ? "#2f6b4f" : "#1f4f7a"), dark = Look.Hex("#2a2622") };
             }
             string[] walls = (b.kind == BldKind.House ? houseWallsT : b.kind == BldKind.Shop ? shopWallsT : officeWallsT)[t];
+            int dist = b.kind == BldKind.House ? District(b.c) : 2;
             string glass = t switch { 1 => b.kind == BldKind.Office ? "#6f95ad" : "#4c5a63", 2 => "#7f9fb3", 3 => b.kind == BldKind.Office ? "#8fb8cf" : "#5b7385", _ => b.kind == BldKind.Office ? "#5d7f96" : "#3d4a55" };
             string trim = t switch { 1 => r.NextDouble() < .6 ? "#f7f5f0" : "#8a8580", 2 => "#f6f6f3", 3 => "#fffaf0", _ => r.NextDouble() < .7 ? "#f4f1ea" : "#3a3a3a" };
             string roof = t switch
@@ -61,14 +62,38 @@ namespace HandCity
                 3 => b.kind == BldKind.House ? (r.NextDouble() < .5 ? "#2f9c95" : "#e0774e") : "#c9c2b8",
                 _ => b.kind == BldKind.House ? (r.NextDouble() < .5 ? "#4b4f57" : "#9a4b37") : "#8c8a86"
             };
+            double rr = r.NextDouble();   // 동네 기운: 지붕 두 색 중 동네 색을 85%로 (뽑는 수는 늘 같음)
+            if (dist < 2 && b.kind == BldKind.House && t != 2)
+            {
+                string[] two = t switch { 1 => new[] { "#3f8a6e", "#8c8a86" }, 3 => new[] { "#e0774e", "#2f9c95" }, _ => new[] { "#9a4b37", "#4b4f57" } };
+                roof = two[rr < .85 ? dist : 1 - dist];
+            }
             var acc = accentsT[t];
             return new Palette
             {
-                wall = Look.Hex(walls[r.Next(walls.Length)]),
+                wall = Look.Hex(DistrictWall(walls, r.Next(walls.Length), dist, r.NextDouble())),
                 glass = Look.Hex(glass), trim = Look.Hex(trim), roof = Look.Hex(roof),
                 accent = Look.Hex(acc[r.Next(acc.Length)]),
                 dark = Look.Hex(t == 3 ? "#5a4636" : "#2a2622"),
             };
+        }
+
+        // ---- 동네 기운 (2026-12-19, 구역 테마 B의 가벼운 판): 땅 위치의 큰 무늬(약 300m)로 집 동네를 셋으로 나눔.
+        //  0 따뜻한 동네: 붉은 지붕·따뜻한 벽 쪽, 1 차분한 동네: 짙은 지붕·밝은 벽 쪽, 2 섞인 동네. 저장 안 함 (위치에서 바로 계산)
+        public static bool Districts = true;
+        public static int District(Vector2 c)
+        {
+            if (!Districts) return 2;
+            float n = Mathf.PerlinNoise(c.x / 260f + 37.1f, c.y / 260f + 11.3f);
+            return n < .44f ? 0 : n > .56f ? 1 : 2;
+        }
+        /// <summary>벽 색: 동네가 정해지면 70%는 그 동네 몫(따뜻 = 빨강이 파랑보다 확 진한 벽돌·황토, 차분 = 나머지)에서 고름.</summary>
+        static string DistrictWall(string[] walls, int pick, int dist, double roll)
+        {
+            if (dist == 2 || roll >= .7) return walls[pick];
+            var part = new List<string>();
+            foreach (var w in walls) { var c = Look.Hex(w); if ((c.r - c.b > .2f) == (dist == 0)) part.Add(w); }
+            return part.Count == 0 ? walls[pick] : part[pick % part.Count];
         }
 
         static readonly int[] Ident = { 0, 1, 2, 3, 4, 5 };
@@ -321,8 +346,9 @@ namespace HandCity
             double a = R(), c = R(), d = R(), e = R(), f = R(), g = R(), h = R();   // 항상 같은 수만큼 뽑음 (한 부품 규칙을 바꿔도 다른 부품이 안 바뀌게)
             if (Gable && b.d <= 16 && b.floors <= 4)
             {
-                if (house) st.roof = b.w <= 12.5f && a < .4 ? RoofKind.Front : b.w >= b.d * .9f && a > .75 ? RoofKind.Hip : RoofKind.Side;
-                else if (shop && b.floors <= 3) st.roof = b.w <= 12.5f && a < .35 ? RoofKind.Front : b.w >= b.d * .9f && a > .8 ? RoofKind.Hip : RoofKind.Flat;
+                // 모임지붕은 한 채짜리 집(폭 18m 이하)만: 길게 이은 줄집에 씌우면 창고처럼 보임 (2026-12-19)
+                if (house) st.roof = b.w <= 12.5f && a < .4 ? RoofKind.Front : b.w >= b.d * .9f && b.w <= 18 && a > .75 ? RoofKind.Hip : RoofKind.Side;
+                else if (shop && b.floors <= 3 && b.w <= 16) st.roof = b.w <= 12.5f && a < .35 ? RoofKind.Front : b.w >= b.d * .9f && a > .8 ? RoofKind.Hip : RoofKind.Flat;
             }
             bool flat = st.roof == RoofKind.Flat;
             if (flat && (office ? b.floors >= 7 : b.floors >= 4) && c < (office ? .6 : .35))
