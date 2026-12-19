@@ -9,7 +9,8 @@ namespace HandCity
     public partial class Game
     {
         RectTransform hintBox;
-        TextMeshProUGUI tName, tDate, tMoney, tPeople, tJobs, tNet, tHint, tHelp;
+        TextMeshProUGUI tName, tDate, tMoney, tPeople, tJobs, tNet, tHint, tHelp, tPeopleSub, tJobsSub;
+        readonly RectTransform[] dBar = new RectTransform[3]; readonly Image[] dFill = new Image[3]; readonly TextMeshProUGUI[] dNote = new TextMeshProUGUI[3];
         readonly Dictionary<ToolId, Image> toolBtn = new();
         readonly Image[] speedBtn = new Image[3];
         RectTransform optBar, toastBox, skPanel, skBtns;
@@ -35,6 +36,18 @@ namespace HandCity
             tName = Ui.Text(top, W.Name, 24, 6, 300, 36, 30, Ui.Ink, TextAlignmentOptions.Left, true);
             tDate = Ui.Text(top, "", 24, 40, 300, 30, 21, Ui.Dim);
             tMoney = Stat(top, 330, "돈"); tPeople = Stat(top, 540, "주민"); tJobs = Stat(top, 690, "일자리"); tNet = Stat(top, 840, "이번 달");
+            tPeopleSub = Ui.Text(top, "", 540, 8, 140, 26, 16, Ui.Dim, TextAlignmentOptions.Right); tJobsSub = Ui.Text(top, "", 690, 8, 140, 26, 16, Ui.Dim, TextAlignmentOptions.Right);
+            // ---- 수요 막대 (주거·상업·업무, 2026-12-19): 위 막대 바로 밑
+            var dem = Pin(Ui.Box(R, 0, 0, 600, 44, Ui.Paper, true, "demand"), new Vector2(.5f, 1), new Vector2(0, -96));
+            string[] dn = { "주거", "상업", "업무" };
+            for (int i = 0; i < 3; i++)
+            {
+                float x0 = 16 + i * 196;
+                Ui.Text(dem, dn[i], x0, 9, 50, 26, 19, Ui.Ink, TextAlignmentOptions.Left, true);
+                Ui.Box(dem, x0 + 48, 16, 120, 12, Ui.Line, true, "track");
+                dBar[i] = Ui.Box(dem, x0 + 48, 16, 0, 12, Look.Hex(new[] { "#3f8f5a", "#4f86c6", "#d99a2b" }[i]), true, "fill"); dFill[i] = dBar[i].GetComponent<Image>();
+                dNote[i] = Ui.Text(dem, "", x0 + 48, 13, 120, 20, 14, Ui.Dim, TextAlignmentOptions.Center);
+            }
             string[] sp = { "Ⅱ", "▶", "▶▶" };
             for (int i = 0; i < 3; i++) { int k = i == 2 ? 3 : i; var b = Ui.Btn(top, sp[i], 1000 + i * 62, 14, 56, 48, () => speed = k, Ui.Line, 22); speedBtn[i] = b.GetComponent<Image>(); }
             var save = Ui.Btn(R, "저장", 0, 0, 96, 48, () => { Persist.Save(W); Toast("저장했어요"); }, Ui.Accent, 22);
@@ -172,7 +185,17 @@ namespace HandCity
             lastShownDay = W.Day; lastMoney = W.Money;
             tDate.text = W.Date;
             tMoney.text = Ui.Won(W.Money); tMoney.color = W.Money < 0 ? Ui.Bad : Ui.Ink;
-            tPeople.text = W.Residents.ToString("N0"); tJobs.text = W.Jobs.ToString("N0");
+            var d = W.D;
+            tPeople.text = d.Pop.ToString("N0"); tPeopleSub.text = d.Vacant > 0 ? $"빈집 {d.Vacant:N0}" : "";
+            int filled = d.ShopFilled + d.OfficeFilled, open = W.Jobs - filled;
+            tJobs.text = filled.ToString("N0"); tJobsSub.text = open > 0 ? $"빈자리 {open:N0}" : "";
+            float[] dv = { d.R, d.C, d.O };
+            for (int i = 0; i < 3; i++)
+            {
+                float v = Mathf.Clamp01(dv[i]);
+                dBar[i].sizeDelta = new Vector2(120 * v, 12); dBar[i].gameObject.SetActive(v > .02f);
+                dNote[i].text = v > .02f ? "" : "충분";
+            }
             int net = W.MonthTax() - W.MonthUpkeep(); tNet.text = (net >= 0 ? "+" : "") + Ui.Won(net); tNet.color = net >= 0 ? Ui.Good : Ui.Bad;
         }
     }

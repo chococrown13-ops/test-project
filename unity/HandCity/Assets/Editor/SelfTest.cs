@@ -112,6 +112,34 @@ namespace HandCity.EditorTools
             var q = new Vector3(0, 0, 40); Check(!w.SnapEnd(ref q, 10), "world: far point does not snap");
             // 한 달: 세금 - 유지비
             long m0 = w.Money; int net = w.EndMonth(); Check(w.Money == m0 + net && net == w.MonthTax() - w.MonthUpkeep(), "world: month settles");
+            Demands();
+        }
+
+        /// <summary>수요 (2026-12-19): 한 종류만 지으면 돈이 안 되고, 섞어 지으면 됨. 막대는 모자란 쪽을 가리킴.</summary>
+        static void Demands()
+        {
+            int Tax(Demand d) => d.Pop * 14 + (d.ShopFilled + d.OfficeFilled) * 18;
+            var none = Demand.Of(0, 0, 0);
+            Check(none.R > 0 && none.Pop == 0, $"demand: empty town wants homes first (R {none.R:0.00})");
+            var offices = Demand.Of(0, 0, 3000);
+            Check(offices.OfficeFilled == 0 && Tax(offices) == 0 && offices.R > .9f, $"demand: offices alone earn nothing and call for homes (tax {Tax(offices)})");
+            var houses = Demand.Of(3000, 0, 0);
+            Check(houses.Pop == Demand.Base && houses.R < -.9f && houses.O > .8f && houses.C > .8f, $"demand: houses alone stay mostly empty ({houses.Pop}/{houses.Homes}) and call for shops and offices");
+            var shops = Demand.Of(0, 3000, 0);
+            Check(Tax(shops) == 0, "demand: shops alone earn nothing");
+            // 같은 돈(일자리·주민 칸 합 3000)이면 섞은 쪽이 한 종류보다 훨씬 많이 냄
+            var mix = Demand.Of(1800, 220, 980);
+            int best1 = Mathf.Max(Tax(houses), Mathf.Max(Tax(offices), Tax(shops)));
+            Check(Tax(mix) > best1 * 10 && Mathf.Abs(mix.R) < .35f && Mathf.Abs(mix.C) < .35f && Mathf.Abs(mix.O) < .35f,
+                $"demand: a balanced mix pays far more than one kind ({Tax(mix)} vs {best1}) and bars sit near zero (R {mix.R:0.00} C {mix.C:0.00} O {mix.O:0.00})");
+            // 넘치게 지은 쪽은 음수, 모자란 쪽은 양수
+            var manyShops = Demand.Of(1800, 900, 980);
+            Check(manyShops.C < -.5f && manyShops.ShopFilled < manyShops.ShopJobs, $"demand: too many shops shows negative commerce (C {manyShops.C:0.00}, filled {manyShops.ShopFilled}/{manyShops.ShopJobs})");
+            Check(Demand.Of(1800, 220, 300).O > .3f, "demand: few offices shows office demand");
+            // 세상에서: 도로에 닿은 건물만 셈, 세금은 사는 사람·채운 일자리만
+            var w = new World(); w.Roads.Add(Rd(900, RoadKind.Street, -200, 0, 200, 0));
+            for (int i = 0; i < 6; i++) w.Blds.Add(new Bld { id = 900 + i, kind = BldKind.Office, c = new Vector2(-150 + i * 40, 12), w = 30, d = 16, floors = 10 });
+            Check(w.Jobs > 500 && w.MonthTax() == 0, $"demand: office-only town pays no tax ({w.Jobs} jobs)");
         }
 
         static void SaveTests()
@@ -668,6 +696,7 @@ namespace HandCity.EditorTools
         static void ScaleTests()
         {
             var w = World.Fresh(); Demo.Stress(w, 3, 9000);
+            { var dd = w.D; Debug.Log($"HCDEMAND stress homes {dd.Homes} pop {dd.Pop} shop {dd.ShopFilled}/{dd.ShopJobs} office {dd.OfficeFilled}/{dd.OfficeJobs} R {dd.R:0.00} C {dd.C:0.00} O {dd.O:0.00} taxOld {w.Residents * 14 + w.Jobs * 18} taxNew {w.MonthTax()} upkeep {w.MonthUpkeep()}"); }
             // 칸 찾기 결과가 예전 방식(전부 돌기)과 같음
             bool Brute(Bld b)
             {

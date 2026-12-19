@@ -405,6 +405,14 @@ namespace HandCity
         }
 
         bool Connects(Bld b) => W.Connected(b);
+        /// <summary>지은 종류가 이미 남으면 무엇이 모자란지 알려 줌 (수요, 2026-12-19).</summary>
+        string DemandHint(BldKind k)
+        {
+            var d = W.D; float mine = k switch { BldKind.House => d.R, BldKind.Shop => d.C, _ => d.O };
+            if (mine >= 0) return "";
+            string need = d.R >= d.C && d.R >= d.O ? "주택" : d.C >= d.O ? "상점" : "사무실";
+            return k switch { BldKind.House => " · 빈집이 남아요", BldKind.Shop => " · 손님보다 상점이 많아요", _ => " · 일할 사람이 모자라요" } + (Mathf.Max(d.R, Mathf.Max(d.C, d.O)) > 0 ? $" · {need}이 필요해요" : "");
+        }
 
         public void ConfirmSketch()
         {
@@ -425,7 +433,7 @@ namespace HandCity
             if (editingId >= 0) { view.HideBld(b.id, false); view.Scaffolded(b); } else { view.AddBld(b); view.Rise(b); }
             if (mergeIds.Count > 0) Toast($"{mergeIds.Count + 1}채를 한 채로 합쳤어요", 3);
             mergeIds.Clear();
-            Toast($"{Rules.Name(b.kind)} {b.w:0.#}×{b.d:0.#}m · {b.floors}층 · {Ui.Won(skCost)}" + (W.Connected(b) ? "" : " · 도로가 멀어서 아직 비어 있어요"), 3);
+            Toast($"{Rules.Name(b.kind)} {b.w:0.#}×{b.d:0.#}m · {b.floors}층 · {Ui.Won(skCost)}" + (W.Connected(b) ? DemandHint(b.kind) : " · 도로가 멀어서 아직 비어 있어요"), 3);
             editingId = -1; EndSketch(true);
         }
 

@@ -47,6 +47,32 @@ namespace HandCity
         public static float Height(Bld b) => GroundH(b.kind) + FloorH(b.kind) * (b.floors - 1);
     }
 
+    /// <summary>주거·상업·업무 수요 (2026-12-19). 사람은 일자리가 있어야 이사 오고, 상점은 손님(주민)이, 사무실은 일할 사람이 있어야 참.
+    /// 막대 값 -1~1: +면 더 지어 달라는 뜻, -면 지은 게 남음.</summary>
+    public struct Demand
+    {
+        public const int Base = 60;             // 일자리 없이도 오는 사람 (처음 집 몇 채)
+        public const float Work = .6f;          // 주민 중 일하는 사람
+        public const float Shop = .12f;         // 주민 한 명당 상점 일자리 (손님이 받쳐 주는 만큼)
+        public int Homes, Pop, ShopJobs, ShopFilled, OfficeJobs, OfficeFilled;
+        public float R, C, O;
+        public int Vacant => Homes - Pop;
+        public static Demand Of(int homes, int shopJobs, int officeJobs)
+        {
+            var d = new Demand { Homes = homes, ShopJobs = shopJobs, OfficeJobs = officeJobs };
+            float want = Base + (shopJobs + officeJobs) / Work;                  // 일자리가 부르는 사람
+            d.Pop = Mathf.Min(homes, Mathf.RoundToInt(want));
+            float shopWant = d.Pop * Shop, workers = d.Pop * Work;
+            d.ShopFilled = Mathf.Min(shopJobs, Mathf.RoundToInt(shopWant));
+            d.OfficeFilled = Mathf.Min(officeJobs, Mathf.Max(0, Mathf.RoundToInt(workers - d.ShopFilled)));
+            float officeWant = workers - Mathf.Min(shopJobs, shopWant);
+            d.R = Mathf.Clamp((want - homes) / Mathf.Max(homes, 100), -1, 1);
+            d.C = Mathf.Clamp((shopWant - shopJobs) / Mathf.Max(shopWant, 8), -1, 1);
+            d.O = Mathf.Clamp((officeWant - officeJobs) / Mathf.Max(officeWant, 20), -1, 1);
+            return d;
+        }
+    }
+
     public class World
     {
         public List<Road> Roads = new();
@@ -69,8 +95,12 @@ namespace HandCity
         public static bool Inside(Vector2 p, float pad = 4) => Mathf.Abs(p.x) < Rules.Half - pad && Mathf.Abs(p.y) < Rules.Half - pad;
 
         // ---- 통계
+        /// <summary>도로에 닿은 집 자리 수 (주민이 살 수 있는 최대).</summary>
         public int Residents { get { Stats(); return residents; } }
+        /// <summary>도로에 닿은 일자리 수 (상점 + 사무실).</summary>
         public int Jobs { get { Stats(); return jobs; } }
+        /// <summary>수요: 실제로 사는 사람·채운 일자리와 무엇이 모자란지 (2026-12-19). 저장하지 않고 건물에서 매번 셈.</summary>
+        public Demand D { get { Stats(); return demand; } }
         public float RoadLength { get { float s = 0; foreach (var r in Roads) if (r.kind != RoadKind.Path) s += Geo.Length(r.pts); return s; } }
         public string Date => $"{Day / 360 + 1}년 {Day / 30 % 12 + 1}월 {Day % 30 + 1}일";
 
@@ -97,7 +127,8 @@ namespace HandCity
         [NonSerialized] readonly List<Bld> bldHits = new();
         [NonSerialized] long roadFp = -1, bldFp = -1, statFp = -1;
         [NonSerialized] object roadList, bldList;
-        [NonSerialized] int residents, jobs;
+        [NonSerialized] int residents, jobs, shopJobs;
+        [NonSerialized] Demand demand;
 
         /// <summary>도로 지문: 목록·개수·점 수·끝점이 바뀌면 달라짐.</summary>
         long RoadPrint()
@@ -123,15 +154,16 @@ namespace HandCity
         void Stats()
         {
             Index(); long fp = roadFp * 7919 + bldFp; if (fp == statFp) return;
-            residents = jobs = 0;
-            foreach (var b in Blds) if (Reaches(b)) { residents += Rules.Residents(b); jobs += Rules.Jobs(b); }
+            residents = jobs = shopJobs = 0;
+            foreach (var b in Blds) if (Reaches(b)) { residents += Rules.Residents(b); jobs += Rules.Jobs(b); if (b.kind == BldKind.Shop) shopJobs += Rules.Jobs(b); }
+            demand = Demand.Of(residents, shopJobs, jobs - shopJobs);
             statFp = fp;
         }
 
         /// <summary>한 달 결산: 세금 - 유지비. 돌려준 값은 이번 달 수지.</summary>
         /// <summary>Day가 막 30의 배수가 됐을 때 결산하는 달 (1~12).</summary>
         public static int SettledMonth(int day) => (day - 1) / 30 % 12 + 1;
-        public int MonthTax() => Residents * 14 + Jobs * 18;
+        public int MonthTax() { var d = D; return d.Pop * 14 + (d.ShopFilled + d.OfficeFilled) * 18; }   // 사는 사람·채운 일자리만 (빈집·빈 사무실은 세금 없음)
         public int MonthUpkeep() => Mathf.RoundToInt(RoadLength * 0.6f) + Blds.Count * 6 + Trees.Count / 50;
         public int EndMonth() { int n = MonthTax() - MonthUpkeep(); Money += n; return n; }
 
