@@ -15,6 +15,7 @@
   | `claude/city` | 내 도시 (`unity/NaeDosi`, `public/games/city`, `docs/city`) |
   | `claude/demonking` | 마왕 (`unity/DemonKing`, `public/games/demonking`, `docs/demon-king`, `art/demon-king`) |
   | `claude/maze` | 미로 (`unity/Maze`) |
+  | `claude/handcity` | 내 손안의 도시 (`unity/HandCity`, `public/games/handcity`, `docs/handcity`) |
   | `claude/sns` | 홍보 영상·SNS (`video/`, `sns/`) |
   | `claude/etc` | 기타: 셋모아 쑥쑥 (`unity/SetmoaSsuksuk`) 등 어느 게임에도 안 속하는 일 |
   - 여러 게임이 같이 쓰는 파일(CLAUDE.md, `.github/`, 사이트 `src/`)은 지금 일하는 게임 브랜치에 넣고, 그 게임 머지 때 함께 들어감
@@ -50,6 +51,7 @@
 - 긴 작업은 목표·결정 이유·실패한 시도·다음 할 일을 `docs/` 진행 기록에 남김 (대화가 요약되면 이유가 사라짐)
 
 ## 바꾸면 안 되는 이름 (옛 저장이 사라짐)
+- 손안의 도시 `handcity.save.v1`
 - 마왕 `demonking.save.v1`, 도시 `city.save.v1`·`city.slots`·`city.koreaDraw.v2`·`city.*` 설정, 미로 `maze_save_v1`
 - 형식을 바꿀 때는 키를 그대로 두고 옛 데이터를 읽어 옮기는 코드를 둠
 
@@ -59,12 +61,23 @@
 | `src/`, `games/` | 웹 게임들 (React + TypeScript + Vite). `npm run dev`, `npm run build` |
 | `unity/DemonKing/` | **대타 용사는 마왕** (주력, Unity 6000.6.11f1, 세로 1080×1920 uGUI를 코드로 만듦) |
 | `unity/NaeDosi/` | 내 도시 더 크게 (도시 건설, 웹·안드로이드·윈도우 빌드) |
+| `unity/HandCity/` | 내 손안의 도시 (칸 없이 짓는 PC 도시, 웹·윈도우 빌드). 기획·진행 기록 `docs/handcity/plan.md` |
 | `unity/SetmoaSsuksuk/` | 셋모아 쑥쑥 |
 | `public/games/demonking/` | 마왕 웹 빌드 결과 (커밋함, 사이트에 그대로 나감) |
 | `docs/demon-king/` | 기획(`game-design.md`), 이야기(`story.md`), 진행 기록(`dev-plan.md`) |
 | `art/demon-king/` | 픽셀 그림 생성 코드(`units/units.py`), 효과음 합성(`sfx/sfx.py`) |
 | `video/trailer/` | Remotion 홍보 영상 (`npm run render:dk`) |
 | `sns/demonking-promo/` | 카드뉴스 HTML과 이미지 |
+
+## 내 손안의 도시: 명령
+프로젝트: `unity/HandCity` (같은 Unity 실행 파일)
+```bash
+$U -batchmode -nographics -projectPath . -executeMethod HandCity.EditorTools.SelfTest.Run -logFile st.log        # 모양·겹침·저장 시험 → HCTEST PASS
+$U -batchmode -nographics -projectPath . -executeMethod HandCity.EditorTools.BuildWeb.Build -logFile bw.log       # 웹 빌드 → public/games/handcity
+$U -batchmode -nographics -projectPath . -executeMethod HandCity.EditorTools.BuildWeb.BuildWindows -logFile bwin.log   # Builds/Windows (커밋 안 함)
+```
+- 화면 확인: 뷰포트 1600×900, 주소 `?demo`(작은 마을)·`&shot=1~4`(카메라)·`&sketch`(스케치 상자)·`?fresh`(새 땅). 마우스로 직접 긋는 시험은 Playwright `mouse.down/move/up`
+- 디스크가 차면 다른 Unity 프로젝트의 `Library/Bee`(빌드 중간 파일)를 지움
 
 ## 대타 용사는 마왕: 명령
 Unity 실행 파일: `/root/Unity/Hub/Editor/6000.6.11f1/Editor/Unity`, 프로젝트: `unity/DemonKing`
