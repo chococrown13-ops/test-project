@@ -55,6 +55,7 @@ namespace HandCity
             Ui.Init();
             W = url.Contains("demo") || url.Contains("stress") || url.Contains("fresh") || url.Contains("roadlab") ? World.Fresh() : Persist.Load() ?? World.Fresh();
             { int ti = url.IndexOf("theme="); if (ti >= 0 && ti + 6 < url.Length) BuildingMesh.Theme = url[ti + 6] - '0'; }   // 건물 테마 시안
+            if (url.Contains("parts=0")) BuildingMesh.Parts = false;   // 부품 조합 끄기 (전후 비교)
             {   // 잉크 외곽선 시안 (&ink, &ink=0.6 진하기). 기본은 끔
                 var im = System.Text.RegularExpressions.Regex.Match(url, @"[?&]ink(=([0-9.]+))?");
                 float ink = !im.Success ? 0 : im.Groups[2].Success && float.TryParse(im.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var iv) ? iv : 1;

@@ -838,6 +838,43 @@ namespace HandCity.EditorTools
                     Check(m.vertexCount > 0 && m.bounds.max.y >= Rules.Height(b) - .01f && m.bounds.max.y < Rules.Height(b) + 9, $"mesh: {k} {wd}x{dd} {b.floors}F height {m.bounds.max.y:0.0}");
                     Check(Mathf.Abs(m.bounds.size.x - wd) < 3 && Mathf.Abs(m.bounds.size.z - dd) < 5, $"mesh: {k} footprint {m.bounds.size.x:0.0}x{m.bounds.size.z:0.0}");
                 }
+            PartsTests();
+        }
+
+        // 부품 조합: 같은 크기 건물도 씨앗마다 지붕·후퇴·발코니·돌출창·탑이 갈리고, 어떤 조합이든 크기·높이 안에 들고, 먼 모양(LOD)과 키가 맞음
+        static void PartsTests()
+        {
+            var roofs = new int[4]; int set = 0, bal = 0, bayw = 0, tow = 0, bad = 0, lodBad = 0; long vOn = 0, vOff = 0; const int N = 300;
+            for (int th = 0; th < 4; th++)
+            {
+                BuildingMesh.Theme = th;
+                for (int i = 0; i < N; i++)
+                    foreach (var b in new[] { new Bld { kind = BldKind.House, w = 10, d = 10, floors = 3, seed = 1000 + i }, new Bld { kind = BldKind.Shop, w = 24, d = 12, floors = 3, seed = 2000 + i }, new Bld { kind = BldKind.Office, w = 20, d = 16, floors = 9, seed = 3000 + i }, new Bld { kind = BldKind.House, w = 22, d = 10, floors = 2, seed = 4000 + i } })
+                    {
+                        var st = BuildingMesh.StyleOf(b);
+                        if (th == 0) { roofs[(int)st.roof]++; if (st.setFloors > 0) set++; if (st.balcony) bal++; if (st.bayWin) bayw++; if (st.tower) tow++; }
+                        var m = BuildingMesh.Make(b);
+                        if (m.vertexCount == 0 || m.bounds.max.y < Rules.Height(b) - .01f || m.bounds.max.y > Rules.Height(b) + 9 || Mathf.Abs(m.bounds.size.x - b.w) > 3 || Mathf.Abs(m.bounds.size.z - b.d) > 5 || m.bounds.min.y < -.01f) bad++;
+                        var sk = new MeshKit(BuildingMesh.Subs); BuildingMesh.FillSimple(sk, b); var sm = sk.Build("s");
+                        // 먼 모양의 키·폭 차이가 부품 없던 예전 차이(옥상 설비·굴뚝 몫)보다 1m 넘게 벌어지면 안 됨
+                        BuildingMesh.Parts = false; var o0 = BuildingMesh.Make(b); var ok = new MeshKit(BuildingMesh.Subs); BuildingMesh.FillSimple(ok, b); var o1 = ok.Build("o"); BuildingMesh.Parts = true;
+                        float gapNow = Mathf.Abs(sm.bounds.max.y - m.bounds.max.y) + Mathf.Abs(sm.bounds.size.x - m.bounds.size.x), gapOld = Mathf.Abs(o1.bounds.max.y - o0.bounds.max.y) + Mathf.Abs(o1.bounds.size.x - o0.bounds.size.x);
+                        if (gapNow > gapOld + 1f) { lodBad++; if (lodBad < 4) Debug.Log($"HCLOD {b.kind} th{th} seed{b.seed} roof {st.roof} set {st.setFloors} tower {st.tower} gap {gapNow:0.0} vs {gapOld:0.0}"); }
+                        Object.DestroyImmediate(o0); Object.DestroyImmediate(o1);
+                        if (th == 0 && i < 60) { vOn += m.vertexCount; BuildingMesh.Parts = false; var m0 = BuildingMesh.Make(b); vOff += m0.vertexCount; Object.DestroyImmediate(m0); BuildingMesh.Parts = true; }
+                        Object.DestroyImmediate(m); Object.DestroyImmediate(sm);
+                    }
+            }
+            BuildingMesh.Theme = 0;
+            Debug.Log($"HCPARTS roofs side {roofs[0]} front {roofs[1]} hip {roofs[2]} flat {roofs[3]} · setback {set} · balcony {bal} · bay {bayw} · tower {tow} · verts {vOff} -> {vOn} ({(float)vOn / vOff:0.00}x)");
+            Check(roofs[1] > N / 10 && roofs[2] > N / 20 && roofs[0] > N / 4, "parts: houses get side, front and hip roofs");
+            Check(set > N / 5 && bal > N / 5 && bayw > N / 10 && tow > N / 10, "parts: setbacks, balconies, bay windows and towers all appear");
+            Check(bad == 0, $"parts: every combination stays inside its box and height ({bad} bad)");
+            Check(lodBad == 0, $"parts: far mesh matches near silhouette ({lodBad} bad)");
+            Check(vOn < vOff * 1.8f, "parts: vertex cost stays under 1.8x");
+            // 예전 모양 스위치: 끄면 부품이 하나도 없음
+            BuildingMesh.Parts = false; var s0 = BuildingMesh.StyleOf(new Bld { kind = BldKind.Office, w = 24, d = 16, floors = 9, seed = 3 }); BuildingMesh.Parts = true;
+            Check(s0.setFloors == 0 && !s0.tower && !s0.balcony && s0.roof == BuildingMesh.RoofKind.Flat, "parts: &parts=0 gives the old plain look");
         }
     }
 }

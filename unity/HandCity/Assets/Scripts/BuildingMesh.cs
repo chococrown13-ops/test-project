@@ -89,29 +89,34 @@ namespace HandCity
         {
             if (b.kind == BldKind.Park) { FillPark(k, b, false); return; }
             float W = b.w, D = b.d, gH = Rules.GroundH(b.kind), fH = Rules.FloorH(b.kind), top = Rules.Height(b);
-            float x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2; bool house = b.kind == BldKind.House;
-            bool gable = house && D <= 16 && Gable;
-            k.Box(Wall, new Vector3(x0, 0, z0), new Vector3(x1, top, z1), top: !gable);
-            if (gable)
+            float x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2;
+            var st = StyleOf(b); bool pitched = st.roof != RoofKind.Flat;
+            float yS = st.setFloors > 0 ? top - fH * st.setFloors : top, si = st.setIn;
+            k.Box(Wall, new Vector3(x0, 0, z0), new Vector3(x1, yS, z1), top: !pitched);
+            if (st.setFloors > 0) k.Box(Wall, new Vector3(x0 + si, yS, z0 + si), new Vector3(x1 - si, top, z1 - si), false);
+            float ri = st.setFloors > 0 ? si : 0;
+            if (pitched) PitchRoof(k, st.roof, x0, x1, z0, z1, top, false);
+            else k.Quad(Roof, new Vector3(x0 + ri, top + .03f, z0 + ri), new Vector3(x0 + ri, top + .03f, z1 - ri), new Vector3(x1 - ri, top + .03f, z1 - ri), new Vector3(x1 - ri, top + .03f, z0 + ri));
+            if (st.tower) Tower(k, b, st, x0, x1, z0, gH, fH, top, false);
+            if (st.bayWin)
             {
-                float rh = Mathf.Min(D * .42f, 5.5f), ov = .4f;
-                var a0 = new Vector3(x0 - ov, top, z0 - ov); var a1 = new Vector3(x1 + ov, top, z0 - ov);
-                var b0 = new Vector3(x0 - ov, top, z1 + ov); var b1 = new Vector3(x1 + ov, top, z1 + ov);
-                var r0 = new Vector3(x0 - ov, top + rh, 0); var r1 = new Vector3(x1 + ov, top + rh, 0);
-                k.Quad(Roof, a0, r0, r1, a1); k.Quad(Roof, b1, r1, r0, b0);
-                k.Tri(Wall, new Vector3(x0, top, z0), new Vector3(x0, top, z1), new Vector3(x0, top + rh - .3f, 0));
-                k.Tri(Wall, new Vector3(x1, top, z1), new Vector3(x1, top, z0), new Vector3(x1, top + rh - .3f, 0));
+                int n = Mathf.Max(1, Mathf.RoundToInt(W / 3.6f)); float bw = W / n, xa = x0 + bw * (n / 2);
+                k.Box(Wall, new Vector3(xa - .15f, gH - .05f, z0 - .75f), new Vector3(xa + bw + .15f, top - (pitched ? .25f : .6f), z0));
             }
-            else k.Quad(Roof, new Vector3(x0, top + .03f, z0), new Vector3(x0, top + .03f, z1), new Vector3(x1, top + .03f, z1), new Vector3(x1, top + .03f, z0));
             const float e = .04f;
-            var sides = new[] { (new Vector3(x0, 0, z0), Vector3.right, W), (new Vector3(x1, 0, z1), Vector3.left, W), (new Vector3(x1, 0, z0), Vector3.forward, D), (new Vector3(x0, 0, z1), Vector3.back, D) };
-            foreach (var (o, dir, len) in sides)
+            for (int part = 0; part < (st.setFloors > 0 ? 2 : 1); part++)
             {
-                var outN = new Vector3(dir.z, 0, -dir.x);
-                for (int f = 0; f < b.floors; f++)
+                float i = part == 0 ? 0 : si; int fa = part == 0 ? 0 : b.floors - st.setFloors, fb = part == 0 ? b.floors - st.setFloors : b.floors;
+                float X0 = x0 + i, X1 = x1 - i, Z0 = z0 + i, Z1 = z1 - i, w = X1 - X0, d = Z1 - Z0;
+                var sides = new[] { (new Vector3(X0, 0, Z0), Vector3.right, w), (new Vector3(X1, 0, Z1), Vector3.left, w), (new Vector3(X1, 0, Z0), Vector3.forward, d), (new Vector3(X0, 0, Z1), Vector3.back, d) };
+                foreach (var (o, dir, len) in sides)
                 {
-                    float y0 = f == 0 ? .9f : gH + fH * (f - 1) + .6f, y1 = f == 0 ? gH - .6f : gH + fH * f - .6f;
-                    Pane(k, Glass, o, dir, outN, .7f, len - .7f, y0, y1, e);
+                    var outN = new Vector3(dir.z, 0, -dir.x);
+                    for (int f = fa; f < fb; f++)
+                    {
+                        float y0 = f == 0 ? .9f : gH + fH * (f - 1) + .6f, y1 = f == 0 ? gH - .6f : gH + fH * f - .6f;
+                        Pane(k, Glass, o, dir, outN, .7f, len - .7f, y0, y1, e);
+                    }
                 }
             }
         }
@@ -154,7 +159,7 @@ namespace HandCity
                 k.Box(LotShrub, new Vector3(cx - s, 0, cz - s), new Vector3(cx + s, s * 1.4f, cz + s));
             }
             // 태양광판: 박공지붕 앞 경사면에 (집 열 채 중 넷쯤)
-            if (Gable && D <= 16 && r.NextDouble() < .4)
+            if (StyleOf(b).roof == RoofKind.Side && r.NextDouble() < .4)
             {
                 float rh = Mathf.Min(D * .42f, 5.5f), ov = .4f;
                 var a = new Vector3(0, top, z0 - ov); var ridge = new Vector3(0, top + rh, 0);
@@ -205,79 +210,221 @@ namespace HandCity
             }
             bool office = b.kind == BldKind.Office, shop = b.kind == BldKind.Shop, house = b.kind == BldKind.House;
             float bay = office ? 3.0f : 3.6f;
+            var st = StyleOf(b);
+            bool pitched = st.roof != RoofKind.Flat;
+            float yS = st.setFloors > 0 ? top - fH * st.setFloors : top, si = st.setIn;   // 위층 후퇴: yS부터 si만큼 안으로
 
-            // 벽 몸통: 땅~지붕
-            k.Box(Wall, new Vector3(x0, 0, z0), new Vector3(x1, top, z1), top: !house || D > 16 || !Gable);
+            // 벽 몸통: 땅~지붕 (후퇴하면 아래 몸통 + 안으로 들어간 위 몸통)
+            k.Box(Wall, new Vector3(x0, 0, z0), new Vector3(x1, yS, z1), top: !pitched);
+            if (st.setFloors > 0)
+            {
+                k.Box(Wall, new Vector3(x0 + si, yS, z0 + si), new Vector3(x1 - si, top, z1 - si));
+                k.Quad(Roof, new Vector3(x0 + .3f, yS + .02f, z0 + .3f), new Vector3(x0 + .3f, yS + .02f, z1 - .3f), new Vector3(x1 - .3f, yS + .02f, z1 - .3f), new Vector3(x1 - .3f, yS + .02f, z0 + .3f));
+                Parapet(k, x0, x1, z0, z1, yS, .55f);   // 옥상 테라스 난간
+            }
             // 참고 그림(작은 섬 마을)처럼: 집은 돌 받침 위에, 창 옆 덧창 (유럽·파스텔 테마)
             shutters = house && Gable;
             if (house) k.Box(Trim, new Vector3(x0 - .18f, 0, z0 - .18f), new Vector3(x1 + .18f, .45f, z1 + .18f));
             // 층 사이 띠 (돌출)
             for (int f = 1; f < b.floors; f++)
             {
-                float y = gH + fH * (f - 1);
-                k.Box(Trim, new Vector3(x0 - .12f, y - .12f, z0 - .12f), new Vector3(x1 + .12f, y + .08f, z1 + .12f));
+                float y = gH + fH * (f - 1), ii = y > yS + .01f ? si : 0;
+                k.Box(Trim, new Vector3(x0 + ii - .12f, y - .12f, z0 + ii - .12f), new Vector3(x1 - ii + .12f, y + .08f, z1 - ii + .12f));
             }
-            // 네 면의 창문
-            Side(k, b, r, new Vector3(x0, 0, z0), Vector3.right, W, true, bay);     // 앞
-            Side(k, b, r, new Vector3(x1, 0, z1), Vector3.left, W, false, bay);     // 뒤
-            Side(k, b, r, new Vector3(x1, 0, z0), Vector3.forward, D, false, bay);  // 오른쪽
-            Side(k, b, r, new Vector3(x0, 0, z1), Vector3.back, D, false, bay);     // 왼쪽
+            // 네 면의 창문 (후퇴한 위층은 안쪽 면에 따로)
+            int fs = b.floors - st.setFloors;
+            Side(k, b, r, new Vector3(x0, 0, z0), Vector3.right, W, true, bay, 0, fs, st);     // 앞
+            Side(k, b, r, new Vector3(x1, 0, z1), Vector3.left, W, false, bay, 0, fs, st);     // 뒤
+            Side(k, b, r, new Vector3(x1, 0, z0), Vector3.forward, D, false, bay, 0, fs, st);  // 오른쪽
+            Side(k, b, r, new Vector3(x0, 0, z1), Vector3.back, D, false, bay, 0, fs, st);     // 왼쪽
+            if (st.setFloors > 0)
+            {
+                Side(k, b, r, new Vector3(x0 + si, 0, z0 + si), Vector3.right, W - 2 * si, false, bay, fs, b.floors, st);
+                Side(k, b, r, new Vector3(x1 - si, 0, z1 - si), Vector3.left, W - 2 * si, false, bay, fs, b.floors, st);
+                Side(k, b, r, new Vector3(x1 - si, 0, z0 + si), Vector3.forward, D - 2 * si, false, bay, fs, b.floors, st);
+                Side(k, b, r, new Vector3(x0 + si, 0, z1 - si), Vector3.back, D - 2 * si, false, bay, fs, b.floors, st);
+            }
+            if (st.bayWin) BayWindow(k, b, W, x0, z0, gH, fH, top, pitched);
+            if (st.tower) Tower(k, b, st, x0, x1, z0, gH, fH, top, true);
 
             // 지붕
-            if (house && D <= 16 && Gable)
-            {   // 박공: 가로 방향 용마루
-                float rh = Mathf.Min(D * .42f, 5.5f), ov = .4f;
-                var a0 = new Vector3(x0 - ov, top, z0 - ov); var a1 = new Vector3(x1 + ov, top, z0 - ov);
-                var b0 = new Vector3(x0 - ov, top, z1 + ov); var b1 = new Vector3(x1 + ov, top, z1 + ov);
-                var r0 = new Vector3(x0 - ov, top + rh, 0); var r1 = new Vector3(x1 + ov, top + rh, 0);
-                k.Quad(Roof, a0, r0, r1, a1); k.Quad(Roof, b1, r1, r0, b0);
-                // 처마 끝 흰 띠 (지붕 가장자리가 또렷하게)
-                k.Box(Trim, a0 + new Vector3(0, -.18f, -.05f), a1 + new Vector3(0, .02f, .12f));
-                k.Box(Trim, b0 + new Vector3(0, -.18f, -.12f), b1 + new Vector3(0, .02f, .05f));
-                k.Tri(Wall, new Vector3(x0, top, z0), new Vector3(x0, top, z1), new Vector3(x0, top + rh - .3f, 0));
-                k.Tri(Wall, new Vector3(x1, top, z1), new Vector3(x1, top, z0), new Vector3(x1, top + rh - .3f, 0));
-                // 굴뚝: 이어진 집마다 하나씩
-                int units = Mathf.Max(1, Mathf.RoundToInt(W / 7.5f));
+            float rx0 = x0 + (st.setFloors > 0 ? si : 0), rx1 = x1 - (st.setFloors > 0 ? si : 0), rz0 = z0 + (st.setFloors > 0 ? si : 0), rz1 = z1 - (st.setFloors > 0 ? si : 0);
+            if (pitched)
+            {
+                PitchRoof(k, st.roof, x0, x1, z0, z1, top, true);
+                // 굴뚝: 이어진 집마다 하나씩 (앞박공은 하나)
+                int units = st.roof == RoofKind.Front ? 1 : Mathf.Max(1, Mathf.RoundToInt(W / 7.5f));
+                float rh = RoofRise(st.roof, W, D);
                 for (int u = 0; u < units; u++)
                 {
-                    float cx = x0 + W * (u + .5f) / units + (float)(r.NextDouble() - .5) * 1.5f;
+                    float cx = st.roof == RoofKind.Front ? W * .22f : x0 + W * (u + .5f) / units + (float)(r.NextDouble() - .5) * 1.5f;
+                    if (st.roof == RoofKind.Hip) cx = Mathf.Clamp(cx, x0 + D * .5f, x1 - D * .5f);
                     k.Box(Wall, new Vector3(cx - .45f, top + rh * .4f, 1.2f), new Vector3(cx + .45f, top + rh + .9f, 2.1f));
                 }
-                // 지붕창
-                if (W > 10) for (int u = 0; u < units; u++)
+                // 지붕창 (옆박공 지붕만)
+                if (st.roof == RoofKind.Side && W > 10) for (int u = 0; u < units; u++)
                     {
                         float cx = x0 + W * (u + .5f) / units - 1.2f;
-                        float zz = z0 - ov + (D / 2 + ov) * .45f, yy = top + rh * .45f;
+                        float zz = z0 - .4f + (D / 2 + .4f) * .45f, yy = top + rh * .45f;
                         k.Box(Wall, new Vector3(cx - .9f, yy - .9f, zz - .2f), new Vector3(cx + .9f, yy + .9f, zz + 1.4f));
                         k.Quad(Glass, new Vector3(cx - .6f, yy - .7f, zz - .22f), new Vector3(cx - .6f, yy + .5f, zz - .22f), new Vector3(cx + .6f, yy + .5f, zz - .22f), new Vector3(cx + .6f, yy - .7f, zz - .22f));
                     }
+                if (st.roof == RoofKind.Front)
+                {   // 앞 박공 삼각형에 둥근 다락 창
+                    float yy = top + rh * .38f;
+                    k.Box(Trim, new Vector3(-.85f, yy - .85f, z0 - .1f), new Vector3(.85f, yy + .85f, z0 + .02f));
+                    k.Quad(Glass, new Vector3(-.6f, yy - .6f, z0 - .12f), new Vector3(-.6f, yy + .6f, z0 - .12f), new Vector3(.6f, yy + .6f, z0 - .12f), new Vector3(.6f, yy - .6f, z0 - .12f));
+                }
             }
             else
             {   // 평지붕: 난간 + 옥상 설비
-                k.Box(Trim, new Vector3(x0 - .05f, top, z0 - .05f), new Vector3(x1 + .05f, top + .7f, z0 + .3f));
-                k.Box(Trim, new Vector3(x0 - .05f, top, z1 - .3f), new Vector3(x1 + .05f, top + .7f, z1 + .05f));
-                k.Box(Trim, new Vector3(x0 - .05f, top, z0), new Vector3(x0 + .3f, top + .7f, z1));
-                k.Box(Trim, new Vector3(x1 - .3f, top, z0), new Vector3(x1 + .05f, top + .7f, z1));
-                k.Quad(Roof, new Vector3(x0 + .3f, top + .02f, z0 + .3f), new Vector3(x0 + .3f, top + .02f, z1 - .3f), new Vector3(x1 - .3f, top + .02f, z1 - .3f), new Vector3(x1 - .3f, top + .02f, z0 + .3f));
-                int units = Mathf.Clamp(Mathf.RoundToInt(W * D / 90f), 1, 8);
+                if (st.cornice) k.Box(Trim, new Vector3(rx0 - .32f, top - .45f, rz0 - .32f), new Vector3(rx1 + .32f, top - .05f, rz1 + .32f));
+                Parapet(k, rx0, rx1, rz0, rz1, top, st.parapet);
+                k.Quad(Roof, new Vector3(rx0 + .3f, top + .02f, rz0 + .3f), new Vector3(rx0 + .3f, top + .02f, rz1 - .3f), new Vector3(rx1 - .3f, top + .02f, rz1 - .3f), new Vector3(rx1 - .3f, top + .02f, rz0 + .3f));
+                float RW = rx1 - rx0, RD = rz1 - rz0;
+                int units = Mathf.Clamp(Mathf.RoundToInt(RW * RD / 90f), 1, 8);
                 for (int u = 0; u < units; u++)
                 {
-                    float cx = Mathf.Lerp(x0 + 2, x1 - 2, (float)r.NextDouble()), cz = Mathf.Lerp(z0 + 2, z1 - 2, (float)r.NextDouble());
+                    float cx = Mathf.Lerp(rx0 + 2, rx1 - 2, (float)r.NextDouble()), cz = Mathf.Lerp(rz0 + 2, rz1 - 2, (float)r.NextDouble());
                     float s = 1 + (float)r.NextDouble() * 1.4f;
                     k.Box(Roof, new Vector3(cx - s, top, cz - s * .7f), new Vector3(cx + s, top + 1 + (float)r.NextDouble(), cz + s * .7f));
                 }
                 if (Theme == 1 && house)
                 {   // 빌라 옥상 물탱크 + 계단실
-                    k.Box(Trim, new Vector3(x1 - 3.4f, top, z1 - 3.2f), new Vector3(x1 - 1f, top + 2.6f, z1 - .6f));
-                    k.Box(Accent, new Vector3(x0 + 1.2f, top + .2f, z1 - 2.6f), new Vector3(x0 + 2.8f, top + 1.8f, z1 - 1f));
+                    k.Box(Trim, new Vector3(rx1 - 3.4f, top, rz1 - 3.2f), new Vector3(rx1 - 1f, top + 2.6f, rz1 - .6f));
+                    k.Box(Accent, new Vector3(rx0 + 1.2f, top + .2f, rz1 - 2.6f), new Vector3(rx0 + 2.8f, top + 1.8f, rz1 - 1f));
                 }
-                if (Theme == 1 && b.floors >= 2 && !office)
-                    for (int f = 1; f < b.floors; f++)
-                    {   // 앞 발코니 띠
-                        float y = Rules.GroundH(b.kind) + Rules.FloorH(b.kind) * (f - 1);
-                        k.Box(Trim, new Vector3(x0 + .6f, y, z0 - .55f), new Vector3(x1 - .6f, y + 1.05f, z0));
-                    }
-                if (office && b.floors >= 6) k.Box(Trim, new Vector3(x0 + W * .3f, top, z0 + D * .3f), new Vector3(x1 - W * .3f, top + 3.2f, z1 - D * .3f));
+                if (office && b.floors >= 6) k.Box(Trim, new Vector3(rx0 + RW * .3f, top, rz0 + RD * .3f), new Vector3(rx1 - RW * .3f, top + 3.2f, rz1 - RD * .3f));
+            }
+            if (Theme == 1 && b.floors >= 2 && !office && !pitched)
+                for (int f = 1; f < fs; f++)
+                {   // 앞 발코니 띠
+                    float y = Rules.GroundH(b.kind) + Rules.FloorH(b.kind) * (f - 1);
+                    k.Box(Trim, new Vector3(x0 + .6f, y, z0 - .55f), new Vector3(x1 - .6f, y + 1.05f, z0));
+                }
+        }
+
+        // ---- 부품 조합 (2026-12-19): 같은 색·같은 창 규칙 위에 지붕 모양·위층 후퇴·발코니·돌출창·모퉁이 탑을 씨앗으로 골라 붙임.
+        // "가까이서 보면 다르고 멀리서 보면 한 동네": 색 씨앗(b.seed)과 다른 씨앗(b.seed ^ 0x9e37)을 써서 지금 색은 그대로.
+        public enum RoofKind { Side, Front, Hip, Flat }
+        public struct Style { public RoofKind roof; public int setFloors; public float setIn, parapet; public bool balcony, bayWin, tower, towerLeft, cornice; }
+        /// <summary>주소 &parts=0 이면 예전 모양 (비교용).</summary>
+        public static bool Parts = true;
+
+        public static Style StyleOf(Bld b)
+        {
+            bool house = b.kind == BldKind.House, shop = b.kind == BldKind.Shop, office = b.kind == BldKind.Office;
+            var st = new Style { roof = house && b.d <= 16 && Gable ? RoofKind.Side : RoofKind.Flat, parapet = .7f };
+            if (!Parts || !(house || shop || office)) return st;
+            var r = new System.Random(b.seed ^ 0x9e37);
+            double R() => r.NextDouble();
+            double a = R(), c = R(), d = R(), e = R(), f = R(), g = R(), h = R();   // 항상 같은 수만큼 뽑음 (한 부품 규칙을 바꿔도 다른 부품이 안 바뀌게)
+            if (Gable && b.d <= 16 && b.floors <= 4)
+            {
+                if (house) st.roof = b.w <= 12.5f && a < .4 ? RoofKind.Front : b.w >= b.d * .9f && a > .75 ? RoofKind.Hip : RoofKind.Side;
+                else if (shop && b.floors <= 3) st.roof = b.w <= 12.5f && a < .35 ? RoofKind.Front : b.w >= b.d * .9f && a > .8 ? RoofKind.Hip : RoofKind.Flat;
+            }
+            bool flat = st.roof == RoofKind.Flat;
+            if (flat && (office ? b.floors >= 7 : b.floors >= 4) && c < (office ? .6 : .35))
+            {
+                st.setFloors = office ? (b.floors >= 12 ? 3 : 2) : 1;
+                st.setIn = Mathf.Min(office ? 2.4f : 1.8f, Mathf.Min(b.w, b.d) * .15f);
+            }
+            st.balcony = !office && Theme != 1 && b.floors >= 2 && d < .45;
+            st.bayWin = house && b.floors >= 2 && b.w >= 7 && e < .35;
+            st.tower = !house && b.w >= 18 && st.setFloors == 0 && b.floors >= 2 && f < .4;
+            st.towerLeft = g < .5;
+            st.balcony &= !st.tower; st.bayWin &= st.setFloors == 0;
+            st.cornice = flat && !office && h < .5;
+            st.parapet = flat && h > .75 ? 1.1f : .7f;
+            return st;
+        }
+
+        public static float RoofRise(RoofKind k, float W, float D) => k == RoofKind.Front ? Mathf.Min(W * .42f, 5.5f) : Mathf.Min(D * .42f, 5.5f);
+
+        /// <summary>경사 지붕: 옆박공(용마루 가로), 앞박공(용마루 깊이, 삼각형이 도로 쪽), 모임(네 면 경사). detail이면 처마 흰 띠.</summary>
+        static void PitchRoof(MeshKit k, RoofKind kind, float x0, float x1, float z0, float z1, float top, bool detail)
+        {
+            float W = x1 - x0, D = z1 - z0, ov = .4f, rh = RoofRise(kind, W, D);
+            var a0 = new Vector3(x0 - ov, top, z0 - ov); var a1 = new Vector3(x1 + ov, top, z0 - ov);
+            var b0 = new Vector3(x0 - ov, top, z1 + ov); var b1 = new Vector3(x1 + ov, top, z1 + ov);
+            float zc = (z0 + z1) / 2, xc = (x0 + x1) / 2;
+            if (kind == RoofKind.Front)
+            {
+                var f0 = new Vector3(xc, top + rh, z0 - ov); var f1 = new Vector3(xc, top + rh, z1 + ov);
+                k.Quad(Roof, a0, b0, f1, f0); k.Quad(Roof, b1, a1, f0, f1);
+                if (detail) { k.Box(Trim, a0 + new Vector3(-.05f, -.18f, 0), b0 + new Vector3(.12f, .02f, 0)); k.Box(Trim, a1 + new Vector3(-.12f, -.18f, 0), b1 + new Vector3(.05f, .02f, 0)); }
+                k.Tri(Wall, new Vector3(x1, top, z0), new Vector3(x0, top, z0), new Vector3(xc, top + rh - .3f, z0));
+                k.Tri(Wall, new Vector3(x0, top, z1), new Vector3(x1, top, z1), new Vector3(xc, top + rh - .3f, z1));
+                return;
+            }
+            float ins = kind == RoofKind.Hip ? Mathf.Min(D / 2 + ov, W / 2 + ov) : 0;
+            var r0 = new Vector3(x0 - ov + ins, top + rh, zc); var r1 = new Vector3(x1 + ov - ins, top + rh, zc);
+            k.Quad(Roof, a0, r0, r1, a1); k.Quad(Roof, b1, r1, r0, b0);
+            if (detail)
+            {   // 처마 끝 흰 띠 (지붕 가장자리가 또렷하게)
+                k.Box(Trim, a0 + new Vector3(0, -.18f, -.05f), a1 + new Vector3(0, .02f, .12f));
+                k.Box(Trim, b0 + new Vector3(0, -.18f, -.12f), b1 + new Vector3(0, .02f, .05f));
+            }
+            if (kind == RoofKind.Hip) { k.Tri(Roof, a0, b0, r0); k.Tri(Roof, b1, a1, r1); }
+            else
+            {
+                k.Tri(Wall, new Vector3(x0, top, z0), new Vector3(x0, top, z1), new Vector3(x0, top + rh - .3f, zc));
+                k.Tri(Wall, new Vector3(x1, top, z1), new Vector3(x1, top, z0), new Vector3(x1, top + rh - .3f, zc));
+            }
+        }
+
+        static void Parapet(MeshKit k, float x0, float x1, float z0, float z1, float y, float h)
+        {
+            k.Box(Trim, new Vector3(x0 - .05f, y, z0 - .05f), new Vector3(x1 + .05f, y + h, z0 + .3f));
+            k.Box(Trim, new Vector3(x0 - .05f, y, z1 - .3f), new Vector3(x1 + .05f, y + h, z1 + .05f));
+            k.Box(Trim, new Vector3(x0 - .05f, y, z0), new Vector3(x0 + .3f, y + h, z1));
+            k.Box(Trim, new Vector3(x1 - .3f, y, z0), new Vector3(x1 + .05f, y + h, z1));
+        }
+
+        /// <summary>앞 가운데(문 위) 돌출창: 2층부터 꼭대기 층까지 벽에서 .75m 나온 상자 + 층마다 창.</summary>
+        static void BayWindow(MeshKit k, Bld b, float W, float x0, float z0, float gH, float fH, float top, bool pitched)
+        {
+            int n = Mathf.Max(1, Mathf.RoundToInt(W / 3.6f)); float bw = W / n, xa = x0 + bw * (n / 2), xb = xa + bw;
+            float y1 = top - (pitched ? .25f : .6f), zf = z0 - .75f;
+            k.Box(Wall, new Vector3(xa - .15f, gH - .05f, zf), new Vector3(xb + .15f, y1, z0), true, true);
+            k.Box(Trim, new Vector3(xa - .3f, gH - .3f, zf - .15f), new Vector3(xb + .3f, gH, z0), true, true);   // 받침
+            k.Box(Trim, new Vector3(xa - .3f, y1, zf - .15f), new Vector3(xb + .3f, y1 + .25f, z0));               // 덮개
+            var a = new Vector3(xa, 0, zf);
+            for (int f = 1; f < b.floors; f++)
+            {
+                float y = gH + fH * (f - 1);
+                Window(k, a, Vector3.right, Vector3.back, bw, y + .55f, y + fH - .45f, false, .03f);
+            }
+        }
+
+        /// <summary>넓은 가게·사무실 앞 모퉁이 탑: 한 층 더 높고 벽보다 조금 나옴. 경사 테마는 뾰족 지붕, 아니면 테두리 모자.</summary>
+        static void Tower(MeshKit k, Bld b, Style st, float x0, float x1, float z0, float gH, float fH, float top, bool detail)
+        {
+            float tw = Mathf.Min(5f, (x1 - x0) * .24f), o = .35f;
+            float ta = st.towerLeft ? x0 - o : x1 - tw, tb = st.towerLeft ? x0 + tw : x1 + o, tz0 = z0 - o, tz1 = z0 + tw, tt = top + fH * .9f;
+            k.Box(Wall, new Vector3(ta, 0, tz0), new Vector3(tb, tt, tz1), !Gable);
+            if (Gable)
+            {   // 뾰족 지붕
+                float ov = .3f; var c = new Vector3((ta + tb) / 2, tt + tw * .75f, (tz0 + tz1) / 2);
+                var p0 = new Vector3(ta - ov, tt, tz0 - ov); var p1 = new Vector3(tb + ov, tt, tz0 - ov); var p2 = new Vector3(tb + ov, tt, tz1 + ov); var p3 = new Vector3(ta - ov, tt, tz1 + ov);
+                k.Tri(Roof, p1, p0, c); k.Tri(Roof, p2, p1, c); k.Tri(Roof, p3, p2, c); k.Tri(Roof, p0, p3, c);
+            }
+            else
+            {
+                k.Box(Trim, new Vector3(ta - .2f, tt - .1f, tz0 - .2f), new Vector3(tb + .2f, tt + .5f, tz1 + .2f));
+                k.Quad(Roof, new Vector3(ta, tt + .52f, tz0), new Vector3(ta, tt + .52f, tz1), new Vector3(tb, tt + .52f, tz1), new Vector3(tb, tt + .52f, tz0));
+            }
+            if (!detail) return;
+            k.Box(Trim, new Vector3(ta - .12f, top - .15f, tz0 - .12f), new Vector3(tb + .12f, top + .1f, tz1 + .12f));   // 몸통 높이 띠
+            bool office = b.kind == BldKind.Office; float w = tb - ta;
+            var front = new Vector3(ta, 0, tz0); var side = st.towerLeft ? new Vector3(ta, 0, tz1) : new Vector3(tb, 0, tz0);
+            var sdir = st.towerLeft ? Vector3.back : Vector3.forward; var sout = st.towerLeft ? Vector3.left : Vector3.right;
+            for (int f = 0; f <= b.floors; f++)
+            {   // 층마다 앞·옆 창 (꼭대기 탑 층 포함)
+                float y0 = f == 0 ? .9f : gH + fH * (f - 1) + .5f, y1 = f == 0 ? gH - .7f : gH + fH * f - .5f;
+                Window(k, front, Vector3.right, Vector3.back, w, y0, y1, office, .03f);
+                Window(k, side, sdir, sout, tz1 - tz0, y0, y1, office, .03f);
             }
         }
 
@@ -420,7 +567,7 @@ namespace HandCity
         }
 
         /// <summary>한 면: 시작점 o에서 방향 dir로 길이 len. 바깥 = dir을 시계 방향으로 돌린 쪽.</summary>
-        static void Side(MeshKit k, Bld b, System.Random r, Vector3 o, Vector3 dir, float len, bool front, float bay)
+        static void Side(MeshKit k, Bld b, System.Random r, Vector3 o, Vector3 dir, float len, bool front, float bay, int f0, int f1, Style st)
         {
             var outN = new Vector3(dir.z, 0, -dir.x);   // 바깥 방향 (dir을 오른쪽으로 돌림)
             int n = Mathf.Max(1, Mathf.RoundToInt(len / bay)); float bw = len / n;
@@ -432,7 +579,8 @@ namespace HandCity
             {
                 var a = o + dir * (bw * i);
                 // 1층
-                if (shop && front)
+                if (f0 > 0) { }
+                else if (shop && front)
                 {   // 가게 앞: 큰 유리 + 위에 간판 띠 + 차양
                     Pane(k, Glass, a, dir, outN, bw * .08f, bw * .92f, .2f, gH - 1.1f, e);
                     Pane(k, Accent, a, dir, outN, 0, bw, gH - 1.0f, gH - .25f, e * 2);
@@ -454,13 +602,28 @@ namespace HandCity
                 }
                 else Window(k, a, dir, outN, bw, office ? .3f : .95f, office ? gH - .4f : gH - .7f, office || Theme == 2 || b.kind == BldKind.School, e);
                 // 위층
-                for (int f = 1; f < b.floors; f++)
+                bool balc = front && st.balcony && (n <= 2 || i % 2 == 0) && !(st.bayWin && i == door);
+                for (int f = Mathf.Max(1, f0); f < f1; f++)
                 {
                     float y = gH + fH * (f - 1);
                     bool wide = office || Theme == 2 || b.kind == BldKind.School;   // 모던·학교: 큰 유리
                     Window(k, a, dir, outN, bw, y + (wide ? .25f : .7f), y + fH - (wide ? .25f : .55f), wide, e);
+                    if (balc) Balcony(k, a, dir, outN, bw, y);
                 }
             }
+        }
+
+        /// <summary>발코니: 바닥판 + 앞 난간대 + 양옆 난간대 + 기둥 셋 (벽에서 .95m).</summary>
+        static void Balcony(MeshKit k, Vector3 a, Vector3 dir, Vector3 outN, float bw, float y)
+        {
+            Vector3 P(float u, float o, float h) => a + dir * u + outN * o + Vector3.up * h;
+            void B(int s, Vector3 p, Vector3 q) => k.Box(s, Vector3.Min(p, q), Vector3.Max(p, q), true, true);
+            float u0 = bw * .1f, u1 = bw * .9f, d = .95f;
+            B(Trim, P(u0, 0, y - .06f), P(u1, d, y + .14f));
+            B(Trim, P(u0, d - .08f, y + .95f), P(u1, d, y + 1.03f));
+            B(Trim, P(u0, 0, y + .95f), P(u0 + .08f, d, y + 1.03f)); B(Trim, P(u1 - .08f, 0, y + .95f), P(u1, d, y + 1.03f));
+            for (int j = 0; j < 3; j++) { float u = Mathf.Lerp(u0 + .04f, u1 - .04f, j / 2f); B(Dark, P(u - .04f, d - .07f, y + .14f), P(u + .04f, d - .01f, y + .95f)); }
+            B(Dark, P(u0, d - .05f, y + .5f), P(u1, d - .02f, y + .55f));   // 가운데 가로살
         }
 
         static void Window(MeshKit k, Vector3 a, Vector3 dir, Vector3 outN, float bw, float y0, float y1, bool office, float e)
