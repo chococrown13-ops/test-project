@@ -455,6 +455,24 @@ namespace HandCity.EditorTools
             // 고치기: 자기 자신은 피하지 않음
             var e = new Bld { id = A.id, kind = A.kind, w = A.w, d = A.d, floors = 2 }; w.Place(e, A.c, A.id);
             Check(Vector2.Distance(e.c, A.c) < .01f, $"place: editing a building does not push it away from itself ({Vector2.Distance(e.c, A.c):0.00})");
+
+            // 합치기: 줄지은 이웃 둘 → 한 채 (앞줄 그대로, 틈까지 덮음), 겹침 검사에서 합칠 건물은 빼고 봄
+            {
+                var cand = w.MergeCandidate(A);
+                var m = World.Merged(A, B, out var why);
+                float frontA = Geo.ToLocal(A.c, Vector2.zero, 0).y - A.d / 2, frontM = m == null ? 0 : m.c.y - m.d / 2;
+                Check(cand == B && m != null && Mathf.Abs(m.w - (A.w + B.w + Gap(A, B))) < .05f && Mathf.Abs(m.d - A.d) < .05f && Mathf.Abs(frontM - frontA) < .05f && m.id == A.id,
+                    $"merge: row neighbors become one building (cand {cand?.id}, w {m?.w:0.0}, front {frontM:0.0}/{frontA:0.0}, {why ?? "ok"})");
+                Check(w.CheckBld(m, A.id) == "다른 건물과 겹쳐요", "merge: without skipping, the merged box overlaps the neighbor");
+                w.Skip.Add(B.id); var err = w.CheckBld(m, A.id); w.Skip.Clear();
+                Check(err == null, $"merge: skipping the neighbor, the merged box fits ({err ?? "ok"})");
+                var corner = w.Blds.First(x => Vector2.Distance(x.c, new Vector2(-6, -12)) < 12);
+                Check(World.Merged(A, corner, out _) == null, "merge: a building far away or facing another way does not merge");
+                var big = new Bld { id = 999, kind = BldKind.House, w = 75, d = 10, yaw = A.yaw, c = A.c + new Vector2(-(A.w + 75) / 2 - 1.5f, 0) };
+                Check(World.Merged(A, big, out var whyBig) == null && whyBig == "합치면 너무 커요", $"merge: too long a result is refused ({whyBig})");
+                var sm = Scaffold.Make(A);
+                Check(sm.subMeshCount == Scaffold.Subs && sm.vertexCount > 100 && sm.bounds.size.x > A.w && sm.bounds.size.y > Rules.Height(A), $"scaffold: wraps the building ({sm.bounds.size.x:0.0}x{sm.bounds.size.y:0.0}, {sm.vertexCount} verts)");
+            }
         }
 
         static void TuckTests()
