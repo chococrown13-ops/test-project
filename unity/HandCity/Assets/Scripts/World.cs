@@ -204,7 +204,7 @@ namespace HandCity
             foreach (var r in RoadsNear(Grid<Bld>.Bounds(b))) if (Geo.LineHitsBox(r.pts, Rules.RoadOuter(r.kind) - .3f, b.c, b.yaw, b.w, b.d)) return false;
             float g = BldGap(b.kind);
             foreach (var o in BldsNear(Grid<Bld>.Bounds(b)))
-                if (o.id != ignoreId && Geo.BoxesOverlap(b.c, b.yaw, b.w + 2 * g, b.d, o.c, o.yaw, o.w, o.d)) return false;
+                if (o.id != ignoreId && !Skip.Contains(o.id) && Geo.BoxesOverlap(b.c, b.yaw, b.w + 2 * g, b.d, o.c, o.yaw, o.w, o.d)) return false;
             return true;
         }
 
@@ -220,7 +220,7 @@ namespace HandCity
                     if (ok) continue;
                     // 막힘: 건물 때문일 때만 붙임 (도로 쪽으로는 끌려가지 않음)
                     bool byBld = false; float g = BldGap(b.kind);
-                    foreach (var o in BldsNear(Grid<Bld>.Bounds(b))) if (o.id != ignoreId && Geo.BoxesOverlap(b.c, b.yaw, b.w + 2 * g, b.d, o.c, o.yaw, o.w, o.d)) byBld = true;
+                    foreach (var o in BldsNear(Grid<Bld>.Bounds(b))) if (o.id != ignoreId && !Skip.Contains(o.id) && Geo.BoxesOverlap(b.c, b.yaw, b.w + 2 * g, b.d, o.c, o.yaw, o.w, o.d)) byBld = true;
                     if (byBld && k > 1 && (bestS == 0 || Mathf.Abs(s) < Mathf.Abs(bestS))) bestS = s - dir * .25f;
                     break;
                 }
@@ -241,8 +241,45 @@ namespace HandCity
                     if (At(q.x, q.y) == Ground.Water) return "물 위에는 못 지어요";
                 }
             foreach (var r in RoadsNear(Grid<Bld>.Bounds(b))) if (Geo.LineHitsBox(r.pts, Rules.RoadOuter(r.kind) - .3f, b.c, b.yaw, b.w, b.d)) return "도로와 겹쳐요";
-            foreach (var o in BldsNear(Grid<Bld>.Bounds(b))) if (o.id != ignoreId && Geo.BoxesOverlap(b.c, b.yaw, b.w, b.d, o.c, o.yaw, o.w, o.d)) return "다른 건물과 겹쳐요";
+            foreach (var o in BldsNear(Grid<Bld>.Bounds(b))) if (o.id != ignoreId && !Skip.Contains(o.id) && Geo.BoxesOverlap(b.c, b.yaw, b.w, b.d, o.c, o.yaw, o.w, o.d)) return "다른 건물과 겹쳐요";
             return null;
+        }
+
+        /// <summary>고치는 중 합치려고 고른 건물: 겹침 검사에서 빼고 봄 (확정하면 지워짐). 저장하지 않음.</summary>
+        [System.NonSerialized] public readonly HashSet<int> Skip = new();
+
+        // ---- 건물 합치기: 같은 방향으로 옆에 붙은 건물 둘을 한 채로
+        public const float MergeGap = 3, MergeFront = 1.5f, MergeYaw = 3;
+
+        /// <summary>a 옆의 o를 합친 모양 (a의 방향·앞면·종류를 따름). 못 합치면 null과 이유.</summary>
+        public static Bld Merged(Bld a, Bld o, out string why)
+        {
+            why = null;
+            if (Mathf.Abs(Mathf.DeltaAngle(a.yaw, o.yaw)) > MergeYaw) { why = "방향이 달라요"; return null; }
+            var l = Geo.ToLocal(o.c, a.c, a.yaw);
+            float aFront = -a.d / 2, oFront = l.y - o.d / 2;   // 앞면(도로 쪽)은 로컬 -z
+            if (Mathf.Abs(aFront - oFront) > MergeFront) { why = "앞줄이 안 맞아요"; return null; }
+            float gap = Mathf.Abs(l.x) - (a.w + o.w) / 2;
+            if (gap > MergeGap || gap < -.5f) { why = "옆에 붙어 있지 않아요"; return null; }
+            float x0 = Mathf.Min(-a.w / 2, l.x - o.w / 2), x1 = Mathf.Max(a.w / 2, l.x + o.w / 2);
+            float z0 = aFront, z1 = Mathf.Max(a.d / 2, l.y + o.d / 2);
+            var m = new Bld { id = a.id, kind = a.kind, seed = a.seed, yaw = a.yaw, w = x1 - x0, d = z1 - z0, floors = Mathf.Max(a.floors, o.floors) };
+            m.c = Geo.FromLocal(new Vector2((x0 + x1) / 2, (z0 + z1) / 2), a.c, a.yaw);
+            if (m.w > Rules.MaxW + .01f || m.d > Rules.MaxD + .01f) { why = "합치면 너무 커요"; return null; }
+            m.floors = Mathf.Min(m.floors, Rules.MaxFloors(m.kind));
+            return m;
+        }
+
+        /// <summary>a와 합칠 수 있는 가장 가까운 이웃 (skip·ignoreId는 뺌).</summary>
+        public Bld MergeCandidate(Bld a, int ignoreId = -1)
+        {
+            Bld best = null; float bd = float.MaxValue;
+            foreach (var o in BldsNear(Grid<Bld>.Bounds(a, MergeGap + 2)))
+            {
+                if (o.id == a.id || o.id == ignoreId || Skip.Contains(o.id) || Merged(a, o, out _) == null) continue;
+                float d = Vector2.Distance(a.c, o.c); if (d < bd) { bd = d; best = o; }
+            }
+            return best;
         }
 
         public string CheckRoad(List<Vector3> pts, RoadKind kind)

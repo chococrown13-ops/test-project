@@ -31,7 +31,8 @@ namespace HandCity
         GameObject preview; Material previewBad; List<Vector3> previewPts; string previewErr; int previewCost;
 
         // 건물 스케치 (상자를 놓고 늘리는 중)
-        Bld sk; int editingId = -1; GameObject skGo; string skErr; int skCost;
+        Bld sk; int editingId = -1; GameObject skGo, skScaf; string skErr; int skCost;
+        readonly List<int> mergeIds = new();   // 고치는 중 합치려고 고른 이웃 (확정하면 지워짐)
         readonly GameObject[] handles = new GameObject[5];   // 0 앞, 1 뒤, 2 오른쪽, 3 왼쪽, 4 위(층)
         int grab = -1; Bld grabStart; Vector2 grabOffset; float grabY;
 
@@ -71,6 +72,7 @@ namespace HandCity
             BuildUi();
             if (url.Contains("sketch")) Demo.Sketch(this);
             if (labRes != null) ShowLab();
+            CamCtl.Log = url.Contains("camlog");
             if (url.Contains("prof")) prof = new Prof(Ui.Root) { Extra = () => view.Stats() };
             Toast("WASD 이동 · 휠 확대 · 오른쪽 끌기로 돌리기 · Ctrl+Z 되돌리기", 6);
         }
@@ -119,6 +121,7 @@ namespace HandCity
             if (kb.escapeKey.wasPressedThisFrame) { if (sk != null) EndSketch(false); else if (drawing) CancelRoad(); else SetTool(ToolId.Select); }
             if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) { if (sk != null) ConfirmSketch(); else if (drawing && !freehand) FinishRoad(); }
             if (kb.deleteKey.wasPressedThisFrame && sk != null && editingId >= 0) Demolish(editingId);
+            if (kb.mKey.wasPressedThisFrame && sk != null && editingId >= 0) MergeNext();
             if (kb.backspaceKey.wasPressedThisFrame && drawing && !freehand && stroke.Count > 1) stroke.RemoveAt(stroke.Count - 1);
             if (kb.leftBracketKey.wasPressedThisFrame) brush = Mathf.Max(3, brush / 1.3f);
             if (kb.rightBracketKey.wasPressedThisFrame) brush = Mathf.Min(80, brush * 1.3f);
@@ -297,6 +300,18 @@ namespace HandCity
 
         public void Edit(Bld b) { sk = Clone(b); editingId = b.id; view.HideBld(b.id, true); SketchChanged(); }
 
+        /// <summary>고치는 건물에 옆 건물을 하나 더 합침 (확정 전까지는 미리보기).</summary>
+        public void MergeNext()
+        {
+            if (sk == null || editingId < 0) return;
+            var o = W.MergeCandidate(sk, editingId);
+            if (o == null) { Toast("같은 방향으로 옆에 붙은 건물이 없어요", 2, true); return; }
+            var m = World.Merged(sk, o, out var why); if (m == null) { Toast(why, 2, true); return; }
+            sk.c = m.c; sk.w = m.w; sk.d = m.d; sk.floors = m.floors;
+            mergeIds.Add(o.id); W.Skip.Add(o.id); view.HideBld(o.id, true);
+            SketchChanged();
+        }
+
         static Bld Clone(Bld b) => new Bld { id = b.id, kind = b.kind, c = b.c, yaw = b.yaw, w = b.w, d = b.d, floors = b.floors, seed = b.seed };
 
         /// <summary>상자를 p 가까이 놓음. 도로가 가까우면 앞면이 도로를 보게 줄을 맞춤.</summary>
@@ -358,11 +373,15 @@ namespace HandCity
             if (sk == null) return;
             skErr = W.CheckBld(sk, editingId);
             var old = editingId >= 0 ? W.Blds.First(b => b.id == editingId) : null;
-            skCost = old == null ? Rules.Cost(sk) : Mathf.Max(0, Rules.Cost(sk) - Rules.Cost(old)) + 200;
+            int had = old == null ? 0 : Rules.Cost(old) + mergeIds.Sum(id => Rules.Cost(W.Blds.First(b => b.id == id)));
+            skCost = old == null ? Rules.Cost(sk) : Mathf.Max(0, Rules.Cost(sk) - had) + 200 * (1 + mergeIds.Count);
             if (skErr == null && W.Money < skCost) skErr = "돈이 모자라요";
             if (skErr == null && !Connects(sk)) skErr = null;   // 도로가 없어도 지을 수는 있음 (사람은 안 들어옴): 창에서 알려 줌
             if (skGo != null) CityView.Kill(skGo);
-            skGo = CityView.MakeBld(sk, transform, Look.Clay(skErr != null));
+            if (skScaf != null) { CityView.Kill(skScaf); skScaf = null; }
+            // 고치는 중: 제 색 건물에 비계·그물·가림막 (흰 상자만 보이면 건물이 사라진 줄 앎). 새로 짓는 스케치는 흰 점토
+            skGo = CityView.MakeBld(sk, transform, editingId >= 0 ? null : Look.Clay(skErr != null));
+            if (editingId >= 0) skScaf = Scaffold.Spawn(sk, transform, skErr != null);
             skGo.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             for (int i = 0; i < 5; i++)
             {
@@ -385,10 +404,17 @@ namespace HandCity
             Snapshot();
             W.Money -= skCost;
             Bld b;
-            if (editingId >= 0) { b = W.Blds.First(x => x.id == editingId); b.c = sk.c; b.yaw = sk.yaw; b.w = sk.w; b.d = sk.d; b.floors = sk.floors; b.kind = sk.kind; }
+            if (editingId >= 0)
+            {
+                b = W.Blds.First(x => x.id == editingId); b.c = sk.c; b.yaw = sk.yaw; b.w = sk.w; b.d = sk.d; b.floors = sk.floors; b.kind = sk.kind;
+                foreach (var id in mergeIds) { W.Blds.RemoveAll(x => x.id == id); view.RemoveBld(id); }
+            }
             else { b = Clone(sk); b.id = W.NextId++; W.Blds.Add(b); }
             if (W.ClearTreesBox(b) > 0) view.TreesChanged();
-            view.AddBld(b); if (editingId < 0) view.Rise(b);
+            // 고친 건물은 고치는 동안 숨겨 두었음: 다시 보이게 (예전엔 숨긴 채 남아 고친 건물이 사라졌음: 2026-12-19 사용자)
+            if (editingId >= 0) { view.HideBld(b.id, false); view.Scaffolded(b); } else { view.AddBld(b); view.Rise(b); }
+            if (mergeIds.Count > 0) Toast($"{mergeIds.Count + 1}채를 한 채로 합쳤어요", 3);
+            mergeIds.Clear();
             Toast($"{Rules.Name(b.kind)} {b.w:0.#}×{b.d:0.#}m · {b.floors}층 · {Ui.Won(skCost)}" + (W.Connected(b) ? "" : " · 도로가 멀어서 아직 비어 있어요"), 3);
             editingId = -1; EndSketch(true);
         }
@@ -396,7 +422,10 @@ namespace HandCity
         public void EndSketch(bool done)
         {
             if (!done && editingId >= 0) view.HideBld(editingId, false);
+            if (!done) foreach (var id in mergeIds) view.HideBld(id, false);
+            mergeIds.Clear(); W.Skip.Clear();
             if (skGo != null) CityView.Kill(skGo);
+            if (skScaf != null) { CityView.Kill(skScaf); skScaf = null; }
             for (int i = 0; i < 5; i++) if (handles[i] != null) { Destroy(handles[i]); handles[i] = null; }
             sk = null; editingId = -1; grab = -1; HideSketchPanel();
         }
@@ -404,7 +433,7 @@ namespace HandCity
         void Demolish(int id)
         {
             var b = W.Blds.FirstOrDefault(x => x.id == id); if (b == null) return;
-            if (sk != null && editingId == id) { editingId = -1; EndSketch(true); }
+            if (sk != null && editingId == id) { editingId = -1; EndSketch(false); }
             Snapshot(); W.Blds.Remove(b); view.RemoveBld(id); int back = Rules.Cost(b) / 2; W.Money += back; Toast($"{Rules.Name(b.kind)}을 헐었어요 · {Ui.Won(back)} 돌려받음");
         }
 

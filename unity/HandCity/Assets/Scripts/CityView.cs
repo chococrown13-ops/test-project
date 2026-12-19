@@ -356,8 +356,21 @@ namespace HandCity
             var go = MakeBld(b, root, null); go.transform.localScale = new Vector3(1, .02f, 1);
             rising.Add((b.id, go, 0));
         }
+        // ---- 고친 뒤 잠깐 남는 비계: 끝나면 아래로 내려가며 사라짐
+        readonly List<(GameObject go, float t)> scaff = new();
+        const float ScaffTime = 1.3f;
+        public void Scaffolded(Bld b) => scaff.Add((Scaffold.Spawn(b, root, false), Time.unscaledTime));
+        public int Scaffolds => scaff.Count;
+        public bool IsHidden(int id) => hidden.Contains(id);
         public void Tick(float dt)
         {
+            for (int i = scaff.Count - 1; i >= 0; i--)
+            {
+                var (go, t0) = scaff[i]; float t = Time.unscaledTime - t0;   // 느린 기기에서도 제 시간에 걷힘
+                float x = Mathf.Clamp01((t - (ScaffTime - .35f)) / .35f);
+                go.transform.localScale = new Vector3(1, Mathf.Max(.02f, 1 - x * x), 1);
+                if (t >= ScaffTime) { Kill(go); scaff.RemoveAt(i); }
+            }
             for (int i = rising.Count - 1; i >= 0; i--)
             {
                 var (id, go, t) = rising[i]; t += dt;

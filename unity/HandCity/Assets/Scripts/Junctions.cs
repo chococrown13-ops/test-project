@@ -112,16 +112,20 @@ namespace HandCity
                 if (hit.Count < 2 || j.Arms.Count < 2) continue;
                 // 팔마다 자르는 거리: 옆 팔(다른 도로)의 보도 가장자리와 이 팔의 보도 가장자리가 만나는 곳까지.
                 // 두 팔 사이 각 θ, 보도 반폭 wi·wj → (wj + wi·cosθ) / sinθ. 넓은 길이 좁은 길과 만나면 좁은 길 폭만큼만 잘림.
+                // 팔마다 자르는 거리: 옆 팔(다른 도로)과의 모서리를 둥근 연석(반지름 R)으로 돌릴 자리까지.
+                // 두 팔 사이 각 θ, 차도 반폭 hi·hj: 연석 선이 만나는 곳 (hj + hi·cosθ)/sinθ + 둥근 연석 접점까지 R/tan(θ/2).
+                // (2026-12-19 사용자: 비스듬한 교차로의 꺾인 모서리가 부자연스러움 → 실제 교차로처럼 양쪽 연석에 닿는 둥근 모서리)
                 foreach (var a in j.Arms)
                 {
-                    float wi = Rules.RoadOuter(a.road.kind), c = .5f;
+                    float wi = Rules.RoadOuter(a.road.kind), hi = Rules.RoadWidth(a.road.kind) / 2, c = .5f;
                     foreach (var b in j.Arms)
                     {
                         if (b.road == a.road) continue;
                         float th = Vector3.Angle(a.dir, b.dir); if (th > 160) continue;   // 거의 일직선으로 이어짐
-                        float sin = Mathf.Max(Mathf.Sin(th * Mathf.Deg2Rad), Mathf.Sin(20 * Mathf.Deg2Rad));
-                        float wj = Rules.RoadOuter(b.road.kind);
-                        c = Mathf.Max(c, (wj + wi * Mathf.Cos(th * Mathf.Deg2Rad)) / sin);
+                        float thc = Mathf.Max(th, 20), sin = Mathf.Sin(thc * Mathf.Deg2Rad), cos = Mathf.Cos(th * Mathf.Deg2Rad);
+                        float wj = Rules.RoadOuter(b.road.kind), hj = Rules.RoadWidth(b.road.kind) / 2;
+                        c = Mathf.Max(c, (wj + wi * cos) / sin);                                                       // 보도끼리 안 겹침
+                        c = Mathf.Max(c, (hj + hi * cos) / sin + CornerRadius(a.road.kind, b.road.kind, th) / Mathf.Tan(thc * .5f * Mathf.Deg2Rad));   // 둥근 연석
                     }
                     a.cut = Mathf.Min(c, wi * 5) + .3f;
                 }
@@ -140,6 +144,15 @@ namespace HandCity
                     foreach (var b in l)
                         if ((b.s - a.s) * a.sign > .5f && Mathf.Abs(b.s - a.s) < a.cut + b.cut + 14) a.Walk = false;
             return list;
+        }
+
+        /// <summary>교차로 모서리 둥근 연석 반지름: 좁은 길 쪽을 따르고, 좁은 각에서는 조금 작게. 보도 폭보다는 큼.</summary>
+        public static float CornerRadius(RoadKind a, RoadKind b, float thetaDeg)
+        {
+            static float R(RoadKind k) => k switch { RoadKind.Avenue => 7.5f, RoadKind.Highway => 10f, RoadKind.Path => 2f, _ => 5f };
+            static float Sw(RoadKind k) => Rules.RoadOuter(k) - Rules.RoadWidth(k) / 2;
+            float r = Mathf.Min(R(a), R(b)) * Mathf.Max(.6f, Mathf.Sin(Mathf.Clamp(thetaDeg, 20, 90) * Mathf.Deg2Rad));
+            return Mathf.Max(r, Mathf.Max(Sw(a), Sw(b)) + .8f);
         }
 
         /// <summary>길이 위치 s에서 앞(+1)·뒤(-1)로 몇 m 나아간 방향 (곡선이어도 팔 방향이 바르게).</summary>

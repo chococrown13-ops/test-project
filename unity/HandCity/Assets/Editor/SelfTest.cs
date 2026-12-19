@@ -141,8 +141,36 @@ namespace HandCity.EditorTools
             return true;
         }
 
+        /// <summary>잘린 두 도로 조각끼리 안 겹침 (교차로 판은 빼고). 끝이 교차로에서 끝나는 비스듬한 T에서는
+        /// 자르기 전 선과 비교하면 반대편 둔각 팔이 늘 걸려서 잘린 조각끼리 봄.</summary>
+        static bool ClearKept(Road r, Road other, List<Junction> js)
+        {
+            var o = new List<List<Vector3>>(); foreach (var (a, b) in Junctions.Keep(other, js)) o.Add(Junctions.Slice(other.pts, a, b));
+            foreach (var (a, b) in Junctions.Keep(r, js))
+                foreach (var p in Geo.Resample(Junctions.Slice(r.pts, a, b), .5f))
+                    foreach (var op in o) { Geo.Closest(op, p, out float d, out _); if (d < Rules.RoadOuter(other.kind) - .05f) return false; }
+            return true;
+        }
+
         static void JunctionTests()
         {
+            {   // 둥근 연석: 비스듬한 T·십자·대로 교차에서 모든 모서리가 원호로 (꺾인 계단 없음: 2026-12-19 사용자 사진)
+                var cases = new (string, Road, Road)[] {
+                    ("45° T", Rd(41, RoadKind.Street, -60, 0, 60, 0), Rd(42, RoadKind.Street, 0, 0, -45, 45)),
+                    ("60° T", Rd(43, RoadKind.Street, -60, 0, 60, 0), Rd(44, RoadKind.Street, 0, 0, 30, 52)),
+                    ("70° cross", Rd(45, RoadKind.Street, -60, 0, 60, 0), Rd(46, RoadKind.Street, -20, -55, 20, 55)),
+                    ("avenue 50° T", Rd(47, RoadKind.Avenue, -70, 0, 70, 0), Rd(48, RoadKind.Street, 0, 0, 40, 48)),
+                    ("right T", Rd(49, RoadKind.Street, -60, 0, 60, 0), Rd(50, RoadKind.Street, 0, 0, 0, 60)),
+                };
+                foreach (var (name, r1, r2) in cases)
+                {
+                    var jj = Junctions.Find(new List<Road> { r1, r2 });
+                    RoadBuild.FilletMiss = 0; RoadBuild.MaxTurn = 0;
+                    foreach (var j in jj) RoadBuild.Junction(new MeshKit(RoadBuild.Subs), j);
+                    Check(jj.Count == 1 && RoadBuild.FilletMiss == 0 && RoadBuild.MaxTurn < 14, $"junction {name}: every corner is a round curb (misses {RoadBuild.FilletMiss}, max turn {RoadBuild.MaxTurn:0.0}°)");
+                    Check(ClearKept(r1, r2, jj) && ClearKept(r2, r1, jj), $"junction {name}: trimmed pieces clear");
+                }
+            }
             var a = Rd(1, RoadKind.Street, -60, 0, 60, 0);
             var t = Rd(2, RoadKind.Avenue, 0, 0, 0, 70);
             var js = Junctions.Find(new List<Road> { a, t });
@@ -160,8 +188,10 @@ namespace HandCity.EditorTools
             js = Junctions.Find(new List<Road> { av, st });
             Check(js.Count == 1, $"junction: dead-straight axis roads crossing still meet ({js.Count})"); if (js.Count != 1) return;
             float avCut = 0, stCut = 0; foreach (var arm in js[0].Arms) if (arm.road == av) avCut = arm.cut; else stCut = arm.cut;
-            Check(Mathf.Abs(avCut - (Rules.RoadOuter(RoadKind.Street) + .3f)) < .5f && Mathf.Abs(stCut - (Rules.RoadOuter(RoadKind.Avenue) + .3f)) < .5f,
-                $"junction: right-angle cut = other road's sidewalk edge (avenue {avCut:0.0}, street {stCut:0.0})");
+            // 자르는 거리 = 다른 도로 차도 반폭 + 둥근 연석 반지름 (2026-12-19: 모서리를 둥글게 하면서 보도 끝 → 연석 접점으로)
+            float rr = Junctions.CornerRadius(RoadKind.Avenue, RoadKind.Street, 90);
+            Check(Mathf.Abs(avCut - (Rules.RoadWidth(RoadKind.Street) / 2 + rr + .3f)) < .5f && Mathf.Abs(stCut - (Rules.RoadWidth(RoadKind.Avenue) / 2 + rr + .3f)) < .5f && avCut < 12 && stCut < 14,
+                $"junction: right-angle cut = other road's half width + corner radius {rr:0.0} (avenue {avCut:0.0}, street {stCut:0.0})");
             Check(Clear(av, st, js) && Clear(st, av, js), "junction: avenue x street pieces clear");
 
             var sharp = Rd(4, RoadKind.Street, 0, 0, 60, 25);   // 좁은 각(약 23도)으로 갈라짐
@@ -455,6 +485,24 @@ namespace HandCity.EditorTools
             // 고치기: 자기 자신은 피하지 않음
             var e = new Bld { id = A.id, kind = A.kind, w = A.w, d = A.d, floors = 2 }; w.Place(e, A.c, A.id);
             Check(Vector2.Distance(e.c, A.c) < .01f, $"place: editing a building does not push it away from itself ({Vector2.Distance(e.c, A.c):0.00})");
+
+            // 합치기: 줄지은 이웃 둘 → 한 채 (앞줄 그대로, 틈까지 덮음), 겹침 검사에서 합칠 건물은 빼고 봄
+            {
+                var cand = w.MergeCandidate(A);
+                var m = World.Merged(A, B, out var why);
+                float frontA = Geo.ToLocal(A.c, Vector2.zero, 0).y - A.d / 2, frontM = m == null ? 0 : m.c.y - m.d / 2;
+                Check(cand == B && m != null && Mathf.Abs(m.w - (A.w + B.w + Gap(A, B))) < .05f && Mathf.Abs(m.d - A.d) < .05f && Mathf.Abs(frontM - frontA) < .05f && m.id == A.id,
+                    $"merge: row neighbors become one building (cand {cand?.id}, w {m?.w:0.0}, front {frontM:0.0}/{frontA:0.0}, {why ?? "ok"})");
+                Check(w.CheckBld(m, A.id) == "다른 건물과 겹쳐요", "merge: without skipping, the merged box overlaps the neighbor");
+                w.Skip.Add(B.id); var err = w.CheckBld(m, A.id); w.Skip.Clear();
+                Check(err == null, $"merge: skipping the neighbor, the merged box fits ({err ?? "ok"})");
+                var corner = w.Blds.First(x => Vector2.Distance(x.c, new Vector2(-6, -12)) < 12);
+                Check(World.Merged(A, corner, out _) == null, "merge: a building far away or facing another way does not merge");
+                var big = new Bld { id = 999, kind = BldKind.House, w = 75, d = 10, yaw = A.yaw, c = A.c + new Vector2(-(A.w + 75) / 2 - 1.5f, 0) };
+                Check(World.Merged(A, big, out var whyBig) == null && whyBig == "합치면 너무 커요", $"merge: too long a result is refused ({whyBig})");
+                var sm = Scaffold.Make(A);
+                Check(sm.subMeshCount == Scaffold.Subs && sm.vertexCount > 100 && sm.bounds.size.x > A.w && sm.bounds.size.y > Rules.Height(A), $"scaffold: wraps the building ({sm.bounds.size.x:0.0}x{sm.bounds.size.y:0.0}, {sm.vertexCount} verts)");
+            }
         }
 
         static void TuckTests()

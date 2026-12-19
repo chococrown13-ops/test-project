@@ -1,4 +1,4 @@
-// PC 카메라: WASD·방향키 이동, Q/E 돌리기, 휠 확대, 오른쪽 끌기 돌리기·기울이기, 가운데 끌기 옮기기.
+// PC 카메라: WASD·방향키 이동, Q/E 돌리기, 휠 확대(한 칸 약 25%, +/- 키도), 오른쪽 끌기 돌리기·기울이기, 가운데 끌기 옮기기.
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
@@ -11,6 +11,9 @@ namespace HandCity
         public Vector3 Pivot;
         public float Yaw = 25, Pitch = 48, Dist = 170;
         Vector2 lastMouse; bool rot, pan; Vector3 panGrab;
+        float zoomTo = -1, lastWheel = -9;
+        public const float ZoomStep = .25f, MinDist = 12, MaxDist = 950;
+        public static bool Log;
 
         public CamCtl(Camera cam) { Cam = cam; Cam.fieldOfView = 40; Apply(); }
 
@@ -35,9 +38,25 @@ namespace HandCity
                 float wheel = ms.scroll.ReadValue().y;
                 if (pointerFree && Mathf.Abs(wheel) > .01f)
                 {
-                    // 커서 쪽으로 확대: 확대 전후 커서 아래 땅이 같은 자리에 있게 중심을 옮김
+                    // 휠 한 칸 = 약 22% (예전엔 휠 값 1에 0.11%라 거의 안 움직였음: 2026-12-19 사용자). 값이 100 단위로 오는 경우도 받음
+                    float a = Mathf.Abs(wheel), notch = Mathf.Min(a >= 20 ? a / 100f : a, 3);   // 유니티 웹은 한 칸 = 1
+                    if (Time.unscaledTime - lastWheel < .06f) notch *= .35f;   // 터치패드처럼 잘게 쏟아지면 덜 움직임
+                    lastWheel = Time.unscaledTime;
+                    zoomTo = Mathf.Clamp((zoomTo > 0 ? zoomTo : Dist) * Mathf.Exp(-Mathf.Sign(wheel) * notch * ZoomStep), MinDist, MaxDist);
+                    if (Log) Debug.Log($"ZOOM wheel={wheel:0.##} notch={notch:0.##} to={zoomTo:0.#}");
+                }
+                if (kb != null && !Ui.Typing)
+                {
+                    bool zin = kb.equalsKey.wasPressedThisFrame || kb.numpadPlusKey.wasPressedThisFrame || kb.pageUpKey.wasPressedThisFrame;
+                    bool zout = kb.minusKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame || kb.pageDownKey.wasPressedThisFrame;
+                    if (zin || zout) zoomTo = Mathf.Clamp((zoomTo > 0 ? zoomTo : Dist) * Mathf.Exp((zin ? -1 : 1) * ZoomStep * 1.6f), MinDist, MaxDist);
+                }
+                if (zoomTo > 0)
+                {
+                    // 부드럽게 따라감. 커서 쪽으로 확대: 확대 전후 커서 아래 땅이 같은 자리에 있게 중심을 옮김
                     var before = Ground(m);
-                    Dist = Mathf.Clamp(Dist * Mathf.Exp(-Mathf.Sign(wheel) * Mathf.Min(Mathf.Abs(wheel), 240) * .0011f), 12, 950);
+                    Dist = Mathf.Lerp(Dist, zoomTo, 1 - Mathf.Exp(-dt * 16));
+                    if (Mathf.Abs(Dist - zoomTo) < Dist * .003f) { Dist = zoomTo; zoomTo = -1; }
                     Apply();
                     if (before.HasValue) { var after = Ground(m); if (after.HasValue) Pivot += before.Value - after.Value; }
                 }

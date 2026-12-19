@@ -13,7 +13,7 @@ namespace HandCity
         readonly Dictionary<ToolId, Image> toolBtn = new();
         readonly Image[] speedBtn = new Image[3];
         RectTransform optBar, toastBox, skPanel, skBtns;
-        TextMeshProUGUI skTitle, skBody, skErrT;
+        TextMeshProUGUI skTitle, skBody, skErrT; Button skMerge;
         readonly List<(RectTransform rt, float until)> toasts = new();
 
         static readonly (ToolId t, string name, string key)[] Tools =
@@ -69,7 +69,7 @@ namespace HandCity
 
             // ---- 도움말
             var help = Pin(Ui.Box(R, 0, 0, 300, 200, new Color(1, 1, 1, .78f), true, "help"), new Vector2(0, 0), new Vector2(18, 130));
-            tHelp = Ui.Text(help, "WASD 이동 · Q/E 돌리기\n휠 확대 · 오른쪽 끌기 돌리기\n가운데 끌기 옮기기\nEnter 확정 · Esc 취소\nCtrl+Z 되돌리기 · Space 멈춤\n[ ] 붓 크기 · Tab 긋기 방식", 16, 12, 270, 180, 18, Ui.Dim);
+            tHelp = Ui.Text(help, "WASD 이동 · Q/E 돌리기\n휠·+/- 확대 · 오른쪽 끌기 돌리기\n가운데 끌기 옮기기\nEnter 확정 · Esc 취소\nCtrl+Z 되돌리기 · Space 멈춤\n[ ] 붓 크기 · Tab 긋기 방식", 16, 12, 270, 180, 18, Ui.Dim);
             help.GetComponent<Image>().raycastTarget = false;
 
             toastBox = Pin(Ui.Box(R, 0, 0, 10, 10, new Color(0, 0, 0, 0), false, "toasts"), new Vector2(.5f, 1), new Vector2(0, -104));
@@ -83,6 +83,7 @@ namespace HandCity
             Ui.Btn(skBtns, "확정 (Enter)", 20, 0, 160, 42, ConfirmSketch, Ui.Accent, 21);
             Ui.Btn(skBtns, "취소", 190, 0, 80, 42, () => EndSketch(false), Ui.Line, 22);
             Ui.Btn(skBtns, "헐기", 280, 0, 80, 42, () => { if (editingId >= 0) Demolish(editingId); }, Ui.Line, 22).name = "btn:demolish";
+            skMerge = Ui.Btn(skPanel, "옆 건물과 합치기 (M)", 20, 0, 340, 42, MergeNext, Ui.Line, 21); skMerge.name = "btn:merge";
             skPanel.gameObject.SetActive(false);
             RefreshTools();
         }
@@ -139,6 +140,9 @@ namespace HandCity
             float bodyH = skBody.GetPreferredValues(skBody.text, 340, 400).y;
             float y = 50 + bodyH + 8;
             skErrT.rectTransform.anchoredPosition = new Vector2(20, -y); if (skErr != null) y += 30;
+            bool canMerge = editingId >= 0 && W.MergeCandidate(sk, editingId) != null;
+            skMerge.gameObject.SetActive(canMerge);
+            if (canMerge) { ((RectTransform)skMerge.transform).anchoredPosition = new Vector2(20, -(y + 4)); y += 50; }
             skBtns.anchoredPosition = new Vector2(0, -(y + 4));
             skPanel.sizeDelta = new Vector2(380, y + 62);
             PlaceSketchPanel();
