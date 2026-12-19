@@ -304,7 +304,8 @@ namespace HandCity
 
         public void NewSketch(BldKind kind, Vector2 p)
         {
-            sk = new Bld { id = -1, kind = kind, w = kind switch { BldKind.House => 8, BldKind.Park => 30, BldKind.School => 36, _ => 12 }, d = kind switch { BldKind.Office => 16, BldKind.Park => 24, BldKind.School => 18, _ => 10 }, floors = kind switch { BldKind.Office => 5, BldKind.Shop => 2, BldKind.Park => 1, _ => 3 }, seed = Random.Range(1, 1 << 30) };
+            var (dw, dd, df) = Rules.DefaultSize(kind);
+            sk = new Bld { id = -1, kind = kind, w = dw, d = dd, floors = df, seed = Random.Range(1, 1 << 30) };
             editingId = -1; Place(sk, p); SketchChanged();
         }
 
@@ -361,7 +362,7 @@ namespace HandCity
                 case 0: case 1:
                     {   // 앞·뒤: 반대쪽 면은 그대로
                         float fixedZ = grab == 0 ? s0.d / 2 : -s0.d / 2;
-                        float edge = grab == 0 ? Mathf.Clamp(R(l.y + 2.2f), fixedZ - Rules.MaxD, fixedZ - Rules.MinSide) : Mathf.Clamp(R(l.y - 2.2f), fixedZ + Rules.MinSide, fixedZ + Rules.MaxD);
+                        float edge = grab == 0 ? Mathf.Clamp(R(l.y + 2.2f), fixedZ - Rules.MaxDOf(sk.kind), fixedZ - Rules.MinSide) : Mathf.Clamp(R(l.y - 2.2f), fixedZ + Rules.MinSide, fixedZ + Rules.MaxDOf(sk.kind));
                         sk.d = Mathf.Abs(fixedZ - edge); sk.c = Geo.FromLocal(new Vector2(0, (fixedZ + edge) / 2), s0.c, s0.yaw); break;
                     }
                 case 2: case 3:

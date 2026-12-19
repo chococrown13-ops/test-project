@@ -303,7 +303,7 @@ namespace HandCity
 
         void BuildBlds(int ci, Chunk c)
         {
-            BuiltBld++;
+            BuiltBld++; treesDirty = true;   // 공원 나무가 따라 바뀜
             near.Clear(); farK.Clear();
             foreach (var b in w.Blds)
             {
@@ -399,6 +399,14 @@ namespace HandCity
                 {
                     var t = w.Trees[i];
                     treeBatches[i % 3].Add(Matrix4x4.TRS(new Vector3(t.x, 0, t.y), Quaternion.Euler(0, t.w, 0), Vector3.one * t.z));
+                }
+                // 공원 나무: 진짜 나무 모양으로 (상자 나무는 투박했음, 2026-12-19)
+                int pi = 0;
+                foreach (var b in w.Blds)
+                {
+                    if (b.kind != BldKind.Park || hidden.Contains(b.id)) continue;
+                    var m = Matrix4x4.TRS(new Vector3(b.c.x, BuildingMesh.ParkH, b.c.y), Quaternion.Euler(0, b.yaw, 0), Vector3.one);
+                    foreach (var t in BuildingMesh.ParkTrees(b)) treeBatches[pi++ % 3].Add(m * Matrix4x4.TRS(new Vector3(t.x, 0, t.y), Quaternion.Euler(0, t.w, 0), Vector3.one * t.z));
                 }
                 treesDirty = false;
             }

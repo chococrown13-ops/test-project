@@ -38,13 +38,20 @@ namespace HandCity
         public static float FloorH(BldKind k) => k == BldKind.Office ? 3.6f : 3.2f;
         public static float GroundH(BldKind k) => k switch { BldKind.House => 3.4f, BldKind.Park => .3f, _ => 4.2f };
         public const float MinSide = 6, MaxW = 80, MaxD = 36;
+        /// <summary>깊이 한도: 공원·학교는 운동장·산책길이 들어가게 60m까지 (학교 44×40이 "너무 커요"로 막혔음, 2026-12-19).</summary>
+        public static float MaxDOf(BldKind k) => Service(k) ? 60 : MaxD;
+        /// <summary>새로 놓을 때 상자 크기 (가로, 깊이, 층).</summary>
+        public static (float w, float d, int f) DefaultSize(BldKind k) => k switch
+        { BldKind.House => (8, 10, 3), BldKind.Shop => (12, 10, 2), BldKind.Office => (12, 16, 5), BldKind.Park => (34, 28, 1), _ => (44, 40, 3) };
         public static int CostPerM2(BldKind k) => k switch { BldKind.Office => 9, BldKind.Shop => 7, BldKind.Park => 3, BldKind.School => 8, _ => 5 };
         /// <summary>건물 한 채 달마다 유지비. 공원은 넓이, 학교는 기본 + 넓이.</summary>
-        public static int Upkeep(Bld b) => b.kind switch { BldKind.Park => 10 + Mathf.RoundToInt(b.w * b.d / 60f), BldKind.School => 150 + Mathf.RoundToInt(Area(b) / 25f), _ => 6 };
+        public static int Upkeep(Bld b) => b.kind switch { BldKind.Park => 10 + Mathf.RoundToInt(b.w * b.d / 60f), BldKind.School => 150 + Mathf.RoundToInt(Area(b) / 25f) + Mathf.RoundToInt(b.w * (b.d - SchoolBodyD(b)) / 100f), _ => 6 };
         public const int TreeCost = 15;
         public const float Access = 14f;        // 건물 앞이 도로에서 이만큼 안이면 도로에 닿음
 
-        public static float Area(Bld b) => b.w * b.d * b.floors;
+        public static float Area(Bld b) => b.w * (b.kind == BldKind.School ? SchoolBodyD(b) : b.d) * b.floors;
+        /// <summary>학교 건물 깊이: 대지가 28m 넘게 깊으면 뒤쪽 16m(또는 45%)만 건물, 앞은 운동장.</summary>
+        public static float SchoolBodyD(Bld b) => b.d >= 28 ? Mathf.Min(16, b.d * .45f) : b.d;
         /// <summary>도로 보도에서 건물 앞면까지 (집은 앞마당, 2026-12-18 대지 꾸미기).</summary>
         public static float Setback(BldKind k) => k switch { BldKind.House => 3.5f, BldKind.School => 3f, BldKind.Park => 0, _ => .6f };
         public static int Residents(Bld b) => b.kind == BldKind.House ? Mathf.Max(1, Mathf.RoundToInt(Area(b) / 32f)) : b.kind == BldKind.Shop && b.floors > 1 ? Mathf.RoundToInt(b.w * b.d * (b.floors - 1) / 40f) : 0;
@@ -286,7 +293,7 @@ namespace HandCity
         public string CheckBld(Bld b, int ignoreId = -1)
         {
             if (b.w < Rules.MinSide - .01f || b.d < Rules.MinSide - .01f) return "너무 작아요";
-            if (b.w > Rules.MaxW + .01f || b.d > Rules.MaxD + .01f) return "너무 커요";
+            if (b.w > Rules.MaxW + .01f || b.d > Rules.MaxDOf(b.kind) + .01f) return "너무 커요";
             foreach (var corner in Geo.Corners(b.c, b.yaw, b.w, b.d)) if (!Inside(corner)) return "땅 밖이에요";
             // 바닥 전체를 2m 간격으로 봄 (모서리만 보면 작은 연못·강 위에 지어졌음: 2026-12-18 검토)
             int nx = Mathf.CeilToInt(b.w / 2), nz = Mathf.CeilToInt(b.d / 2);
@@ -320,7 +327,7 @@ namespace HandCity
             float z0 = aFront, z1 = Mathf.Max(a.d / 2, l.y + o.d / 2);
             var m = new Bld { id = a.id, kind = a.kind, seed = a.seed, yaw = a.yaw, w = x1 - x0, d = z1 - z0, floors = Mathf.Max(a.floors, o.floors) };
             m.c = Geo.FromLocal(new Vector2((x0 + x1) / 2, (z0 + z1) / 2), a.c, a.yaw);
-            if (m.w > Rules.MaxW + .01f || m.d > Rules.MaxD + .01f) { why = "합치면 너무 커요"; return null; }
+            if (m.w > Rules.MaxW + .01f || m.d > Rules.MaxDOf(m.kind) + .01f) { why = "합치면 너무 커요"; return null; }
             m.floors = Mathf.Min(m.floors, Rules.MaxFloors(m.kind));
             return m;
         }

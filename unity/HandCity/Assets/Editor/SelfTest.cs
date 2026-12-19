@@ -168,6 +168,22 @@ namespace HandCity.EditorTools
             lone.Blds.Add(new Bld { id = 995, kind = BldKind.School, c = new Vector2(50, -25), yaw = 180, w = 36, d = 18, floors = 3 });
             Check(lone.MonthTax() == 0 && lone.MonthUpkeep() > 150, $"service: parks and schools alone earn nothing (tax {lone.MonthTax()}, upkeep {lone.MonthUpkeep()})");
             Check(Rules.Height(park) < .5f && Rules.MaxFloors(BldKind.Park) == 1, "service: a park is flat");
+            // 모양 (2026-12-19 "투박해"): 공원 나무는 길·분수를 피하고, 학교는 앞이 운동장이라 바닥 넓이에 안 들어감
+            var bigPark = new Bld { id = 996, kind = BldKind.Park, w = 34, d = 28, floors = 1, seed = 12345 };
+            var trees = BuildingMesh.ParkTrees(bigPark); BuildingMesh.ParkShape(bigPark, out float pra, out float prb, out float ppw);
+            bool clear = true; foreach (var t in trees) { float e = Mathf.Sqrt(t.x * t.x / (pra * pra) + t.y * t.y / (prb * prb)); if (Mathf.Abs(t.x) < ppw / 2 + 1 || Mathf.Abs(t.y) < ppw / 2 + 1 || Mathf.Abs(e - 1) * Mathf.Min(pra, prb) < ppw / 2 + 1 || Mathf.Abs(t.x) > 17 || Mathf.Abs(t.y) > 14) clear = false; }
+            Check(trees.Count >= 6 && clear, $"service: park trees stand on grass, off the paths ({trees.Count} trees)");
+            var school = new Bld { id = 997, kind = BldKind.School, w = 44, d = 40, floors = 3 };
+            Check(Rules.SchoolBodyD(school) == 16 && Mathf.Abs(Rules.Area(school) - 44 * 16 * 3) < 1, $"service: a deep school lot is a 16m building plus a playground (area {Rules.Area(school):0})");
+            var sm = BuildingMesh.Make(school); Check(sm.bounds.min.z < -19.5f && sm.bounds.max.z > 19.5f, $"service: school mesh spans building + fenced yard (z {sm.bounds.min.z:0.0}..{sm.bounds.max.z:0.0})");
+            // 새로 놓는 기본 상자는 종류마다 놓기 검사를 통과해야 함 (학교 44×40이 "너무 커요"로 막혔음)
+            var open = new World(); open.Roads.Add(Rd(961, RoadKind.Street, -150, 0, 150, 0));
+            foreach (BldKind kd in System.Enum.GetValues(typeof(BldKind)))
+            {
+                var (dw, dd, df) = Rules.DefaultSize(kd); var nb = new Bld { id = -5, kind = kd, w = dw, d = dd, floors = df };
+                open.Place(nb, new Vector2(0, 30)); string why = open.CheckBld(nb);
+                Check(why == null, $"service: default {kd} box ({dw}×{dd}) can be placed ({why ?? "ok"})");
+            }
             var pm = BuildingMesh.Make(park); Check(pm.vertexCount > 50 && pm.bounds.max.y < 12, $"service: park mesh has trees and stays low ({pm.vertexCount} verts, top {pm.bounds.max.y:0.0}m)");
         }
 
