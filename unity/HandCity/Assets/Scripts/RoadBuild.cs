@@ -274,9 +274,11 @@ namespace HandCity
                     cin = new List<Vector3>(); cout = new List<Vector3>();
                     for (int t = 0; t <= m; t++) { float f = t / (float)m; cin.Add(Arc(P, aIn, bIn, f, gap)); cout.Add(Arc(P, aOut, bOut, f, gap)); }
                 }
+                else if (gap < 165 && Fillet(aIn, aOut, D[i], bIn, bOut, D[jn], Junctions.CornerRadius(arms[i].road.kind, arms[jn].road.kind, gap), out cin, out cout)) MaxTurn = Mathf.Max(MaxTurn, Turn(cin));
                 else
                 {
-                    // 안쪽 모서리: 두 연석 선이 만나는 곳을 향해 휘는 곡선 (둥근 연석). 거의 일직선이면 곧게.
+                    if (gap < 165) FilletMiss++;
+                    // 둥근 연석을 놓을 자리가 없을 때: 두 연석 선이 만나는 곳을 향해 휘는 곡선. 거의 일직선이면 곧게.
                     int m = gap < 165 ? 8 : 1;
                     cin = Bez(aIn, Meet(aIn, D[i], bIn, D[jn]), bIn, m);
                     cout = Bez(aOut, Meet(aOut, D[i], bOut, D[jn]), bOut, m);
@@ -306,6 +308,63 @@ namespace HandCity
                     Rect(k, e + d * 4.4f - R * (hw * .5f - .1f), d, R, .4f, hw - .4f, y);                 // 정지선: 들어오는 쪽 차로만
                 }
             return ring;
+        }
+
+        /// <summary>시험용: 둥근 연석을 못 놓은 모서리 수, 둥근 연석에서 가장 크게 꺾인 각(도).</summary>
+        public static int FilletMiss; public static float MaxTurn;
+        static float Turn(List<Vector3> p)
+        {
+            float mx = 0;
+            for (int i = 1; i < p.Count - 1; i++)
+            {
+                var a = Flat(p[i] - p[i - 1]); var b = Flat(p[i + 1] - p[i]);
+                if (a.sqrMagnitude < .01f || b.sqrMagnitude < .01f) continue;
+                mx = Mathf.Max(mx, Vector3.Angle(a, b));
+            }
+            return mx;
+        }
+
+        /// <summary>안쪽 모서리를 둥근 연석으로: 두 연석 선(팔 끝에서 바깥 방향 da·db)이 만나는 X에서 반지름 R 원이 양쪽 선에 닿게.
+        /// 팔 끝 → 접점까지는 곧은 연석, 접점 사이는 원호. 보도 바깥선은 같은 중심의 작은 원호 (보도보다 R이 작으면 뾰족하게).
+        /// 자리가 모자라면 R을 줄이고, 연석 선이 교차로 쪽에서 안 만나면 false.</summary>
+        public static bool Fillet(Vector3 aIn, Vector3 aOut, Vector3 da, Vector3 bIn, Vector3 bOut, Vector3 db, float R, out List<Vector3> cin, out List<Vector3> cout)
+        {
+            cin = cout = null;
+            float den = da.x * db.z - da.z * db.x; if (Mathf.Abs(den) < 1e-4f) return false;
+            var w = bIn - aIn; float t = (w.x * db.z - w.z * db.x) / den, u = (w.x * da.z - w.z * da.x) / den;
+            if (t > .05f || u > .05f || t < -60 || u < -60) return false;
+            float half = Vector3.Angle(Flat(da), Flat(db)) * .5f * Mathf.Deg2Rad; if (half < .05f) return false;
+            float tanH = Mathf.Tan(half), sinH = Mathf.Sin(half);
+            R = Mathf.Min(R, Mathf.Max(0, -t) * tanH, Mathf.Max(0, -u) * tanH); if (R < .4f) return false;
+            float y0 = aIn.y, y1 = bIn.y;
+            var X = Flat(aIn) + Flat(da) * t; float lt = R / tanH;
+            var Ta = X + Flat(da) * lt; var Tb = X + Flat(db) * lt;
+            var bis = (Flat(da) + Flat(db)).normalized; var C = X + bis * (R / sinH);
+            Vector3 sa = Flat(aOut - aIn), sb = Flat(bOut - bIn);   // 보도 폭 (블록 쪽)
+            float swa = sa.magnitude, swb = sb.magnitude;
+            var Xo = X + bis * (Mathf.Max(swa, swb) / sinH);           // 바깥선끼리 만나는 곳 (같은 폭일 때)
+            var va = Ta - C; var vb = Tb - C;
+            float a0 = Mathf.Atan2(va.z, va.x), sweep = Mathf.DeltaAngle(a0 * Mathf.Rad2Deg, Mathf.Atan2(vb.z, vb.x) * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+            int m = Mathf.Max(3, Mathf.CeilToInt(Mathf.Abs(sweep) * Mathf.Rad2Deg / 9f));
+            cin = new List<Vector3>(m + 3); cout = new List<Vector3>(m + 3);
+            bool headA = (Flat(aIn) - Ta).sqrMagnitude > .01f, tailB = (Flat(bIn) - Tb).sqrMagnitude > .01f;
+            int total = m + 1 + (headA ? 1 : 0) + (tailB ? 1 : 0), idx = 0;
+            float Y(int k) => Mathf.Lerp(y0, y1, total <= 1 ? 0 : k / (float)(total - 1));
+            if (headA) { cin.Add(aIn); cout.Add(aOut); idx++; }
+            for (int k = 0; k <= m; k++, idx++)
+            {
+                float f = k / (float)m, ang = a0 + sweep * f;
+                var dir = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang));
+                var pi = C + dir * R; float sw = Mathf.Lerp(swa, swb, f), ro = R - sw;
+                Vector3 po;
+                if (ro > .25f) po = C + dir * ro;
+                else po = f < .5f ? Vector3.Lerp(Ta + sa, Xo, f * 2) : Vector3.Lerp(Xo, Tb + sb, f * 2 - 1);
+                float y = Y(idx); cin.Add(pi + Vector3.up * y); cout.Add(po + Vector3.up * y);
+            }
+            if (tailB) { cin.Add(bIn); cout.Add(bOut); }
+            if (!headA) { cin[0] = aIn; cout[0] = aOut; }
+            if (!tailB) { cin[^1] = bIn; cout[^1] = bOut; }
+            return true;
         }
 
         /// <summary>흰 칠 직사각형: 가운데 c, 앞 d로 길이 len, 옆 R로 폭 w.</summary>
