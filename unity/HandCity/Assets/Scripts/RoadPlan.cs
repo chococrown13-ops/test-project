@@ -6,6 +6,7 @@
 //   4) 검사: 새 도로 위 교차로끼리 25m보다 가까움, 기존 도로 위 교차로와 25m보다 가까움, 30도보다 비스듬히 만남 → 막고 까닭을 보여 줌
 // 거리·대로만 해당. 산책로(교차로 없음)와 고속도로(위로 넘어감)는 예전 끝 붙이기 그대로.
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace HandCity
@@ -20,6 +21,7 @@ namespace HandCity
 
     public static class Planner
     {
+        public static bool Log;
         public const float NodeSnap = 15f, GapMin = 25f, StubMin = 16f, MinAngle = 30f, AngleSnap = 7f;
 
         public static bool Joins(RoadKind k) => k is RoadKind.Street or RoadKind.Avenue;
@@ -96,6 +98,7 @@ namespace HandCity
             }
             if (D2(c[0], c[^1]) < 1 && c.Count <= 2) { plan.Err = "너무 짧아요"; plan.ErrAt = c[0]; return plan; }
 
+            if (Log) Debug.Log($"PLANLOG after1 snapped {snapped[0]},{snapped[1]} c0 {c[0]:F1} cN {c[^1]:F1} n={c.Count}");
             // 2) 각도 맞추기: 곧은 도로(점 2개)에서 한쪽 끝만 붙었을 때
             if (c.Count == 2 && (snapped[0] != 0) != (snapped[1] != 0))
             {
@@ -121,6 +124,26 @@ namespace HandCity
                 }
             }
 
+            // 2-b) 안 붙은 끝이 (각도를 맞춘 뒤에도) 다른 도로 끝을 스치고 조금(16m 안) 지나가면 그 끝에서 멈춤 (2026-12-19 사용자 사진:
+            //      도로 끝을 13m 지나쳐 끝난 거리 + 그 너머 이어 그린 거리 → 대로 끝이 꺾여 붙고 교차로가 겹쳐 보임)
+            for (int e = 0; e < 2; e++)
+            {
+                if (snapped[e] != 0 || c.Count < 2) continue;
+                float L = Geo.Length(c); Node pick = null; float ps = 0, best = StubMin;
+                foreach (var n in nodes)
+                {
+                    if (!n.End || n == at[1 - e]) continue;
+                    // 보도끼리 닿을 만큼(TuckEnds와 같은 거리) 스치면: 13m 옆을 지나간 선이 대로 끝을 끌어당겨 T자로 꺾었음
+                    float sn = Junctions.ArcAt(c, n.P, out float dn); if (dn > Rules.RoadOuter(kind) + Rules.RoadOuter(n.Roads[0].kind) + 2) continue;
+                    float tail = e == 0 ? sn : L - sn;
+                    if (tail > .5f && tail < best) { best = tail; pick = n; ps = sn; }
+                }
+                if (pick == null) continue;
+                c = e == 0 ? Junctions.Slice(c, ps, L) : Junctions.Slice(c, 0, ps);
+                c = c.ConvertAll(F); c[e == 0 ? 0 : c.Count - 1] = pick.P; plan.Corners = c;
+                snapped[e] = 1; at[e] = pick; plan.Marks.Add((pick.P, 0));
+            }
+            if (Log) Debug.Log($"PLANLOG after2b snapped {snapped[0]},{snapped[1]} c0 {c[0]:F1} cN {c[^1]:F1} n={c.Count} nodes {string.Join(" ", nodes.Select(x => $"{x.P:F1}{(x.End ? "E" : "")}"))}");
             // 3) 꼬리 자르기 + 4) 검사 (새 도로가 지나가며 만드는 교차로들)
             for (int pass = 0; pass < 3; pass++)
             {

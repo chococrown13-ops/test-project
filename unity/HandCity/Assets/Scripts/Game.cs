@@ -75,7 +75,7 @@ namespace HandCity
             BuildUi();
             if (url.Contains("sketch")) Demo.Sketch(this);
             if (labRes != null) ShowLab();
-            CamCtl.Log = url.Contains("camlog");
+            CamCtl.Log = url.Contains("camlog"); Planner.Log = url.Contains("roadlog");
             if (url.Contains("prof")) prof = new Prof(Ui.Root) { Extra = () => view.Stats() };
             Toast("WASD 이동 · 휠 확대 · 오른쪽 끌기로 돌리기 · Ctrl+Z 되돌리기", 6);
         }
@@ -266,6 +266,11 @@ namespace HandCity
                 r = W.JoinEnds(r, null);   // 같은 종류 도로 끝에 이어 그렸으면 한 도로로 (이은 자리는 둥글게)
                 if (W.ClearTreesRoad(r.pts, Rules.RoadOuter(kind)) > 0) view.TreesChanged();
                 view.AddRoad(r);
+                if (url.Contains("roadlog"))
+                {
+                    foreach (var q in W.Roads) Debug.Log($"ROADLOG road {q.id} {q.kind} n={q.pts.Count} {q.pts[0]:F1} -> {q.pts[^1]:F1}");
+                    foreach (var j in view.Junctions) Debug.Log($"ROADLOG junc {j.P:F1} " + string.Join(" ", j.Arms.Select(a => $"[{a.road.id} s{a.s:0.0} sg{a.sign} cut{a.cut:0.0} dir{a.dir:F2} walk{a.Walk}]")));
+                }
                 Toast($"{Rules.Name(kind)} {Geo.Length(r.pts):0}m · {Ui.Won(previewCost)}");
             }
             else if (drawing && previewErr != null && previewPts != null && previewPts.Count >= 2) Toast(previewErr, 2, true);

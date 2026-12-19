@@ -414,6 +414,7 @@ namespace HandCity
             return nr;
         }
 
+        static bool OnRoad(Road o, Vector3 e) { Geo.Closest(o.pts, e, out float d, out _); return d < 1; }
         static bool Near(Road q, Vector3 e) { Geo.Closest(q.pts, e, out float d, out _); return d < Rules.RoadOuter(q.kind) + 1; }
 
         /// <summary>a(끝 = 이은 자리) 뒤에 b(시작 = 이은 자리)를 붙이고, 이은 자리 모서리를 반지름 rad 원호로. 거의 되돌아가면 null.</summary>
@@ -462,7 +463,7 @@ namespace HandCity
                     // 다른 도로 끝과 이미 만나는 끝(교차로)은 건드리지 않음
                     bool joined = false;
                     foreach (var o in Roads)
-                        if (o != r && o != nr && o.pts.Count > 0 && (Vector3.Distance(Flat0(o.pts[0]), Flat0(e)) < 1 || Vector3.Distance(Flat0(o.pts[^1]), Flat0(e)) < 1)) { joined = true; break; }
+                        if (o != r && o != nr && o.pts.Count > 1 && OnRoad(o, e)) { joined = true; break; }   // 끝끼리든 다른 도로 가운데(T자)든 이미 붙은 끝 (2026-12-19: T자로 붙은 대로 끝이 새 도로로 끌려가 꺾였음)
                     if (joined) continue;
                     // 나란히 달리는 도로 끝은 붙이지 않음 (만나는 각도 30도 이상만)
                     var tan = Geo.Tangent(nr.pts, seg);
