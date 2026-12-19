@@ -15,7 +15,7 @@ namespace HandCity.EditorTools
         public static void Run()
         {
             fails = 0;
-            GeoTests(); WorldTests(); SaveTests(); PlaceTests(); ReviewTests(); JunctionTests(); RoadLookTests(); ScaleTests(); TuckTests(); RoadLabTests();
+            GeoTests(); WorldTests(); SaveTests(); PlaceTests(); ReviewTests(); JunctionTests(); RoadLookTests(); ScaleTests(); TuckTests(); RoadLabTests(); BldPlaceTests();
             Debug.Log(fails == 0 ? "HCTEST PASS" : $"HCTEST FAIL {fails}");
             if (Application.isBatchMode) EditorApplication.Exit(fails == 0 ? 0 : 1);
         }
@@ -418,6 +418,45 @@ namespace HandCity.EditorTools
         }
 
         // 사용자 직접 해 보기에서 찾음 (2026-12-18): 기존 도로 끝 바로 너머로 새 도로를 그으면 끝이 짧은 꼬리로 남아 눈물방울 교차로
+        /// <summary>도로에 건물 붙이기 (2026-12-19 직접 해 보기: 줄지어 짓기·교차로 모퉁이·굽은 도로 안쪽이 빨갛게 막혔음)</summary>
+        static void BldPlaceTests()
+        {
+            static List<Vector3> Line(params Vector3[] a) => Geo.Resample(new List<Vector3>(a), 2f);
+            var w = Flat();
+            w.Roads.Add(new Road { id = 1, kind = RoadKind.Street, pts = Line(new Vector3(-80, 0, 0), new Vector3(80, 0, 0)) });
+            w.Roads.Add(new Road { id = 2, kind = RoadKind.Street, pts = Line(new Vector3(0, 0, 0), new Vector3(0, 0, -80)) });
+            var arc = new List<Vector3>(); for (int i = 0; i <= 36; i++) { float a = Mathf.PI * i / 36; arc.Add(new Vector3(200 + 22 * Mathf.Cos(a), 0, 22 * Mathf.Sin(a))); }
+            w.Roads.Add(new Road { id = 3, kind = RoadKind.Street, pts = Geo.Resample(arc, 2f) });
+            Bld Put(BldKind k, Vector2 click)
+            {
+                var b = new Bld { id = w.NextId++, kind = k, w = k == BldKind.House ? 8 : 12, d = 10, floors = 2 };
+                w.Place(b, click); var err = w.CheckBld(b);
+                Check(err == null && Vector2.Distance(b.c, click) < 22, $"place {k} at ({click.x:0},{click.y:0}): fits ({err ?? "ok"}) near the click ({Vector2.Distance(b.c, click):0.0}m)");
+                w.Blds.Add(b); return b;
+            }
+            float Gap(Bld a, Bld b) => Mathf.Abs(a.c.x - b.c.x) - (a.w + b.w) / 2;
+            var A = Put(BldKind.House, new Vector2(-40, 15));
+            var B = Put(BldKind.House, new Vector2(-34, 15));   // A와 겹치게 누름 → 옆으로
+            var C = Put(BldKind.House, new Vector2(-19, 15));   // B에서 3.5m → 붙임
+            Check(Mathf.Abs(Gap(A, B) - 1.5f) < .3f && Mathf.Abs(Gap(B, C) - 1.5f) < .3f && A.yaw == B.yaw && B.yaw == C.yaw, $"place: a row of houses keeps a 1.5m side yard ({Gap(A, B):0.00}, {Gap(B, C):0.00})");
+            Put(BldKind.House, new Vector2(-6, -12));          // 교차로 모퉁이 (두 도로 사이)
+            Put(BldKind.Shop, new Vector2(8, -12));
+            Put(BldKind.House, new Vector2(200, 10));          // 굽은 도로 안쪽
+            {   // 사선 도로와 줄지은 집 사이 좁은 틈: 사선 도로 쪽을 보고 지음
+                w.Roads.Add(new Road { id = 4, kind = RoadKind.Street, pts = Line(new Vector3(-80, 0, 300), new Vector3(80, 0, 300)) });
+                w.Roads.Add(new Road { id = 5, kind = RoadKind.Street, pts = Line(new Vector3(0, 0, 300), new Vector3(60, 0, 360)) });
+                for (int i = 0; i < 4; i++) Put(BldKind.House, new Vector2(-40 + 9.5f * i, 315));
+                Put(BldKind.House, new Vector2(4, 318));
+                // 집 줄과 교차로 사이를 눌러도 길 건너(아래로 뻗은 도로 옆)로 가지 않음
+                w.Roads.Add(new Road { id = 6, kind = RoadKind.Street, pts = Line(new Vector3(0, 0, 300), new Vector3(0, 0, 220)) });
+                var x = new Bld { id = w.NextId++, kind = BldKind.House, w = 8, d = 10, floors = 2 }; w.Place(x, new Vector2(-4, 312));
+                Check(x.c.y > 300, $"place: a full spot never jumps across the street ({x.c.x:0.0},{x.c.y:0.0})");
+            }
+            // 고치기: 자기 자신은 피하지 않음
+            var e = new Bld { id = A.id, kind = A.kind, w = A.w, d = A.d, floors = 2 }; w.Place(e, A.c, A.id);
+            Check(Vector2.Distance(e.c, A.c) < .01f, $"place: editing a building does not push it away from itself ({Vector2.Distance(e.c, A.c):0.00})");
+        }
+
         static void TuckTests()
         {
             static List<Vector3> Line(Vector3 a, Vector3 b) => Geo.Resample(new List<Vector3> { a, b }, 2f);

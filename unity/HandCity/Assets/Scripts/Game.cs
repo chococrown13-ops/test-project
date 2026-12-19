@@ -300,7 +300,7 @@ namespace HandCity
         static Bld Clone(Bld b) => new Bld { id = b.id, kind = b.kind, c = b.c, yaw = b.yaw, w = b.w, d = b.d, floors = b.floors, seed = b.seed };
 
         /// <summary>상자를 p 가까이 놓음. 도로가 가까우면 앞면이 도로를 보게 줄을 맞춤.</summary>
-        public void Place(Bld b, Vector2 p) => W.Place(b, p);
+        public void Place(Bld b, Vector2 p) => W.Place(b, p, b == sk ? editingId : -1);
 
         Vector3 HandlePos(int i)
         {

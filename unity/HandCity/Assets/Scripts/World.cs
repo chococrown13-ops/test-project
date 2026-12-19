@@ -134,21 +134,97 @@ namespace HandCity
         public int MonthUpkeep() => Mathf.RoundToInt(RoadLength * 0.6f) + Blds.Count * 6 + Trees.Count / 50;
         public int EndMonth() { int n = MonthTax() - MonthUpkeep(); Money += n; return n; }
 
-        /// <summary>건물을 가장 가까운 땅 위 도로에 줄 맞춤: 앞(-z)이 도로를 봄.</summary>
-        public void Place(Bld b, Vector2 p)
+        /// <summary>건물을 가장 가까운 땅 위 도로에 줄 맞춤: 앞(-z)이 도로를 봄.
+        /// 누른 자리가 다른 도로(교차로 모퉁이)·이웃 건물과 겹치면 도로를 따라 가장 가까운 빈자리로 미끄러지고,
+        /// 굽은 도로 안쪽이면 조금 뒤로 물러남. 이웃이 4m 안이면 일정한 틈(BldGap)으로 붙임 (2026-12-19 직접 해 보기).</summary>
+        public void Place(Bld b, Vector2 p, int ignoreId = -1)
         {
-            Road best = null; float bd = 34; Vector3 q = default; int seg = 0;
+            var near = new List<(float d, Road r, Vector3 q, int seg)>();
             foreach (var r in RoadsNear(Grid<Road>.Around(p, 34 - Pad + 1)))
             {
                 if (r.kind is RoadKind.Path or RoadKind.Highway) continue;   // 고속도로·산책로 옆에는 줄 맞추지 않음
                 var c = Geo.Closest(r.pts, Geo.Up(p), out float d, out int s);
-                if (d < bd && c.y < 1) { bd = d; best = r; q = c; seg = s; }
+                if (d < 34 && c.y < 1) near.Add((d, r, c, s));
             }
-            if (best == null) { b.c = p; return; }
-            var t = Geo.Tangent(best.pts, seg); var n = new Vector2(-t.z, t.x);   // 도로 옆 방향
-            var toP = p - Geo.Flat(q); if (Vector2.Dot(toP, n) < 0) n = -n;          // 건물이 놓일 쪽
+            if (near.Count == 0) { b.c = p; return; }
+            near.Sort((x, y) => x.d.CompareTo(y.d));
+            Vector2 c0 = default; float y0 = 0;
+            for (int i = 0; i < near.Count; i++)
+            {
+                var (_, best, q, seg) = near[i];
+                var t0 = Geo.Tangent(best.pts, seg); var tf = new Vector2(t0.x, t0.z);
+                var toP = p - Geo.Flat(q); float side = tf.x * toP.y - tf.y * toP.x >= 0 ? 1 : -1;   // 도로 왼쪽(+)·오른쪽(-)
+                SnapOn(b, best, p, side, 0);
+                if (i == 0) { c0 = b.c; y0 = b.yaw; }
+                if (Free(b, ignoreId) && !Across(p, b.c)) { Abut(b, best, p, tf, side, ignoreId); return; }
+                // 이 도로를 따라 가장 가까운 빈자리 (모퉁이·이웃), 굽은 안쪽이면 조금 뒤로
+                float lim = b.w + 12;
+                var cands = new List<(float cost, float s, float push)>();
+                for (float s = 0; s <= lim; s += .5f) for (int k = 0; k <= 3; k++) { cands.Add((s + 1.5f * k, s, k)); if (s > 0) cands.Add((s + 1.5f * k, -s, k)); }
+                cands.Sort((x, y) => x.cost.CompareTo(y.cost));
+                foreach (var (_, s, push) in cands)
+                    if (SnapOn(b, best, p + tf * s, side, push, s != 0) && Free(b, ignoreId) && !Across(p, b.c)) return;
+            }
+            b.c = c0; b.yaw = y0;   // 어느 도로 옆에도 빈자리가 없음: 가장 가까운 도로 옆 그대로 (빨간 상자로 이유를 보여 줌)
+        }
+
+        /// <summary>누른 곳에서 건물 가운데까지 가는 길에 땅 위 도로를 건너는지 (길 건너편으로 옮기지 않음).</summary>
+        bool Across(Vector2 a, Vector2 c)
+        {
+            var box = Rect.MinMaxRect(Mathf.Min(a.x, c.x), Mathf.Min(a.y, c.y), Mathf.Max(a.x, c.x), Mathf.Max(a.y, c.y));
+            foreach (var r in RoadsNear(box))
+            {
+                if (r.kind is RoadKind.Path) continue;
+                for (int i = 0; i < r.pts.Count - 1; i++)
+                    if (r.pts[i].y < 1 && Geo.SegCross(a, c, Geo.Flat(r.pts[i]), Geo.Flat(r.pts[i + 1]), out _, out _)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>건물 사이 틈: 집은 옆마당 1.5m, 상점·사무실은 벽을 붙여 0.5m.</summary>
+        public static float BldGap(BldKind k) => k == BldKind.House ? 1.5f : .5f;
+
+        /// <summary>도로 r에서 p와 가장 가까운 곳 옆(side 쪽)에 놓음. 다리 위거나 도로 끝을 넘어가면 false.</summary>
+        bool SnapOn(Bld b, Road r, Vector2 p, float side, float push, bool slid = false)
+        {
+            var q = Geo.Closest(r.pts, Geo.Up(p), out _, out int seg);
+            if (q.y >= 1) return false;
+            var t = Geo.Tangent(r.pts, seg);
+            var a = Geo.Flat(r.pts[0]); var e = Geo.Flat(r.pts[^1]); var fq = Geo.Flat(q);
+            if (slid && (Vector2.Distance(fq, a) < .01f || Vector2.Distance(fq, e) < .01f)) return false;   // 미끄러져 도로 끝을 돌아가지 않음
+            var n = new Vector2(-t.z, t.x) * side;   // 도로 옆 방향 (건물 쪽)
             b.yaw = Mathf.Atan2(n.x, n.y) * Mathf.Rad2Deg;
-            b.c = Geo.Flat(q) + n * (Rules.RoadOuter(best.kind) + Rules.Setback(b.kind) + b.d / 2);
+            b.c = fq + n * (Rules.RoadOuter(r.kind) + Rules.Setback(b.kind) + push + b.d / 2);
+            return true;
+        }
+
+        /// <summary>도로·다른 건물(틈 포함)과 겹치지 않는지.</summary>
+        bool Free(Bld b, int ignoreId)
+        {
+            foreach (var r in RoadsNear(Grid<Bld>.Bounds(b))) if (Geo.LineHitsBox(r.pts, Rules.RoadOuter(r.kind) - .3f, b.c, b.yaw, b.w, b.d)) return false;
+            float g = BldGap(b.kind);
+            foreach (var o in BldsNear(Grid<Bld>.Bounds(b)))
+                if (o.id != ignoreId && Geo.BoxesOverlap(b.c, b.yaw, b.w + 2 * g, b.d, o.c, o.yaw, o.w, o.d)) return false;
+            return true;
+        }
+
+        /// <summary>도로를 따라 4m 안에 이웃 건물이 있으면 틈만 남기고 붙임.</summary>
+        void Abut(Bld b, Road r, Vector2 p, Vector2 tf, float side, int ignoreId)
+        {
+            var c0 = b.c; float y0 = b.yaw; float bestS = 0;
+            foreach (float dir in new[] { 1f, -1f })
+                for (int k = 1; k <= 16; k++)
+                {
+                    float s = dir * .25f * k;
+                    bool ok = SnapOn(b, r, p + tf * s, side, 0, true) && Free(b, ignoreId);
+                    if (ok) continue;
+                    // 막힘: 건물 때문일 때만 붙임 (도로 쪽으로는 끌려가지 않음)
+                    bool byBld = false; float g = BldGap(b.kind);
+                    foreach (var o in BldsNear(Grid<Bld>.Bounds(b))) if (o.id != ignoreId && Geo.BoxesOverlap(b.c, b.yaw, b.w + 2 * g, b.d, o.c, o.yaw, o.w, o.d)) byBld = true;
+                    if (byBld && k > 1 && (bestS == 0 || Mathf.Abs(s) < Mathf.Abs(bestS))) bestS = s - dir * .25f;
+                    break;
+                }
+            if (bestS != 0) SnapOn(b, r, p + tf * bestS, side, 0); else { b.c = c0; b.yaw = y0; }
         }
 
         // ---- 놓기 검사
