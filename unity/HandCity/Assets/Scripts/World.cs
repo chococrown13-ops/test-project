@@ -8,7 +8,7 @@ using UnityEngine;
 namespace HandCity
 {
     public enum RoadKind { Street, Avenue, Path, Highway }   // 저장은 숫자: 뒤에만 덧붙임
-    public enum BldKind { House, Shop, Office }
+    public enum BldKind { House, Shop, Office, Park, School }   // 저장은 숫자: 뒤에만 덧붙임 (공원·학교 2026-12-19)
     public enum Ground : byte { Grass, Sand, Rock, Water }
 
     /// <summary>도로: 중심선 점들. 점의 y = 땅에서 높이 (고가·다리, 2026-12-18부터. 옛 저장은 모두 0).</summary>
@@ -29,20 +29,26 @@ namespace HandCity
         // 높이: 다른 도로 위로 넘을 때 높이와 오르내리는 기울기
         public const float Clear = 7f;          // 다리 높이 (밑으로 차가 지나감)
         public static float Slope(RoadKind k) => k == RoadKind.Highway ? .05f : .07f;
-        public static string Name(BldKind k) => k switch { BldKind.Shop => "상점", BldKind.Office => "사무실", _ => "주택" };
-        public static int MaxFloors(BldKind k) => k switch { BldKind.Office => 14, BldKind.Shop => 5, _ => 6 };
+        public static string Name(BldKind k) => k switch { BldKind.Shop => "상점", BldKind.Office => "사무실", BldKind.Park => "공원", BldKind.School => "학교", _ => "주택" };
+        public static bool Service(BldKind k) => k is BldKind.Park or BldKind.School;
+        /// <summary>공원·학교가 닿는 거리 (건물 가운데에서 집 가운데까지, m).</summary>
+        public static float Reach(BldKind k) => k == BldKind.School ? 160 : k == BldKind.Park ? 90 : 0;
+        public const int ServiceBonus = 4;      // 공원·학교 하나씩 닿는 주민 한 명당 달마다 더 내는 세금
+        public static int MaxFloors(BldKind k) => k switch { BldKind.Office => 14, BldKind.Shop => 5, BldKind.Park => 1, BldKind.School => 4, _ => 6 };
         public static float FloorH(BldKind k) => k == BldKind.Office ? 3.6f : 3.2f;
-        public static float GroundH(BldKind k) => k == BldKind.House ? 3.4f : 4.2f;
+        public static float GroundH(BldKind k) => k switch { BldKind.House => 3.4f, BldKind.Park => .3f, _ => 4.2f };
         public const float MinSide = 6, MaxW = 80, MaxD = 36;
-        public static int CostPerM2(BldKind k) => k switch { BldKind.Office => 9, BldKind.Shop => 7, _ => 5 };
+        public static int CostPerM2(BldKind k) => k switch { BldKind.Office => 9, BldKind.Shop => 7, BldKind.Park => 3, BldKind.School => 8, _ => 5 };
+        /// <summary>건물 한 채 달마다 유지비. 공원은 넓이, 학교는 기본 + 넓이.</summary>
+        public static int Upkeep(Bld b) => b.kind switch { BldKind.Park => 10 + Mathf.RoundToInt(b.w * b.d / 60f), BldKind.School => 150 + Mathf.RoundToInt(Area(b) / 25f), _ => 6 };
         public const int TreeCost = 15;
         public const float Access = 14f;        // 건물 앞이 도로에서 이만큼 안이면 도로에 닿음
 
         public static float Area(Bld b) => b.w * b.d * b.floors;
         /// <summary>도로 보도에서 건물 앞면까지 (집은 앞마당, 2026-12-18 대지 꾸미기).</summary>
-        public static float Setback(BldKind k) => k == BldKind.House ? 3.5f : .6f;
+        public static float Setback(BldKind k) => k switch { BldKind.House => 3.5f, BldKind.School => 3f, BldKind.Park => 0, _ => .6f };
         public static int Residents(Bld b) => b.kind == BldKind.House ? Mathf.Max(1, Mathf.RoundToInt(Area(b) / 32f)) : b.kind == BldKind.Shop && b.floors > 1 ? Mathf.RoundToInt(b.w * b.d * (b.floors - 1) / 40f) : 0;
-        public static int Jobs(Bld b) => b.kind switch { BldKind.Office => Mathf.RoundToInt(Area(b) / 22f), BldKind.Shop => Mathf.Max(1, Mathf.RoundToInt(b.w * b.d / 25f)), _ => 0 };
+        public static int Jobs(Bld b) => b.kind switch { BldKind.Office => Mathf.RoundToInt(Area(b) / 22f), BldKind.Shop => Mathf.Max(1, Mathf.RoundToInt(b.w * b.d / 25f)), BldKind.School => Mathf.RoundToInt(Area(b) / 60f), _ => 0 };   // 학교 선생님은 업무 일자리로 셈
         public static int Cost(Bld b) => Mathf.RoundToInt(Area(b) * CostPerM2(b.kind) / 10f) * 10;
         public static float Height(Bld b) => GroundH(b.kind) + FloorH(b.kind) * (b.floors - 1);
     }
@@ -55,6 +61,8 @@ namespace HandCity
         public const float Work = .6f;          // 주민 중 일하는 사람
         public const float Shop = .12f;         // 주민 한 명당 상점 일자리 (손님이 받쳐 주는 만큼)
         public int Homes, Pop, ShopJobs, ShopFilled, OfficeJobs, OfficeFilled;
+        public int ParkHomes, SchoolHomes, Bonus;      // 공원·학교가 닿는 집 칸, 그 덕에 더 내는 세금
+        public float Fill => Homes > 0 ? (float)Pop / Homes : 0;   // 집이 찬 비율 (모든 집이 같은 비율로 참)
         public float R, C, O;
         public int Vacant => Homes - Pop;
         public static Demand Of(int homes, int shopJobs, int officeJobs)
@@ -129,6 +137,7 @@ namespace HandCity
         [NonSerialized] object roadList, bldList;
         [NonSerialized] int residents, jobs, shopJobs;
         [NonSerialized] Demand demand;
+        [NonSerialized] readonly List<Bld> svc = new();
 
         /// <summary>도로 지문: 목록·개수·점 수·끝점이 바뀌면 달라짐.</summary>
         long RoadPrint()
@@ -157,14 +166,27 @@ namespace HandCity
             residents = jobs = shopJobs = 0;
             foreach (var b in Blds) if (Reaches(b)) { residents += Rules.Residents(b); jobs += Rules.Jobs(b); if (b.kind == BldKind.Shop) shopJobs += Rules.Jobs(b); }
             demand = Demand.Of(residents, shopJobs, jobs - shopJobs);
+            // 공원·학교가 닿는 집 (2026-12-19): 사는 사람 비율만큼 세금을 더 냄
+            svc.Clear(); foreach (var b in Blds) if (Rules.Service(b.kind) && Reaches(b)) svc.Add(b);
+            if (svc.Count > 0)
+            {
+                foreach (var b in Blds)
+                {
+                    if (b.kind != BldKind.House || !Reaches(b)) continue;
+                    bool park = false, school = false;
+                    foreach (var s in svc) { float r = Rules.Reach(s.kind); if ((s.c - b.c).sqrMagnitude < r * r) { if (s.kind == BldKind.Park) park = true; else school = true; } }
+                    int n = Rules.Residents(b); if (park) demand.ParkHomes += n; if (school) demand.SchoolHomes += n;
+                }
+                demand.Bonus = Mathf.RoundToInt(demand.Fill * (demand.ParkHomes + demand.SchoolHomes) * Rules.ServiceBonus);
+            }
             statFp = fp;
         }
 
         /// <summary>한 달 결산: 세금 - 유지비. 돌려준 값은 이번 달 수지.</summary>
         /// <summary>Day가 막 30의 배수가 됐을 때 결산하는 달 (1~12).</summary>
         public static int SettledMonth(int day) => (day - 1) / 30 % 12 + 1;
-        public int MonthTax() { var d = D; return d.Pop * 14 + (d.ShopFilled + d.OfficeFilled) * 18; }   // 사는 사람·채운 일자리만 (빈집·빈 사무실은 세금 없음)
-        public int MonthUpkeep() => Mathf.RoundToInt(RoadLength * 0.6f) + Blds.Count * 6 + Trees.Count / 50;
+        public int MonthTax() { var d = D; return d.Pop * 14 + d.Bonus + (d.ShopFilled + d.OfficeFilled) * 18; }   // 사는 사람·채운 일자리만 (빈집·빈 사무실은 세금 없음)
+        public int MonthUpkeep() { int u = Mathf.RoundToInt(RoadLength * 0.6f) + Trees.Count / 50; foreach (var b in Blds) u += Rules.Upkeep(b); return u; }
         public int EndMonth() { int n = MonthTax() - MonthUpkeep(); Money += n; return n; }
 
         /// <summary>건물을 가장 가까운 땅 위 도로에 줄 맞춤: 앞(-z)이 도로를 봄.
@@ -215,7 +237,7 @@ namespace HandCity
         }
 
         /// <summary>건물 사이 틈: 집은 옆마당 1.5m, 상점·사무실은 벽을 붙여 0.5m.</summary>
-        public static float BldGap(BldKind k) => k == BldKind.House ? 1.5f : .5f;
+        public static float BldGap(BldKind k) => k is BldKind.House or BldKind.Park or BldKind.School ? 1.5f : .5f;
 
         /// <summary>도로 r에서 p와 가장 가까운 곳 옆(side 쪽)에 놓음. 다리 위거나 도로 끝을 넘어가면 false.</summary>
         bool SnapOn(Bld b, Road r, Vector2 p, float side, float push, bool slid = false)

@@ -21,7 +21,7 @@ namespace HandCity
         {
             (ToolId.Select, "선택", "V"),
             (ToolId.Street, "거리", "1"), (ToolId.Avenue, "대로", "2"), (ToolId.Path, "산책로", "3"), (ToolId.Highway, "고속도로", "H"),
-            (ToolId.House, "주택", "4"), (ToolId.Shop, "상점", "5"), (ToolId.Office, "사무실", "6"),
+            (ToolId.House, "주택", "4"), (ToolId.Shop, "상점", "5"), (ToolId.Office, "사무실", "6"), (ToolId.Park, "공원", "P"), (ToolId.School, "학교", "K"),
             (ToolId.Tree, "나무", "7"), (ToolId.Grass, "풀", "8"), (ToolId.Sand, "모래", "9"), (ToolId.Rock, "바위", ""), (ToolId.Water, "물", "0"),
             (ToolId.Erase, "헐기", "X"),
         };
@@ -59,7 +59,7 @@ namespace HandCity
             Pin((RectTransform)tod.transform, new Vector2(1, 1), new Vector2(-126, -28));
 
             // ---- 아래 도구 막대
-            float bw = 104, gap = 8, sepW = 22; int groups = 5;
+            float bw = 84, gap = 6, sepW = 18; int groups = 5;
             float total = Tools.Length * bw + (Tools.Length - 1) * gap + (groups - 1) * sepW + 32;
             var bar = Pin(Ui.Box(R, 0, 0, total, 96, Ui.Paper, true, "tools"), new Vector2(.5f, 0), new Vector2(0, 16));
             float x = 16; ToolId prev = ToolId.Select;
@@ -69,7 +69,7 @@ namespace HandCity
                 prev = t;
                 var tt = t; var b = Ui.Btn(bar, "", x, 12, bw, 72, () => SetTool(tt), Color.white);
                 var bt = b.transform;
-                Ui.Text(bt, name, 0, 10, bw, 34, 26, Ui.Ink, TextAlignmentOptions.Center, true);
+                Ui.Text(bt, name, 0, 10, bw, 34, 24, Ui.Ink, TextAlignmentOptions.Center, true);
                 Ui.Text(bt, key, 0, 44, bw, 22, 17, Ui.Dim, TextAlignmentOptions.Center);
                 toolBtn[t] = b.GetComponent<Image>();
                 x += bw + gap;
@@ -101,7 +101,7 @@ namespace HandCity
             RefreshTools();
         }
 
-        static int Group(ToolId t) => t switch { ToolId.Select => 0, ToolId.Street or ToolId.Avenue or ToolId.Path or ToolId.Highway => 1, ToolId.House or ToolId.Shop or ToolId.Office => 2, ToolId.Erase => 4, _ => 3 };
+        static int Group(ToolId t) => t switch { ToolId.Select => 0, ToolId.Street or ToolId.Avenue or ToolId.Path or ToolId.Highway => 1, ToolId.House or ToolId.Shop or ToolId.Office or ToolId.Park or ToolId.School => 2, ToolId.Erase => 4, _ => 3 };
 
         TextMeshProUGUI Stat(Transform p, float x, string label)
         {
@@ -141,12 +141,31 @@ namespace HandCity
             if (toasts.Count > 4) { Destroy(toasts[0].rt.gameObject); toasts.RemoveAt(0); }
         }
 
+        /// <summary>건물 한 채에 몇 명이 사는지·일하는지 (고칠 때는 지금 찬 비율로, 2026-12-19).</summary>
+        string Occupancy(Bld b)
+        {
+            var d = W.D; bool live = editingId >= 0 && W.Connected(b);
+            int res = Rules.Residents(b), jobs = Rules.Jobs(b);
+            if (b.kind == BldKind.Park) return $"집 {Rules.Reach(b.kind):0}m 안 · 주민 세금 +{Rules.ServiceBonus} · 유지비 {Ui.Won(Rules.Upkeep(b))}/달";
+            if (b.kind == BldKind.School) return $"선생님 {jobs}명 · 집 {Rules.Reach(b.kind):0}m 안 · 주민 세금 +{Rules.ServiceBonus} · 유지비 {Ui.Won(Rules.Upkeep(b))}/달";
+            if (b.kind == BldKind.House)
+            {
+                if (!live) return $"주민 {res}명";
+                bool park = false, school = false;
+                foreach (var o in W.Blds) if (Rules.Service(o.kind) && (o.c - b.c).sqrMagnitude < Rules.Reach(o.kind) * Rules.Reach(o.kind)) { if (o.kind == BldKind.Park) park = true; else school = true; }
+                return $"주민 {Mathf.RoundToInt(res * d.Fill)}/{res}명 · 공원 {(park ? "가까움" : "멂")} · 학교 {(school ? "가까움" : "멂")}";
+            }
+            float f = b.kind == BldKind.Shop ? (d.ShopJobs > 0 ? (float)d.ShopFilled / d.ShopJobs : 0) : (d.OfficeJobs > 0 ? (float)d.OfficeFilled / d.OfficeJobs : 0);
+            string up = res > 0 ? $" · 위층 주민 {res}명" : "";
+            return live ? $"일자리 {Mathf.RoundToInt(jobs * f)}/{jobs}{up}" : $"일자리 {jobs}{up}";
+        }
+
         void ShowSketchPanel()
         {
             if (skPanel == null || sk == null) return;
             skPanel.gameObject.SetActive(true);
             skTitle.text = $"{Rules.Name(sk.kind)} · {(editingId >= 0 ? "고치는 중" : "스케치")}";
-            string who = sk.kind == BldKind.House ? $"주민 {Rules.Residents(sk)}명" : $"일자리 {Rules.Jobs(sk)}" + (Rules.Residents(sk) > 0 ? $" · 주민 {Rules.Residents(sk)}명" : "");
+            string who = Occupancy(sk);
             skBody.text = $"{sk.w:0.#} × {sk.d:0.#} m · {sk.floors}층 · 높이 {Rules.Height(sk):0}m\n바닥 {Rules.Area(sk):0}㎡ · {who}\n{(editingId >= 0 ? "고치는 값" : "짓는 값")} {Ui.Won(skCost)}" + (W.Connected(sk) ? "" : "\n<color=#c08020>도로가 멀어요: 짓고 나서도 비어 있어요</color>");
             skErrT.text = skErr ?? "";
             skBtns.Find("btn:demolish").gameObject.SetActive(editingId >= 0);

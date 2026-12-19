@@ -43,6 +43,13 @@ namespace HandCity
         public static Palette Colors(Bld b)
         {
             var r = new System.Random(b.seed); int t = Mathf.Clamp(Theme, 0, 3);
+            if (b.kind == BldKind.Park)   // 잔디·흙길·나무 (2026-12-19)
+                return new Palette { wall = Look.Hex(t == 3 ? "#9ccf6e" : "#7fae55"), glass = Look.Hex("#6fa8c8"), trim = Look.Hex("#d8c9a6"), roof = Look.Hex(r.NextDouble() < .5 ? "#4f8a3c" : "#5f9a45"), accent = Look.Hex("#7a5638"), dark = Look.Hex("#2a2622") };
+            if (b.kind == BldKind.School)   // 벽돌·크림 벽, 초록 칠판색 띠
+            {
+                string[] sw = { "#d9a066", "#c8734f", "#e8d6a8", "#e2b37a" };
+                return new Palette { wall = Look.Hex(sw[r.Next(sw.Length)]), glass = Look.Hex("#4c5a63"), trim = Look.Hex("#f4f1ea"), roof = Look.Hex("#8c8a86"), accent = Look.Hex(r.NextDouble() < .5 ? "#2f6b4f" : "#1f4f7a"), dark = Look.Hex("#2a2622") };
+            }
             string[] walls = (b.kind == BldKind.House ? houseWallsT : b.kind == BldKind.Shop ? shopWallsT : officeWallsT)[t];
             string glass = t switch { 1 => b.kind == BldKind.Office ? "#6f95ad" : "#4c5a63", 2 => "#7f9fb3", 3 => b.kind == BldKind.Office ? "#8fb8cf" : "#5b7385", _ => b.kind == BldKind.Office ? "#5d7f96" : "#3d4a55" };
             string trim = t switch { 1 => r.NextDouble() < .6 ? "#f7f5f0" : "#8a8580", 2 => "#f6f6f3", 3 => "#fffaf0", _ => r.NextDouble() < .7 ? "#f4f1ea" : "#3a3a3a" };
@@ -68,6 +75,7 @@ namespace HandCity
         /// <summary>멀리서 보는 간단한 모양 (덩어리 LOD1): 몸통·지붕 + 층마다 유리 띠 하나. 꼭짓점이 1/10쯤.</summary>
         public static void FillSimple(MeshKit k, Bld b)
         {
+            if (b.kind == BldKind.Park) { FillPark(k, b, false); return; }
             float W = b.w, D = b.d, gH = Rules.GroundH(b.kind), fH = Rules.FloorH(b.kind), top = Rules.Height(b);
             float x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2; bool house = b.kind == BldKind.House;
             bool gable = house && D <= 16 && Gable;
@@ -147,9 +155,19 @@ namespace HandCity
         [System.ThreadStatic] static bool shutters;
         public static void Fill(MeshKit k, Bld b)
         {
+            if (b.kind == BldKind.Park) { FillPark(k, b, true); return; }
             var r = new System.Random(b.seed);
             float W = b.w, D = b.d, gH = Rules.GroundH(b.kind), fH = Rules.FloorH(b.kind), top = Rules.Height(b);
             float x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2;
+            if (b.kind == BldKind.School)
+            {   // 국기 게양대 (앞 왼쪽 마당) + 앞면 위 시계
+                float px = x0 + 1.2f, pz = z0 - 1.6f;
+                k.Box(Trim, new Vector3(px - .08f, 0, pz - .08f), new Vector3(px + .08f, 8.5f, pz + .08f));
+                k.Box(Accent, new Vector3(px + .08f, 7.1f, pz - .03f), new Vector3(px + 2.1f, 8.3f, pz + .03f));
+                k.Box(Trim, new Vector3(-.9f, top - 2.1f, z0 - .12f), new Vector3(.9f, top - .3f, z0));
+                k.Box(Dark, new Vector3(-.06f, top - 1.3f, z0 - .16f), new Vector3(.06f, top - .55f, z0 - .12f));
+                k.Box(Dark, new Vector3(-.06f, top - 1.3f, z0 - .16f), new Vector3(.5f, top - 1.18f, z0 - .12f));
+            }
             bool office = b.kind == BldKind.Office, shop = b.kind == BldKind.Shop, house = b.kind == BldKind.House;
             float bay = office ? 3.0f : 3.6f;
 
@@ -226,6 +244,46 @@ namespace HandCity
                     }
                 if (office && b.floors >= 6) k.Box(Trim, new Vector3(x0 + W * .3f, top, z0 + D * .3f), new Vector3(x1 - W * .3f, top + 3.2f, z1 - D * .3f));
             }
+        }
+
+        /// <summary>공원: 잔디 판 + 둘레 돌 띠 + 십자 흙길 + 가운데 분수 + 나무·벤치. near=false면 나무만 단순하게.</summary>
+        static void FillPark(MeshKit k, Bld b, bool near)
+        {
+            var r = new System.Random(b.seed);
+            float W = b.w, D = b.d, x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2, h = .3f, pw = Mathf.Min(2.4f, Mathf.Min(W, D) * .12f);
+            k.Box(Wall, new Vector3(x0, 0, z0), new Vector3(x1, h, z1));
+            if (near)
+            {
+                const float e = .4f;
+                k.Box(Trim, new Vector3(x0, 0, z0), new Vector3(x1, h + .08f, z0 + e)); k.Box(Trim, new Vector3(x0, 0, z1 - e), new Vector3(x1, h + .08f, z1));
+                k.Box(Trim, new Vector3(x0, 0, z0), new Vector3(x0 + e, h + .08f, z1)); k.Box(Trim, new Vector3(x1 - e, 0, z0), new Vector3(x1, h + .08f, z1));
+                float y = h + .02f;
+                k.Quad(Trim, new Vector3(-pw / 2, y, z0), new Vector3(-pw / 2, y, z1), new Vector3(pw / 2, y, z1), new Vector3(pw / 2, y, z0));
+                k.Quad(Trim, new Vector3(x0, y + .005f, -pw / 2), new Vector3(x0, y + .005f, pw / 2), new Vector3(x1, y + .005f, pw / 2), new Vector3(x1, y + .005f, -pw / 2));
+                float f = Mathf.Min(2.6f, Mathf.Min(W, D) * .14f);   // 분수
+                if (Mathf.Min(W, D) > 14)
+                {
+                    k.Box(Trim, new Vector3(-f, 0, -f), new Vector3(f, h + .55f, f));
+                    k.Quad(Glass, new Vector3(-f + .3f, h + .56f, -f + .3f), new Vector3(-f + .3f, h + .56f, f - .3f), new Vector3(f - .3f, h + .56f, f - .3f), new Vector3(f - .3f, h + .56f, -f + .3f));
+                    k.Box(Trim, new Vector3(-.25f, h, -.25f), new Vector3(.25f, h + 1.6f, .25f));
+                }
+            }
+            int n = Mathf.Clamp(Mathf.RoundToInt(W * D / 80f), 2, 24);
+            for (int i = 0, tries = 0; i < n && tries < n * 6; tries++)
+            {
+                float cx = Mathf.Lerp(x0 + 2, x1 - 2, (float)r.NextDouble()), cz = Mathf.Lerp(z0 + 2, z1 - 2, (float)r.NextDouble());
+                if (Mathf.Abs(cx) < pw / 2 + 1.6f || Mathf.Abs(cz) < pw / 2 + 1.6f) continue;   // 길 위는 비움
+                i++;
+                float s = 1.3f + (float)r.NextDouble() * 1.1f, th = 1.6f + (float)r.NextDouble() * 1.2f;
+                if (near) k.Box(Accent, new Vector3(cx - .18f, h, cz - .18f), new Vector3(cx + .18f, h + th, cz + .18f));
+                k.Box(Roof, new Vector3(cx - s, h + th, cz - s), new Vector3(cx + s, h + th + s * 1.5f, cz + s));
+                if (near) k.Box(Roof, new Vector3(cx - s * .65f, h + th + s * 1.5f, cz - s * .65f), new Vector3(cx + s * .65f, h + th + s * 2.1f, cz + s * .65f));
+            }
+            if (near) foreach (int sg in new[] { -1, 1 })   // 벤치: 앞쪽 길 양옆
+                {
+                    float bz = z0 + D * .25f, bx = sg * (pw / 2 + .5f);
+                    k.Box(Accent, new Vector3(bx - .25f, h, bz - .9f), new Vector3(bx + .25f, h + .45f, bz + .9f));
+                }
         }
 
         /// <summary>한 면: 시작점 o에서 방향 dir로 길이 len. 바깥 = dir을 시계 방향으로 돌린 쪽.</summary>

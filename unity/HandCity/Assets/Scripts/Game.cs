@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace HandCity
 {
-    public enum ToolId { Select, Street, Avenue, Path, House, Shop, Office, Tree, Grass, Sand, Rock, Water, Erase, Highway }
+    public enum ToolId { Select, Street, Avenue, Path, House, Shop, Office, Tree, Grass, Sand, Rock, Water, Erase, Highway, Park, School }
 
     public partial class Game : MonoBehaviour
     {
@@ -101,7 +101,7 @@ namespace HandCity
             switch (tool)
             {
                 case ToolId.Street: case ToolId.Avenue: case ToolId.Path: case ToolId.Highway: RoadTool(gp, free); break;
-                case ToolId.House: case ToolId.Shop: case ToolId.Office: case ToolId.Select: BldTool(gp, free); break;
+                case ToolId.House: case ToolId.Shop: case ToolId.Office: case ToolId.Park: case ToolId.School: case ToolId.Select: BldTool(gp, free); break;
                 case ToolId.Tree: case ToolId.Grass: case ToolId.Sand: case ToolId.Rock: case ToolId.Water: BrushTool(gp, free, dt); break;
                 case ToolId.Erase: EraseTool(gp, free); break;
             }
@@ -130,7 +130,7 @@ namespace HandCity
             if (kb.rightBracketKey.wasPressedThisFrame) brush = Mathf.Min(80, brush * 1.3f);
             if (kb.spaceKey.wasPressedThisFrame) speed = speed == 0 ? 1 : 0;
             if (ctrl) return;
-            var map = new (Key k, ToolId t)[] { (Key.Digit1, ToolId.Street), (Key.Digit2, ToolId.Avenue), (Key.Digit3, ToolId.Path), (Key.Digit4, ToolId.House), (Key.Digit5, ToolId.Shop), (Key.Digit6, ToolId.Office), (Key.Digit7, ToolId.Tree), (Key.Digit8, ToolId.Grass), (Key.Digit9, ToolId.Sand), (Key.Digit0, ToolId.Water), (Key.H, ToolId.Highway), (Key.X, ToolId.Erase), (Key.V, ToolId.Select) };
+            var map = new (Key k, ToolId t)[] { (Key.Digit1, ToolId.Street), (Key.Digit2, ToolId.Avenue), (Key.Digit3, ToolId.Path), (Key.Digit4, ToolId.House), (Key.Digit5, ToolId.Shop), (Key.Digit6, ToolId.Office), (Key.Digit7, ToolId.Tree), (Key.Digit8, ToolId.Grass), (Key.Digit9, ToolId.Sand), (Key.Digit0, ToolId.Water), (Key.H, ToolId.Highway), (Key.P, ToolId.Park), (Key.K, ToolId.School), (Key.X, ToolId.Erase), (Key.V, ToolId.Select) };
             foreach (var (k, t) in map) if (kb[k].wasPressedThisFrame) SetTool(t);
             if (kb.tabKey.wasPressedThisFrame && IsRoad(tool)) { drawMode = (drawMode + 1) % 3; CancelRoad(); RefreshTools(); }
         }
@@ -142,9 +142,9 @@ namespace HandCity
         }
 
         static bool IsRoad(ToolId t) => t is ToolId.Street or ToolId.Avenue or ToolId.Path or ToolId.Highway;
-        static bool IsBld(ToolId t) => t is ToolId.House or ToolId.Shop or ToolId.Office;
+        static bool IsBld(ToolId t) => t is ToolId.House or ToolId.Shop or ToolId.Office or ToolId.Park or ToolId.School;
         static RoadKind RoadOf(ToolId t) => t == ToolId.Avenue ? RoadKind.Avenue : t == ToolId.Path ? RoadKind.Path : t == ToolId.Highway ? RoadKind.Highway : RoadKind.Street;
-        static BldKind BldOf(ToolId t) => t == ToolId.Shop ? BldKind.Shop : t == ToolId.Office ? BldKind.Office : BldKind.House;
+        static BldKind BldOf(ToolId t) => t switch { ToolId.Shop => BldKind.Shop, ToolId.Office => BldKind.Office, ToolId.Park => BldKind.Park, ToolId.School => BldKind.School, _ => BldKind.House };
 
         // ================================================================ 도로
         void RoadTool(Vector3? gp, bool free)
@@ -304,7 +304,7 @@ namespace HandCity
 
         public void NewSketch(BldKind kind, Vector2 p)
         {
-            sk = new Bld { id = -1, kind = kind, w = kind == BldKind.House ? 8 : 12, d = kind == BldKind.Office ? 16 : 10, floors = kind == BldKind.Office ? 5 : kind == BldKind.Shop ? 2 : 3, seed = Random.Range(1, 1 << 30) };
+            sk = new Bld { id = -1, kind = kind, w = kind switch { BldKind.House => 8, BldKind.Park => 30, BldKind.School => 36, _ => 12 }, d = kind switch { BldKind.Office => 16, BldKind.Park => 24, BldKind.School => 18, _ => 10 }, floors = kind switch { BldKind.Office => 5, BldKind.Shop => 2, BldKind.Park => 1, _ => 3 }, seed = Random.Range(1, 1 << 30) };
             editingId = -1; Place(sk, p); SketchChanged();
         }
 
@@ -408,7 +408,9 @@ namespace HandCity
         /// <summary>지은 종류가 이미 남으면 무엇이 모자란지 알려 줌 (수요, 2026-12-19).</summary>
         string DemandHint(BldKind k)
         {
-            var d = W.D; float mine = k switch { BldKind.House => d.R, BldKind.Shop => d.C, _ => d.O };
+            var d = W.D;
+            if (Rules.Service(k)) return $" · {Rules.Name(k)} 가까운 집 {(k == BldKind.Park ? d.ParkHomes : d.SchoolHomes):N0}칸";
+            float mine = k switch { BldKind.House => d.R, BldKind.Shop => d.C, _ => d.O };
             if (mine >= 0) return "";
             string need = d.R >= d.C && d.R >= d.O ? "주택" : d.C >= d.O ? "상점" : "사무실";
             return k switch { BldKind.House => " · 빈집이 남아요", BldKind.Shop => " · 손님보다 상점이 많아요", _ => " · 일할 사람이 모자라요" } + (Mathf.Max(d.R, Mathf.Max(d.C, d.O)) > 0 ? $" · {need}이 필요해요" : "");

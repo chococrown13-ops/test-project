@@ -140,6 +140,35 @@ namespace HandCity.EditorTools
             var w = new World(); w.Roads.Add(Rd(900, RoadKind.Street, -200, 0, 200, 0));
             for (int i = 0; i < 6; i++) w.Blds.Add(new Bld { id = 900 + i, kind = BldKind.Office, c = new Vector2(-150 + i * 40, 12), w = 30, d = 16, floors = 10 });
             Check(w.Jobs > 500 && w.MonthTax() == 0, $"demand: office-only town pays no tax ({w.Jobs} jobs)");
+            Services();
+        }
+
+        /// <summary>공원·학교 (2026-12-19): 가까운 집 주민만 세금을 더 냄, 겹쳐 지어도 한 번, 혼자서는 돈이 안 됨.</summary>
+        static void Services()
+        {
+            World Town()
+            {
+                var w = new World(); w.Roads.Add(Rd(950, RoadKind.Street, -300, 0, 300, 0));
+                for (int i = 0; i < 8; i++) w.Blds.Add(new Bld { id = 950 + i, kind = BldKind.House, c = new Vector2(-140 + i * 20, 12), w = 16, d = 10, floors = 3 });
+                for (int i = 0; i < 2; i++) w.Blds.Add(new Bld { id = 970 + i, kind = BldKind.Office, c = new Vector2(150 + i * 40, 12), w = 30, d = 16, floors = 4 });
+                return w;
+            }
+            var a = Town(); int t0 = a.MonthTax(), u0 = a.MonthUpkeep();
+            var park = new Bld { id = 990, kind = BldKind.Park, c = new Vector2(-70, -20), yaw = 180, w = 30, d = 24, floors = 1 };
+            var b = Town(); b.Blds.Add(park); int t1 = b.MonthTax();
+            Check(b.D.ParkHomes > 0 && t1 > t0 && b.MonthUpkeep() > u0, $"service: a park near homes adds tax ({t0} -> {t1}, homes {b.D.ParkHomes}) and costs upkeep ({u0} -> {b.MonthUpkeep()})");
+            var c = Town(); c.Blds.Add(park); c.Blds.Add(new Bld { id = 991, kind = BldKind.Park, c = new Vector2(-30, -20), yaw = 180, w = 30, d = 24, floors = 1 });
+            Check(c.MonthTax() == t1, $"service: a second park over the same homes adds nothing ({c.MonthTax()} vs {t1})");
+            var far = Town(); far.Blds.Add(new Bld { id = 992, kind = BldKind.Park, c = new Vector2(-280, -20), yaw = 180, w = 30, d = 24, floors = 1 });
+            Check(far.D.ParkHomes < b.D.ParkHomes, $"service: a far park reaches fewer homes ({far.D.ParkHomes} vs {b.D.ParkHomes})");
+            var sc = Town(); sc.Blds.Add(new Bld { id = 993, kind = BldKind.School, c = new Vector2(-70, -25), yaw = 180, w = 36, d = 18, floors = 3 });
+            Check(sc.D.SchoolHomes > 0 && sc.MonthTax() > t0, $"service: a school near homes adds tax ({t0} -> {sc.MonthTax()})");
+            var lone = new World(); lone.Roads.Add(Rd(960, RoadKind.Street, -100, 0, 100, 0));
+            lone.Blds.Add(new Bld { id = 994, kind = BldKind.Park, c = new Vector2(0, -20), yaw = 180, w = 30, d = 24, floors = 1 });
+            lone.Blds.Add(new Bld { id = 995, kind = BldKind.School, c = new Vector2(50, -25), yaw = 180, w = 36, d = 18, floors = 3 });
+            Check(lone.MonthTax() == 0 && lone.MonthUpkeep() > 150, $"service: parks and schools alone earn nothing (tax {lone.MonthTax()}, upkeep {lone.MonthUpkeep()})");
+            Check(Rules.Height(park) < .5f && Rules.MaxFloors(BldKind.Park) == 1, "service: a park is flat");
+            var pm = BuildingMesh.Make(park); Check(pm.vertexCount > 50 && pm.bounds.max.y < 12, $"service: park mesh has trees and stays low ({pm.vertexCount} verts, top {pm.bounds.max.y:0.0}m)");
         }
 
         static void SaveTests()
