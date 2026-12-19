@@ -171,6 +171,50 @@ namespace HandCity.EditorTools
                     Check(ClearKept(r1, r2, jj) && ClearKept(r2, r1, jj), $"junction {name}: trimmed pieces clear");
                 }
             }
+            {   // 끝과 끝으로 이어 그린 같은 종류 도로 → 한 도로로, 이은 자리는 둥글게 (2026-12-19 사용자: 둥근 판처럼 보임)
+                foreach (var (name, turn) in new[] { ("45°", 45f), ("90°", 90f), ("120°", 120f) })
+                {
+                    var w = new World();
+                    var o = Rd(61, RoadKind.Street, -80, 0, 0, 0); w.Roads.Add(o);
+                    float jr = turn * Mathf.Deg2Rad;
+                    var nr = Rd(62, RoadKind.Street, 0, 0, 70 * Mathf.Cos(jr), 70 * Mathf.Sin(jr)); w.Roads.Add(nr);
+                    var res = w.JoinEnds(nr, null);
+                    float minR = Geo.MinRadius(Geo.Resample(res.pts, 2f));
+                    Check(w.Roads.Count == 1 && res == o && minR > Rules.CurveRadius(RoadKind.Street) * .8f && Junctions.Find(w.Roads).Count == 0,
+                        $"join {name}: two street ends become one road with a round bend (roads {w.Roads.Count}, min radius {minR:0.0})");
+                }
+                {   // 다른 도로가 닿는 자리(교차로)에서는 잇지 않음
+                    var w = new World();
+                    w.Roads.Add(Rd(63, RoadKind.Street, -80, 0, 0, 0)); w.Roads.Add(Rd(64, RoadKind.Street, 0, -60, 0, 60));
+                    var nr = Rd(65, RoadKind.Street, 0, 0, 60, 40); w.Roads.Add(nr);
+                    w.JoinEnds(nr, null);
+                    Check(w.Roads.Count == 3, $"join: not at a junction where a third road meets ({w.Roads.Count} roads)");
+                }
+                {   // 종류가 다르면 그대로 두되, 꺾인 곳 바깥은 안쪽과 같은 중심의 원호 (둥근 판 없음)
+                    // Y자: 대로 끝에 거리 둘 (2026-12-19 사용자 사진: 두 거리 사이 바깥 모서리가 둥근 판처럼 부풂)
+                    foreach (var (name, turn, y) in new[] { ("avenue→street 60°", 60f, false), ("avenue→street 90°", 90f, false), ("avenue→street 120°", 120f, false), ("Y street-street + avenue 50°", 50f, true), ("Y street-street + avenue 80°", 80f, true) })
+                    {
+                        float jr = turn * Mathf.Deg2Rad;
+                        var r1 = Rd(66, y ? RoadKind.Street : RoadKind.Avenue, -80, 0, 0, 0); var r2 = Rd(67, RoadKind.Street, 0, 0, 70 * Mathf.Cos(jr), 70 * Mathf.Sin(jr));
+                        var all = new List<Road> { r1, r2 };
+                        if (y) { var bi = (new Vector3(-1, 0, 0) + new Vector3(Mathf.Cos(jr), 0, Mathf.Sin(jr))).normalized * 70; all.Add(Rd(68, RoadKind.Avenue, 0, 0, bi.x, bi.z)); }
+                        var jj = Junctions.Find(all);
+                        RoadBuild.FilletMiss = 0; RoadBuild.MaxTurn = 0;
+                        float stick = 0;
+                        // 바깥 모서리는 두 도로 바깥 연석 선을 끝까지 늘려 만나는 뾰족한 모서리 안쪽에 있어야 (둥근 판은 그 밖으로 부풂)
+                        var dA = new Vector3(-1, 0, 0); var dB = new Vector3(Mathf.Cos(jr), 0, Mathf.Sin(jr));
+                        var nA = -(dB - dA * Vector3.Dot(dB, dA)).normalized; var nB = -(dA - dB * Vector3.Dot(dA, dB)).normalized;
+                        foreach (var j in jj)
+                            foreach (var q in RoadBuild.Junction(new MeshKit(RoadBuild.Subs), j))
+                            {
+                                var v = new Vector3(q.x, 0, q.z);
+                                stick = Mathf.Max(stick, Vector3.Dot(v, nA) - Rules.RoadWidth(r1.kind) / 2, Vector3.Dot(v, nB) - Rules.RoadWidth(r2.kind) / 2);
+                            }
+                        Check(jj.Count == 1 && RoadBuild.FilletMiss == 0 && RoadBuild.MaxTurn < 14 && stick < .3f,
+                            $"bend {name}: both corners round, road edge stays on the road (sticks out {stick:0.00}m, max turn {RoadBuild.MaxTurn:0.0}°)");
+                    }
+                }
+            }
             var a = Rd(1, RoadKind.Street, -60, 0, 60, 0);
             var t = Rd(2, RoadKind.Avenue, 0, 0, 0, 70);
             var js = Junctions.Find(new List<Road> { a, t });

@@ -1,6 +1,7 @@
 // 도시 데이터: 도로(중심선), 건물(돌린 상자 + 층), 나무, 땅 칠(종류 지도), 돈·날짜. 화면과 따로라 시험에서 그대로 씀.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 
@@ -378,6 +379,67 @@ namespace HandCity
             return hit;
         }
         static Vector3 Flat0(Vector3 v) => new Vector3(v.x, 0, v.z);
+
+        /// <summary>
+        /// 같은 종류 도로가 끝과 끝으로 만나고 그 자리에 다른 도로가 없으면 한 도로로 이어 붙임 (2026-12-19).
+        /// 따로 두면 둘 사이가 교차로(둥근 판)로 그려져 어색함. 이은 자리는 도로 곡선 반지름으로 둥글게.
+        /// 반환: 합쳐진 도로 (안 합쳤으면 nr 그대로), gone = 없어진 기존 도로들.
+        /// </summary>
+        public Road JoinEnds(Road nr, List<Road> gone)
+        {
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (nr.pts.Count < 2) break;
+                bool done = false;
+                for (int end = 0; end < 2 && !done; end++)
+                {
+                    var e = end == 0 ? nr.pts[0] : nr.pts[^1]; if (e.y > .5f) continue;
+                    foreach (var o in Roads)
+                    {
+                        if (o == nr || o.kind != nr.kind || o.pts.Count < 2) continue;
+                        int oe = Vector3.Distance(Flat0(o.pts[0]), Flat0(e)) < .6f ? 0 : Vector3.Distance(Flat0(o.pts[^1]), Flat0(e)) < .6f ? 1 : -1;
+                        if (oe < 0 || (oe == 0 ? o.pts[0] : o.pts[^1]).y > .5f) continue;
+                        if (Roads.Any(q => q != nr && q != o && q.pts.Count >= 2 && Near(q, e))) break;   // 다른 도로도 닿는 자리 = 교차로
+                        // o(끝이 이은 자리) + nr(시작이 이은 자리)
+                        var a = new List<Vector3>(o.pts); if (oe == 0) a.Reverse();
+                        var b = new List<Vector3>(nr.pts); if (end == 1) b.Reverse();
+                        var joined = JoinCurve(a, b, Rules.CurveRadius(nr.kind));
+                        if (joined == null) break;
+                        o.pts = joined; Roads.Remove(nr); gone?.Add(nr);
+                        nr = o; done = true; break;
+                    }
+                }
+                if (!done) break;
+            }
+            return nr;
+        }
+
+        static bool Near(Road q, Vector3 e) { Geo.Closest(q.pts, e, out float d, out _); return d < Rules.RoadOuter(q.kind) + 1; }
+
+        /// <summary>a(끝 = 이은 자리) 뒤에 b(시작 = 이은 자리)를 붙이고, 이은 자리 모서리를 반지름 rad 원호로. 거의 되돌아가면 null.</summary>
+        public static List<Vector3> JoinCurve(List<Vector3> a, List<Vector3> b, float rad)
+        {
+            var J = a[^1];
+            float la = Geo.Length(a), lb = Geo.Length(b);
+            var da = (J - Junctions.PointAt(a, Mathf.Max(0, la - 6))); da.y = 0;
+            var db = (Junctions.PointAt(b, Mathf.Min(lb, 6)) - J); db.y = 0;
+            if (da.sqrMagnitude < 1e-4f || db.sqrMagnitude < 1e-4f) return null;
+            float turn = Vector3.Angle(da, db);                       // 0 = 똑바로
+            if (turn > 150) return null;
+            float th = (180 - turn) * Mathf.Deg2Rad;                   // 안쪽 각
+            float t = turn < 1 ? 0 : rad / Mathf.Tan(th / 2);
+            t = Mathf.Min(t, la * .9f, lb * .9f);
+            var outp = new List<Vector3>();
+            // a를 이은 자리에서 t만큼 앞까지, b는 t 뒤부터
+            float acc = 0; outp.Add(a[0]);
+            for (int i = 1; i < a.Count; i++) { acc += Vector3.Distance(Flat0(a[i - 1]), Flat0(a[i])); if (acc >= la - t - .01f) break; outp.Add(a[i]); }
+            var A0 = Junctions.PointAt(a, la - t); var B0 = Junctions.PointAt(b, t);
+            var mid = t < .5f ? new List<Vector3> { J } : Geo.Fillet(new List<Vector3> { A0, J, B0 }, rad, 1.5f);
+            foreach (var q in mid) if ((Flat0(q) - Flat0(outp[^1])).sqrMagnitude > .04f) outp.Add(q);
+            acc = 0;
+            for (int i = 1; i < b.Count; i++) { acc += Vector3.Distance(Flat0(b[i - 1]), Flat0(b[i])); if (acc <= t + .01f) continue; if ((Flat0(b[i]) - Flat0(outp[^1])).sqrMagnitude > .04f) outp.Add(b[i]); }
+            return outp;
+        }
 
         /// <summary>
         /// 새 도로 nr 바로 너머·바로 앞에서 끝나는 기존 도로 끝을 nr 위로 붙임 (T자).
