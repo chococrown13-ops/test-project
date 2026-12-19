@@ -21,7 +21,10 @@ namespace HandCity
         CityView view;
         CamCtl cam;
         ToolId tool = ToolId.Select;
-        bool freehand = true;
+        /// <summary>도로 긋기 방식: 0 손으로 긋기, 1 곧게 (누른 곳→놓은 곳 직선), 2 점 찍기. Tab으로 차례로. Shift를 누른 채 손으로 그으면 곧게.</summary>
+        int drawMode;
+        bool freehand => drawMode != 2;   // 누른 채 끄는 방식 (손·곧게)
+        bool straight => drawMode == 1 || (drawMode == 0 && (Keyboard.current?.shiftKey.isPressed ?? false));
         float brush = 14;
         string url = "";
 
@@ -72,7 +75,7 @@ namespace HandCity
             BuildUi();
             if (url.Contains("sketch")) Demo.Sketch(this);
             if (labRes != null) ShowLab();
-            CamCtl.Log = url.Contains("camlog");
+            CamCtl.Log = url.Contains("camlog"); Planner.Log = url.Contains("roadlog");
             if (url.Contains("prof")) prof = new Prof(Ui.Root) { Extra = () => view.Stats() };
             Toast("WASD 이동 · 휠 확대 · 오른쪽 끌기로 돌리기 · Ctrl+Z 되돌리기", 6);
         }
@@ -129,7 +132,7 @@ namespace HandCity
             if (ctrl) return;
             var map = new (Key k, ToolId t)[] { (Key.Digit1, ToolId.Street), (Key.Digit2, ToolId.Avenue), (Key.Digit3, ToolId.Path), (Key.Digit4, ToolId.House), (Key.Digit5, ToolId.Shop), (Key.Digit6, ToolId.Office), (Key.Digit7, ToolId.Tree), (Key.Digit8, ToolId.Grass), (Key.Digit9, ToolId.Sand), (Key.Digit0, ToolId.Water), (Key.H, ToolId.Highway), (Key.X, ToolId.Erase), (Key.V, ToolId.Select) };
             foreach (var (k, t) in map) if (kb[k].wasPressedThisFrame) SetTool(t);
-            if (kb.tabKey.wasPressedThisFrame && IsRoad(tool)) { freehand = !freehand; CancelRoad(); RefreshTools(); }
+            if (kb.tabKey.wasPressedThisFrame && IsRoad(tool)) { drawMode = (drawMode + 1) % 3; CancelRoad(); RefreshTools(); }
         }
 
         public void SetTool(ToolId t)
@@ -155,6 +158,7 @@ namespace HandCity
             {
                 if (ms.leftButton.wasPressedThisFrame && free) { drawing = true; stroke.Clear(); stroke.Add(p); }
                 if (drawing && ms.leftButton.isPressed && Vector3.Distance(stroke[^1], p) > 1f) stroke.Add(p);
+                if (drawing && straight && stroke.Count > 1) { var a = stroke[0]; stroke.Clear(); stroke.Add(a); stroke.Add(p); }   // 곧게: 처음 점과 지금 점만
                 if (drawing) ShowRoadPreview(stroke, kind);
             }
             else
@@ -233,7 +237,7 @@ namespace HandCity
 
         void ShowRoadPreview(List<Vector3> raw, RoadKind kind)
         {
-            previewPts = MakeRoadLine(raw, kind, !freehand);
+            previewPts = MakeRoadLine(raw, kind, !freehand || straight);
             previewCost = Mathf.RoundToInt(Geo.Length(previewPts) * Rules.RoadCostPerM(kind));
             previewErr = previewPts.Count < 2 ? "더 그어 주세요" : plan?.Err ?? W.Grade(previewPts, kind) ?? W.CheckRoad(previewPts, kind) ?? (W.Money < previewCost ? "돈이 모자라요" : null);
             ShowMarks();
@@ -259,8 +263,14 @@ namespace HandCity
                 var r = new Road { id = W.NextId++, kind = kind, pts = previewPts };
                 W.Money -= previewCost; W.Roads.Add(r);
                 W.TuckEnds(r);   // 새 도로 바로 너머에 걸친 기존 도로 끝을 T자로
+                r = W.JoinEnds(r, null);   // 같은 종류 도로 끝에 이어 그렸으면 한 도로로 (이은 자리는 둥글게)
                 if (W.ClearTreesRoad(r.pts, Rules.RoadOuter(kind)) > 0) view.TreesChanged();
                 view.AddRoad(r);
+                if (url.Contains("roadlog"))
+                {
+                    foreach (var q in W.Roads) Debug.Log($"ROADLOG road {q.id} {q.kind} n={q.pts.Count} {q.pts[0]:F1} -> {q.pts[^1]:F1}");
+                    foreach (var j in view.Junctions) Debug.Log($"ROADLOG junc {j.P:F1} " + string.Join(" ", j.Arms.Select(a => $"[{a.road.id} s{a.s:0.0} sg{a.sign} cut{a.cut:0.0} dir{a.dir:F2} walk{a.Walk}]")));
+                }
                 Toast($"{Rules.Name(kind)} {Geo.Length(r.pts):0}m · {Ui.Won(previewCost)}");
             }
             else if (drawing && previewErr != null && previewPts != null && previewPts.Count >= 2) Toast(previewErr, 2, true);

@@ -260,6 +260,14 @@ namespace HandCity
             }
             var P = new Vector3(j.P.x, hj, j.P.z);
             var ring = new List<Vector3>();
+            // 꺾인 곳(두 갈래): 안쪽 모서리의 둥근 연석 반지름을 먼저 구해 바깥 모서리를 같은 중심으로
+            float bendR = 0; var corner = new List<Vector3>[n];
+            if (n == 2)
+                for (int i = 0; i < 2; i++)
+                {
+                    int jn = 1 - i; float g = Gap(D[i], D[jn], 2); if (g >= 165) continue;
+                    Fillet(E[i] + L[i] * Hw[i], E[i] + L[i] * O[i], D[i], E[jn] - L[jn] * Hw[jn], E[jn] - L[jn] * O[jn], D[jn], Junctions.CornerRadius(arms[i].road.kind, arms[jn].road.kind, g), out _, out _, out bendR);
+                }
             for (int i = 0; i < n; i++)
             {
                 int jn = (i + 1) % n;
@@ -268,7 +276,10 @@ namespace HandCity
                 var bIn = E[jn] - L[jn] * Hw[jn]; var bOut = E[jn] - L[jn] * O[jn];
                 float gap = Gap(D[i], D[jn], n);
                 List<Vector3> cin, cout;
-                if (gap > 200)   // 꺾인 길의 바깥 모서리: 가운데를 중심으로 둥글게
+                float outR = n == 2 ? bendR : Junctions.CornerRadius(arms[i].road.kind, arms[jn].road.kind, 360 - gap);
+                if (gap > 195 && outR > 0 && Fillet(aIn, aOut, D[i], bIn, bOut, D[jn], outR + Hw[i] + Hw[jn], out cin, out cout))
+                    MaxTurn = Mathf.Max(MaxTurn, Turn(cin));   // 꺾인 곳·Y자의 바깥 모서리(180도 넘게 벌어짐): 두 바깥 연석에 닿는 큰 원호 (2026-12-19, 둥근 판처럼 부풀던 것). 두 갈래면 안쪽과 같은 중심
+                else if (gap > 200)   // 꺾인 길의 바깥 모서리: 가운데를 중심으로 둥글게
                 {
                     int m = Mathf.CeilToInt((gap - 180) / 12f);
                     cin = new List<Vector3>(); cout = new List<Vector3>();
@@ -284,6 +295,7 @@ namespace HandCity
                     cout = Bez(aOut, Meet(aOut, D[i], bOut, D[jn]), bOut, m);
                 }
                 for (int t = 0; t < cin.Count - 1; t++) ring.Add(cin[t]);
+                corner[i] = cin;
                 if (arms[i].road.kind == RoadKind.Highway && arms[jn].road.kind == RoadKind.Highway) continue;
                 // 모서리 보도 (위) + 연석 (차도 쪽) + 바깥 옆면
                 var wi = new int[cin.Count]; var oi = new int[cin.Count];
@@ -291,6 +303,13 @@ namespace HandCity
                 for (int t = 0; t < cin.Count - 1; t++) { k.TriUp(Walk, wi[t], oi[t], wi[t + 1]); k.TriUp(Walk, wi[t + 1], oi[t], oi[t + 1]); }
                 Wall(k, Walk, cin, _ => hj + YA, _ => hj + YW, t => Flat(P) - Flat((cin[t] + cin[t + 1]) * .5f));
                 Wall(k, Conc, cout, _ => Mathf.Max(0, hj - Deck), _ => hj + YW, t => Flat((cout[t] + cout[t + 1]) * .5f) - Flat(P));
+            }
+            // 꺾인 곳: 가운데 점이 차도 밖(바깥 모서리 너머)일 수 있어 부채꼴 대신 안쪽·바깥 연석 사이를 띠로
+            if (n == 2 && bendR > 0)
+            {
+                var A = corner[0]; var B = new List<Vector3>(corner[1]); B.Reverse();
+                Zip(k, A, B, hj + YA);
+                return ring;
             }
             // 차도판: 가운데에서 둘레로 부채꼴, 줄 없는 아스팔트를 세상 좌표로
             int c0 = k.Vert(At(P, hj + YA), Vector3.up, WorldUv(P, PlainTile));
@@ -308,6 +327,23 @@ namespace HandCity
                     Rect(k, e + d * 4.4f - R * (hw * .5f - .1f), d, R, .4f, hw - .4f, y);                 // 정지선: 들어오는 쪽 차로만
                 }
             return ring;
+        }
+
+        /// <summary>두 선(같은 방향) 사이를 삼각형 띠로: 길이 비율이 덜 나간 쪽을 한 칸씩.</summary>
+        static void Zip(MeshKit k, List<Vector3> A, List<Vector3> B, float y)
+        {
+            float[] Cum(List<Vector3> p) { var c = new float[p.Count]; for (int i = 1; i < p.Count; i++) c[i] = c[i - 1] + Vector3.Distance(Flat(p[i - 1]), Flat(p[i])); float L = Mathf.Max(1e-3f, c[^1]); for (int i = 0; i < c.Length; i++) c[i] /= L; return c; }
+            var ca = Cum(A); var cb = Cum(B);
+            var ia = new int[A.Count]; var ib = new int[B.Count];
+            for (int i = 0; i < A.Count; i++) ia[i] = k.Vert(At(A[i], y), Vector3.up, WorldUv(A[i], PlainTile));
+            for (int i = 0; i < B.Count; i++) ib[i] = k.Vert(At(B[i], y), Vector3.up, WorldUv(B[i], PlainTile));
+            int a = 0, b = 0;
+            while (a < A.Count - 1 || b < B.Count - 1)
+            {
+                bool stepA = b >= B.Count - 1 || (a < A.Count - 1 && ca[a + 1] <= cb[b + 1]);
+                if (stepA) { k.TriUp(Asph, ia[a], ia[a + 1], ib[b]); a++; }
+                else { k.TriUp(Asph, ia[a], ib[b + 1], ib[b]); b++; }
+            }
         }
 
         /// <summary>시험용: 둥근 연석을 못 놓은 모서리 수, 둥근 연석에서 가장 크게 꺾인 각(도).</summary>
@@ -328,14 +364,16 @@ namespace HandCity
         /// 팔 끝 → 접점까지는 곧은 연석, 접점 사이는 원호. 보도 바깥선은 같은 중심의 작은 원호 (보도보다 R이 작으면 뾰족하게).
         /// 자리가 모자라면 R을 줄이고, 연석 선이 교차로 쪽에서 안 만나면 false.</summary>
         public static bool Fillet(Vector3 aIn, Vector3 aOut, Vector3 da, Vector3 bIn, Vector3 bOut, Vector3 db, float R, out List<Vector3> cin, out List<Vector3> cout)
+            => Fillet(aIn, aOut, da, bIn, bOut, db, R, out cin, out cout, out _);
+        public static bool Fillet(Vector3 aIn, Vector3 aOut, Vector3 da, Vector3 bIn, Vector3 bOut, Vector3 db, float R, out List<Vector3> cin, out List<Vector3> cout, out float used)
         {
-            cin = cout = null;
+            cin = cout = null; used = 0;
             float den = da.x * db.z - da.z * db.x; if (Mathf.Abs(den) < 1e-4f) return false;
             var w = bIn - aIn; float t = (w.x * db.z - w.z * db.x) / den, u = (w.x * da.z - w.z * da.x) / den;
             if (t > .05f || u > .05f || t < -60 || u < -60) return false;
             float half = Vector3.Angle(Flat(da), Flat(db)) * .5f * Mathf.Deg2Rad; if (half < .05f) return false;
             float tanH = Mathf.Tan(half), sinH = Mathf.Sin(half);
-            R = Mathf.Min(R, Mathf.Max(0, -t) * tanH, Mathf.Max(0, -u) * tanH); if (R < .4f) return false;
+            R = Mathf.Min(R, Mathf.Max(0, -t) * tanH, Mathf.Max(0, -u) * tanH); if (R < .4f) return false; used = R;
             float y0 = aIn.y, y1 = bIn.y;
             var X = Flat(aIn) + Flat(da) * t; float lt = R / tanH;
             var Ta = X + Flat(da) * lt; var Tb = X + Flat(db) * lt;
@@ -344,6 +382,7 @@ namespace HandCity
             float swa = sa.magnitude, swb = sb.magnitude;
             var Xo = X + bis * (Mathf.Max(swa, swb) / sinH);           // 바깥선끼리 만나는 곳 (같은 폭일 때)
             var va = Ta - C; var vb = Tb - C;
+            bool outer = Vector3.Dot(sa, va) > 0;   // 보도가 원 바깥쪽 = 꺾인 길의 바깥 모서리 (보도도 같은 중심의 큰 원호)
             float a0 = Mathf.Atan2(va.z, va.x), sweep = Mathf.DeltaAngle(a0 * Mathf.Rad2Deg, Mathf.Atan2(vb.z, vb.x) * Mathf.Rad2Deg) * Mathf.Deg2Rad;
             int m = Mathf.Max(3, Mathf.CeilToInt(Mathf.Abs(sweep) * Mathf.Rad2Deg / 9f));
             cin = new List<Vector3>(m + 3); cout = new List<Vector3>(m + 3);
@@ -355,7 +394,7 @@ namespace HandCity
             {
                 float f = k / (float)m, ang = a0 + sweep * f;
                 var dir = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang));
-                var pi = C + dir * R; float sw = Mathf.Lerp(swa, swb, f), ro = R - sw;
+                var pi = C + dir * R; float sw = Mathf.Lerp(swa, swb, f), ro = outer ? R + sw : R - sw;
                 Vector3 po;
                 if (ro > .25f) po = C + dir * ro;
                 else po = f < .5f ? Vector3.Lerp(Ta + sa, Xo, f * 2) : Vector3.Lerp(Xo, Tb + sb, f * 2 - 1);

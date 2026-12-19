@@ -102,12 +102,12 @@ namespace HandCity
             foreach (var kv in toolBtn) kv.Value.color = kv.Key == tool ? Ui.Sel : Color.white;
             Ui.Clear(optBar);
             var opts = new List<(string, System.Action, bool)>();
-            if (IsRoad(tool)) { opts.Add(("손으로 긋기", () => { freehand = true; CancelRoad(); RefreshTools(); }, freehand)); opts.Add(("점 찍기", () => { freehand = false; CancelRoad(); RefreshTools(); }, !freehand)); }
+            if (IsRoad(tool)) { foreach (var (lab, m) in new[] { ("손으로 긋기", 0), ("곧게", 1), ("점 찍기", 2) }) { int mm = m; opts.Add((lab, () => { drawMode = mm; CancelRoad(); RefreshTools(); }, drawMode == mm)); } }
             if (tool is ToolId.Tree or ToolId.Grass or ToolId.Sand or ToolId.Rock or ToolId.Water) { opts.Add(("붓 작게", () => brush = Mathf.Max(3, brush / 1.3f), false)); opts.Add(("붓 크게", () => brush = Mathf.Min(80, brush * 1.3f), false)); }
             float w = 150, g = 8; optBar.sizeDelta = new Vector2(opts.Count * (w + g), 54);
             for (int i = 0; i < opts.Count; i++) { var (s, a, on) = opts[i]; Ui.Btn(optBar, s, i * (w + g), 0, w, 48, a, on ? Ui.Sel : Ui.Paper, 21); }
             if (!IsRoad(tool) && !IsBld(tool) && tool != ToolId.Select) return;
-            Hint(tool == ToolId.Select ? "건물을 누르면 고칠 수 있어요" : IsBld(tool) ? "땅을 누르면 상자를 놓아요 · 화살표를 끌어 늘리고 위 화살표로 층을 올려요" : freehand ? "누른 채로 그으면 도로가 돼요 · 끝을 다른 도로 가까이 놓으면 이어져요" : "눌러서 점을 찍고, 마지막 점을 한 번 더 누르거나 Enter로 끝내요 · Backspace 한 점 지우기");
+            Hint(tool == ToolId.Select ? "건물을 누르면 고칠 수 있어요" : IsBld(tool) ? "땅을 누르면 상자를 놓아요 · 화살표를 끌어 늘리고 위 화살표로 층을 올려요" : drawMode == 1 ? "누른 곳에서 놓은 곳까지 곧은 도로 · 끝을 다른 도로 끝에 놓으면 둥글게 이어져요 · Tab 방식 바꾸기" : freehand ? "누른 채로 그으면 도로가 돼요 · Shift를 누르면 곧게 · Tab 방식 바꾸기" : "눌러서 점을 찍고, 마지막 점을 한 번 더 누르거나 Enter로 끝내요 · Backspace 한 점 지우기");
         }
 
         public void Hint(string s)

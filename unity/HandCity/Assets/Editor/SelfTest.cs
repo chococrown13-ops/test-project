@@ -12,6 +12,32 @@ namespace HandCity.EditorTools
         static int fails;
         static void Check(bool ok, string what) { if (!ok) fails++; Debug.Log((ok ? "ok   " : "FAIL ") + what); }
 
+        /// <summary>교차로 모양 그림용: 도로 조각·교차로 삼각형을 hc_dump.txt로 (sub x0 z0 x1 z1 x2 z2). 주소 DUMP=Y|bend.</summary>
+        public static void Dump()
+        {
+            var roads = new List<Road>();
+            // 사용자 사진 (2026-12-19): 대로 끝(왼쪽 위로) + 거리 둘 (왼쪽 아래, 오른쪽)
+            roads.Add(Rd(1, RoadKind.Avenue, -45, 78, 0, 0));
+            roads.Add(Rd(2, RoadKind.Street, -40, -80, 0, 0));
+            roads.Add(Rd(3, RoadKind.Street, 0, 0, 90, 10));
+            var js = Junctions.Find(roads);
+            var sb = new System.Text.StringBuilder();
+            void Add(Mesh m)
+            {
+                var v = m.vertices;
+                for (int sub = 0; sub < m.subMeshCount; sub++)
+                {
+                    var t = m.GetTriangles(sub);
+                    for (int i = 0; i < t.Length; i += 3) sb.AppendLine($"{sub} {v[t[i]].x:0.00} {v[t[i]].z:0.00} {v[t[i + 1]].x:0.00} {v[t[i + 1]].z:0.00} {v[t[i + 2]].x:0.00} {v[t[i + 2]].z:0.00} {Mathf.Max(v[t[i]].y, v[t[i + 1]].y, v[t[i + 2]].y):0.00}");
+                }
+            }
+            foreach (var r in roads) Add(CityView.CutRoadMesh(r, 0, js, roads));
+            Add(CityView.JunctionMesh(js));
+            System.IO.File.WriteAllText("hc_dump.txt", sb.ToString());
+            foreach (var j in js) foreach (var a in j.Arms) Debug.Log($"DUMP arm {a.road.id} cut {a.cut:0.0} dir {a.dir}");
+            EditorApplication.Exit(0);
+        }
+
         public static void Run()
         {
             fails = 0;
@@ -169,6 +195,70 @@ namespace HandCity.EditorTools
                     foreach (var j in jj) RoadBuild.Junction(new MeshKit(RoadBuild.Subs), j);
                     Check(jj.Count == 1 && RoadBuild.FilletMiss == 0 && RoadBuild.MaxTurn < 14, $"junction {name}: every corner is a round curb (misses {RoadBuild.FilletMiss}, max turn {RoadBuild.MaxTurn:0.0}°)");
                     Check(ClearKept(r1, r2, jj) && ClearKept(r2, r1, jj), $"junction {name}: trimmed pieces clear");
+                }
+            }
+            {   // 끝과 끝으로 이어 그린 같은 종류 도로 → 한 도로로, 이은 자리는 둥글게 (2026-12-19 사용자: 둥근 판처럼 보임)
+                foreach (var (name, turn) in new[] { ("45°", 45f), ("90°", 90f), ("120°", 120f) })
+                {
+                    var w = new World();
+                    var o = Rd(61, RoadKind.Street, -80, 0, 0, 0); w.Roads.Add(o);
+                    float jr = turn * Mathf.Deg2Rad;
+                    var nr = Rd(62, RoadKind.Street, 0, 0, 70 * Mathf.Cos(jr), 70 * Mathf.Sin(jr)); w.Roads.Add(nr);
+                    var res = w.JoinEnds(nr, null);
+                    float minR = Geo.MinRadius(Geo.Resample(res.pts, 2f));
+                    Check(w.Roads.Count == 1 && res == o && minR > Rules.CurveRadius(RoadKind.Street) * .8f && Junctions.Find(w.Roads).Count == 0,
+                        $"join {name}: two street ends become one road with a round bend (roads {w.Roads.Count}, min radius {minR:0.0})");
+                }
+                {   // 도로 끝을 조금 지나쳐 끝나게 그으면 그 끝에서 멈춤 (2026-12-19 사용자 사진: 13m 지나친 거리 때문에 대로 끝이 꺾여 붙음)
+                    var w = new World();
+                    w.Roads.Add(Rd(71, RoadKind.Avenue, -20, 80, 0, 0)); w.Roads.Add(Rd(72, RoadKind.Street, -80, -20, -30, -20));
+                    var pl = Planner.Make(w, Junctions.Find(w.Roads), new List<Vector3> { new(-30, 0, -20), new(12.9f, 0, 8.6f) }, RoadKind.Street);
+                    var end = pl.Corners[^1];
+                    Check(pl.Err == null && new Vector2(end.x, end.z).magnitude < .5f, $"plan: a line that runs just past a road end stops at that end (end {end:F1}, err {pl.Err})");
+                    // 게임에서 찍은 그대로: 끝을 13m 옆으로 스쳐 13.8m 지나쳐 끝난 선 → 그 끝에 붙음
+                    w = new World();
+                    w.Roads.Add(Rd(76, RoadKind.Avenue, -20, 90, 0, 40)); w.Roads.Add(Rd(77, RoadKind.Street, -72.8f, 32.9f, -23, 9.7f));
+                    pl = Planner.Make(w, Junctions.Find(w.Roads), new List<Vector3> { new(-23, 0, 9.7f), new(18.8f, 0, 36.1f) }, RoadKind.Street);
+                    end = pl.Corners[^1];
+                    Check(pl.Err == null && (new Vector2(end.x, end.z) - new Vector2(0, 40)).magnitude < .5f, $"plan: a line that brushes past a road end's sidewalk stops at that end (end {end:F1}, err {pl.Err})");
+                }
+                {   // T자로 붙어 있는 도로 끝은 옆에 새 도로를 그어도 끌려가지 않음
+                    var w = new World();
+                    var tav = Rd(73, RoadKind.Avenue, 0, 60, 0, 0); w.Roads.Add(Rd(74, RoadKind.Street, -60, 0, 60, 0)); w.Roads.Add(tav);
+                    var nr = Rd(75, RoadKind.Street, 10, -40, 10, 40); w.Roads.Add(nr);
+                    var before = tav.pts[^1]; w.TuckEnds(nr);
+                    Check((tav.pts[^1] - before).magnitude < .01f, $"tuck: a road end already on another road stays put (moved {(tav.pts[^1] - before).magnitude:0.0}m)");
+                }
+                {   // 다른 도로가 닿는 자리(교차로)에서는 잇지 않음
+                    var w = new World();
+                    w.Roads.Add(Rd(63, RoadKind.Street, -80, 0, 0, 0)); w.Roads.Add(Rd(64, RoadKind.Street, 0, -60, 0, 60));
+                    var nr = Rd(65, RoadKind.Street, 0, 0, 60, 40); w.Roads.Add(nr);
+                    w.JoinEnds(nr, null);
+                    Check(w.Roads.Count == 3, $"join: not at a junction where a third road meets ({w.Roads.Count} roads)");
+                }
+                {   // 종류가 다르면 그대로 두되, 꺾인 곳 바깥은 안쪽과 같은 중심의 원호 (둥근 판 없음)
+                    // Y자: 대로 끝에 거리 둘 (2026-12-19 사용자 사진: 두 거리 사이 바깥 모서리가 둥근 판처럼 부풂)
+                    foreach (var (name, turn, y) in new[] { ("avenue→street 60°", 60f, false), ("avenue→street 90°", 90f, false), ("avenue→street 120°", 120f, false), ("Y street-street + avenue 50°", 50f, true), ("Y street-street + avenue 80°", 80f, true) })
+                    {
+                        float jr = turn * Mathf.Deg2Rad;
+                        var r1 = Rd(66, y ? RoadKind.Street : RoadKind.Avenue, -80, 0, 0, 0); var r2 = Rd(67, RoadKind.Street, 0, 0, 70 * Mathf.Cos(jr), 70 * Mathf.Sin(jr));
+                        var all = new List<Road> { r1, r2 };
+                        if (y) { var bi = (new Vector3(-1, 0, 0) + new Vector3(Mathf.Cos(jr), 0, Mathf.Sin(jr))).normalized * 70; all.Add(Rd(68, RoadKind.Avenue, 0, 0, bi.x, bi.z)); }
+                        var jj = Junctions.Find(all);
+                        RoadBuild.FilletMiss = 0; RoadBuild.MaxTurn = 0;
+                        float stick = 0;
+                        // 바깥 모서리는 두 도로 바깥 연석 선을 끝까지 늘려 만나는 뾰족한 모서리 안쪽에 있어야 (둥근 판은 그 밖으로 부풂)
+                        var dA = new Vector3(-1, 0, 0); var dB = new Vector3(Mathf.Cos(jr), 0, Mathf.Sin(jr));
+                        var nA = -(dB - dA * Vector3.Dot(dB, dA)).normalized; var nB = -(dA - dB * Vector3.Dot(dA, dB)).normalized;
+                        foreach (var j in jj)
+                            foreach (var q in RoadBuild.Junction(new MeshKit(RoadBuild.Subs), j))
+                            {
+                                var v = new Vector3(q.x, 0, q.z);
+                                stick = Mathf.Max(stick, Vector3.Dot(v, nA) - Rules.RoadWidth(r1.kind) / 2, Vector3.Dot(v, nB) - Rules.RoadWidth(r2.kind) / 2);
+                            }
+                        Check(jj.Count == 1 && RoadBuild.FilletMiss == 0 && RoadBuild.MaxTurn < 14 && stick < .3f,
+                            $"bend {name}: both corners round, road edge stays on the road (sticks out {stick:0.00}m, max turn {RoadBuild.MaxTurn:0.0}°)");
+                    }
                 }
             }
             var a = Rd(1, RoadKind.Street, -60, 0, 60, 0);
